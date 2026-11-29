@@ -56,29 +56,13 @@ The tests rebuild the BeamNG and BeamMP APIs as mocks and play through joining, 
 
 ### What gets tests
 
-Mock-based tests only check our own idea of how BeamNG and BeamMP behave; the real bugs come from
-the game behaving differently. So features are built and checked **in the game** (dev build on a
-test server), and tests only guard what breaks silently or costs players something:
+Mocks only check our own idea of the game, so features are checked **in the game**. Tests only
+guard what breaks silently: money, saved data, server settings and their migration, and messages
+the server must check. No tests for UI, texts, drawing or features still being tried out. A test
+that fails after an intended change is changed or deleted. The pull request says what was tested
+in the game (section "Tested in the game", left out of the release notes).
 
-| Tests | No tests |
-|---|---|
-| Money: `/pay` transfers, job payouts | UI, texts, layouts, icons |
-| Saved data: career saves per account, job levels, licenses, the server's data files | Drawing in the world (markers, zones, ropes) |
-| Server settings and their migration (`tests/config_update_test.lua`) | Features still being tried out |
-| Messages the server must check (pay, job results) | Game behavior rebuilt in mocks |
-| Syntax, formatting, English only, the version (`tools/test.sh`, `tools/version_check.sh`) | |
-
-- **When:** a test is written once the behavior is meant to stay, not while it is tried out.
-- **A failing test** after an intended change: change or delete that test instead of bending the
-  code around it.
-- **A bug that came back:** a server bug that returned once gets a small test.
-- **Before every commit** `tools/test.sh` runs, as before.
-- **In the game:** a pull request says what was tested in the game and what wasn't (section
-  "Tested in the game" of the template; `tools/release_notes.sh` leaves it out of the release notes).
-
-The client and UI tests from before this rule (`tests/client_test.lua`, `tests/ui_test.js`,
-`tests/ui_replay.lua`) still run, but get no new checks; they are being cut down to a load test of
-every extension (issue #24).
+The old client and UI tests still run but get no new checks; they are being cut down (#24).
 
 ### Lua formatting
 
