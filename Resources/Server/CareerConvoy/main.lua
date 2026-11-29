@@ -328,8 +328,10 @@ end
 
 --== Configuration =============================================================
 
+-- The text of a file, or nil if there is none. Without the file, its finished copy from
+-- writeJson (<file>.tmp) is read: on Windows the file is briefly missing while it is replaced.
 local function readFile(path)
-	local f = io.open(path, "r")
+	local f = io.open(path, "r") or io.open(path .. ".tmp", "r")
 	if not f then
 		return nil
 	end
@@ -339,6 +341,8 @@ local function readFile(path)
 end
 
 -- Writes `value` as readable JSON to a file in the config folder. Returns true if it worked.
+-- The text goes to <file>.tmp first and only replaces the file once it is written completely,
+-- so a crash or a full disk while saving leaves the old file as it was.
 local function writeJson(path, value)
 	if FS and FS.CreateDirectory and not FS.Exists(CONFIG_DIR) then
 		FS.CreateDirectory(CONFIG_DIR)
@@ -347,13 +351,24 @@ local function writeJson(path, value)
 	if Util.JsonPrettify then
 		text = Util.JsonPrettify(text)
 	end
-	local f = io.open(path, "w")
+	local tmp = path .. ".tmp"
+	local f = io.open(tmp, "w")
 	if not f then
 		log("Could not write " .. path)
 		return false
 	end
-	f:write(text)
-	f:close()
+	local written = f:write(text) and f:flush()
+	local closed = f:close()
+	if not written or not closed then
+		os.remove(tmp)
+		log("Could not write " .. path .. " (disk full?), the old file stays")
+		return false
+	end
+	-- on Windows a rename doesn't replace a file that is there: remove it first
+	if not os.rename(tmp, path) and not (os.remove(path) and os.rename(tmp, path)) then
+		log("Could not replace " .. path .. ", the new data is in " .. tmp)
+		return false
+	end
 	return true
 end
 
