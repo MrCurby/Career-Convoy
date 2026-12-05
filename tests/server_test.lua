@@ -1404,5 +1404,17 @@ os.remove(tmpFuel)
 os.remove(tmpPayouts)
 os.remove(tmpProgress)
 
+--== Saving: a failed save keeps the old file, a good one leaves no .tmp behind ==
+do
+	onConsoleInput("sc set client.parkedTraffic 5")
+	local before = assert(io.open(tmp)):read("*a")
+	check(io.open(tmp .. ".tmp") == nil, "a save leaves no .tmp behind")
+	os.execute("mkdir '" .. tmp .. ".tmp'") -- the .tmp can't be written now
+	onConsoleInput("sc set client.parkedTraffic 6")
+	check(assert(io.open(tmp)):read("*a") == before, "a save that can't be written keeps the old file")
+	os.remove(tmp .. ".tmp")
+	os.remove(tmp)
+end
+
 print(string.format("Server: %d ok, %d failed", passed, failures))
 os.exit(failures == 0 and 0 or 1)
