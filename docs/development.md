@@ -54,6 +54,16 @@ tools/discord_release.sh # post a release to the Discord releases channel (relea
 
 The tests rebuild the BeamNG and BeamMP APIs as mocks and play through joining, career start, garage, visibility, traffic, time sync, the node grabber, rope and winch, straps, the phone, UI layout cleanup, fuel prices, payments, the menu and the welcome dialog. The menu and phone windows (`app.js`) run in node with stand-ins for AngularJS and `bngApi` (`tests/ui_mock.js`, `tests/ui_test.js`); a timeline of random clicks on them is then replayed against the real `menu.lua` (`tests/ui_replay.lua`). They check the logic, but **they don't replace testing in the real game**. UI changes were additionally checked by rendering the apps in a headless browser.
 
+### What gets tests
+
+Mocks only check our own idea of the game, so features are checked **in the game**. Tests only
+guard what breaks silently: money, saved data, server settings and their migration, and messages
+the server must check. No tests for UI, texts, drawing or features still being tried out. A test
+that fails after an intended change is changed or deleted. The pull request says what was tested
+in the game (section "Tested in the game", left out of the release notes).
+
+The old client and UI tests still run but get no new checks; they are being cut down (#24).
+
 ### Lua formatting
 
 All Lua code is formatted with [StyLua](https://github.com/JohnnyMorganz/StyLua) as set in `stylua.toml` (tabs, lines up to 120 characters, double quotes). In VS Code, install the recommended "StyLua" extension: `.vscode/settings.json` makes it format a Lua file on save. Without VS Code: `stylua .` formats everything.

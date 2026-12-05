@@ -45,6 +45,23 @@ The maintainer puts a lot of weight on tidy code. Keep it that way with every ch
   checked against the last release by `tests/config_update_test.lua`; the rename from SharedCareer
   on players' PCs: STATE_FILE_BEFORE_RENAME in `util.lua`, the old keys in the UI apps).
 
+## Tests: only where the game can't show a mistake
+
+Features are tried out and checked in the game, not with tests. Tests only guard what breaks
+silently or costs players something. Details: `docs/development.md` ("What gets tests").
+
+- Add or change tests only for: money (transfers, payouts), saved data (career saves, job levels,
+  licenses, the server's data files), server settings and their migration, and messages between
+  client and server that the server must check.
+- No tests for UI, texts, layouts, drawing or features still being tried out – also not "just a
+  small one". Don't extend the game mocks for a feature.
+- A test fails because of an intended change: change or delete that test, don't bend the code
+  around it.
+- A server bug that came back once gets a small test.
+- Still run `tools/test.sh` before every commit.
+- Testing happens in the game: the pull request says what was tested there (section "Tested in
+  the game").
+
 ## Workflow
 
 - `tools/test.sh` – syntax check, all tests, Lua formatting, language check. Run it before every commit.
@@ -60,7 +77,8 @@ The maintainer puts a lot of weight on tidy code. Keep it that way with every ch
   Discord. Servers install it with `./server.sh update`. Step by step: `docs/releasing.md`.
 - Pull request text becomes the release notes (GitHub and Discord): follow
   `.github/pull_request_template.md` – short bullet points for players and server owners, no file
-  names, commits, tests or code details.
+  names, commits, tests or code details. Its section "Tested in the game" is left out of the
+  release notes.
 - See `docs/development.md` for the layout of the code and how the mod works inside.
 
 ## Branch names
