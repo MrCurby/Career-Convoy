@@ -26,7 +26,7 @@ client/                          client mod (packed into Resources/Client/Career
   ui/careerConvoy/wallpapers/      the phone's wallpapers (Settings app), one SVG each
   levels/west_coast_usa/…          enlarged garage-computer zones (generated, see tools/zones)
 Resources/Server/CareerConvoy/   server plugin (main.lua)
-tests/                           mock-based tests for client and server
+tests/                           tests for money, saved data and server settings, the language check
 tools/                           build, test, package, release and server scripts
 docs/                            documentation
 .github/workflows/release.yml    releases: the "Run workflow" button, and the Discord post
@@ -38,7 +38,7 @@ stylua.toml                      Lua formatting (StyLua)
 
 ## Building and testing
 
-You need `luajit`, `lua5.3`, `python3`, `node` and `zip`. On Fedora: `sudo dnf install luajit lua5.3 python3 nodejs zip`. On Debian/Ubuntu: `sudo apt install luajit lua5.3 python3 nodejs zip`.
+You need `luajit`, `lua5.3`, `python3` and `zip`. On Fedora: `sudo dnf install luajit lua5.3 python3 zip`. On Debian/Ubuntu: `sudo apt install luajit lua5.3 python3 zip`.
 
 ```bash
 tools/test.sh      # syntax check, all tests, Lua formatting and the English-only language check
@@ -52,7 +52,7 @@ tools/release_notes.sh   # notes of the next release: the pull requests since th
 tools/discord_release.sh # post a release to the Discord releases channel (release workflow)
 ```
 
-The tests rebuild the BeamNG and BeamMP APIs as mocks and play through joining, career start, garage, visibility, traffic, time sync, the node grabber, rope and winch, straps, the phone, UI layout cleanup, fuel prices, payments, the menu and the welcome dialog. The menu and phone windows (`app.js`) run in node with stand-ins for AngularJS and `bngApi` (`tests/ui_mock.js`, `tests/ui_test.js`); a timeline of random clicks on them is then replayed against the real `menu.lua` (`tests/ui_replay.lua`). They check the logic, but **they don't replace testing in the real game**. UI changes were additionally checked by rendering the apps in a headless browser.
+The tests rebuild the BeamNG and BeamMP APIs as mocks. `tests/client_test.lua` plays through the career start (also when it hangs, fails or the career module comes late) and money from `/pay`; `tests/server_test.lua` covers payments, settings from the console and the menu, saves per account, fuel prices, licenses, jobs and job levels, and saving the server's files; `tests/config_update_test.lua` checks that server settings survive an update.
 
 ### What gets tests
 
@@ -61,8 +61,6 @@ guard what breaks silently: money, saved data, server settings and their migrati
 the server must check. No tests for UI, texts, drawing or features still being tried out. A test
 that fails after an intended change is changed or deleted. The pull request says what was tested
 in the game (section "Tested in the game", left out of the release notes).
-
-The old client and UI tests still run but get no new checks; they are being cut down (#24).
 
 ### Lua formatting
 
@@ -228,7 +226,6 @@ Every icon of the UI apps is in **one file**, `client/ui/careerConvoy/icons.svg`
   | Fuel | `#2a9d55` |
   | Apps | `#1597a8` |
   | Settings | `#6e7581` |
-- `tests/ui_test.js` checks it: every name the apps and Lua use is in `icons.svg`, no icon is drawn inline, only the three line widths are used, and every app's color is its own and in the table above.
 
 The icons in `docs/icons/` are only for the README and docs on GitHub.
 

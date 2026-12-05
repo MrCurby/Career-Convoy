@@ -1,4 +1,5 @@
--- Server simulation: the BeamMP API is mocked, main.lua is loaded, flows are played through.
+-- Server tests: money, saved data and server settings (see docs/development.md, "What gets tests").
+-- The BeamMP API is mocked, main.lua is loaded, flows are played through.
 -- Run (Lua 5.3/5.4, like the BeamMP server):  lua5.3 tests/server_test.lua
 
 package.path = "./tests/?.lua;" .. package.path
@@ -28,8 +29,6 @@ local fakeTime = 100
 local accounts = {} -- player id -> BeamMP account ID (nil = none)
 local guests = {} -- player id -> true
 local dialogs = {} -- {to, title, body, warning}
-maxCarsLimit = nil -- MaxCars the server reports (nil: not known)
-playerCars = {} -- player id -> {vehicle id -> data} as MP.GetPlayerVehicles returns it
 
 MP = {
 	CreateTimer = function()
@@ -65,16 +64,6 @@ MP = {
 	end,
 	IsPlayerGuest = function(id)
 		return guests[id] == true
-	end,
-	-- BeamMP's car limit (MaxCars): MP.Get(MP.Settings.MaxCars); nil until a test sets it
-	Settings = { MaxCars = 2 },
-	Get = function(setting)
-		if setting == 2 then
-			return maxCarsLimit
-		end
-	end,
-	GetPlayerVehicles = function(id)
-		return playerCars[id]
 	end,
 	-- notifications end up in the same list as chat (for lastChat)
 	SendNotification = function(to, msg, icon)
@@ -174,116 +163,12 @@ join(0, "Anna")
 local cfg = lastTo(0, "sc_config")
 check(cfg and cfg.trafficShare and cfg.trafficShare.road == 6, "first player gets 6 driving cars")
 check(cfg.parkedTraffic == 8 and cfg.allowConsole == false, "client settings arrive")
-check(cfg.trafficSimpleVehicles == true and cfg.simplifyRemoteVehicles == false, "simple-vehicle-Standardwerte")
+check(cfg.trafficSimpleVehicles == true and cfg.simplifyRemoteVehicles == false, "simple-vehicle defaults")
 check(cfg.trafficAggression == 0.2, "AI aggression is sent")
 
---== Traffic split: 4 players * 6 = 24 > 20 -> 5 per player ==
 join(1, "Ben")
 join(2, "Cem")
 join(3, "Dana")
-check(lastTo(3, "sc_config").trafficShare.road == 5, "4th player gets 5 (20/4)")
-check(lastTo(0, "sc_traffic") and lastTo(0, "sc_traffic").road == 5, "existing players get a smaller share")
-check(lastTo(0, "sc_traffic").parked == 6, "parked: 24/4 = 6")
-
---== Vehicle states ==
-onVehicleSpawn(0, 0, "")
-check(lastTo(1, "sc_vehStates")["0-0"].active == true, "spawn is distributed")
-sc_vehReport(0, json.encode({ ["0-0"] = { active = false } }))
-check(lastTo(1, "sc_vehStates")["0-0"].active == false, "hiding is distributed")
-local before = countTo(2, "sc_vehStates")
-sc_vehReport(1, json.encode({ ["0-0"] = { active = true } }))
-check(countTo(2, "sc_vehStates") == before, "a remote vehicle must not be changed")
-sc_vehReport(0, json.encode({ ["0-0"] = { active = false, traffic = true }, ["1-5"] = { traffic = true } }))
-local marks = lastTo(2, "sc_vehStates")
-check(
-	marks["0-0"].traffic == true and marks["0-0"].active == false and marks["1-5"] == nil,
-	"traffic marks only for own vehicles"
-)
-before = countTo(2, "sc_vehStates")
-sc_vehReport(0, json.encode({ ["0-0"] = { active = false, traffic = true } }))
-check(countTo(2, "sc_vehStates") == before, "an unchanged report is not distributed")
-sc_vehReport(0, "broken{")
-check(true, "broken JSON is ignored")
-
---== Physics glitches: logged with what happened just before ==
-do
-	local printed = {}
-	local realPrint = print
-	print = function(msg)
-		table.insert(printed, tostring(msg))
-	end
-	local function lastPrinted()
-		return printed[#printed] or ""
-	end
-	sc_glitch(
-		0,
-		json.encode({
-			mine = {
-				{
-					model = "pickup",
-					kind = "player",
-					speed = 12,
-					reset = 0.4,
-					near = 2.1,
-					nearOwner = "Ben",
-					nearHidden = true,
-				},
-			},
-			others = { "Ben" },
-			total = 2,
-			simSpeed = 1,
-		})
-	)
-	check(
-		lastPrinted():find("physics glitch at", 1, true)
-			and lastPrinted():find("pickup: player, speed 12 km/h, reset 0.4 s ago, near Ben 2.1 m (hidden)", 1, true)
-			and lastPrinted():find("other players: Ben", 1, true),
-		"a glitch report is logged with its player and context: " .. lastPrinted()
-	)
-	local count = #printed
-	sc_glitch(0, json.encode({ mine = { { model = "pickup" } } }))
-	check(#printed == count, "a second report within a second is not logged")
-	fakeTime = fakeTime + 2
-	sc_glitch(0, json.encode({ mine = { { model = "pickup\nfake line", speed = "fast" } } }))
-	check(
-		#printed == count + 1 and not lastPrinted():find("\n", 1, true) and not lastPrinted():find("fast", 1, true),
-		"a report's text stays on one line, and no numbers that aren't numbers"
-	)
-	sc_glitch(9, json.encode({ mine = { { model = "pickup" } } }))
-	check(#printed == count + 1, "a report from a player who isn't here is ignored")
-	-- resets: logged with the position for cars, not for traffic
-	onVehicleSpawn(0, 4, "")
-	sc_vehReport(0, json.encode({ ["0-4"] = { active = true, traffic = false } }))
-	onVehicleReset(0, 4, '0-4:{"pos":[100.4,-20.6,30],"rot":[0,0,0,1]}')
-	check(
-		lastPrinted():find("vehicle 0-4 was reset (at 100 -21 30)", 1, true),
-		"a car's reset is logged with where it ended up: " .. lastPrinted()
-	)
-	count = #printed
-	onVehicleReset(0, 0, '{"pos":[1,2,3]}')
-	check(#printed == count, "a traffic car's reset is not logged")
-	onVehicleReset(0, 4, "broken")
-	check(lastPrinted():find("was reset (at unknown position)", 1, true), "a reset without a position is still logged")
-	print = realPrint
-end
-
---== Couplings: passed on, kept for later players ==
-sc_couplings(
-	1,
-	json.encode({ list = { { a = "1-7", an = 4, b = "1-8", bn = 9 }, { a = "2-1", an = 1, b = "2-2", bn = 2 } } })
-)
-local coup = lastTo(0, "sc_couplings")
-check(
-	coup and coup.pid == 1 and #coup.list == 1 and coup.list[1].an == 4,
-	"couplings passed on, only with own vehicles"
-)
-check(countTo(1, "sc_couplings") == 0, "not back to the sender")
-join(7, "Hugo")
-check(lastTo(7, "sc_couplings") and lastTo(7, "sc_couplings").list[1].b == "1-8", "a player who joins later gets them")
-connected[7] = false
-onPlayerDisconnect(7)
-sc_couplings(1, "broken{")
-check(true, "broken JSON is ignored")
 
 --== Money transfer: success ==
 check(onChatMessage(0, "Anna", "/pay Ben 500") == 1, "/pay is filtered out of the chat")
@@ -310,7 +195,7 @@ fakeTime = fakeTime + 10
 onChatMessage(0, "Anna", "/pay Ben -5")
 check(lastChat(0):find("Invalid amount") ~= nil, "negative amount")
 onChatMessage(0, "Anna", "/pay Ben 1.5")
-check(lastChat(0):find("Invalid amount") ~= nil, "Kommabetrag")
+check(lastChat(0):find("Invalid amount") ~= nil, "decimal amount")
 onChatMessage(0, "Anna", "/pay Anna 5")
 check(lastChat(0):find("yourself") ~= nil, "to yourself")
 onChatMessage(0, "Anna", "/pay Zoe 5")
@@ -348,15 +233,9 @@ local r2 = lastTo(0, "sc_payCredit")
 check(r2 and r2.id == d5.id and r2.refund == true, "refund after the timeout")
 sc_payCreditAck(0, json.encode({ id = d5.id }))
 
---== Traffic grows again when players leave ==
-check(lastTo(0, "sc_traffic").road == 6, "after leave: 3 players * 6 = 18 <= 20")
-
---== A player's vehicles disappear with them ==
-onVehicleSpawn(3, 1, "")
+-- Dana leaves
 connected[3] = false
 onPlayerDisconnect(3)
-sc_vehStatesRequest(0)
-check(lastTo(0, "sc_vehStates")["3-1"] == nil, "vehicles of players who left are removed")
 
 --== Console ==
 check(onConsoleInput("sc set client.roadTraffic 3"):find("= 3") ~= nil, "set a setting")
@@ -436,249 +315,6 @@ MP.SendNotification, MP.ConfirmationDialog = savedNotify, savedDialog
 connected[10] = false
 onPlayerDisconnect(10)
 
---== Time of day (day and night at different speeds) ==
--- default: day 6–20 h (14 h) in 50 min, night 20–6 h (10 h) in 5 min
-local daySpeed, nightSpeed = 14 / 3000, 10 / 300
-local t0 = lastTo(0, "sc_time")
-check(t0 and t0.play == true, "time sent after the career start")
-check(
-	math.abs(t0.dayLengthDay - 24 / daySpeed) < 0.01 and math.abs(t0.dayLengthNight - 24 / nightSpeed) < 0.01,
-	"day and night speed are sent along"
-)
-check(t0.dayLength == t0.dayLengthDay and t0.dayStart == 6 and t0.nightStart == 20, "10:00 = day speed")
-check(onConsoleInput("sc time 18:30"):find("18:30") ~= nil, "sc time sets the time")
-check(math.abs(lastTo(0, "sc_time").hour - 18.5) < 0.001, "new time to everyone immediately")
--- 1350 s: 1.5 h of day until 20:00, then the whole night (300 s), then day again
-fakeTime = fakeTime + 1350
-sc_timeTick()
-local expected = 6 + (1350 - 1.5 / daySpeed - 300) * daySpeed
-check(
-	math.abs(lastTo(0, "sc_time").hour - expected) < 0.001,
-	string.format(
-		"clock calculates across day/night boundaries (%.3f instead of %.3f)",
-		lastTo(0, "sc_time").hour,
-		expected
-	)
-)
-onConsoleInput("sc time 22:00")
-check(lastTo(0, "sc_time").dayLength == lastTo(0, "sc_time").dayLengthNight, "at night the night speed applies")
-fakeTime = fakeTime + 150 -- half a night = 5 h
-sc_timeTick()
-check(math.abs(lastTo(0, "sc_time").hour - 3) < 0.001, "night runs faster: 22:00 + 2.5 min = 3:00")
-check(onConsoleInput("sc time"):find("night: 5 min") ~= nil, "sc time shows the day/night length")
-onConsoleInput("sc set server.nightMinutes 0")
-sc_timeTick()
-local frozen = lastTo(0, "sc_time")
-check(math.abs(frozen.hour - 3) < 0.001 and frozen.play == false, "changing the speed: no jump, 0 = stands still")
-fakeTime = fakeTime + 500
-check(onConsoleInput("sc time"):find("03:00") ~= nil, "a stopped clock stays stopped")
-onConsoleInput("sc set server.nightMinutes 5")
-check(onConsoleInput("sc time 25"):find("Time must be 0 to") ~= nil, "invalid time rejected")
-onConsoleInput("sc set client.syncTimeOfDay false")
-local beforeTick = countTo(0, "sc_time")
-sc_timeTick()
-check(countTo(0, "sc_time") == beforeTick, "switched off: no time messages")
-onConsoleInput("sc set client.syncTimeOfDay true")
-
---== Time of day from the UI window (every player) ==
-sc_timeTick()
-local tp = lastTo(0, "sc_time")
-check(
-	tp.dayMinutes == 50 and tp.nightMinutes == 5 and tp.canControl == true,
-	"window gets the lengths and the control permission"
-)
-fakeTime = fakeTime + 5
-sc_timeControl(1, json.encode({ action = "set", hour = 7.5 }))
-check(math.abs(lastTo(0, "sc_time").hour - 7.5) < 0.001, "player sets the time -> applies to everyone")
-check(lastChat(0):find("Ben set the time to 07:30") ~= nil, "everyone sees who changed it")
-local sentBefore = countTo(0, "sc_time")
-sc_timeControl(1, json.encode({ action = "set", hour = 9 }))
-check(countTo(0, "sc_time") == sentBefore, "at most one change per second")
-fakeTime = fakeTime + 2
-sc_timeControl(1, json.encode({ action = "lengths", dayMinutes = 40, nightMinutes = 10 }))
-local tl = lastTo(0, "sc_time")
-check(
-	tl.dayMinutes == 40 and tl.nightMinutes == 10 and math.abs(tl.hour - 7.5) < 0.01,
-	"lengths changed, time doesn't jump"
-)
-check(onConsoleInput("sc get"):find("server.dayMinutes = 40") ~= nil, "lengths are saved")
-fakeTime = fakeTime + 2
-sc_timeControl(1, json.encode({ action = "lengths", dayMinutes = 99999, nightMinutes = -3 }))
-check(
-	lastTo(0, "sc_time").dayMinutes == 600 and lastTo(0, "sc_time").nightMinutes == 1,
-	"lengths are clamped (1–600 min)"
-)
-fakeTime = fakeTime + 2
-sentBefore = countTo(0, "sc_time")
-sc_timeControl(1, json.encode({ action = "set", hour = "abc" }))
-sc_timeControl(1, "kaputt")
-check(countTo(0, "sc_time") == sentBefore, "invalid input changes nothing")
-onConsoleInput("sc set server.allowPlayerTimeControl false")
-fakeTime = fakeTime + 2
-sc_timeControl(1, json.encode({ action = "set", hour = 3 }))
-check(
-	math.abs(lastTo(0, "sc_time").hour - 3) > 0.5 and lastChat(1):find("Only the server owner") ~= nil,
-	"switched off: console only"
-)
-check(lastTo(1, "sc_time").canControl == false, "window learns that control is off")
-onConsoleInput("sc set server.allowPlayerTimeControl true")
-onConsoleInput("sc set server.dayMinutes 50")
-onConsoleInput("sc set server.nightMinutes 5")
-
---== Pausing / resuming the clock ==
-fakeTime = fakeTime + 5
-sc_timeControl(1, json.encode({ action = "set", hour = 12 }))
-fakeTime = fakeTime + 2
-sc_timeControl(1, json.encode({ action = "pause", paused = true }))
-local tpz = lastTo(0, "sc_time")
-check(
-	tpz.paused == true and tpz.play == false and math.abs(tpz.hour - 12) < 0.05,
-	"pause: clock stands at the current time"
-)
-check(lastChat(0):find("paused the clock") ~= nil, "everyone sees who paused it")
-fakeTime = fakeTime + 600
-sc_timeTick()
-check(math.abs(lastTo(0, "sc_time").hour - tpz.hour) < 0.001, "paused: same time 10 min later")
-check(onConsoleInput("sc get"):find("server.timePaused = true") ~= nil, "pause is saved")
-check(onConsoleInput("sc time"):find("paused") ~= nil, "sc time shows paused")
-fakeTime = fakeTime + 2
-sc_timeControl(1, json.encode({ action = "pause", paused = false }))
-local resumed = lastTo(0, "sc_time")
-check(
-	resumed.paused == false and resumed.play == true and math.abs(resumed.hour - tpz.hour) < 0.001,
-	"resume: runs on from the same time"
-)
-fakeTime = fakeTime + 300
-sc_timeTick()
-check(lastTo(0, "sc_time").hour > tpz.hour + 0.1, "afterwards the clock runs again")
-check(onConsoleInput("sc time stop"):find("paused") ~= nil and lastTo(0, "sc_time").paused == true, "sc time stop")
-check(
-	onConsoleInput("sc time start"):find("running again") ~= nil and lastTo(0, "sc_time").paused == false,
-	"sc time start"
-)
-
---== Real time (the server's clock) ==
-local realDate = os.date
-local clockNow = { hour = 14, min = 15, sec = 36 }
-os.date = function(fmt, ...)
-	if fmt == "*t" then
-		return { hour = clockNow.hour, min = clockNow.min, sec = clockNow.sec }
-	end
-	return realDate(fmt, ...)
-end
-fakeTime = fakeTime + 5
-sc_timeControl(1, json.encode({ action = "pause", paused = true }))
-fakeTime = fakeTime + 2
-sc_timeControl(1, json.encode({ action = "realtime", on = true }))
-local rt = lastTo(0, "sc_time")
-check(rt.realtime == true and math.abs(rt.hour - 14.26) < 0.001, "real time: the server's clock for everyone")
-check(
-	rt.play == true
-		and rt.paused == false
-		and rt.dayLength == 86400
-		and rt.dayLengthDay == 86400
-		and rt.dayLengthNight == 86400,
-	"real time: real speed, a pause no longer applies"
-)
-check(lastChat(0):find("Ben turned on real time") ~= nil, "everyone sees who turned on real time")
-check(onConsoleInput("sc get"):find("server.realtimeSync = true") ~= nil, "real time is saved")
-clockNow = { hour = 21, min = 0, sec = 0 }
-sc_timeTick()
-check(math.abs(lastTo(0, "sc_time").hour - 21) < 0.001, "real time: follows the clock on every sync")
-fakeTime = fakeTime + 2
-sentBefore = countTo(0, "sc_time")
-sc_timeControl(1, json.encode({ action = "set", hour = 8 }))
-check(
-	math.abs(lastTo(0, "sc_time").hour - 21) < 0.001 and lastTo(1, "sc_time").realtime == true,
-	"real time: setting a time from the window is ignored"
-)
-check(onConsoleInput("sc time"):find("real time") ~= nil, "sc time shows real time")
-fakeTime = fakeTime + 2
-sc_timeControl(1, json.encode({ action = "realtime", on = false }))
-local off = lastTo(0, "sc_time")
-check(
-	off.realtime == false and off.play == true and math.abs(off.hour - 21) < 0.001,
-	"real time off: runs on from the real time"
-)
-check(onConsoleInput("sc time real"):find("21:00") ~= nil and lastTo(0, "sc_time").realtime == true, "sc time real")
-fakeTime = fakeTime + 2
-sc_timeControl(1, json.encode({ action = "pause", paused = true }))
-local rp = lastTo(0, "sc_time")
-check(
-	rp.realtime == false and rp.paused == true and math.abs(rp.hour - 21) < 0.001,
-	"Pause ends real time, stops at the real time"
-)
-fakeTime = fakeTime + 2
-sc_timeControl(1, json.encode({ action = "realtime", on = true }))
-check(
-	onConsoleInput("sc time 10:00"):find("10:00") ~= nil
-		and lastTo(0, "sc_time").realtime == false
-		and math.abs(lastTo(0, "sc_time").hour - 10) < 0.001,
-	"sc time <HH:MM> ends real time"
-)
-os.date = realDate
-
---== Real time in a time zone (summer/winter time computed by the mod) ==
-local realTime = os.time
-local utcNow = 0
-os.time = function(...)
-	if select("#", ...) == 0 then
-		return utcNow
-	end
-	return realTime(...)
-end
-onConsoleInput("sc time real")
-local function zoneHour(zone, utc)
-	onConsoleInput("sc set server.realtimeZone " .. zone)
-	utcNow = utc
-	sc_timeTick()
-	return lastTo(0, "sc_time").hour
-end
-local function near(a, h, m)
-	return math.abs(a - (h + m / 60)) < 0.001
-end
-local zoneCases = {
-	-- zone, UTC second, expected local hour, minute, what
-	{ "Europe/Berlin", 1768478400, 13, 0, "Berlin in winter: UTC+1" },
-	{ "Europe/Berlin", 1782907200, 14, 0, "Berlin in summer: UTC+2" },
-	{ "Europe/Berlin", 1774745940, 1, 59, "Berlin: one minute before summer time" },
-	{ "Europe/Berlin", 1774746000, 3, 0, "Berlin: summer time starts (last Sunday of March)" },
-	{ "Europe/Berlin", 1792889940, 2, 59, "Berlin: one minute before winter time" },
-	{ "Europe/Berlin", 1792890000, 2, 0, "Berlin: winter time starts (last Sunday of October)" },
-	{ "Europe/London", 1782907200, 13, 0, "London in summer: UTC+1" },
-	{ "America/New_York", 1772953140, 1, 59, "New York: one minute before summer time" },
-	{ "America/New_York", 1772953200, 3, 0, "New York: summer time starts (second Sunday of March)" },
-	{ "America/New_York", 1793512740, 1, 59, "New York: one minute before winter time" },
-	{ "America/New_York", 1793512800, 1, 0, "New York: winter time starts (first Sunday of November)" },
-	{ "America/Phoenix", 1782907200, 5, 0, "Phoenix: no summer time" },
-	{ "Australia/Sydney", 1768478400, 23, 0, "Sydney in January: summer time, UTC+11" },
-	{ "Australia/Sydney", 1775318340, 2, 59, "Sydney: one minute before winter time" },
-	{ "Australia/Sydney", 1775318400, 2, 0, "Sydney: winter time starts (first Sunday of April)" },
-	{ "UTC+5:30", 1782907200, 17, 30, "UTC+5:30" },
-	{ "UTC-3", 1768478400, 9, 0, "UTC-3" },
-	{ "Europe/Berlin", 1835479800, 0, 30, "Berlin: leap day into March 1" },
-}
-for _, c in ipairs(zoneCases) do
-	local h = zoneHour(c[1], c[2])
-	check(near(h, c[3], c[4]), string.format("%s (%.3f)", c[5], h))
-end
-check(onConsoleInput("sc time"):find("Europe/Berlin") ~= nil, "sc time names the time zone")
-os.date = function(fmt, ...)
-	if fmt == "*t" then
-		return { hour = 7, min = 0, sec = 0 }
-	end
-	return realDate(fmt, ...)
-end
-check(near(zoneHour("Mars/Base", 1782907200), 7, 0), "unknown time zone: the server's local time")
-onConsoleInput("sc set server.realtimeZone") -- no value = empty
-sc_timeTick()
-check(
-	near(lastTo(0, "sc_time").hour, 7, 0) and onConsoleInput("sc time"):find("server clock") ~= nil,
-	"no time zone: the server's local time"
-)
-os.date, os.time = realDate, realTime
-onConsoleInput("sc time 10:00")
-
 --== Settings from the Career-Convoy menu ==
 fakeTime = fakeTime + 5
 local updatesBefore = countTo(0, "sc_configUpdate")
@@ -724,26 +360,6 @@ onConsoleInput("sc set server.allowPlayerSettings true")
 onConsoleInput("sc set client.roadTraffic 3")
 onConsoleInput("sc set client.remoteVehicleGhost false")
 onConsoleInput("sc set server.roadTrafficTotal 20")
-
---== Player list and status ==
-local pl = lastTo(0, "sc_players")
-check(pl and #pl.players >= 2 and pl.players[1].name == "Anna_Neu", "player list to everyone (sorted)")
-sc_status(1, json.encode({ status = "mission" }))
-local benEntry
-for _, p in ipairs(lastTo(0, "sc_players").players) do
-	if p.name == "Ben" then
-		benEntry = p
-	end
-end
-check(benEntry and benEntry.status == "mission", "status is sent to everyone")
-local plCount = countTo(0, "sc_players")
-sc_status(1, json.encode({ status = "mission" }))
-sc_status(1, json.encode({ status = "hacker" }))
-check(countTo(0, "sc_players") == plCount, "only changes and only valid statuses")
-check(
-	lastTo(0, "sc_config") == nil or lastTo(0, "sc_configUpdate").ui.allowTeleport == false,
-	"teleport off by default"
-)
 
 --== Fuel prices ==
 local fp = lastTo(0, "sc_fuelPrices")
@@ -1286,113 +902,6 @@ do
 			and stored.profiles.ben.tow.stats.done > 20,
 		"progress.json keeps XP, stats and the last 20 jobs"
 	)
-end
-
---== Car limit: the traffic pool fits under BeamMP's MaxCars ==
-do
-	local printed = {}
-	local realPrint = print
-	print = function(msg)
-		table.insert(printed, tostring(msg))
-		if tostring(msg):find("^FAILED") then
-			realPrint(msg)
-		end
-	end
-	local function printedFind(text)
-		for _, line in ipairs(printed) do
-			if line:find(text, 1, true) then
-				return true
-			end
-		end
-		return false
-	end
-	local saved = {}
-	for _, key in ipairs({
-		"client.roadTraffic",
-		"client.parkedTraffic",
-		"client.trafficReserve",
-		"server.roadTrafficTotal",
-		"server.parkedTrafficTotal",
-		"server.allowPlayerSettings",
-	}) do
-		saved[key] = onConsoleInput("sc get"):match(key:gsub("%.", "%%.") .. " = (%S+)")
-	end
-	onConsoleInput("sc set server.roadTrafficTotal 0")
-	onConsoleInput("sc set server.parkedTrafficTotal 0")
-	onConsoleInput("sc set client.trafficReserve 4")
-	onConsoleInput("sc set client.parkedTraffic 20")
-	onConsoleInput("sc set client.roadTraffic 30")
-	join(30, "Limo")
-	local share = lastTo(30, "sc_config").trafficShare
-	check(
-		share.road == 30 and share.parked == 20 and share.reserve == 4,
-		"without a known car limit the traffic is as set"
-	)
-	maxCarsLimit = 70
-	connected[30] = false
-	onPlayerDisconnect(30)
-	join(30, "Limo")
-	share = lastTo(30, "sc_config").trafficShare
-	check(
-		share.road == 30 and share.parked == 20 and share.reserve == 4,
-		"MaxCars 70: 30 + 20 + 2 * 4 reserve + 10 own cars fit"
-	)
-	check(printedFind("car limit: MaxCars = 70, traffic fits"), "the log says the traffic fits")
-	maxCarsLimit = 56
-	onConsoleInput("sc set client.roadTraffic 31")
-	onConsoleInput("sc set client.roadTraffic 30")
-	share = lastTo(30, "sc_configUpdate").trafficShare
-	check(
-		share.road == 27 and share.parked == 19 and share.reserve == 0,
-		"MaxCars 56: 46 traffic cars, both kinds smaller, no reserve: " .. json.encode(share)
-	)
-	check(
-		printedFind("traffic is reduced to 27 driving + 19 parked (reserve 0)")
-			and printedFind("set MaxCars to at least 68"),
-		"the log says how much traffic fits and which MaxCars would be needed"
-	)
-	maxCarsLimit = 64
-	onConsoleInput("sc set client.roadTraffic 31")
-	onConsoleInput("sc set client.roadTraffic 30")
-	share = lastTo(30, "sc_configUpdate").trafficShare
-	check(
-		share.road == 30 and share.parked == 20 and share.reserve == 2,
-		"MaxCars 64: the visible traffic fits, the reserve gets what is left"
-	)
-	-- the menu: whoever sets more traffic than fits hears so
-	maxCarsLimit = 40
-	onConsoleInput("sc set server.allowPlayerSettings true")
-	fakeTime = fakeTime + 1
-	local chatsBeforeMenu = #chats
-	sc_setSetting(30, json.encode({ key = "client.roadTraffic", value = 40 }))
-	local heard = false
-	for i = chatsBeforeMenu + 1, #chats do
-		heard = heard or (chats[i].to == 30 and chats[i].msg == "Server car limit: less traffic")
-	end
-	check(heard, "the menu user hears about the limit")
-	-- BeamMP refused a car: logged, and the player hears it at most every 30 s
-	maxCarsLimit = 2
-	playerCars[30] = { [0] = "{}", [1] = "{}" }
-	local notesBefore = #chats
-	postVehicleSpawn(false, 30, 2, '30-2:{"jbm":"pickup","pid":30}')
-	check(printedFind("Limo: the server refused a car (pickup, car limit: 2 of MaxCars 2)"), "a refused car is logged")
-	check(#chats == notesBefore + 1 and lastChat(30) == "Server car limit reached", "the player hears it")
-	postVehicleSpawn(false, 30, 3, '30-3:{"jbm":"pickup"}')
-	check(#chats == notesBefore + 1, "a second refusal right after: logged only")
-	playerCars[30] = { [0] = "{}" }
-	postVehicleSpawn(false, 30, 4, '30-4:{"jbm":"van"}')
-	check(printedFind("refused by another plugin?"), "below the limit: another plugin refused it")
-	postVehicleSpawn(true, 30, 5, "{}")
-	check(#chats == notesBefore + 1, "a car that spawned is not reported")
-	-- clean up
-	maxCarsLimit = nil
-	playerCars[30] = nil
-	connected[30] = false
-	onPlayerDisconnect(30)
-	for key, value in pairs(saved) do
-		onConsoleInput("sc set " .. key .. " " .. value)
-	end
-	print = realPrint
 end
 
 --== Config was saved and is valid JSON ==
