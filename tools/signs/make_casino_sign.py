@@ -23,7 +23,7 @@ GAME_DIR = "/levels/west_coast_usa/art/shapes/careerConvoy/casino_sign"
 OUT = os.path.join(ROOT, "client", GAME_DIR.lstrip("/"))
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-WIDTH, HEIGHT, DEPTH = 7.0, 1.75, 0.12  # m; the picture has the same 4:1 shape
+WIDTH, HEIGHT, DEPTH = 9.0, 2.25, 0.12  # m; the picture has the same 4:1 shape
 TEX_W, TEX_H = 2048, 512
 SS = 2  # drawn this many times larger, then scaled down (smooth edges)
 
