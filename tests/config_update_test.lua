@@ -17,9 +17,12 @@ local function check(cond, msg)
 end
 
 local logs = {}
-local configFile = os.tmpname()
-local profilesFile = os.tmpname()
-os.remove(profilesFile)
+-- the server's files go to a temp folder (util.lua's configDir)
+local configDir = os.tmpname()
+os.remove(configDir)
+os.execute("mkdir -p '" .. configDir .. "'")
+local configFile = configDir .. "/config.json"
+package.path = "./Resources/Server/CareerConvoy/lua/?.lua;" .. package.path
 
 local function write(path, text)
 	local f = assert(io.open(path, "w"))
@@ -36,8 +39,8 @@ local function read(path)
 	return t
 end
 
--- Loads main.lua fresh (like a server start). `patch` can change the source code
--- to simulate a future version with different defaults.
+-- Loads main.lua fresh (like a server start). `patch` can change config.lua's tables (DEFAULTS,
+-- RENAMED) to simulate a future version with different defaults.
 local function startServer(patch)
 	logs = {}
 	MP = {
@@ -70,17 +73,11 @@ local function startServer(patch)
 	print = function(msg)
 		table.insert(logs, tostring(msg))
 	end
-	local source = assert(io.open("Resources/Server/CareerConvoy/main.lua")):read("*a")
-	source =
-		source:gsub('local CONFIG_FILE = CONFIG_DIR %.%. "/config%.json"', 'local CONFIG_FILE = "' .. configFile .. '"')
-	source = source:gsub(
-		'local PROFILES_FILE = CONFIG_DIR %.%. "/profiles%.json"',
-		'local PROFILES_FILE = "' .. profilesFile .. '"'
-	)
+	dofile("Resources/Server/CareerConvoy/main.lua")
+	require("careerConvoy.util").configDir = configDir
 	if patch then
-		source = patch(source)
+		patch(require("careerConvoy.config"))
 	end
-	assert(load(source, "main.lua"))()
 	onInit()
 	print = realPrint
 	return json.decode(read(configFile))
@@ -135,10 +132,9 @@ check(not logged("Update:"), "restart: no update message")
 local f = json.decode(read(configFile))
 f.server.dayMinutes = 55
 write(configFile, json.encode(f))
-cfg = startServer(function(src)
-	src = src:gsub("dayMinutes = 50,", "dayMinutes = 40,", 1)
-	src = src:gsub("roadTraffic = 6,", "roadTraffic = 8,", 1)
-	return src
+cfg = startServer(function(config)
+	config.DEFAULTS.server.dayMinutes = 40
+	config.DEFAULTS.client.roadTraffic = 8
 end)
 check(cfg.server.dayMinutes == 55, "own setting (55) survives the update")
 check(cfg.client.roadTraffic == 8, "unchanged value gets the new default (6 -> 8)")
@@ -156,10 +152,9 @@ check(
 )
 
 --== 4b. A rename several versions later still finds the value under _retired ==
-cfg = startServer(function(src)
-	src = src:gsub("\t\tdayMinutes = 50,", "\t\tdayMinutes = 50,\n\t\tdayLength = 1,", 1)
-	src = src:gsub("local RENAMED = {", 'local RENAMED = {\n\tserver = {dayLength = "dayLengthMinutes"},', 1)
-	return src
+cfg = startServer(function(config)
+	config.DEFAULTS.server.dayLength = 1
+	config.RENAMED.server = { dayLength = "dayLengthMinutes" }
 end)
 check(
 	cfg.server.dayLength == 60 and (cfg._retired or {})["server.dayLengthMinutes"] == nil,
@@ -189,8 +184,8 @@ check(
 f = json.decode(read(configFile))
 f.server.allowTeleport = true
 write(configFile, json.encode(f))
-cfg = startServer(function(src)
-	return (src:gsub("\t\tallowTeleport = false,\n", "", 1))
+cfg = startServer(function(config)
+	config.DEFAULTS.server.allowTeleport = nil
 end)
 check(cfg.server.allowTeleport == nil and cfg._retired["server.allowTeleport"] == true, "dropped: value under _retired")
 cfg = startServer()
@@ -207,14 +202,15 @@ check(cfg.server.dayMinutes == 50, "server starts anyway with defaults")
 os.remove(configFile .. ".broken")
 
 --== 6. No setting disappears by accident (compared with the last release) ==
--- The DEFAULTS, RENAMED and REMOVED tables are read straight from the source text.
+-- The last release's DEFAULTS are read straight from its source text (config.lua; up to 0.41:
+-- main.lua).
 local function tableIn(src, name)
 	local block = src:match("\nlocal " .. name .. " = (%b{})")
 	return block and assert(load("return " .. block, name, "t", {}))() or nil
 end
-local current = assert(io.open("Resources/Server/CareerConvoy/main.lua")):read("*a")
-local now, renamed, removed = tableIn(current, "DEFAULTS"), tableIn(current, "RENAMED"), tableIn(current, "REMOVED")
-check(now and renamed and removed, "DEFAULTS, RENAMED and REMOVED can be read from main.lua")
+startServer()
+local config = require("careerConvoy.config")
+local now, renamed, removed = config.DEFAULTS, config.RENAMED, config.REMOVED
 for section, names in pairs(renamed or {}) do
 	for new, old in pairs(names) do
 		check(
@@ -238,10 +234,15 @@ if tagPipe then
 end
 local oldSource
 if tag and tag ~= "" then
-	local showPipe = io.popen("git show " .. tag .. ":Resources/Server/CareerConvoy/main.lua 2>/dev/null")
-	oldSource = showPipe and showPipe:read("*a")
-	if showPipe then
-		showPipe:close()
+	for _, path in ipairs({ "lua/careerConvoy/config.lua", "main.lua" }) do
+		local showPipe = io.popen("git show " .. tag .. ":Resources/Server/CareerConvoy/" .. path .. " 2>/dev/null")
+		oldSource = showPipe and showPipe:read("*a")
+		if showPipe then
+			showPipe:close()
+		end
+		if oldSource and oldSource ~= "" then
+			break
+		end
 	end
 end
 local before = oldSource and oldSource ~= "" and tableIn(oldSource, "DEFAULTS")
@@ -266,7 +267,7 @@ else
 					name
 						.. " is gone since "
 						.. tag
-						.. ": add it to RENAMED (new name -> old name) or REMOVED in main.lua"
+						.. ": add it to RENAMED (new name -> old name) or REMOVED in config.lua"
 				)
 			else
 				check(
@@ -285,7 +286,6 @@ else
 	end
 end
 
-os.remove(configFile)
-os.remove(profilesFile)
+os.execute("rm -rf '" .. configDir .. "'")
 print(string.format("Config update: %d ok, %d failed", passed, failures))
 os.exit(failures == 0 and 0 or 1)

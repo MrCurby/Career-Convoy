@@ -26,8 +26,7 @@
 --    the other players whose vehicles blew up in the same moment. The log has every vehicle (id,
 --    model, owner) and a summary, also for glitches without a toast.
 --
--- Sends: sc_glitch {mine = [{model, kind, speed, spawned, reset, coupled, near, nearOwner,
---        nearHidden}], others = [names], total, simSpeed}.
+-- Messages: the server's instability.lua.
 
 local M = {}
 

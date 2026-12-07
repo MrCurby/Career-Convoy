@@ -19,8 +19,8 @@
 -- Important: createOrLoadCareerAndStart(name, saveFolder, startingOptions) – since 0.39 the
 -- third parameter is a table. A boolean is silently ignored.
 --
--- Receives: sc_config (on join), sc_configUpdate (sc set client.* on the server),
---           sc_signals (traffic light cycle). Sends: sc_hello, sc_careerResult.
+-- Messages: the server's join.lua (sc_hello, sc_config, sc_careerResult) and settings.lua
+-- (sc_configUpdate: sc set client.* or the menu).
 
 local M = {}
 
@@ -155,7 +155,7 @@ local function releaseCareerScreens()
 	end
 	for _, tag in ipairs(openCareerScreens()) do
 		core_gamestate.requestExitLoadingScreen(tag)
-		U.log("W", "core", "released loading screen '" .. tag .. "'")
+		U.log("W", "join", "released loading screen '" .. tag .. "'")
 	end
 	if extensions.ui_router and type(extensions.ui_router.navigate) == "function" then
 		pcall(extensions.ui_router.navigate, "play")
@@ -173,9 +173,9 @@ local function report(ok, reason)
 		{ ok = ok, reason = reason and tostring(reason):sub(1, 200) or nil, profile = currentProfile }
 	)
 	if ok then
-		U.log("I", "core", "career running")
+		U.log("I", "join", "career running")
 	else
-		U.log("E", "core", "career start failed: " .. tostring(reason))
+		U.log("E", "join", "career start failed: " .. tostring(reason))
 		U.toast("error", "Career could not start: " .. tostring(reason), 15)
 	end
 end
@@ -200,7 +200,7 @@ local function beginStart()
 		or "player"
 	local profile = U.profileName(base, config.saveSuffix)
 	currentProfile = profile
-	U.log("I", "core", "starting career with profile '" .. profile .. "'")
+	U.log("I", "join", "starting career with profile '" .. profile .. "'")
 	starting = { since = os.clockhp() }
 	started = true
 
@@ -274,7 +274,7 @@ local function rxConfig(data)
 		return
 	end
 	if decoded.serverVersion and decoded.serverVersion ~= U.VERSION then
-		U.log("W", "core", "server version " .. tostring(decoded.serverVersion) .. ", client " .. U.VERSION)
+		U.log("W", "join", "server version " .. tostring(decoded.serverVersion) .. ", client " .. U.VERSION)
 	end
 	if career_career and type(career_career.createOrLoadCareerAndStart) == "function" then
 		beginStart()
@@ -328,20 +328,13 @@ local function rxConfigUpdate(data)
 	end
 end
 
-local function rxSignals(data)
-	local t = tonumber(data)
-	if t and core_trafficSignals and type(core_trafficSignals.setTimer) == "function" then
-		pcall(core_trafficSignals.setTimer, t)
-	end
-end
-
 --== Hooks =====================================================================
 
 function M.onWorldReadyState(state)
 	if state == 2 and not helloSent and U.isMP() then
 		helloSent = true
 		U.send("sc_hello", { version = U.VERSION })
-		U.log("I", "core", "map loaded, settings requested")
+		U.log("I", "join", "map loaded, settings requested")
 	end
 end
 
@@ -366,8 +359,7 @@ function M.onExtensionLoaded()
 	U = extensions.careerConvoy_util
 	U.on("sc_config", rxConfig)
 	U.on("sc_configUpdate", rxConfigUpdate)
-	U.on("sc_signals", rxSignals)
-	U.log("I", "core", "Career-Convoy " .. U.VERSION .. " loaded")
+	U.log("I", "join", "Career-Convoy " .. U.VERSION .. " loaded")
 	-- The mod was reloaded while the map was already ready.
 	if rawget(_G, "worldReadyState") == 2 then
 		M.onWorldReadyState(2)

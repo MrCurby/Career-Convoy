@@ -143,6 +143,7 @@ A release is the file `CareerConvoy-<version>.zip` from the [releases page](http
 server.sh                                   server control script
 Resources/Client/CareerConvoy.zip           client mod (BeamMP sends it to the players)
 Resources/Server/CareerConvoy/main.lua      server plugin
+Resources/Server/CareerConvoy/lua/          its modules
 README.md
 ```
 

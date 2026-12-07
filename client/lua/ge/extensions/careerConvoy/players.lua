@@ -12,6 +12,8 @@
 -- Status on name tags (client.showPlayerStatus): every client reports its status every 2 s
 -- (sc_status: driving / walking / mission / loading); the server sends the list to everyone
 -- (sc_players), and here e.g. "[Mission]" is put after the other players' names.
+--
+-- Messages: the server's players.lua.
 
 local M = {}
 

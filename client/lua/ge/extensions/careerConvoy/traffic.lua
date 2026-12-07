@@ -20,7 +20,9 @@
 -- makes smaller where the pool would not fit under BeamMP's car limit). Less always works live,
 -- more up to the pool size; anything above that applies on the next join.
 --
--- Receives: sc_traffic {road, parked, reserve} – new share when players join or leave.
+-- Traffic lights: the same cycle for everyone (sc_signals, every 10 s).
+--
+-- Messages: the server's traffic.lua (sc_traffic, sc_signals).
 
 local M = {}
 
@@ -399,6 +401,14 @@ function M.onUpdate(dtReal)
 	end
 end
 
+-- The server's traffic light cycle (seconds).
+local function rxSignals(data)
+	local t = tonumber(data)
+	if t and core_trafficSignals and type(core_trafficSignals.setTimer) == "function" then
+		pcall(core_trafficSignals.setTimer, t)
+	end
+end
+
 function M.onBeamMPServerLeave()
 	disarm()
 	showMissionCars()
@@ -409,6 +419,7 @@ end
 function M.onExtensionLoaded()
 	U = extensions.careerConvoy_util
 	U.on("sc_traffic", rxTraffic)
+	U.on("sc_signals", rxSignals)
 end
 
 M.onInit = function()

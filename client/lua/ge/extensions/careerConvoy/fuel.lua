@@ -14,6 +14,8 @@
 --     Our own deliveries of gasoline/diesel to a station go to the server
 --     (sc_fuelDelivered), which lowers the price of that fuel there for everyone.
 -- Switch off: server.fuelEconomy = false (then the normal game prices apply).
+--
+-- Messages: the server's fuel.lua.
 
 local M = {}
 

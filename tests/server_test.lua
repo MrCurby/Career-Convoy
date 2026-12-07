@@ -7,20 +7,16 @@ local json = require("json")
 -- the version in the code ("dev"; a release stamps its own in, see tools/package.sh)
 local VERSION = io.open("Resources/Server/CareerConvoy/main.lua"):read("*a"):match('local VERSION = "(.-)"')
 
-local tmp = os.tmpname()
-os.remove(tmp)
-local tmpProfiles = os.tmpname()
-os.remove(tmpProfiles)
-local tmpFuel = os.tmpname()
-os.remove(tmpFuel)
-local tmpPayouts = os.tmpname()
-os.remove(tmpPayouts)
-local tmpTransfers = os.tmpname()
-os.remove(tmpTransfers)
-local tmpProgress = os.tmpname()
-os.remove(tmpProgress)
-local tmpLicenses = os.tmpname()
-os.remove(tmpLicenses)
+-- the server's files go to a temp folder (util.lua's configDir)
+local configDir = os.tmpname()
+os.remove(configDir)
+os.execute("mkdir -p '" .. configDir .. "'")
+local tmp = configDir .. "/config.json"
+local tmpProfiles = configDir .. "/profiles.json"
+local tmpFuel = configDir .. "/fuelprices.json"
+local tmpPayouts = configDir .. "/payouts.json"
+local tmpTransfers = configDir .. "/transfers.json"
+local tmpProgress = configDir .. "/progress.json"
 
 local sent = {} -- {to, event, data}
 local chats = {} -- {to, msg}
@@ -86,34 +82,11 @@ FS = {
 	CreateDirectory = function() end,
 }
 
--- point the config path to a temp file
-local source = assert(io.open("Resources/Server/CareerConvoy/main.lua")):read("*a")
-source = source:gsub('local CONFIG_FILE = CONFIG_DIR %.%. "/config%.json"', 'local CONFIG_FILE = "' .. tmp .. '"')
-source = source:gsub(
-	'local PROFILES_FILE = CONFIG_DIR %.%. "/profiles%.json"',
-	'local PROFILES_FILE = "' .. tmpProfiles .. '"'
-)
-source = source:gsub('local FUEL_FILE = CONFIG_DIR %.%. "/fuelprices%.json"', 'local FUEL_FILE = "' .. tmpFuel .. '"')
-source =
-	source:gsub('local PAYOUTS_FILE = CONFIG_DIR %.%. "/payouts%.json"', 'local PAYOUTS_FILE = "' .. tmpPayouts .. '"')
-source = source:gsub(
-	'local TRANSFERS_FILE = CONFIG_DIR %.%. "/transfers%.json"',
-	'local TRANSFERS_FILE = "' .. tmpTransfers .. '"'
-)
-source = source:gsub(
-	'local PROGRESS_FILE = CONFIG_DIR %.%. "/progress%.json"',
-	'local PROGRESS_FILE = "' .. tmpProgress .. '"'
-)
-source = source:gsub(
-	'local LICENSES_FILE = CONFIG_DIR %.%. "/licenses%.json"',
-	'local LICENSES_FILE = "' .. tmpLicenses .. '"'
-)
+package.path = "./Resources/Server/CareerConvoy/lua/?.lua;" .. package.path
+dofile("Resources/Server/CareerConvoy/main.lua")
+require("careerConvoy.util").configDir = configDir
 -- a job type of the tests with its own level rules (two tiers, more XP)
-source = source:gsub(
-	"local LEVEL_RULES_BY_TYPE = {\n",
-	"local LEVEL_RULES_BY_TYPE = {\n\tshort = {tierLevel = {1, 2}, tierXp = {100, 200}},\n"
-)
-assert(load(source, "main.lua"))()
+require("careerConvoy.levels").RULES_BY_TYPE.short = { tierLevel = { 1, 2 }, tierXp = { 100, 200 } }
 onInit()
 
 local failures, passed = 0, 0
@@ -1059,4 +1032,5 @@ do
 end
 
 print(string.format("Server: %d ok, %d failed", passed, failures))
+os.execute("rm -rf '" .. configDir .. "'")
 os.exit(failures == 0 and 0 or 1)

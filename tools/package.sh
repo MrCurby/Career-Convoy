@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the package for rolling out: CareerConvoy-<version>.zip
-# Contents: Resources/Client/CareerConvoy.zip, Resources/Server/CareerConvoy/main.lua, README.md,
-#           server.sh (server control, lands in the server folder when unpacked)
+# Contents: Resources/Client/CareerConvoy.zip, Resources/Server/CareerConvoy/ (main.lua and its
+#           modules in lua/), README.md, server.sh (server control, lands in the server folder
+#           when unpacked)
 # (no config/ – settings on the server stay untouched when unpacking).
 #
 #   tools/package.sh 0.35.0   release package (the Release workflow, see tools/version.sh)
@@ -32,6 +33,7 @@ fi
 tools/build.sh >/dev/null
 rm -f CareerConvoy-*.zip
 cp tools/server.sh server.sh && chmod +x server.sh
-zip -qr "CareerConvoy-$VERSION.zip" server.sh Resources/Client/CareerConvoy.zip "$SERVER" README.md
+zip -qr "CareerConvoy-$VERSION.zip" server.sh Resources/Client/CareerConvoy.zip "$SERVER" \
+	Resources/Server/CareerConvoy/lua README.md
 rm -f server.sh
 echo "built: CareerConvoy-$VERSION.zip (tests passed)"

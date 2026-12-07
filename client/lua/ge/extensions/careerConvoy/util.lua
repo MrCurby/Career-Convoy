@@ -9,7 +9,7 @@
 --   decode           read JSON safely (broken data -> nil instead of a crash)
 --   toast            short notification in the game
 --   ext              get an extension without loading it by accident
---   config           client settings from the server (core.lua), nil before they arrive
+--   config           client settings from the server (join.lua), nil before they arrive
 --   readState / writeState
 --                    small file settings/careerConvoy/state.json on the player's PC
 --                    (one-time flags, "Don't show again")
@@ -118,8 +118,8 @@ end
 
 --- Client settings from the server (nil until sc_config has arrived).
 function M.config()
-	local core = M.ext("careerConvoy_core")
-	return core and core.getConfig()
+	local join = M.ext("careerConvoy_join")
+	return join and join.getConfig()
 end
 
 --== Position and money ===========================================================

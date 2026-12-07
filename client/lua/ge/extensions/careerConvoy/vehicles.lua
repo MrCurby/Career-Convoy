@@ -19,7 +19,7 @@
 -- parked cars then don't appear on top of them or vanish right next to them (see
 -- keepTrafficClear).
 --
--- Receives: sc_vehStates. Sends: sc_vehReport, sc_vehStatesRequest.
+-- Messages: the server's vehicles.lua.
 
 local M = {}
 

@@ -34,6 +34,11 @@ in the game: app and menu labels, buttons, hints, tooltips, toasts, signs in the
 
 The maintainer puts a lot of weight on tidy code. Keep it that way with every change:
 
+- Names say exactly what a thing is, so it is clear on first read. Never one-letter names or
+  short forms (no `i`, `t`, `p`, `msg`, `tmp`), also not for loop variables, parameters or
+  module tables: a server module's table is named like the module (`local fuel = {}`).
+- Move code into a new file only when it adds something (a separate concern, reuse); more files
+  are a cost too.
 - Names say what a thing does. When a part grows beyond its name (the menu that was called
   "Time"), rename it everywhere: files, folders, identifiers, guihooks, settings, comments, docs.
 - Each file does what its name says; move code that drifted into the wrong place.
@@ -41,7 +46,7 @@ The maintainer puts a lot of weight on tidy code. Keep it that way with every ch
 - No stale comments or docs: when behavior changes, fix every comment that describes it.
 - No leftovers: remove old names, aliases ("old name for older callers") and dead code instead of
   keeping them around. Data on players' PCs or servers is migrated once instead (layouts:
-  `cleanup.lua` RENAMES/MOVES, state flags: STATE_RENAMED in `util.lua`; server settings: RENAMED / REMOVED in `main.lua`,
+  `cleanup.lua` RENAMES/MOVES, state flags: STATE_RENAMED in `util.lua`; server settings: RENAMED / REMOVED in the server's `config.lua`,
   checked against the last release by `tests/config_update_test.lua`; the rename from SharedCareer
   on players' PCs: STATE_FILE_BEFORE_RENAME in `util.lua`, the old keys in the UI apps).
 

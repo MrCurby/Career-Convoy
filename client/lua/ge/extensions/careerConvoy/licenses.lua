@@ -5,14 +5,13 @@
 -- ground with a floating icon, an entry on the big map and the minimap, and the game's card with
 -- a "Buy licenses" button when you walk in. The button opens the license shop, a dialog of the
 -- Career-Convoy menu window (shown by welcome.lua).
--- The server keeps the licenses, their prices and who owns which (main.lua "Licenses"):
---   sc_licensesRequest        -> sc_licenses {list = [{id, name, price, jobType, owned, buying}], message}
---                                (also sent when your career starts)
---   sc_licenseBuy {license}   -> sc_licenseCharge {id, license, name, price}
---   debit the price, save     -> sc_licenseChargeResult {id, ok, reason}
+-- The server keeps the licenses, their prices and who owns which; to buy one, it asks this client
+-- to debit the price and save.
 -- has(id): whether you own a license. byJobType(): the licenses jobs need, for the Jobs app (a job
 -- type with a license you don't own is greyed out there; the server refuses its jobs).
 -- uiRoute(): the route to the license office.
+--
+-- Messages: the server's licenses.lua.
 
 local M = {}
 

@@ -30,7 +30,7 @@
 --   Collision with cars / players on foot   within 1 s (vehicles.lua)
 --   Synced traffic lights, server limits    immediately (server)
 --
--- Sends: sc_setSetting {key, value}.
+-- Messages: the server's settings.lua (sc_setSetting).
 --
 -- Menu key (default F7, rebindable under Options → Controls → BeamMP): collapses/expands the
 -- window (guihook "CareerConvoyToggle").
@@ -39,7 +39,7 @@ local M = {}
 
 local U
 
--- Keys the menu may change (must match the MENU_SETTINGS list on the server).
+-- Keys the menu may change (must match the MENU list in the server's settings.lua).
 local KEYS = {
 	["client.roadTraffic"] = true,
 	["client.parkedTraffic"] = true,
@@ -171,7 +171,7 @@ function M.uiRequest()
 end
 
 -- New settings from the server (someone changed something in the menu): show them right
--- away, not only on the next one-second tick. Called by core.lua (sc_configUpdate) and
+-- away, not only on the next one-second tick. Called by join.lua (sc_configUpdate) and
 -- players.lua.
 function M.onSettingsChanged()
 	M.push()
