@@ -53,9 +53,9 @@ function M.playing()
 	return ids
 end
 
--- The message of a player whose career runs: their entry and the message as a table; nil if
+-- Reads the message of a player whose career runs: their entry and the message as a table; nil if
 -- their career doesn't run or the message is no table.
-function M.messageWhilePlaying(player_id, data)
+function M.readFromPlaying(player_id, data)
 	local entry = byId[player_id]
 	local msg = U.decodeTable(data)
 	if not entry or not entry.careerActive or not msg then
@@ -64,19 +64,29 @@ function M.messageWhilePlaying(player_id, data)
 	return entry, msg
 end
 
+-- value: a text, or a table that is sent as JSON.
+local function encoded(value)
+	return type(value) == "string" and value or U.encode(value)
+end
+
 -- To everyone whose career runs.
 function M.sendToPlaying(event, value)
-	local data = type(value) == "string" and value or U.encode(value)
+	local data = encoded(value)
 	for _, id in ipairs(M.playing()) do
 		MP.TriggerClientEvent(id, event, data)
 	end
 end
 
--- To everyone who is connected, except exceptId (nil: to everyone).
-function M.sendToConnected(event, value, exceptId)
-	local data = type(value) == "string" and value or U.encode(value)
+-- To everyone who is connected.
+function M.sendToConnected(event, value)
+	M.sendToOthers(nil, event, value)
+end
+
+-- To everyone who is connected except player_id (usually the sender).
+function M.sendToOthers(player_id, event, value)
+	local data = encoded(value)
 	for id in pairs(byId) do
-		if id ~= exceptId and MP.IsPlayerConnected(id) then
+		if id ~= player_id and MP.IsPlayerConnected(id) then
 			MP.TriggerClientEvent(id, event, data)
 		end
 	end

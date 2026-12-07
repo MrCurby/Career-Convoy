@@ -29,7 +29,7 @@ end
 function M.leave(player_id)
 	if states[player_id] then
 		states[player_id] = nil
-		players.sendToConnected("sc_couplings", { pid = player_id, list = {} }, player_id)
+		players.sendToOthers(player_id, "sc_couplings", { pid = player_id, list = {} })
 	end
 end
 
@@ -57,7 +57,7 @@ function M.events.sc_couplings(player_id, data)
 	end
 	local out = U.encode({ pid = player_id, list = list })
 	states[player_id] = out
-	players.sendToConnected("sc_couplings", out, player_id)
+	players.sendToOthers(player_id, "sc_couplings", out)
 end
 
 return M

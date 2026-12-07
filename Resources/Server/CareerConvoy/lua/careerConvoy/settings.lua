@@ -136,7 +136,7 @@ M.events = {}
 
 -- A setting from the Career-Convoy menu: {key = "client.roadTraffic", value}
 function M.events.sc_setSetting(player_id, data)
-	local entry, msg = players.messageWhilePlaying(player_id, data)
+	local entry, msg = players.readFromPlaying(player_id, data)
 	if not entry or type(msg.key) ~= "string" then
 		return
 	end

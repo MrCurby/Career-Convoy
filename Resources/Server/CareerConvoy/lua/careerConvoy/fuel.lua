@@ -127,7 +127,7 @@ M.events = {}
 
 -- A client reports its own fuel delivery: {station, fuel, amount, stationName?}
 function M.events.sc_fuelDelivered(player_id, data)
-	local _, msg = players.messageWhilePlaying(player_id, data)
+	local _, msg = players.readFromPlaying(player_id, data)
 	if not msg or config.server.fuelEconomy ~= true then
 		return
 	end

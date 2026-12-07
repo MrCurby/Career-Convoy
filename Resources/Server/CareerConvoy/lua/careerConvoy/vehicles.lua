@@ -73,7 +73,7 @@ function M.events.sc_vehReport(player_id, data)
 		end
 	end
 	if next(changed) then
-		players.sendToConnected("sc_vehStates", changed, player_id)
+		players.sendToOthers(player_id, "sc_vehStates", changed)
 	end
 end
 

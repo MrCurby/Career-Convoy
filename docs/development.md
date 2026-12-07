@@ -142,7 +142,7 @@ BeamMP runs every `.lua` file right in the plugin folder, all in one Lua state, 
 | `timers` | `{event = seconds}`: the event of `events` runs that often |
 | `events` | handlers for BeamMP and client events (`sc_jobTake`, `onPlayerJoin` ...): `main.lua` makes each a global of that name and registers it |
 
-Helpers every module uses are in `util.lua` (logging, JSON, messages to one player, the files in `config/`) and `players.lua` (sending to everyone playing or connected; `messageWhilePlaying` reads a message only from a player whose career runs). A new module goes into `MODULES` in `main.lua`; a hot reload of `main.lua` then loads it again too.
+Helpers every module uses are in `util.lua` (logging, JSON, messages to one player, the files in `config/`) and `players.lua` (`sendToPlaying`, `sendToConnected`, `sendToOthers`; `readFromPlaying` reads a message only from a player whose career runs). A new module goes into `MODULES` in `main.lua`; a hot reload of `main.lua` then loads it again too.
 
 ### What the mod fixes, and where
 

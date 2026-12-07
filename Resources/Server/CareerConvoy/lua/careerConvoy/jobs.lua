@@ -326,7 +326,7 @@ end
 
 -- A client made up a job (after sc_jobGenerate).
 function M.events.sc_jobOffer(player_id, data)
-	local _, msg = players.messageWhilePlaying(player_id, data)
+	local _, msg = players.readFromPlaying(player_id, data)
 	if not msg or not enabled() then
 		return
 	end
@@ -376,7 +376,7 @@ function M.events.sc_jobOffer(player_id, data)
 end
 
 function M.events.sc_jobTake(player_id, data)
-	local _, msg = players.messageWhilePlaying(player_id, data)
+	local _, msg = players.readFromPlaying(player_id, data)
 	local job = msg and jobs[tonumber(msg.id)]
 	if not job or not enabled() then
 		return

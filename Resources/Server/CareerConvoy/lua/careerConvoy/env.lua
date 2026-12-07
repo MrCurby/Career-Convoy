@@ -443,7 +443,7 @@ M.events = {}
 -- ends real time and stops the clock at the real time.
 -- At most one change per second and player; everyone gets a notification.
 function M.events.sc_timeControl(player_id, data)
-	local entry, msg = players.messageWhilePlaying(player_id, data)
+	local entry, msg = players.readFromPlaying(player_id, data)
 	if not entry then
 		return
 	end
