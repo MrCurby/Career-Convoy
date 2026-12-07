@@ -83,7 +83,7 @@ The mod only runs while you are on a Career-Convoy server (BeamMP only loads it 
 - **Three game settings are set by the server** (simplified traffic cars, no mod cars in the traffic, optionally simplified cars of other players). Your own values come back when you leave.
 - **Your UI layout gets the Career-Convoy menu, the phone tab and the speed limit sign**, once. If you remove them, they don't come back.
 - **If you played on a server with the Mileage mod before**, its apps are still in your UI layout and show up as red "Unknown app" boxes once Mileage is gone. Career-Convoy removes those boxes, after a backup of the layout file.
-- **On West Coast USA, the garage computer zones are bigger** (the mod ships a changed copy of that map file).
+- **On West Coast USA, the garage computer zones are bigger** (the mod ships a changed copy of that map file), and a casino sign hangs on a building.
 
 These changes stay after you leave:
 
