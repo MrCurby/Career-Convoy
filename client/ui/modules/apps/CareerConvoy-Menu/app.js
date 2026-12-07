@@ -128,7 +128,7 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 	var dialogHost = null;
 	setTimeout(function () {
 		try {
-			var host = $element[0].querySelector('.scm-dialog-host');
+			var host = $element[0].querySelector('.convoy-menu-dialog-host');
 			if (!host || $scope.$$destroyed) return;
 			document.body.appendChild(host);
 			dialogHost = host;

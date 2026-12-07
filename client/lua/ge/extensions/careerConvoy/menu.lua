@@ -19,7 +19,7 @@
 -- The prices at the pumps and on the signs don't depend on this (fuel.lua applies them itself).
 --
 -- Settings ("Traffic" and "Options" tabs): every player may change them; the server checks
--- the value, saves it and sends it to EVERYONE (sc_configUpdate) – so it applies everywhere
+-- the value, saves it and sends it to EVERYONE (convoy_configUpdate) – so it applies everywhere
 -- the same way.
 --
 -- What applies live:
@@ -30,7 +30,7 @@
 --   Collision with cars / players on foot   within 1 s (vehicles.lua)
 --   Synced traffic lights, server limits    immediately (server)
 --
--- Messages: the server's settings.lua (sc_setSetting).
+-- Messages: the server's settings.lua (convoy_setSetting).
 --
 -- Menu key (default F7, rebindable under Options → Controls → BeamMP): collapses/expands the
 -- window (guihook "CareerConvoyToggle").
@@ -90,7 +90,7 @@ function menu.uiSetSetting(key, value)
 	if not KEYS[key] or not util.isMP() then
 		return
 	end
-	util.send("sc_setSetting", { key = key, value = value })
+	util.send("convoy_setSetting", { key = key, value = value })
 end
 
 --== Window state ================================================================
@@ -171,7 +171,7 @@ function menu.uiRequest()
 end
 
 -- New settings from the server (someone changed something in the menu): show them right
--- away, not only on the next one-second tick. Called by join.lua (sc_configUpdate) and
+-- away, not only on the next one-second tick. Called by join.lua (convoy_configUpdate) and
 -- players.lua.
 function menu.onSettingsChanged()
 	menu.push()

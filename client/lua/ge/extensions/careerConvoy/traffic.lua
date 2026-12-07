@@ -20,9 +20,9 @@
 -- makes smaller where the pool would not fit under BeamMP's car limit). Less always works live,
 -- more up to the pool size; anything above that applies on the next join.
 --
--- Traffic lights: the same cycle for everyone (sc_signals, every 10 s).
+-- Traffic lights: the same cycle for everyone (convoy_signals, every 10 s).
 --
--- Messages: the server's traffic.lua (sc_traffic, sc_signals).
+-- Messages: the server's traffic.lua (convoy_traffic, convoy_signals).
 
 local traffic = {}
 
@@ -420,8 +420,8 @@ end
 
 function traffic.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("sc_traffic", rxTraffic)
-	util.on("sc_signals", rxSignals)
+	util.on("convoy_traffic", rxTraffic)
+	util.on("convoy_signals", rxSignals)
 end
 
 traffic.onInit = function()

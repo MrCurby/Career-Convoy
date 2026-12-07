@@ -15,7 +15,7 @@
 --   profiles     a fixed save (profile) per BeamMP account
 --   settings     the settings each player gets, and changing them live (console, menu)
 --   join         a player joins, gets the settings and starts the career
---   commands     chat commands (/...) and console commands (sc ...) of every module
+--   commands     chat commands (/...) and console commands (convoy ...) of every module
 -- The features (the client has a file of the same name; overview: docs/development.md):
 --   traffic      the traffic split fairly across all players, BeamMP's car limit, traffic lights
 --   vehicles     which cars are visible, hidden or traffic, for everyone
@@ -35,7 +35,7 @@
 --   load()              at start: read its files (config first)
 --   tick()              every second
 --   leave(player_id)    a player left (players last: the others need the name and profile)
---   consoleCommands     sc ... (see commands.lua)
+--   consoleCommands     convoy ... (see commands.lua)
 --   chatCommands        /... (see commands.lua)
 --   timers              {event = seconds}: the event in events runs that often
 --   events              BeamMP events and client messages: event name -> handler
@@ -92,7 +92,7 @@ for _, name in ipairs(MODULES) do
 end
 
 local events = {}
-local timers = { sc_tick = 1 } -- event -> every so many seconds
+local timers = { convoy_tick = 1 } -- event -> every so many seconds
 
 local function addEvent(event, handler)
 	assert(not events[event], "two handlers for " .. event)
@@ -102,7 +102,7 @@ local function addEvent(event, handler)
 end
 
 -- Every second: each module's tick.
-addEvent("sc_tick", function()
+addEvent("convoy_tick", function()
 	for _, module in ipairs(modules) do
 		if module.tick then
 			module.tick()
@@ -145,5 +145,5 @@ function onInit()
 	for event, seconds in pairs(timers) do
 		MP.CreateEventTimer(event, seconds * 1000)
 	end
-	util.log("Version " .. VERSION .. " loaded. Console: sc help")
+	util.log("Version " .. VERSION .. " loaded. Console: convoy help")
 end

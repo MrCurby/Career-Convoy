@@ -57,7 +57,7 @@ local function rxFunds(data)
 	end
 	local amount = validAmount(message.amount)
 	local current = util.money()
-	util.send("sc_payFundsResult", {
+	util.send("convoy_payFundsResult", {
 		id = message.id,
 		ok = amount ~= nil and util.careerActive() and current ~= nil and current >= amount,
 	})
@@ -82,11 +82,11 @@ local function rxOffer(data)
 			icon = "players",
 			seconds = message.seconds,
 			onAnswer = function(accepted, missed)
-				util.send("sc_payAnswer", { id = message.id, accept = accepted == true, missed = missed == true })
+				util.send("convoy_payAnswer", { id = message.id, accept = accepted == true, missed = missed == true })
 			end,
 		})
 	if not rang then
-		util.send("sc_payAnswer", { id = message.id, accept = false, busy = true })
+		util.send("convoy_payAnswer", { id = message.id, accept = false, busy = true })
 	end
 end
 
@@ -100,7 +100,7 @@ end
 
 local function rxDebit(data)
 	local message = util.decode(data)
-	if not message or type(message.id) ~= "string" or answered("debit", message, "sc_payDebitResult") then
+	if not message or type(message.id) ~= "string" or answered("debit", message, "convoy_payDebitResult") then
 		return
 	end
 	local amount = validAmount(message.amount)
@@ -114,7 +114,7 @@ local function rxDebit(data)
 		reason = "not enough money"
 	end
 	if reason then
-		util.send("sc_payDebitResult", { id = message.id, ok = false, reason = reason })
+		util.send("convoy_payDebitResult", { id = message.id, ok = false, reason = reason })
 		return
 	end
 	career_modules_playerAttributes.addAttributes(
@@ -123,13 +123,13 @@ local function rxDebit(data)
 	)
 	remember("debit", message.id, true)
 	util.saveCareer("money")
-	util.send("sc_payDebitResult", { id = message.id, ok = true })
+	util.send("convoy_payDebitResult", { id = message.id, ok = true })
 	util.toast("info", string.format("-$%d to %s", amount, tostring(message.to)))
 end
 
 local function rxCredit(data)
 	local message = util.decode(data)
-	if not message or type(message.id) ~= "string" or answered("credit", message, "sc_payCreditAck") then
+	if not message or type(message.id) ~= "string" or answered("credit", message, "convoy_payCreditAck") then
 		return
 	end
 	local amount = validAmount(message.amount)
@@ -140,7 +140,7 @@ local function rxCredit(data)
 	career_modules_playerAttributes.addAttributes({ money = amount }, { tags = { "gameplay" }, label = label })
 	remember("credit", message.id, true)
 	util.saveCareer("money")
-	util.send("sc_payCreditAck", { id = message.id, ok = true })
+	util.send("convoy_payCreditAck", { id = message.id, ok = true })
 	util.toast("success", string.format("+$%d – %s", amount, label))
 end
 
@@ -191,11 +191,11 @@ end
 
 function money.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("sc_payFunds", rxFunds)
-	util.on("sc_payOffer", rxOffer)
-	util.on("sc_payOfferEnd", rxOfferEnd)
-	util.on("sc_payDebit", rxDebit)
-	util.on("sc_payCredit", rxCredit)
+	util.on("convoy_payFunds", rxFunds)
+	util.on("convoy_payOffer", rxOffer)
+	util.on("convoy_payOfferEnd", rxOfferEnd)
+	util.on("convoy_payDebit", rxDebit)
+	util.on("convoy_payCredit", rxCredit)
 end
 
 money.onInit = function()

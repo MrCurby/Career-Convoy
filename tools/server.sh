@@ -12,7 +12,7 @@
 #                              (NOT Ctrl+C: that stops the server)
 #   ./server.sh logs [n]       last n lines of Server.log (default 100)
 #   ./server.sh follow         follow Server.log live (Ctrl+C only stops following)
-#   ./server.sh cmd "sc time"  send a command to the server console, e.g. "sc get"
+#   ./server.sh cmd "convoy time"  send a command to the server console, e.g. "convoy get"
 #   ./server.sh update         install the newest GitHub release (stop, back up, unpack,
 #                              start) – only if it differs from the installed version
 #   ./server.sh update --dev   the same with the newest dev build, from whichever branch was
@@ -206,7 +206,7 @@ run_follow() {
 
 run_console_command() {
 	need_tmux
-	if [ -z "${1:-}" ]; then red 'Command missing, for example: ./server.sh cmd "sc time"'; exit 1; fi
+	if [ -z "${1:-}" ]; then red 'Command missing, for example: ./server.sh cmd "convoy time"'; exit 1; fi
 	if ! running; then red "Server is not running."; exit 1; fi
 	send "$1"
 	sleep 1

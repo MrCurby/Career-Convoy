@@ -1,27 +1,27 @@
 <!-- Fuel: all gas stations, cheapest first or nearest first (fuel.lua; the prices come with
      "CareerConvoyState"), each with a route to it -->
-<div class="scp-appbody">
-	<scp-segment-select options="fuelSorts" selected="fuelSort" on-select="setFuelSort(id)"></scp-segment-select>
-	<div class="scp-card scp-station" ng-repeat="station in stations() track by station.id"
-		ng-class="{'scp-card-ok': $first && fuelSort !== 'distance'}">
-		<div class="scp-station-top">
-			<b class="scp-station-name" ng-bind="station.name"></b>
-			<span class="scp-dim-text" ng-if="station.distance !== undefined" ng-bind="formatDistance(station.distance)"></span>
+<div class="convoy-phone-appbody">
+	<convoy-phone-segment-select options="fuelSorts" selected="fuelSort" on-select="setFuelSort(id)"></convoy-phone-segment-select>
+	<div class="convoy-phone-card convoy-phone-station" ng-repeat="station in stations() track by station.id"
+		ng-class="{'convoy-phone-card-ok': $first && fuelSort !== 'distance'}">
+		<div class="convoy-phone-station-top">
+			<b class="convoy-phone-station-name" ng-bind="station.name"></b>
+			<span class="convoy-phone-dim-text" ng-if="station.distance !== undefined" ng-bind="formatDistance(station.distance)"></span>
 		</div>
-		<div class="scp-station-bottom">
-			<span class="scp-price" ng-repeat="fuelType in ['gasoline', 'diesel']" ng-if="station.fuels[fuelType]"
-				ng-class="{'scp-price-main': fuelType === mainFuel(), 'scp-price-off': station.fuels[fuelType].discount > 0}">
-				<span class="scp-price-small" ng-bind="fuelType === 'gasoline' ? 'G' : 'D'"></span>
+		<div class="convoy-phone-station-bottom">
+			<span class="convoy-phone-price" ng-repeat="fuelType in ['gasoline', 'diesel']" ng-if="station.fuels[fuelType]"
+				ng-class="{'convoy-phone-price-main': fuelType === mainFuel(), 'convoy-phone-price-off': station.fuels[fuelType].discount > 0}">
+				<span class="convoy-phone-price-small" ng-bind="fuelType === 'gasoline' ? 'G' : 'D'"></span>
 				<span ng-bind="formatPrice(station.fuels[fuelType])"></span>
-				<span class="scp-price-small" ng-if="station.fuels[fuelType].discount > 0" ng-bind="'−' + station.fuels[fuelType].discount + '%'"></span>
+				<span class="convoy-phone-price-small" ng-if="station.fuels[fuelType].discount > 0" ng-bind="'−' + station.fuels[fuelType].discount + '%'"></span>
 			</span>
-			<button class="scp-btn scp-btn-s scp-station-go" ng-if="station.canNavigate && fuel.navigating !== station.id"
+			<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-station-go" ng-if="station.canNavigate && fuel.navigating !== station.id"
 				ng-click="navigate(station.id)" title="Route to this station">Go</button>
-			<button class="scp-btn scp-btn-s scp-btn-primary scp-station-go" ng-if="fuel.navigating === station.id"
+			<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary convoy-phone-station-go" ng-if="fuel.navigating === station.id"
 				ng-click="stopNavigate()" title="Stop navigation">Stop</button>
 		</div>
 	</div>
-	<div class="scp-hint" ng-if="!connected">Only on a Career-Convoy server.</div>
-	<div class="scp-hint" ng-if="connected && !stations().length">No gas stations on this map.</div>
-	<div class="scp-hint" ng-if="fuelDiscounted()">Green: cheaper after a delivery.</div>
+	<div class="convoy-phone-hint" ng-if="!connected">Only on a Career-Convoy server.</div>
+	<div class="convoy-phone-hint" ng-if="connected && !stations().length">No gas stations on this map.</div>
+	<div class="convoy-phone-hint" ng-if="fuelDiscounted()">Green: cheaper after a delivery.</div>
 </div>

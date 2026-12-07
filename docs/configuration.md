@@ -10,7 +10,7 @@
 |---|---|
 | `/pay <name> <amount>` | Send money to another player. They accept it on their phone. Part of the name is enough, and names may contain spaces. |
 | `/players` | Who is on the server, and who is still loading |
-| `/schelp` or `/help` | Short help |
+| `/convoyhelp` or `/help` | Short help |
 
 ## Console commands (server)
 
@@ -18,25 +18,25 @@ Type these into the server console, or send them with `./server.sh cmd "..."`.
 
 | Command | What it does |
 |---|---|
-| `sc help` | List of all commands |
-| `sc get` | Show all settings |
-| `sc set <setting> <value>` | Change a setting, for example `sc set client.roadTraffic 4`. It is saved and sent to all players immediately. |
-| `sc time` | Show the current time |
-| `sc time 18:30` | Set the time for everyone |
-| `sc time stop` / `sc time start` | Pause / resume the clock |
-| `sc time real` | Real time: the time follows the real clock (time zone: `server.realtimeZone`). `sc time 18:30`, `stop` or `start` end it. |
-| `sc fuel` | Show the current fuel discounts per station |
-| `sc fuel reset` | Reset all stations to the normal price |
-| `sc jobs` | Show the jobs and who took them |
-| `sc jobs reset` | Drop all jobs (new ones follow) |
-| `sc levels` | Show every player's job levels |
-| `sc levels reset <name>` | Set a player's job levels back to level 1 (a player on the server, or a profile name) |
-| `sc players` | Players and their career status |
-| `sc reload` | Reload `config.json` from disk |
+| `convoy help` | List of all commands |
+| `convoy get` | Show all settings |
+| `convoy set <setting> <value>` | Change a setting, for example `convoy set client.roadTraffic 4`. It is saved and sent to all players immediately. |
+| `convoy time` | Show the current time |
+| `convoy time 18:30` | Set the time for everyone |
+| `convoy time stop` / `convoy time start` | Pause / resume the clock |
+| `convoy time real` | Real time: the time follows the real clock (time zone: `server.realtimeZone`). `convoy time 18:30`, `stop` or `start` end it. |
+| `convoy fuel` | Show the current fuel discounts per station |
+| `convoy fuel reset` | Reset all stations to the normal price |
+| `convoy jobs` | Show the jobs and who took them |
+| `convoy jobs reset` | Drop all jobs (new ones follow) |
+| `convoy levels` | Show every player's job levels |
+| `convoy levels reset <name>` | Set a player's job levels back to level 1 (a player on the server, or a profile name) |
+| `convoy players` | Players and their career status |
+| `convoy reload` | Reload `config.json` from disk |
 
 ## Settings (`config.json`)
 
-The file is `Resources/Server/CareerConvoy/config/config.json`. It is created on the first start. Change settings with `sc set` while the server runs, or edit the file and use `sc reload`.
+The file is `Resources/Server/CareerConvoy/config/config.json`. It is created on the first start. Change settings with `convoy set` while the server runs, or edit the file and use `convoy reload`.
 
 `server.*` settings are used by the server, and `client.*` settings are sent to every player. Many of them can also be changed by players in the [Career-Convoy menu](features.md#the-career-convoy-menu), unless you lock it.
 
@@ -72,8 +72,8 @@ The file is `Resources/Server/CareerConvoy/config/config.json`. It is created on
 | `server.dayMinutes` | `50` | Real minutes for the day, from `dayStartHour` to `nightStartHour` |
 | `server.nightMinutes` | `5` | Real minutes for the night. If either length is 0, time stands still. |
 | `server.dayStartHour` / `server.nightStartHour` | `6` / `20` | When day and night begin |
-| `server.timePaused` | `false` | Clock paused. Set by Pause/Run in the menu or `sc time stop/start`. |
-| `server.realtimeSync` | `false` | Real time: the time of day is the server's local time, at real speed. Start time, day/night length and pause don't apply then. Set by "Real time" in the menu or `sc time real`. |
+| `server.timePaused` | `false` | Clock paused. Set by Pause/Run in the menu or `convoy time stop/start`. |
+| `server.realtimeSync` | `false` | Real time: the time of day is the server's local time, at real speed. Start time, day/night length and pause don't apply then. Set by "Real time" in the menu or `convoy time real`. |
 | `server.realtimeZone` | `""` | Time zone for real time, with summer/winter time: e.g. `Europe/Berlin`, `Europe/London`, `America/New_York`, `Australia/Sydney`, or `UTC+2` (no summer time). Empty = the server's own local time – right only if the server's system has the right time zone (many servers run on UTC). An unknown name falls back to the server's local time (see the server log). |
 | `client.syncTimeOfDay` | `true` | Same time of day for everyone (re-synced every 30 s) |
 | `client.lockEnvironment` | `true` | Time, weather, slow motion and traffic in the pause menu are display-only |

@@ -4,7 +4,7 @@
 -- config folder.
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   out  sc_dialog  {title, body, warning}  a message as a dialog in the menu window
+--   out  convoy_dialog  {title, body, warning}  a message as a dialog in the menu window
 
 local util = {}
 
@@ -65,11 +65,11 @@ function util.notify(player_id, message, icon)
 end
 
 -- Dialog with an OK button, for things the player must not miss. Shown by the
--- Career-Convoy menu window (sc_dialog); plus a notification in case the window isn't
+-- Career-Convoy menu window (convoy_dialog); plus a notification in case the window isn't
 -- there right now (e.g. the career doesn't start). BeamMP's MP.ConfirmationDialog is
 -- deliberately NOT used: in BeamNG 0.40 it led to the main menu instead of showing a dialog.
 function util.dialog(player_id, title, body, warning)
-	util.send(player_id, "sc_dialog", { title = title, body = body, warning = warning == true })
+	util.send(player_id, "convoy_dialog", { title = title, body = body, warning = warning == true })
 	util.notify(
 		player_id,
 		title .. ": " .. tostring(body):gsub("%s+", " "):sub(1, 200),

@@ -4,15 +4,15 @@
 -- runs the clock.
 -- The server runs the clock: state.hour was valid at time state.at. Day and night run at their
 -- own speed (game hours per real second); the clock is computed ahead piece by piece up to the
--- next boundary (day start / night start). Players sync every 30 s (sc_timeTick) and switch to
+-- next boundary (day start / night start). Players sync every 30 s (convoy_timeTick) and switch to
 -- the other speed themselves when day/night changes.
 -- Real time (server.realtimeSync): the clock is the server's local time instead.
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   out  sc_time         {hour, play, dayLength, dayLengthDay, dayLengthNight, dayStart, nightStart,
+--   out  convoy_time         {hour, play, dayLength, dayLengthDay, dayLengthNight, dayStart, nightStart,
 --                        dayMinutes, nightMinutes, canControl, paused, realtime}  on career start,
---                        on changes and every 30 s (timer sc_timeTick)
---   in   sc_timeControl  {action = "set", hour} | {action = "lengths", dayMinutes, nightMinutes}
+--                        on changes and every 30 s (timer convoy_timeTick)
+--   in   convoy_timeControl  {action = "set", hour} | {action = "lengths", dayMinutes, nightMinutes}
 --                        | {action = "pause", paused} | {action = "realtime", on}  from the menu
 
 local util = require("careerConvoy.util")
@@ -317,13 +317,13 @@ function env.send(player_id)
 	if config.client.syncTimeOfDay ~= true then
 		return
 	end
-	util.send(player_id, "sc_time", payload())
+	util.send(player_id, "convoy_time", payload())
 end
 
 -- The clock to all players with a running career (on changes and every 30 s).
 local function sendToPlaying()
 	if config.client.syncTimeOfDay == true then
-		players.sendToPlaying("sc_time", payload())
+		players.sendToPlaying("convoy_time", payload())
 	end
 end
 
@@ -365,7 +365,7 @@ end
 
 --== Called by main.lua ========================================================
 
--- sc time [<HH:MM> | <hour> | stop | start | real]
+-- convoy time [<HH:MM> | <hour> | stop | start | real]
 local function console(argument)
 	local lower = argument and argument:lower()
 	if lower == "real" then
@@ -387,7 +387,7 @@ local function console(argument)
 			hour = tonumber(hours) + tonumber(minutes) / 60
 		end
 		if not hour or hour < 0 or hour >= 24 then
-			return "Time must be 0 to 23.99 or HH:MM, e.g. sc time 18:30"
+			return "Time must be 0 to 23.99 or HH:MM, e.g. convoy time 18:30"
 		end
 		setRealtime(false)
 		setHour(hour)
@@ -400,10 +400,10 @@ local function console(argument)
 			.. formatHour(currentHour())
 			.. " (real time, "
 			.. zoneLabel()
-			.. " – sc time <HH:MM> ends it)"
+			.. " – convoy time <HH:MM> ends it)"
 	end
 	if config.server.timePaused == true then
-		return "Time: " .. formatHour(currentHour()) .. " (paused – sc time start)"
+		return "Time: " .. formatHour(currentHour()) .. " (paused – convoy time start)"
 	end
 	if not phases then
 		return "Time: " .. formatHour(currentHour()) .. " (stopped)"
@@ -422,10 +422,10 @@ env.consoleCommands = {
 	{
 		name = "time",
 		help = {
-			{ "sc time", "show time and day/night length" },
-			{ "sc time <HH:MM>", "set the time for everyone, e.g. sc time 18:30" },
-			{ "sc time stop | start", "pause / resume the clock" },
-			{ "sc time real", "real time (zone: server.realtimeZone; sc time <HH:MM> ends it)" },
+			{ "convoy time", "show time and day/night length" },
+			{ "convoy time <HH:MM>", "set the time for everyone, e.g. convoy time 18:30" },
+			{ "convoy time stop | start", "pause / resume the clock" },
+			{ "convoy time real", "real time (zone: server.realtimeZone; convoy time <HH:MM> ends it)" },
 		},
 		run = function(words)
 			return console(words[1])
@@ -434,7 +434,7 @@ env.consoleCommands = {
 }
 
 -- event -> every so many seconds
-env.timers = { sc_timeTick = 30 } -- every player gets the clock again
+env.timers = { convoy_timeTick = 30 } -- every player gets the clock again
 
 env.events = {}
 
@@ -446,7 +446,7 @@ env.events = {}
 -- While real time is on, "set" and "lengths" are ignored (the window hides them); "pause"
 -- ends real time and stops the clock at the real time.
 -- At most one change per second and player; everyone gets a notification.
-function env.events.sc_timeControl(player_id, data)
+function env.events.convoy_timeControl(player_id, data)
 	local entry, message = players.readFromPlaying(player_id, data)
 	if not entry then
 		return
@@ -516,6 +516,6 @@ function env.events.sc_timeControl(player_id, data)
 end
 
 -- Time sync every 30 s; in between, the day runs on by itself on every player's PC.
-env.events.sc_timeTick = sendToPlaying
+env.events.convoy_timeTick = sendToPlaying
 
 return env

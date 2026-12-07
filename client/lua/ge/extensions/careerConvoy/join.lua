@@ -1,8 +1,8 @@
 -- Career-Convoy :: career start on join (client)
 --
 -- Flow:
---   1. map loaded (onWorldReadyState 2)       -> sc_hello to the server
---   2. server sends the settings (sc_config)  -> start the career:
+--   1. map loaded (onWorldReadyState 2)       -> convoy_hello to the server
+--   2. server sends the settings (convoy_config)  -> start the career:
 --        profile = profileBase from the server (fixed per BeamMP account, see the server's
 --        profiles.json) + client.saveSuffix. Older servers without profileBase: BeamMP name.
 --        Start mode "freshStart" (open world, no single-player tutorial in a shared
@@ -12,15 +12,15 @@
 --      world editor; the player's own values are restored when leaving.
 --
 --   3. wait until career_career.isActive() and the loading screens are gone
---        -> sc_careerResult {ok = true}
+--        -> convoy_careerResult {ok = true}
 --      If the start hangs, the loading screens are released after JOIN_TIMEOUT and the
 --      error is reported to the server (instead of being stuck in a loading screen forever).
 --
 -- Important: createOrLoadCareerAndStart(name, saveFolder, startingOptions) – since 0.39 the
 -- third parameter is a table. A boolean is silently ignored.
 --
--- Messages: the server's join.lua (sc_hello, sc_config, sc_careerResult) and settings.lua
--- (sc_configUpdate: sc set client.* or the menu).
+-- Messages: the server's join.lua (convoy_hello, convoy_config, convoy_careerResult) and settings.lua
+-- (convoy_configUpdate: convoy set client.* or the menu).
 
 local join = {}
 
@@ -169,7 +169,7 @@ local function report(ok, reason)
 	reported = true
 	readyOk = ok == true
 	util.send(
-		"sc_careerResult",
+		"convoy_careerResult",
 		{ ok = ok, reason = reason and tostring(reason):sub(1, 200) or nil, profile = currentProfile }
 	)
 	if ok then
@@ -333,7 +333,7 @@ end
 function join.onWorldReadyState(state)
 	if state == 2 and not helloSent and util.isMP() then
 		helloSent = true
-		util.send("sc_hello", { version = util.VERSION })
+		util.send("convoy_hello", { version = util.VERSION })
 		util.log("I", "join", "map loaded, settings requested")
 	end
 end
@@ -357,8 +357,8 @@ end
 
 function join.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("sc_config", rxConfig)
-	util.on("sc_configUpdate", rxConfigUpdate)
+	util.on("convoy_config", rxConfig)
+	util.on("convoy_configUpdate", rxConfigUpdate)
 	util.log("I", "join", "Career-Convoy " .. util.VERSION .. " loaded")
 	-- The mod was reloaded while the map was already ready.
 	if rawget(_G, "worldReadyState") == 2 then

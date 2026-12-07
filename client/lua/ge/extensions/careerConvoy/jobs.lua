@@ -44,10 +44,10 @@
 -- every extension.)
 --
 -- Common to all jobs:
---   making one up  this client tells the server its job types (sc_jobsRequest {types}); when jobs
+--   making one up  this client tells the server its job types (convoy_jobsRequest {types}); when jobs
 --                  are missing, the server asks one player for a job of a type and tier
---                  (sc_jobGenerate {type, tier}); this client asks that job type and sends the job
---                  (sc_jobOffer). The helpers below find places for it (randomRoadside,
+--                  (convoy_jobGenerate {type, tier}); this client asks that job type and sends the job
+--                  (convoy_jobOffer). The helpers below find places for it (randomRoadside,
 --                  inTown, farFromVehicles, pickDestination, roadLength)
 --   levels         every player has a level per job type; the server keeps it and decides (the
 --                  server's levels.lua): which tiers you can take, your pay, the XP. The Jobs app has a
@@ -58,13 +58,13 @@
 --   licenses       a job type can need a license (the server's licenses.lua): the server refuses its jobs
 --                  without it; the app greys them out and offers the route to the license office
 --                  (licenses.lua)
---   taking         sc_jobTake, the server gives it to the first one; then the type's start() and
+--   taking         convoy_jobTake, the server gives it to the first one; then the type's start() and
 --                  the route to its status target (updated whenever the target changes)
---   giving up      sc_jobGiveUp; a job the server takes away (out of time, switched off) ends too
---   handing over   handOver -> sc_jobDone with the share and tip; without the server's answer within
+--   giving up      convoy_jobGiveUp; a job the server takes away (out of time, switched off) ends too
+--   handing over   handOver -> convoy_jobDone with the share and tip; without the server's answer within
 --                  PAID_WAIT s the job ends here (a pay the server did book still arrives later)
---   the pay        sc_jobPaid: credited to the career (playerAttributes), the career is saved and
---                  the server gets sc_jobPaidAck; until then it sends the pay again (also after a
+--   the pay        convoy_jobPaid: credited to the career (playerAttributes), the career is saved and
+--                  the server gets convoy_jobPaidAck; until then it sends the pay again (also after a
 --                  crash or reconnect, see the server's payouts.lua). Each payout is credited once, with
 --                  the job's XP also as the game's BeamXP (and branch XP). The type's stop()
 --                  follows REMOVE_AFTER s later
@@ -72,13 +72,13 @@
 -- Settings: server.jobs (on/off, also the Jobs app), server.jobsOpen, server.jobTimeoutMinutes,
 -- server.jobPayMax (server); client.jobPay (factor on the pay, payFactor).
 --
--- Messages: the server's jobs.lua and payouts.lua (sc_jobPaid).
+-- Messages: the server's jobs.lua and payouts.lua (convoy_jobPaid).
 
 local jobs = {}
 
 local util
 
-local PAID_WAIT = 15 -- s for the server's answer to sc_jobDone; then the job ends here
+local PAID_WAIT = 15 -- s for the server's answer to convoy_jobDone; then the job ends here
 local REMOVE_AFTER = 6 -- s after paying, the job ends (the type's stop())
 local CHECK_EVERY = 0.25 -- s between two checks of the job
 local PUSH_EVERY = 1 -- s between two app updates while the phone is out
@@ -105,7 +105,7 @@ local types = {} -- id -> job type
 local typeOrder = {} -- ids, in the order they registered
 local roads = nil -- the map's road network worked out once (roadsOf): {nodes, neighbours, cells,
 -- needed, names, town, out}
-local list = {} -- jobs from the server (sc_jobs)
+local list = {} -- jobs from the server (convoy_jobs)
 local levels = {} -- your levels from the server: type -> {level, xp, from, to}
 local enabled = false
 local active = nil -- your job: {id, job, type, doneSent, doneAt, paidAt, route}
@@ -559,7 +559,7 @@ function jobs.handOver(activeJob, share, tip)
 		return
 	end
 	activeJob.doneSent, activeJob.doneAt = true, clock
-	util.send("sc_jobDone", {
+	util.send("convoy_jobDone", {
 		id = activeJob.id,
 		share = math.max(0, math.min(1, tonumber(share) or 1)),
 		tip = math.max(0, tonumber(tip) or 0),
@@ -635,14 +635,14 @@ local function rxGenerate(data)
 	local message = util.decode(data) or {}
 	local job, why = jobs.generate(message.type, message.tier)
 	if job then
-		util.send("sc_jobOffer", job)
+		util.send("convoy_jobOffer", job)
 	else
 		util.log("W", "jobs", "could not make up a job: " .. tostring(why))
 	end
 end
 
 -- A payout for a finished job: {payout, job, type, title, pay (with the tip), deduction, tip, xp}. Credited and saved,
--- then confirmed (sc_jobPaidAck); without the confirmation the server sends it again (also after a
+-- then confirmed (convoy_jobPaidAck); without the confirmation the server sends it again (also after a
 -- reconnect). The XP also go to the career: BeamXP and the job type's branch, if the career has them.
 
 -- The career's attribute key of a branch (see "branch" at the top), or nil.
@@ -680,7 +680,7 @@ local function rxPaid(data)
 		return
 	end
 	if creditedPayouts[message.payout] then
-		util.send("sc_jobPaidAck", { payout = message.payout })
+		util.send("convoy_jobPaidAck", { payout = message.payout })
 		return
 	end
 	local attributes = rawget(_G, "career_modules_playerAttributes")
@@ -722,7 +722,7 @@ local function rxPaid(data)
 		util.saveCareer("jobs")
 	end
 	creditedPayouts[message.payout] = true
-	util.send("sc_jobPaidAck", { payout = message.payout })
+	util.send("convoy_jobPaidAck", { payout = message.payout })
 	local deduction = math.max(0, math.floor(tonumber(message.deduction) or 0))
 	local tip = math.max(0, math.floor(tonumber(message.tip) or 0))
 	-- one total, and at most one short hint: the tip with its amount, else what was held back
@@ -1019,14 +1019,14 @@ function jobs.uiTake(id)
 		util.toast("warning", "Finish your job first", 4)
 		return
 	end
-	util.send("sc_jobTake", { id = tonumber(id) })
+	util.send("convoy_jobTake", { id = tonumber(id) })
 end
 
 function jobs.uiGiveUp()
 	if not active or active.doneSent then
 		return
 	end
-	util.send("sc_jobGiveUp", { id = active.id })
+	util.send("convoy_jobGiveUp", { id = active.id })
 	endActive()
 	util.toast("info", "Job given up", 4)
 	pushApp()
@@ -1260,7 +1260,7 @@ function jobs.onCareerActive(on)
 			end
 		end
 		jobs.registerApp()
-		util.send("sc_jobsRequest", { types = typeOrder })
+		util.send("convoy_jobsRequest", { types = typeOrder })
 	end
 end
 
@@ -1277,9 +1277,9 @@ end
 
 function jobs.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("sc_jobs", rxJobs)
-	util.on("sc_jobGenerate", rxGenerate)
-	util.on("sc_jobPaid", rxPaid)
+	util.on("convoy_jobs", rxJobs)
+	util.on("convoy_jobGenerate", rxGenerate)
+	util.on("convoy_jobPaid", rxPaid)
 end
 
 jobs.onInit = function()

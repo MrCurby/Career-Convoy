@@ -10,8 +10,8 @@
 --             server allows it (server.allowTeleport, off by default)
 --
 -- Status on name tags (client.showPlayerStatus): every client reports its status every 2 s
--- (sc_status: driving / walking / mission / loading); the server sends the list to everyone
--- (sc_players), and here e.g. "[Mission]" is put after the other players' names.
+-- (convoy_status: driving / walking / mission / loading); the server sends the list to everyone
+-- (convoy_players), and here e.g. "[Mission]" is put after the other players' names.
 --
 -- Messages: the server's players.lua.
 
@@ -71,7 +71,7 @@ local function sendStatus(force)
 	local status = players.currentStatus()
 	if status ~= sentStatus or force then
 		sentStatus = status
-		util.send("sc_status", { status = status })
+		util.send("convoy_status", { status = status })
 	end
 end
 
@@ -278,7 +278,7 @@ end
 
 function players.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("sc_players", rxPlayers)
+	util.on("convoy_players", rxPlayers)
 end
 
 players.onInit = function()

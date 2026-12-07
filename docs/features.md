@@ -67,7 +67,7 @@ See [Finding other players](#finding-other-players).
 
 ### Who may change settings
 
-By default everybody may. A server admin can lock settings with `sc set server.allowPlayerSettings false` (traffic and options) or `sc set server.allowPlayerTimeControl false` (time). The menu then only shows the values. To keep the server calm, each player can change a setting at most every half second, and the time at most once a second. Fast clicks are combined into one change.
+By default everybody may. A server admin can lock settings with `convoy set server.allowPlayerSettings false` (traffic and options) or `convoy set server.allowPlayerTimeControl false` (time). The menu then only shows the values. To keep the server calm, each player can change a setting at most every half second, and the time at most once a second. Fast clicks are combined into one change.
 
 ## Welcome dialog
 
@@ -78,7 +78,7 @@ A few seconds after your career has loaded, a card in the middle of the screen l
 - **Got it** closes it. It comes back on your next join.
 - **Don't show again** hides it on this PC for good. The choice is stored in `settings/careerConvoy/state.json` in your BeamNG user folder.
 - Click the **steering-wheel logo** in the menu to see it again at any time.
-- Server admins can switch it off for everyone with `sc set client.showWelcome false`.
+- Server admins can switch it off for everyone with `convoy set client.showWelcome false`.
 
 Messages from the server, such as the guest notice, a version mismatch or a failed career start, use the same card.
 
@@ -90,7 +90,7 @@ The **Players** tab lists everyone on the server with what they are doing right 
 |---|---|
 | **Navigate** | Shows a route on the road to that player. It follows them when they drive on. **Stop** ends it, and so does a new route (a towing job, a gas station). |
 | **Watch** | Moves your camera to that player. **Back to my car** brings you back. Your traffic stays around your own car while you watch. |
-| **Go** | Teleports your current vehicle to that player. This is only available if the server allows it (`sc set server.allowTeleport true`), because in a career it skips driving and fuel costs. |
+| **Go** | Teleports your current vehicle to that player. This is only available if the server allows it (`convoy set server.allowTeleport true`), because in a career it skips driving and fuel costs. |
 
 **Name tags** show what others are doing: `[Mission]`, `[On foot]` or `[Loading]`. You can switch this off in the Options tab.
 
@@ -164,7 +164,7 @@ The server runs one clock for everybody. By default a day lasts **50 real minute
 
 The normal career only lets you use the node grabber (grab and pull vehicles with the mouse) while walking. On a Career-Convoy server you can also use it in a vehicle and in the free camera, for example to put a flipped car back on its wheels or to help a friend out of a ditch. The vehicle certification test still blocks it, so test results stay fair.
 
-Server admins can switch back to the career's rule with `sc set client.allowNodeGrabber false`. It applies immediately.
+Server admins can switch back to the career's rule with `convoy set client.allowNodeGrabber false`. It applies immediately.
 
 **The pull is weaker than in freeroam.** BeamNG limits the grab force in the career inside the game engine; the single-player career is just as weak. A mod can't change that, so in the career the node grabber is good for nudging and turning cars, but not for throwing them around. For heavier work, use Career-Convoy's rope and winch in the Tow app, see below.
 
@@ -264,7 +264,7 @@ Every job you finish gives you **XP**, and with enough XP you reach the next **l
 - **More pay:** every level above 1 adds 5 % to your pay. Everyone sees their own pay on a job.
 - **XP:** a harder job gives more XP (40, 70, 110, 160). Damage costs XP as it costs pay. A job two or more kinds below your best gives only half the XP, so the easy ones are left for beginners.
 - The game's own career XP grows too (BeamXP and the Commercial branch).
-- Your level is kept by the server, per server. A new save keeps it; the server owner can reset it (`sc levels reset <name>`).
+- Your level is kept by the server, per server. A new save keeps it; the server owner can reset it (`convoy levels reset <name>`).
 
 ## Taxi jobs
 
@@ -328,7 +328,7 @@ Apps:
 - The bar at the bottom goes back to the home screen from an app, or puts the phone away.
 - Opening the phone collapses the Career-Convoy menu, and the other way round.
 - The key is rebindable under *Options → Controls → BeamMP*, entry "Career-Convoy: phone".
-- Server admins can switch it off with `sc set client.phone false`.
+- Server admins can switch it off with `convoy set client.phone false`.
 
 ## Sending money
 
@@ -340,4 +340,4 @@ Part of the name is enough, and names may contain spaces. The receiver's phone r
 
 After *Accept* the money is taken from your save and added to the receiver's. If someone loses the connection right then, nothing is lost: the payment is finished or you get the money back once the server knows what happened, at the latest when that player is back. Limits are set by the server (`server.paymentMax`, `server.paymentCooldownSeconds`).
 
-Other chat commands: `/players` (who is here, who is still loading) and `/schelp` or `/help` (help).
+Other chat commands: `/players` (who is here, who is still loading) and `/convoyhelp` or `/help` (help).

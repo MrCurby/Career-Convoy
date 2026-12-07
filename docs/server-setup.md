@@ -48,7 +48,7 @@ echo 'REPO="MrCurby/Career-Convoy"' > server.conf
 `update` downloads the newest release from GitHub, installs it and starts the server. The server console should show:
 
 ```
-[Career-Convoy] Version <version> loaded. Console: sc help
+[Career-Convoy] Version <version> loaded. Console: convoy help
 ```
 
 On the first start the mod creates its settings in `Resources/Server/CareerConvoy/config/config.json`.
@@ -68,7 +68,7 @@ On the first start the mod creates its settings in `Resources/Server/CareerConvo
 | `./server.sh console` | Open the live server console. Leave with **Ctrl+B, then D**. **Ctrl+C stops the server.** |
 | `./server.sh logs [n]` | Show the last *n* lines of `Server.log` (default 100) |
 | `./server.sh follow` | Follow `Server.log` live (Ctrl+C only stops following) |
-| `./server.sh cmd "sc time"` | Send one command to the server console and show the answer |
+| `./server.sh cmd "convoy time"` | Send one command to the server console and show the answer |
 | `./server.sh check` | Show the installed version and the newest release and dev build on GitHub |
 | `./server.sh update` | Install the newest GitHub release, but only if it differs from the installed one |
 | `./server.sh update --dev` | Install the newest dev build instead (of any branch), for a test server (see [Test server](#test-server-dev-builds)) |
@@ -204,6 +204,6 @@ Career-Convoy and Mileage must **never run on the same server at the same time**
    mkdir -p <server-folder>/mileage-backup && mv <server-folder>/Resources/Server/Mileage <server-folder>/Resources/Client/Mileage.zip <server-folder>/mileage-backup/
    ```
 3. Install Career-Convoy as described above and start the server.
-4. If Mileage used a suffix (for example `_wcusa`), set the same one: `sc set client.saveSuffix _wcusa`. Otherwise leave it empty. The Mileage saves then keep working, because the profile name is built the same way.
+4. If Mileage used a suffix (for example `_wcusa`), set the same one: `convoy set client.saveSuffix _wcusa`. Otherwise leave it empty. The Mileage saves then keep working, because the profile name is built the same way.
 5. Every player should back up their save folder before the first join (`<BeamNG user folder>/current/settings/cloud/saves/<name>`).
 6. Players who used Mileage still have its apps in their UI layout; without Mileage they show up as red "Unknown app" boxes. Career-Convoy removes them automatically on join (`client.cleanupMileageApps`). The mod backs up the layout files first as `.careerconvoy-backup`.

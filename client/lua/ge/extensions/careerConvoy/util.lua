@@ -116,7 +116,7 @@ function util.extension(name)
 	return nil
 end
 
---- Client settings from the server (nil until sc_config has arrived).
+--- Client settings from the server (nil until convoy_config has arrived).
 function util.config()
 	local join = util.extension("careerConvoy_join")
 	return join and join.getConfig()

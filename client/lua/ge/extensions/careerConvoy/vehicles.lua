@@ -2,7 +2,7 @@
 --
 -- The career keeps hiding and showing your own cars (garage, dealer, missions, the hidden
 -- traffic reserve). BeamMP doesn't sync that. Therefore every client reports its own cars to
--- the server (sc_vehReport {"<pid>-<vid>": {active, traffic}}), and all others call
+-- the server (convoy_vehicleReport {"<pid>-<vid>": {active, traffic}}), and all others call
 -- setActive() and hide the name tag of traffic (otherwise your name would hover above every
 -- traffic car).
 -- The report is state based, not event based: a car that is hidden before BeamMP has given it
@@ -198,7 +198,7 @@ local function reportOwn(all)
 		end
 	end
 	if changed then
-		util.send("sc_vehReport", changed)
+		util.send("convoy_vehicleReport", changed)
 	end
 end
 vehicles.reportOwn = reportOwn
@@ -381,7 +381,7 @@ function vehicles.onUpdate(dtReal)
 	since = 0
 	if wantList then
 		wantList = false
-		util.send("sc_vehStatesRequest", "")
+		util.send("convoy_vehicleStatesRequest", "")
 	end
 	prepareRemoteVehicles()
 	local all = sinceAll >= REPORT_ALL
@@ -404,7 +404,7 @@ end
 
 function vehicles.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("sc_vehStates", rxStates)
+	util.on("convoy_vehicleStates", rxStates)
 end
 
 vehicles.onInit = function()

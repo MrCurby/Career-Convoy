@@ -123,9 +123,9 @@ local function lastChat(id)
 	end
 end
 
--- dialogs go as sc_dialog to the player's menu window (not via BeamMP's dialog)
+-- dialogs go as convoy_dialog to the player's menu window (not via BeamMP's dialog)
 local function lastDialog(id)
-	return lastTo(id, "sc_dialog")
+	return lastTo(id, "convoy_dialog")
 end
 
 local function join(id, name, account)
@@ -133,13 +133,13 @@ local function join(id, name, account)
 	names[id] = name
 	accounts[id] = account == nil and (1000 + id) or (account ~= false and account or nil)
 	onPlayerJoin(id)
-	sc_hello(id, json.encode({ version = VERSION }))
-	sc_careerResult(id, json.encode({ ok = true }))
+	convoy_hello(id, json.encode({ version = VERSION }))
+	convoy_careerResult(id, json.encode({ ok = true }))
 end
 
 --== Join and settings ==
 join(0, "Anna")
-local config = lastTo(0, "sc_config")
+local config = lastTo(0, "convoy_config")
 check(config and config.trafficShare and config.trafficShare.road == 6, "first player gets 6 driving cars")
 check(config.parkedTraffic == 8 and config.allowConsole == false, "client settings arrive")
 check(config.trafficSimpleVehicles == true and config.simplifyRemoteVehicles == false, "simple-vehicle defaults")
@@ -167,68 +167,68 @@ end
 local function payOffer(from, fromName, command, to)
 	fakeTime = fakeTime + 10 -- past the cooldown
 	onChatMessage(from, fromName, command)
-	sc_payFundsResult(from, json.encode({ id = lastTo(from, "sc_payFunds").id, ok = true }))
-	return lastTo(to, "sc_payOffer")
+	convoy_payFundsResult(from, json.encode({ id = lastTo(from, "convoy_payFunds").id, ok = true }))
+	return lastTo(to, "convoy_payOffer")
 end
 
 check(onChatMessage(0, "Anna", "/pay Ben 500") == 1, "/pay is filtered out of the chat")
-local funds = lastTo(0, "sc_payFunds")
+local funds = lastTo(0, "convoy_payFunds")
 check(funds and funds.amount == 500, "the sender's money is checked first")
-check(lastTo(1, "sc_payOffer") == nil, "no call before the money is checked")
-sc_payFundsResult(1, json.encode({ id = funds.id, ok = true }))
-check(lastTo(1, "sc_payOffer") == nil, "only the sender's client may report the money")
-sc_payFundsResult(0, json.encode({ id = funds.id, ok = true }))
-local offer = lastTo(1, "sc_payOffer")
+check(lastTo(1, "convoy_payOffer") == nil, "no call before the money is checked")
+convoy_payFundsResult(1, json.encode({ id = funds.id, ok = true }))
+check(lastTo(1, "convoy_payOffer") == nil, "only the sender's client may report the money")
+convoy_payFundsResult(0, json.encode({ id = funds.id, ok = true }))
+local offer = lastTo(1, "convoy_payOffer")
 check(offer and offer.amount == 500 and offer.from == "Anna" and offer.seconds == 30, "the receiver's phone rings")
-sc_payAnswer(0, json.encode({ id = offer.id, accept = true }))
-check(lastTo(0, "sc_payDebit") == nil, "only the receiver may accept")
-sc_payAnswer(1, json.encode({ id = offer.id, accept = true }))
-local debit = lastTo(0, "sc_payDebit")
+convoy_payAnswer(0, json.encode({ id = offer.id, accept = true }))
+check(lastTo(0, "convoy_payDebit") == nil, "only the receiver may accept")
+convoy_payAnswer(1, json.encode({ id = offer.id, accept = true }))
+local debit = lastTo(0, "convoy_payDebit")
 check(debit and debit.amount == 500 and debit.to == "Ben" and not debit.check, "debit after accept")
 check(readTransfers()[debit.id] ~= nil, "the booking is saved")
-sc_payDebitResult(1, json.encode({ id = debit.id, ok = true }))
-check(lastTo(1, "sc_payCredit") == nil, "only the sender may report the debit")
-sc_payDebitResult(0, json.encode({ id = debit.id, ok = true }))
-local credit = lastTo(1, "sc_payCredit")
+convoy_payDebitResult(1, json.encode({ id = debit.id, ok = true }))
+check(lastTo(1, "convoy_payCredit") == nil, "only the sender may report the debit")
+convoy_payDebitResult(0, json.encode({ id = debit.id, ok = true }))
+local credit = lastTo(1, "convoy_payCredit")
 check(
 	credit and credit.amount == 500 and credit.from == "Anna" and not credit.check and not credit.refund,
 	"the receiver gets the credit"
 )
-sc_payCreditAck(2, json.encode({ id = credit.id, ok = true }))
+convoy_payCreditAck(2, json.encode({ id = credit.id, ok = true }))
 check(readTransfers()[credit.id] ~= nil, "only the receiver may confirm the credit")
-sc_payCreditAck(1, json.encode({ id = credit.id, ok = true }))
+convoy_payCreditAck(1, json.encode({ id = credit.id, ok = true }))
 check(lastChat(0):find("500") ~= nil, "the sender gets a confirmation")
 check(next(readTransfers()) == nil, "a finished transfer leaves the file")
 
 --== Offer ends without a booking ==
 fakeTime = fakeTime + 10
 onChatMessage(0, "Anna", "/pay Ben 100")
-local offersBefore = countTo(1, "sc_payOffer")
-sc_payFundsResult(0, json.encode({ id = lastTo(0, "sc_payFunds").id, ok = false }))
-check(countTo(1, "sc_payOffer") == offersBefore, "not enough money: the phone doesn't ring")
+local offersBefore = countTo(1, "convoy_payOffer")
+convoy_payFundsResult(0, json.encode({ id = lastTo(0, "convoy_payFunds").id, ok = false }))
+check(countTo(1, "convoy_payOffer") == offersBefore, "not enough money: the phone doesn't ring")
 check(lastChat(0):find("Not enough money") ~= nil, "not enough money is reported")
 
 local declinedOffer = payOffer(0, "Anna", "/pay Ben 100", 1)
-sc_payAnswer(1, json.encode({ id = declinedOffer.id, accept = false }))
+convoy_payAnswer(1, json.encode({ id = declinedOffer.id, accept = false }))
 check(lastChat(0):find("declined") ~= nil, "declined is reported")
-sc_payAnswer(1, json.encode({ id = declinedOffer.id, accept = true }))
-check(lastTo(0, "sc_payDebit").id ~= declinedOffer.id, "a declined offer can't be accepted later")
+convoy_payAnswer(1, json.encode({ id = declinedOffer.id, accept = true }))
+check(lastTo(0, "convoy_payDebit").id ~= declinedOffer.id, "a declined offer can't be accepted later")
 
 local busyOffer = payOffer(0, "Anna", "/pay Ben 100", 1)
-sc_payAnswer(1, json.encode({ id = busyOffer.id, accept = false, busy = true }))
+convoy_payAnswer(1, json.encode({ id = busyOffer.id, accept = false, busy = true }))
 check(lastChat(0):find("can't answer") ~= nil, "a phone that can't ring is reported")
 
 local lateOffer = payOffer(0, "Anna", "/pay Ben 100", 1)
 fakeTime = fakeTime + 36
-sc_tick()
-check(lastTo(1, "sc_payOfferEnd").id == lateOffer.id, "the call ends after its time")
-sc_payAnswer(1, json.encode({ id = lateOffer.id, accept = true }))
-check(lastTo(0, "sc_payDebit").id ~= lateOffer.id, "too late to accept")
+convoy_tick()
+check(lastTo(1, "convoy_payOfferEnd").id == lateOffer.id, "the call ends after its time")
+convoy_payAnswer(1, json.encode({ id = lateOffer.id, accept = true }))
+check(lastTo(0, "convoy_payDebit").id ~= lateOffer.id, "too late to accept")
 
 local senderLeftOffer = payOffer(0, "Anna", "/pay Cem 100", 2)
 leave(0)
-check(lastTo(2, "sc_payOfferEnd").id == senderLeftOffer.id, "the sender leaves: the phone stops ringing")
-sc_payAnswer(2, json.encode({ id = senderLeftOffer.id, accept = true }))
+check(lastTo(2, "convoy_payOfferEnd").id == senderLeftOffer.id, "the sender leaves: the phone stops ringing")
+convoy_payAnswer(2, json.encode({ id = senderLeftOffer.id, accept = true }))
 check(readTransfers()[senderLeftOffer.id] == nil, "no booking after the sender left")
 join(0, "Anna")
 
@@ -247,50 +247,50 @@ check(onChatMessage(0, "Anna", "hallo") == nil, "normal chat stays")
 --== Cooldown and one payment at a time ==
 fakeTime = fakeTime + 10
 onChatMessage(0, "Anna", "/pay Ben 1")
-local fundsAsked = countTo(0, "sc_payFunds")
+local fundsAsked = countTo(0, "convoy_payFunds")
 onChatMessage(0, "Anna", "/pay Ben 1")
-check(countTo(0, "sc_payFunds") == fundsAsked, "cooldown prevents spam")
+check(countTo(0, "convoy_payFunds") == fundsAsked, "cooldown prevents spam")
 fakeTime = fakeTime + 10
 onChatMessage(0, "Anna", "/pay Ben 1")
-check(countTo(0, "sc_payFunds") == fundsAsked, "one payment at a time")
+check(countTo(0, "convoy_payFunds") == fundsAsked, "one payment at a time")
 fakeTime = fakeTime + 11
-sc_tick() -- the open money check runs out
+convoy_tick() -- the open money check runs out
 
 --== The debit fails ==
 local failedDebitOffer = payOffer(0, "Anna", "/pay Ben 300", 1)
-sc_payAnswer(1, json.encode({ id = failedDebitOffer.id, accept = true }))
-sc_payDebitResult(0, json.encode({ id = failedDebitOffer.id, ok = false, reason = "not enough money" }))
+convoy_payAnswer(1, json.encode({ id = failedDebitOffer.id, accept = true }))
+convoy_payDebitResult(0, json.encode({ id = failedDebitOffer.id, ok = false, reason = "not enough money" }))
 check(lastChat(0):find("not enough money") ~= nil, "a failed debit is reported to the sender")
 check(lastChat(1):find("cancelled") ~= nil, "... and to the receiver")
 check(next(readTransfers()) == nil, "nothing stays open")
 
 --== The sender leaves before the debit is reported: asked when back ==
 local paidOffer = payOffer(0, "Anna", "/pay Ben 200", 1)
-sc_payAnswer(1, json.encode({ id = paidOffer.id, accept = true }))
+convoy_payAnswer(1, json.encode({ id = paidOffer.id, accept = true }))
 leave(0)
 join(0, "Anna")
-sc_tick()
-local ask = lastTo(0, "sc_payDebit")
+convoy_tick()
+local ask = lastTo(0, "convoy_payDebit")
 check(ask.id == paidOffer.id and ask.check == true, "the sender is asked whether they paid")
-sc_payDebitResult(0, json.encode({ id = paidOffer.id, ok = true }))
-check(lastTo(1, "sc_payCredit").id == paidOffer.id, "had paid: the receiver gets the credit")
-sc_payCreditAck(1, json.encode({ id = paidOffer.id, ok = true }))
+convoy_payDebitResult(0, json.encode({ id = paidOffer.id, ok = true }))
+check(lastTo(1, "convoy_payCredit").id == paidOffer.id, "had paid: the receiver gets the credit")
+convoy_payCreditAck(1, json.encode({ id = paidOffer.id, ok = true }))
 
 local unpaidOffer = payOffer(0, "Anna", "/pay Ben 200", 1)
-sc_payAnswer(1, json.encode({ id = unpaidOffer.id, accept = true }))
+convoy_payAnswer(1, json.encode({ id = unpaidOffer.id, accept = true }))
 fakeTime = fakeTime + 31
-sc_tick()
-check(lastTo(0, "sc_payDebit").check == true, "no answer: the sender is asked")
-sc_payDebitResult(0, json.encode({ id = unpaidOffer.id, ok = false }))
-check(lastTo(1, "sc_payCredit").id ~= unpaidOffer.id, "had not paid: no credit")
+convoy_tick()
+check(lastTo(0, "convoy_payDebit").check == true, "no answer: the sender is asked")
+convoy_payDebitResult(0, json.encode({ id = unpaidOffer.id, ok = false }))
+check(lastTo(1, "convoy_payCredit").id ~= unpaidOffer.id, "had not paid: no credit")
 check(next(readTransfers()) == nil, "had not paid: cancelled")
 
 --== The receiver leaves after the accept: refund ==
 local refundedOffer = payOffer(0, "Anna", "/pay Cem 300", 2)
-sc_payAnswer(2, json.encode({ id = refundedOffer.id, accept = true }))
+convoy_payAnswer(2, json.encode({ id = refundedOffer.id, accept = true }))
 leave(2)
-sc_payDebitResult(0, json.encode({ id = refundedOffer.id, ok = true }))
-local refund = lastTo(0, "sc_payCredit")
+convoy_payDebitResult(0, json.encode({ id = refundedOffer.id, ok = true }))
+local refund = lastTo(0, "convoy_payCredit")
 check(
 	refund and refund.id == refundedOffer.id and refund.refund == true and refund.amount == 300,
 	"refund to the sender"
@@ -298,47 +298,47 @@ check(
 -- the sender leaves before the refund is confirmed: sent again when they are back
 leave(0)
 join(0, "Anna")
-local refundsBefore = countTo(0, "sc_payCredit")
-sc_tick()
-check(countTo(0, "sc_payCredit") == refundsBefore + 1, "the refund is sent again after a reconnect")
-sc_payCreditAck(0, json.encode({ id = refundedOffer.id, ok = true }))
+local refundsBefore = countTo(0, "convoy_payCredit")
+convoy_tick()
+check(countTo(0, "convoy_payCredit") == refundsBefore + 1, "the refund is sent again after a reconnect")
+convoy_payCreditAck(0, json.encode({ id = refundedOffer.id, ok = true }))
 check(next(readTransfers()) == nil, "refund confirmed: done")
 join(2, "Cem")
 
 --== The credit isn't confirmed in time: asked, never refunded on a guess ==
 local unconfirmedOffer = payOffer(0, "Anna", "/pay Dana 50", 3)
-sc_payAnswer(3, json.encode({ id = unconfirmedOffer.id, accept = true }))
-sc_payDebitResult(0, json.encode({ id = unconfirmedOffer.id, ok = true }))
-local refundsAtTimeout = countTo(0, "sc_payCredit")
+convoy_payAnswer(3, json.encode({ id = unconfirmedOffer.id, accept = true }))
+convoy_payDebitResult(0, json.encode({ id = unconfirmedOffer.id, ok = true }))
+local refundsAtTimeout = countTo(0, "convoy_payCredit")
 fakeTime = fakeTime + 31
-sc_tick()
-check(lastTo(3, "sc_payCredit").check == true, "no confirmation: the receiver is asked")
-check(countTo(0, "sc_payCredit") == refundsAtTimeout, "no refund while it isn't known")
-sc_payCreditAck(3, json.encode({ id = unconfirmedOffer.id, ok = true }))
-check(countTo(0, "sc_payCredit") == refundsAtTimeout, "a late confirmation: still no refund")
+convoy_tick()
+check(lastTo(3, "convoy_payCredit").check == true, "no confirmation: the receiver is asked")
+check(countTo(0, "convoy_payCredit") == refundsAtTimeout, "no refund while it isn't known")
+convoy_payCreditAck(3, json.encode({ id = unconfirmedOffer.id, ok = true }))
+check(countTo(0, "convoy_payCredit") == refundsAtTimeout, "a late confirmation: still no refund")
 check(next(readTransfers()) == nil, "late confirmation: done")
 
 local receiverLeftOffer = payOffer(0, "Anna", "/pay Dana 70", 3)
-sc_payAnswer(3, json.encode({ id = receiverLeftOffer.id, accept = true }))
-sc_payDebitResult(0, json.encode({ id = receiverLeftOffer.id, ok = true }))
+convoy_payAnswer(3, json.encode({ id = receiverLeftOffer.id, accept = true }))
+convoy_payDebitResult(0, json.encode({ id = receiverLeftOffer.id, ok = true }))
 leave(3)
 join(3, "Dana")
-sc_tick()
-check(lastTo(3, "sc_payCredit").check == true, "the receiver left: asked when back")
-sc_payCreditAck(3, json.encode({ id = receiverLeftOffer.id, ok = false }))
-local lostCreditRefund = lastTo(0, "sc_payCredit")
+convoy_tick()
+check(lastTo(3, "convoy_payCredit").check == true, "the receiver left: asked when back")
+convoy_payCreditAck(3, json.encode({ id = receiverLeftOffer.id, ok = false }))
+local lostCreditRefund = lastTo(0, "convoy_payCredit")
 check(lostCreditRefund.id == receiverLeftOffer.id and lostCreditRefund.refund == true, "credit never arrived: refund")
-sc_payCreditAck(0, json.encode({ id = receiverLeftOffer.id, ok = true }))
+convoy_payCreditAck(0, json.encode({ id = receiverLeftOffer.id, ok = true }))
 
 --== A server restart keeps open transfers ==
 local restartOffer = payOffer(0, "Anna", "/pay Ben 80", 1)
-sc_payAnswer(1, json.encode({ id = restartOffer.id, accept = true }))
-sc_payDebitResult(0, json.encode({ id = restartOffer.id, ok = true }))
+convoy_payAnswer(1, json.encode({ id = restartOffer.id, accept = true }))
+convoy_payDebitResult(0, json.encode({ id = restartOffer.id, ok = true }))
 onInit() -- loads the files again
-sc_tick()
-local afterRestart = lastTo(1, "sc_payCredit")
+convoy_tick()
+local afterRestart = lastTo(1, "convoy_payCredit")
 check(afterRestart.id == restartOffer.id and afterRestart.check == true, "after a restart the receiver is asked")
-sc_payCreditAck(1, json.encode({ id = restartOffer.id, ok = true }))
+convoy_payCreditAck(1, json.encode({ id = restartOffer.id, ok = true }))
 check(next(readTransfers()) == nil, "after a restart: done")
 
 -- Cem and Dana leave
@@ -346,22 +346,22 @@ leave(2)
 leave(3)
 
 --== Console ==
-check(onConsoleInput("sc set client.roadTraffic 3"):find("= 3") ~= nil, "set a setting")
-check(lastTo(0, "sc_configUpdate").roadTraffic == 3, "live update to players")
-check(onConsoleInput("sc set client.gibtsnicht 1"):find("Unknown setting") ~= nil, "unknown setting")
-check(onConsoleInput("sc set server.allowPayments maybe"):find("Invalid value") ~= nil, "wrong type")
+check(onConsoleInput("convoy set client.roadTraffic 3"):find("= 3") ~= nil, "set a setting")
+check(lastTo(0, "convoy_configUpdate").roadTraffic == 3, "live update to players")
+check(onConsoleInput("convoy set client.gibtsnicht 1"):find("Unknown setting") ~= nil, "unknown setting")
+check(onConsoleInput("convoy set server.allowPayments maybe"):find("Invalid value") ~= nil, "wrong type")
 check(onConsoleInput("hallo") == nil, "other console commands stay untouched")
 
 --== Failed start ==
 connected[5] = true
 names[5] = "Eve"
 onPlayerJoin(5)
-sc_careerResult(5, json.encode({ ok = false, reason = "test" }))
+convoy_careerResult(5, json.encode({ ok = false, reason = "test" }))
 check(#dropped == 0 and lastChat(5):find("test") ~= nil, "failed start: notice instead of kick (default)")
 
 --== Save per account ==
 check(
-	lastTo(0, "sc_config").profileBase == "anna" and lastTo(0, "sc_config").isGuest == false,
+	lastTo(0, "convoy_config").profileBase == "anna" and lastTo(0, "convoy_config").isGuest == false,
 	"profile from the name on the first join"
 )
 local profiles = json.decode(assert(io.open(profilesFile)):read("*a"))
@@ -370,23 +370,23 @@ check(profiles["1000"] == "anna", "mapping account -> profile saved")
 connected[0] = false
 onPlayerDisconnect(0)
 join(0, "Anna_Neu", 1000)
-check(lastTo(0, "sc_config").profileBase == "anna", "renaming keeps the save")
+check(lastTo(0, "convoy_config").profileBase == "anna", "renaming keeps the save")
 check(lastChat(0):find("save anna") ~= nil, "confirmation as a notification")
 -- the same account a second time at once
 connected[7] = true
 names[7] = "AnnaZwei"
 accounts[7] = 1000
 onPlayerJoin(7)
-local before7 = countTo(7, "sc_config")
-sc_hello(7, json.encode({ version = VERSION }))
-check(dropped[#dropped] == 7 and countTo(7, "sc_config") == before7, "the same account twice is refused")
+local before7 = countTo(7, "convoy_config")
+convoy_hello(7, json.encode({ version = VERSION }))
+check(dropped[#dropped] == 7 and countTo(7, "convoy_config") == before7, "the same account twice is refused")
 connected[7] = false
 onPlayerDisconnect(7)
 -- guest
 guests[8] = true
 join(8, "guest4711", false)
 check(
-	lastTo(8, "sc_config").isGuest == true and lastTo(8, "sc_config").profileBase == "guest4711",
+	lastTo(8, "convoy_config").isGuest == true and lastTo(8, "convoy_config").profileBase == "guest4711",
 	"guest profile from the guest name"
 )
 check(lastDialog(8) and lastDialog(8).title:find("guest"), "guest gets a notice dialog")
@@ -397,7 +397,7 @@ connected[9] = true
 names[9] = "Alt"
 accounts[9] = 1009
 onPlayerJoin(9)
-sc_hello(9, json.encode({ version = "0.0.9" }))
+convoy_hello(9, json.encode({ version = "0.0.9" }))
 check(
 	lastDialog(9) and lastDialog(9).warning == true and lastDialog(9).body:find("0.0.9"),
 	"version warning as a dialog"
@@ -413,8 +413,8 @@ connected[10] = true
 names[10] = "Fallback"
 accounts[10] = 1010
 onPlayerJoin(10)
-sc_hello(10, json.encode({ version = VERSION }))
-sc_careerResult(10, json.encode({ ok = false, reason = "kaputt" }))
+convoy_hello(10, json.encode({ version = VERSION }))
+convoy_careerResult(10, json.encode({ ok = false, reason = "kaputt" }))
 check(
 	#chats > chatsBefore and chats[#chats].kind == nil and chats[#chats].text:find("kaputt"),
 	"without a dialog API the chat is used"
@@ -425,11 +425,11 @@ onPlayerDisconnect(10)
 
 --== Settings from the Career-Convoy menu ==
 fakeTime = fakeTime + 5
-local updatesBefore = countTo(0, "sc_configUpdate")
-sc_setSetting(1, json.encode({ key = "client.roadTraffic", value = 9 }))
-local update = lastTo(0, "sc_configUpdate")
+local updatesBefore = countTo(0, "convoy_configUpdate")
+convoy_setSetting(1, json.encode({ key = "client.roadTraffic", value = 9 }))
+local update = lastTo(0, "convoy_configUpdate")
 check(
-	countTo(0, "sc_configUpdate") == updatesBefore + 1 and update.roadTraffic == 9,
+	countTo(0, "convoy_configUpdate") == updatesBefore + 1 and update.roadTraffic == 9,
 	"menu: driving cars -> applies to everyone"
 )
 check(
@@ -437,62 +437,62 @@ check(
 	"menu gets server values (ui)"
 )
 check(lastChat(0):find("Driving traffic per player") ~= nil, "everyone sees who changed what")
-updatesBefore = countTo(0, "sc_configUpdate")
-sc_setSetting(1, json.encode({ key = "client.parkedTraffic", value = 3 }))
-check(countTo(0, "sc_configUpdate") == updatesBefore, "0.5 s lock against click spam")
+updatesBefore = countTo(0, "convoy_configUpdate")
+convoy_setSetting(1, json.encode({ key = "client.parkedTraffic", value = 3 }))
+check(countTo(0, "convoy_configUpdate") == updatesBefore, "0.5 s lock against click spam")
 fakeTime = fakeTime + 1
-sc_setSetting(1, json.encode({ key = "client.roadTraffic", value = 500 }))
-check(lastTo(0, "sc_configUpdate").roadTraffic == 50, "values are clamped (max 50)")
+convoy_setSetting(1, json.encode({ key = "client.roadTraffic", value = 500 }))
+check(lastTo(0, "convoy_configUpdate").roadTraffic == 50, "values are clamped (max 50)")
 fakeTime = fakeTime + 1
-sc_setSetting(1, json.encode({ key = "client.remoteVehicleGhost", value = true }))
-check(lastTo(0, "sc_configUpdate").remoteVehicleGhost == true, "switch (collision off)")
+convoy_setSetting(1, json.encode({ key = "client.remoteVehicleGhost", value = true }))
+check(lastTo(0, "convoy_configUpdate").remoteVehicleGhost == true, "switch (collision off)")
 fakeTime = fakeTime + 1
-sc_setSetting(1, json.encode({ key = "client.remoteVehicleGhost", value = "ja" }))
-sc_setSetting(1, json.encode({ key = "client.saveSuffix", value = "_hack" }))
-sc_setSetting(1, json.encode({ key = "server.allowPlayerSettings", value = false }))
-check(onConsoleInput("sc get"):find("_hack") == nil, "settings that aren't allowed are off-limits")
-check(onConsoleInput("sc get"):find("server.allowPlayerSettings = true") ~= nil, "the menu can't unlock itself")
+convoy_setSetting(1, json.encode({ key = "client.remoteVehicleGhost", value = "ja" }))
+convoy_setSetting(1, json.encode({ key = "client.saveSuffix", value = "_hack" }))
+convoy_setSetting(1, json.encode({ key = "server.allowPlayerSettings", value = false }))
+check(onConsoleInput("convoy get"):find("_hack") == nil, "settings that aren't allowed are off-limits")
+check(onConsoleInput("convoy get"):find("server.allowPlayerSettings = true") ~= nil, "the menu can't unlock itself")
 fakeTime = fakeTime + 1
-sc_setSetting(1, json.encode({ key = "server.roadTrafficTotal", value = 8 }))
-local cu2 = lastTo(0, "sc_configUpdate")
+convoy_setSetting(1, json.encode({ key = "server.roadTrafficTotal", value = 8 }))
+local cu2 = lastTo(0, "convoy_configUpdate")
 check(cu2.ui.roadTrafficTotal == 8 and cu2.trafficShare.road < 9, "server limit: shares are redistributed")
-onConsoleInput("sc set server.allowPlayerSettings false")
+onConsoleInput("convoy set server.allowPlayerSettings false")
 fakeTime = fakeTime + 1
-updatesBefore = countTo(0, "sc_configUpdate")
-sc_setSetting(1, json.encode({ key = "client.roadTraffic", value = 2 }))
+updatesBefore = countTo(0, "convoy_configUpdate")
+convoy_setSetting(1, json.encode({ key = "client.roadTraffic", value = 2 }))
 check(
-	countTo(0, "sc_configUpdate") == updatesBefore and lastChat(1):find("Only the server owner") ~= nil,
+	countTo(0, "convoy_configUpdate") == updatesBefore and lastChat(1):find("Only the server owner") ~= nil,
 	"switched off: menu changes nothing"
 )
-onConsoleInput("sc set server.allowPlayerSettings true")
-onConsoleInput("sc set client.roadTraffic 3")
-onConsoleInput("sc set client.remoteVehicleGhost false")
-onConsoleInput("sc set server.roadTrafficTotal 20")
+onConsoleInput("convoy set server.allowPlayerSettings true")
+onConsoleInput("convoy set client.roadTraffic 3")
+onConsoleInput("convoy set client.remoteVehicleGhost false")
+onConsoleInput("convoy set server.roadTrafficTotal 20")
 
 --== Fuel prices ==
-local fuelPrices = lastTo(0, "sc_fuelPrices")
+local fuelPrices = lastTo(0, "convoy_fuelPrices")
 check(fuelPrices and fuelPrices.enabled == true, "fuel prices sent at the career start")
-sc_fuelDelivered(1, json.encode({ station = "apex", fuel = "diesel", amount = 2000, stationName = "Apex" }))
-fuelPrices = lastTo(0, "sc_fuelPrices")
+convoy_fuelDelivered(1, json.encode({ station = "apex", fuel = "diesel", amount = 2000, stationName = "Apex" }))
+fuelPrices = lastTo(0, "convoy_fuelPrices")
 check(
 	fuelPrices and math.abs(fuelPrices.factors.apex.diesel - 0.9) < 1e-9,
 	"2000 l diesel -> diesel at Apex 10 % cheaper (for everyone)"
 )
 check(lastChat(0):find("Ben delivered 2000 l of diesel to Apex") ~= nil, "everyone sees the delivery")
 check(fuelPrices.factors.apex.gasoline == nil, "gasoline stays unchanged")
-sc_fuelDelivered(1, json.encode({ station = "apex", fuel = "diesel", amount = 50000 }))
-check(math.abs(lastTo(0, "sc_fuelPrices").factors.apex.diesel - 0.7) < 1e-9, "at most 30 % discount")
-local fpCount = countTo(0, "sc_fuelPrices")
-sc_fuelDelivered(1, json.encode({ station = "apex", fuel = "kerosin", amount = 1000 }))
-sc_fuelDelivered(1, json.encode({ station = "apex", fuel = "diesel", amount = -5 }))
-sc_fuelDelivered(1, json.encode({ station = "", fuel = "diesel", amount = 100 }))
-check(countTo(0, "sc_fuelPrices") == fpCount, "invalid deliveries change nothing")
+convoy_fuelDelivered(1, json.encode({ station = "apex", fuel = "diesel", amount = 50000 }))
+check(math.abs(lastTo(0, "convoy_fuelPrices").factors.apex.diesel - 0.7) < 1e-9, "at most 30 % discount")
+local fpCount = countTo(0, "convoy_fuelPrices")
+convoy_fuelDelivered(1, json.encode({ station = "apex", fuel = "kerosin", amount = 1000 }))
+convoy_fuelDelivered(1, json.encode({ station = "apex", fuel = "diesel", amount = -5 }))
+convoy_fuelDelivered(1, json.encode({ station = "", fuel = "diesel", amount = 100 }))
+check(countTo(0, "convoy_fuelPrices") == fpCount, "invalid deliveries change nothing")
 -- recovery: 1 percentage point less discount every 5 min
 for _ = 1, 300 do
-	sc_tick()
+	convoy_tick()
 end
 check(
-	math.abs(lastTo(0, "sc_fuelPrices").factors.apex.diesel - 0.71) < 1e-9,
+	math.abs(lastTo(0, "convoy_fuelPrices").factors.apex.diesel - 0.71) < 1e-9,
 	"1 % more expensive after 5 min (return to the normal price)"
 )
 -- saved
@@ -501,29 +501,29 @@ check(fuelFile ~= nil and json.decode(fuelFile:read("*a")).apex.diesel == 29, "d
 if fuelFile then
 	fuelFile:close()
 end
-check(onConsoleInput("sc fuel"):find("apex diesel: %-29") ~= nil, "sc fuel shows discounts")
+check(onConsoleInput("convoy fuel"):find("apex diesel: %-29") ~= nil, "convoy fuel shows discounts")
 check(
-	onConsoleInput("sc fuel reset"):find("reset") ~= nil and next(lastTo(0, "sc_fuelPrices").factors) == nil,
-	"sc fuel reset"
+	onConsoleInput("convoy fuel reset"):find("reset") ~= nil and next(lastTo(0, "convoy_fuelPrices").factors) == nil,
+	"convoy fuel reset"
 )
-onConsoleInput("sc set server.fuelEconomy false")
-check(lastTo(0, "sc_fuelPrices").enabled == false, "switching off applies immediately")
-fpCount = countTo(0, "sc_fuelPrices")
-sc_fuelDelivered(1, json.encode({ station = "apex", fuel = "gasoline", amount = 1000 }))
-check(countTo(0, "sc_fuelPrices") == fpCount, "switched off: deliveries change nothing")
-onConsoleInput("sc set server.fuelEconomy true")
+onConsoleInput("convoy set server.fuelEconomy false")
+check(lastTo(0, "convoy_fuelPrices").enabled == false, "switching off applies immediately")
+fpCount = countTo(0, "convoy_fuelPrices")
+convoy_fuelDelivered(1, json.encode({ station = "apex", fuel = "gasoline", amount = 1000 }))
+check(countTo(0, "convoy_fuelPrices") == fpCount, "switched off: deliveries change nothing")
+onConsoleInput("convoy set server.fuelEconomy true")
 
 --== Licenses ==
 -- buying one: the server asks the client to pay, the client says ok
 local function giveLicense(id, license)
-	sc_licenseBuy(id, json.encode({ license = license }))
-	local charge = lastTo(id, "sc_licenseCharge")
-	sc_licenseChargeResult(id, json.encode({ id = charge.id, ok = true }))
+	convoy_licenseBuy(id, json.encode({ license = license }))
+	local charge = lastTo(id, "convoy_licenseCharge")
+	convoy_licenseChargeResult(id, json.encode({ id = charge.id, ok = true }))
 end
 do
-	sc_licensesRequest(1)
+	convoy_licensesRequest(1)
 	local shop = {}
-	for _, license in ipairs(lastTo(1, "sc_licenses").list) do
+	for _, license in ipairs(lastTo(1, "convoy_licenses").list) do
 		shop[license.id] = license
 	end
 	check(
@@ -536,7 +536,7 @@ do
 	)
 	giveLicense(1, "taxi")
 	local owned = {}
-	for _, license in ipairs(lastTo(1, "sc_licenses").list) do
+	for _, license in ipairs(lastTo(1, "convoy_licenses").list) do
 		owned[license.id] = license.owned
 	end
 	check(owned.taxi == true and owned.towing == false, "Ben buys the Taxi License: only that one is his")
@@ -545,7 +545,7 @@ end
 --== Jobs ==
 do
 	local function offer(from, pay, tier)
-		sc_jobOffer(
+		convoy_jobOffer(
 			from,
 			json.encode({
 				type = "tow",
@@ -560,36 +560,39 @@ do
 		)
 	end
 	local function jobsOf(id)
-		return lastTo(id, "sc_jobs")
+		return lastTo(id, "convoy_jobs")
 	end
-	onConsoleInput("sc jobs reset")
+	onConsoleInput("convoy jobs reset")
 	check(
 		jobsOf(0) and jobsOf(0).enabled == true and #jobsOf(0).jobs == 0,
 		"jobs list sent to everyone (empty after reset)"
 	)
-	check(lastTo(0, "sc_configUpdate").ui.jobs == true, "the clients know that jobs are on")
+	check(lastTo(0, "convoy_configUpdate").ui.jobs == true, "the clients know that jobs are on")
 	-- missing jobs: one player whose client has the job type is asked to make one up, not more often
 	-- than every 5 s
-	local asked = countTo(0, "sc_jobGenerate") + countTo(1, "sc_jobGenerate")
+	local asked = countTo(0, "convoy_jobGenerate") + countTo(1, "convoy_jobGenerate")
 	fakeTime = fakeTime + 100
-	sc_tick()
+	convoy_tick()
 	check(
-		countTo(0, "sc_jobGenerate") + countTo(1, "sc_jobGenerate") == asked,
+		countTo(0, "convoy_jobGenerate") + countTo(1, "convoy_jobGenerate") == asked,
 		"no client has told its job types yet: nobody is asked"
 	)
 	-- as in the game: a client tells its job types when its career starts, before it reports the
-	-- start (sc_careerResult); they count all the same
+	-- start (convoy_careerResult); they count all the same
 	onPlayerDisconnect(0)
 	onPlayerJoin(0)
-	sc_hello(0, json.encode({ version = VERSION }))
-	sc_jobsRequest(0, json.encode({ types = { "tow" } }))
-	sc_careerResult(0, json.encode({ ok = true }))
+	convoy_hello(0, json.encode({ version = VERSION }))
+	convoy_jobsRequest(0, json.encode({ types = { "tow" } }))
+	convoy_careerResult(0, json.encode({ ok = true }))
 	check(jobsOf(0).levels.tow.level == 1, "a job type a client has: everyone sees their level in it")
 	fakeTime = fakeTime + 100
-	sc_tick()
-	sc_tick()
-	check(countTo(0, "sc_jobGenerate") + countTo(1, "sc_jobGenerate") == asked + 1, "one player asked for a new job")
-	local ask = lastTo(0, "sc_jobGenerate") or lastTo(1, "sc_jobGenerate")
+	convoy_tick()
+	convoy_tick()
+	check(
+		countTo(0, "convoy_jobGenerate") + countTo(1, "convoy_jobGenerate") == asked + 1,
+		"one player asked for a new job"
+	)
+	local ask = lastTo(0, "convoy_jobGenerate") or lastTo(1, "convoy_jobGenerate")
 	check(ask.type == "tow" and ask.tier == 1, "a towing job of tier 1")
 	offer(0)
 	local list = jobsOf(1).jobs
@@ -619,9 +622,9 @@ do
 	check(#jobsOf(1).jobs == 3, "at most server.jobsOpen open jobs of a tier")
 	offer(0, nil, 9)
 	check(#jobsOf(1).jobs == 3, "a tier that doesn't exist is ignored")
-	onConsoleInput("sc jobs reset")
-	sc_jobOffer(0, json.encode({ type = "tow", title = "x", pos = { x = "a" } }))
-	sc_jobOffer(0, "broken{")
+	onConsoleInput("convoy jobs reset")
+	convoy_jobOffer(0, json.encode({ type = "tow", title = "x", pos = { x = "a" } }))
+	convoy_jobOffer(0, "broken{")
 	local valid = {
 		type = "tow",
 		tier = 1,
@@ -639,28 +642,28 @@ do
 		fields[key] = value
 		return json.encode(fields)
 	end
-	sc_jobOffer(0, without("type", nil))
-	sc_jobOffer(0, without("type", "no spaces"))
-	sc_jobOffer(0, without("title", nil))
-	sc_jobOffer(0, without("tier", nil))
-	sc_jobOffer(0, without("data", { text = string.rep("x", 3000) }))
+	convoy_jobOffer(0, without("type", nil))
+	convoy_jobOffer(0, without("type", "no spaces"))
+	convoy_jobOffer(0, without("title", nil))
+	convoy_jobOffer(0, without("tier", nil))
+	convoy_jobOffer(0, without("data", { text = string.rep("x", 3000) }))
 	check(
 		#jobsOf(1).jobs == 0,
 		"invalid offers are ignored (also without a type, tier or title, or with too much data)"
 	)
-	sc_jobOffer(0, without("data", nil))
+	convoy_jobOffer(0, without("data", nil))
 	check(
 		#jobsOf(1).jobs == 1 and jobsOf(1).jobs[1].dest.name == "Destination",
 		"a job without own fields or a destination name is fine"
 	)
-	onConsoleInput("sc jobs reset")
+	onConsoleInput("convoy jobs reset")
 	offer(0, 999999)
 	check(jobsOf(0).jobs[1].pay == 5000, "the pay is capped at server.jobPayMax")
-	onConsoleInput("sc jobs reset")
+	onConsoleInput("convoy jobs reset")
 	offer(0)
 	id = jobsOf(0).jobs[1].id
 	-- a tow job needs the Towing License
-	sc_jobTake(1, json.encode({ id = id }))
+	convoy_jobTake(1, json.encode({ id = id }))
 	check(
 		jobsOf(1).jobs[1].state == "open" and lastChat(1):find("Needs the Towing License") ~= nil,
 		"without the Towing License: Ben can't take a tow job and hears why"
@@ -668,25 +671,25 @@ do
 	giveLicense(0, "towing")
 	giveLicense(1, "towing")
 	-- taking: the first one gets it, the others see it as taken
-	sc_jobTake(1, json.encode({ id = id }))
+	convoy_jobTake(1, json.encode({ id = id }))
 	check(
 		jobsOf(1).jobs[1].state == "mine" and jobsOf(0).jobs[1].state == "taken" and jobsOf(0).jobs[1].takenBy == "Ben",
 		"Ben takes the job: his, taken for the others"
 	)
-	sc_jobTake(0, json.encode({ id = id }))
+	convoy_jobTake(0, json.encode({ id = id }))
 	check(
 		jobsOf(1).jobs[1].state == "mine" and lastChat(0):find("took that job first") ~= nil,
 		"a second player can't take it"
 	)
 	offer(0)
 	local second = jobsOf(1).jobs[2].id
-	sc_jobTake(1, json.encode({ id = second }))
+	convoy_jobTake(1, json.encode({ id = second }))
 	check(jobsOf(1).jobs[2].state == "open" and lastChat(1):find("first") ~= nil, "one job at a time")
 	-- done: paid once, only to the taker, at most the job's pay
-	sc_jobDone(0, json.encode({ id = id, share = 1 }))
-	check(lastTo(0, "sc_jobPaid") == nil, "someone else can't finish it")
-	sc_jobDone(1, json.encode({ id = id, share = 7 }))
-	local paid = lastTo(1, "sc_jobPaid")
+	convoy_jobDone(0, json.encode({ id = id, share = 1 }))
+	check(lastTo(0, "convoy_jobPaid") == nil, "someone else can't finish it")
+	convoy_jobDone(1, json.encode({ id = id, share = 7 }))
+	local paid = lastTo(1, "convoy_jobPaid")
 	check(
 		paid
 			and paid.job == id
@@ -714,71 +717,74 @@ do
 			and storedPayouts()[paid.payout].profile == "ben",
 		"the payout is saved until Ben's client confirms it (survives a server restart)"
 	)
-	local paidCount = countTo(1, "sc_jobPaid")
-	sc_jobDone(1, json.encode({ id = id, share = 1 }))
-	check(countTo(1, "sc_jobPaid") == paidCount and #jobsOf(1).jobs == 1, "paid once; the job is gone")
-	sc_jobDone(1, json.encode({ id = second, share = 1 }))
-	check(countTo(1, "sc_jobPaid") == paidCount, "a job that isn't yours isn't paid")
+	local paidCount = countTo(1, "convoy_jobPaid")
+	convoy_jobDone(1, json.encode({ id = id, share = 1 }))
+	check(countTo(1, "convoy_jobPaid") == paidCount and #jobsOf(1).jobs == 1, "paid once; the job is gone")
+	convoy_jobDone(1, json.encode({ id = second, share = 1 }))
+	check(countTo(1, "convoy_jobPaid") == paidCount, "a job that isn't yours isn't paid")
 	-- no confirmation: sent again every 10 s, to Ben only
 	fakeTime = fakeTime + 5
-	sc_tick()
-	check(countTo(1, "sc_jobPaid") == paidCount, "not sent again within 10 s")
+	convoy_tick()
+	check(countTo(1, "convoy_jobPaid") == paidCount, "not sent again within 10 s")
 	fakeTime = fakeTime + 6
-	sc_tick()
+	convoy_tick()
 	check(
-		countTo(1, "sc_jobPaid") == paidCount + 1 and lastTo(1, "sc_jobPaid").payout == paid.payout,
+		countTo(1, "convoy_jobPaid") == paidCount + 1 and lastTo(1, "convoy_jobPaid").payout == paid.payout,
 		"not confirmed: sent again"
 	)
 	check(
-		onConsoleInput("sc jobs"):find("payout %$480 for Gavril Grand Marshal to save ben") ~= nil,
-		"sc jobs shows open payouts"
+		onConsoleInput("convoy jobs"):find("payout %$480 for Gavril Grand Marshal to save ben") ~= nil,
+		"convoy jobs shows open payouts"
 	)
-	sc_jobPaidAck(0, json.encode({ payout = paid.payout }))
+	convoy_jobPaidAck(0, json.encode({ payout = paid.payout }))
 	check(storedPayouts()[paid.payout] ~= nil, "someone else can't confirm it")
 	-- Ben drops before confirming: it waits for him and comes on his next career start
 	connected[1] = false
 	onPlayerDisconnect(1)
 	fakeTime = fakeTime + 60
-	sc_tick()
+	convoy_tick()
 	join(1, "Ben")
 	check(
-		countTo(1, "sc_jobPaid") == paidCount + 2 and lastTo(1, "sc_jobPaid").payout == paid.payout,
+		countTo(1, "convoy_jobPaid") == paidCount + 2 and lastTo(1, "convoy_jobPaid").payout == paid.payout,
 		"Ben comes back: the open payout arrives at once"
 	)
-	sc_jobPaidAck(1, json.encode({ payout = paid.payout }))
+	convoy_jobPaidAck(1, json.encode({ payout = paid.payout }))
 	check(next(storedPayouts()) == nil, "confirmed: the payout is done")
 	fakeTime = fakeTime + 60
-	sc_tick()
-	check(countTo(1, "sc_jobPaid") == paidCount + 2, "confirmed: not sent again")
-	sc_jobPaidAck(1, json.encode({ payout = paid.payout }))
-	sc_jobPaidAck(1, "broken{")
+	convoy_tick()
+	check(countTo(1, "convoy_jobPaid") == paidCount + 2, "confirmed: not sent again")
+	convoy_jobPaidAck(1, json.encode({ payout = paid.payout }))
+	convoy_jobPaidAck(1, "broken{")
 	check(true, "a second or broken confirmation is ignored")
 	-- give up / time out / leave: open again
-	sc_jobTake(1, json.encode({ id = second }))
-	sc_jobGiveUp(1, json.encode({ id = second }))
+	convoy_jobTake(1, json.encode({ id = second }))
+	convoy_jobGiveUp(1, json.encode({ id = second }))
 	check(jobsOf(0).jobs[1].state == "open", "given up: open again")
-	sc_jobTake(1, json.encode({ id = second }))
+	convoy_jobTake(1, json.encode({ id = second }))
 	fakeTime = fakeTime + 31 * 60
-	sc_tick()
+	convoy_tick()
 	check(
 		jobsOf(0).jobs[1].state == "open" and lastChat(1):find("out of time") ~= nil,
 		"out of time after 30 min: open again"
 	)
-	check(onConsoleInput("sc levels"):find("ben tow: level 1, 40 XP, 1 done") ~= nil, "sc levels lists the job levels")
-	check(onConsoleInput("sc jobs"):find("Gavril Grand Marshal to Belasco Auto") ~= nil, "sc jobs lists them")
-	onConsoleInput("sc set server.jobs false")
 	check(
-		jobsOf(0).enabled == false and #jobsOf(0).jobs == 0 and lastTo(0, "sc_configUpdate").ui.jobs == false,
+		onConsoleInput("convoy levels"):find("ben tow: level 1, 40 XP, 1 done") ~= nil,
+		"convoy levels lists the job levels"
+	)
+	check(onConsoleInput("convoy jobs"):find("Gavril Grand Marshal to Belasco Auto") ~= nil, "convoy jobs lists them")
+	onConsoleInput("convoy set server.jobs false")
+	check(
+		jobsOf(0).enabled == false and #jobsOf(0).jobs == 0 and lastTo(0, "convoy_configUpdate").ui.jobs == false,
 		"switched off: no jobs for anyone, at once"
 	)
 	offer(0)
-	sc_jobTake(1, json.encode({ id = second }))
+	convoy_jobTake(1, json.encode({ id = second }))
 	check(#jobsOf(0).jobs == 0, "switched off: no new jobs")
-	onConsoleInput("sc set server.jobs true")
+	onConsoleInput("convoy set server.jobs true")
 	join(5, "Eve")
 	giveLicense(5, "towing")
 	check(jobsOf(5) and jobsOf(5).enabled == true, "a player who joins gets the jobs")
-	sc_jobTake(5, json.encode({ id = second }))
+	convoy_jobTake(5, json.encode({ id = second }))
 	connected[5] = false
 	onPlayerDisconnect(5)
 	check(jobsOf(0).jobs[1].state == "open", "the taker leaves: open again")
@@ -787,10 +793,10 @@ end
 --== Job levels ==
 do
 	local function jobsOf(id)
-		return lastTo(id, "sc_jobs")
+		return lastTo(id, "convoy_jobs")
 	end
 	local function offer(tier, pay)
-		sc_jobOffer(
+		convoy_jobOffer(
 			0,
 			json.encode({
 				type = "tow",
@@ -811,23 +817,26 @@ do
 		end
 	end
 	local function finish(id, tier, share)
-		onConsoleInput("sc jobs reset")
+		onConsoleInput("convoy jobs reset")
 		offer(tier)
 		local job = findJob(id, tier)
-		sc_jobTake(id, json.encode({ id = job.id }))
-		sc_jobDone(id, json.encode({ id = job.id, share = share or 1 }))
-		local paid = lastTo(id, "sc_jobPaid")
-		sc_jobPaidAck(id, json.encode({ payout = paid.payout }))
+		convoy_jobTake(id, json.encode({ id = job.id }))
+		convoy_jobDone(id, json.encode({ id = job.id, share = share or 1 }))
+		local paid = lastTo(id, "convoy_jobPaid")
+		convoy_jobPaidAck(id, json.encode({ payout = paid.payout }))
 		return paid
 	end
-	onConsoleInput("sc levels reset ben")
-	check(jobsOf(1).levels.tow.level == 1 and jobsOf(1).levels.tow.xp == 0, "sc levels reset: Ben is back at level 1")
+	onConsoleInput("convoy levels reset ben")
+	check(
+		jobsOf(1).levels.tow.level == 1 and jobsOf(1).levels.tow.xp == 0,
+		"convoy levels reset: Ben is back at level 1"
+	)
 	-- a job of a higher tier: listed, locked, can't be taken
-	onConsoleInput("sc jobs reset")
+	onConsoleInput("convoy jobs reset")
 	offer(2)
 	local job = findJob(1, 2)
 	check(job and job.locked and job.minLevel == 3, "a tier-2 job: locked for Ben (needs level 3)")
-	sc_jobTake(1, json.encode({ id = job.id }))
+	convoy_jobTake(1, json.encode({ id = job.id }))
 	check(findJob(1, 2) and lastChat(1):find("Needs level 3") ~= nil, "taking it is refused, Ben hears why")
 	-- damage costs XP too: half the pay, half the XP
 	local paid = finish(1, 1, 0.5)
@@ -839,7 +848,7 @@ do
 	local towLevel = jobsOf(1).levels.tow
 	check(towLevel.level == 3 and towLevel.xp == 300 and towLevel.from == 283, "300 XP: level 3")
 	check(lastChat(1):find("Level 3") ~= nil, "Ben hears that new jobs are open")
-	onConsoleInput("sc jobs reset")
+	onConsoleInput("convoy jobs reset")
 	offer(2)
 	job = findJob(1, 2)
 	check(
@@ -849,15 +858,16 @@ do
 	paid = finish(1, 2)
 	check(paid.pay == 1100 and paid.xp == 70, "paid with his bonus; a tier-2 job gives 70 XP")
 	-- enough jobs for everyone: tier 1 and every player's highest tier are kept stocked
-	onConsoleInput("sc jobs reset")
-	local before = countTo(0, "sc_jobGenerate") + countTo(1, "sc_jobGenerate")
+	onConsoleInput("convoy jobs reset")
+	local before = countTo(0, "convoy_jobGenerate") + countTo(1, "convoy_jobGenerate")
 	local tiers = {}
 	for _ = 1, 8 do
 		fakeTime = fakeTime + 6
-		sc_tick()
-		local ask = (countTo(0, "sc_jobGenerate") >= countTo(1, "sc_jobGenerate")) and lastTo(0, "sc_jobGenerate")
-			or lastTo(1, "sc_jobGenerate")
-		local now = countTo(0, "sc_jobGenerate") + countTo(1, "sc_jobGenerate")
+		convoy_tick()
+		local ask = (countTo(0, "convoy_jobGenerate") >= countTo(1, "convoy_jobGenerate"))
+				and lastTo(0, "convoy_jobGenerate")
+			or lastTo(1, "convoy_jobGenerate")
+		local now = countTo(0, "convoy_jobGenerate") + countTo(1, "convoy_jobGenerate")
 		if now > before then
 			before = now
 			table.insert(tiers, ask.tier)
@@ -883,7 +893,7 @@ do
 	check(shown == 20 and paid.xp == 20, "a tier-1 job two tiers below his: half the XP, shown on the job before")
 	-- a job type with its own rules (two tiers, from level 1 and 2; 100 XP for tier 1); levels apart
 	local function offerShort(tier)
-		sc_jobOffer(
+		convoy_jobOffer(
 			0,
 			json.encode({
 				type = "short",
@@ -896,7 +906,7 @@ do
 			})
 		)
 	end
-	onConsoleInput("sc jobs reset")
+	onConsoleInput("convoy jobs reset")
 	offerShort(3)
 	offerShort(2)
 	local short
@@ -915,32 +925,32 @@ do
 			short = job
 		end
 	end
-	sc_jobTake(1, json.encode({ id = short.id }))
-	sc_jobDone(1, json.encode({ id = short.id, share = 1 }))
-	sc_jobPaidAck(1, json.encode({ payout = lastTo(1, "sc_jobPaid").payout }))
+	convoy_jobTake(1, json.encode({ id = short.id }))
+	convoy_jobDone(1, json.encode({ id = short.id, share = 1 }))
+	convoy_jobPaidAck(1, json.encode({ payout = lastTo(1, "convoy_jobPaid").payout }))
 	check(
-		lastTo(1, "sc_jobPaid").xp == 100 and jobsOf(1).levels.short.level == 2 and jobsOf(1).levels.tow.level >= 5,
+		lastTo(1, "convoy_jobPaid").xp == 100 and jobsOf(1).levels.short.level == 2 and jobsOf(1).levels.tow.level >= 5,
 		"100 XP: level 2 in this job type; the towing level stays as it was"
 	)
 	-- a job type only one client has (a taxi job): asked from that one; a job type and tier that
 	-- gets no job (no place for it on the map) waits 30 s, the others go on
-	onConsoleInput("sc jobs reset")
-	sc_jobsRequest(1, json.encode({ types = { "tow", "taxi", "no-way", 5 } }))
+	onConsoleInput("convoy jobs reset")
+	convoy_jobsRequest(1, json.encode({ types = { "tow", "taxi", "no-way", 5 } }))
 	check(
 		jobsOf(1).levels.taxi and jobsOf(1).levels["no-way"] == nil,
 		"Ben's client has taxi jobs; a job type that isn't a word is dropped"
 	)
 	local function asks(id)
-		return countTo(id, "sc_jobGenerate")
+		return countTo(id, "convoy_jobGenerate")
 	end
 	local taxiAsks, others = 0, 0
 	for _ = 1, 12 do
 		local before = { asks(0), asks(1) }
 		fakeTime = fakeTime + 6
-		sc_tick()
+		convoy_tick()
 		for id = 0, 1 do
 			if asks(id) > before[id + 1] then
-				local ask = lastTo(id, "sc_jobGenerate")
+				local ask = lastTo(id, "convoy_jobGenerate")
 				if ask.type == "taxi" then
 					taxiAsks = taxiAsks + 1
 					check(id == 1, "a taxi job is asked from Ben, whose client has them")
@@ -961,8 +971,8 @@ do
 	)
 	-- taxi rides: a tip on top of the pay (at most 25 %), a smaller level bonus (3 % per level)
 	local function finishTaxi(share, tip)
-		onConsoleInput("sc jobs reset")
-		sc_jobOffer(
+		onConsoleInput("convoy jobs reset")
+		convoy_jobOffer(
 			0,
 			json.encode({
 				type = "taxi",
@@ -980,10 +990,10 @@ do
 				ride = job
 			end
 		end
-		sc_jobTake(1, json.encode({ id = ride.id }))
-		sc_jobDone(1, json.encode({ id = ride.id, share = share, tip = tip }))
-		local taxiPaid = lastTo(1, "sc_jobPaid")
-		sc_jobPaidAck(1, json.encode({ payout = taxiPaid.payout }))
+		convoy_jobTake(1, json.encode({ id = ride.id }))
+		convoy_jobDone(1, json.encode({ id = ride.id, share = share, tip = tip }))
+		local taxiPaid = lastTo(1, "convoy_jobPaid")
+		convoy_jobPaidAck(1, json.encode({ payout = taxiPaid.payout }))
 		return taxiPaid
 	end
 	local taxiPaid = finishTaxi(0.9, 0.05)
@@ -1024,11 +1034,11 @@ os.remove(progressFile)
 
 --== Saving: a failed save keeps the old file, a good one leaves no .tmp behind ==
 do
-	onConsoleInput("sc set client.parkedTraffic 5")
+	onConsoleInput("convoy set client.parkedTraffic 5")
 	local before = assert(io.open(configFile)):read("*a")
 	check(io.open(configFile .. ".tmp") == nil, "a save leaves no .tmp behind")
 	os.execute("mkdir '" .. configFile .. ".tmp'") -- the .tmp can't be written now
-	onConsoleInput("sc set client.parkedTraffic 6")
+	onConsoleInput("convoy set client.parkedTraffic 6")
 	check(assert(io.open(configFile)):read("*a") == before, "a save that can't be written keeps the old file")
 	os.remove(configFile .. ".tmp")
 	os.remove(configFile)

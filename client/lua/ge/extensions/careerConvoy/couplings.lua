@@ -9,7 +9,7 @@
 -- So couplings are synced by state, like the vehicle visibility:
 --   * every client tracks the couplings it sees (the game's onCouplerAttached / onCouplerDetached
 --     hooks) and reports those of its own vehicles to the server every few seconds and right after
---     a change (sc_couplings: server vehicle ids and coupler node ids)
+--     a change (convoy_couplings: server vehicle ids and coupler node ids)
 --   * a coupling of other players' vehicles that is missing here is tried again every RETRY
 --     seconds with BeamMP's own coupling (couplerVE.toggleCouplerState), from one side and then
 --     the other, until it holds; one that the owners no longer report is undone after GRACE
@@ -134,7 +134,7 @@ local function reportOwn(multiplayerVehicles, all)
 	local now = table.concat(keys, ",")
 	if all or now ~= sentKey then
 		sentKey = now
-		util.send("sc_couplings", { list = list })
+		util.send("convoy_couplings", { list = list })
 	end
 end
 
@@ -303,7 +303,7 @@ end
 
 function couplings.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("sc_couplings", rxCouplings)
+	util.on("convoy_couplings", rxCouplings)
 end
 
 couplings.onInit = function()

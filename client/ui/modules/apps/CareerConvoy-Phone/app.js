@@ -20,7 +20,7 @@
 //
 // Files: app.json registers the BeamNG UI app; phone.html is the template (the phone's shell),
 // apps/<name>.html the screens of the built-in apps, shared/ the parts they share (segment-select.html:
-// a row of buttons to pick one, directive scpSegmentSelect below; remote.html: the rope remote),
+// a row of buttons to pick one, directive convoyPhoneSegmentSelect below; remote.html: the rope remote),
 // app.css the styles. phone.html must have exactly one root element (replace: true below), with
 // nothing before it.
 //
@@ -39,28 +39,28 @@ careerConvoyPhoneApp.directive('careerConvoyPhone', [function () {
 }]);
 
 // An icon of ui/careerConvoy/icons.svg (loaded into the page by phone.html), by its name:
-// <scp-icon name="car"></scp-icon>, or a name from Lua: <scp-icon name="{{ app.icon }}"></scp-icon>.
-// Its size comes from app.css (.scp-icon and the place it is in); it is drawn in the text color.
-careerConvoyPhoneApp.directive('scpIcon', [function () {
+// <convoy-phone-icon name="car"></convoy-phone-icon>, or a name from Lua: <convoy-phone-icon name="{{ app.icon }}"></convoy-phone-icon>.
+// Its size comes from app.css (.convoy-phone-icon and the place it is in); it is drawn in the text color.
+careerConvoyPhoneApp.directive('convoyPhoneIcon', [function () {
 	return {
 		restrict: 'E',
 		replace: true,
 		template: function (element, attrs) {
 			var name = attrs.name || '';
-			var href = name.indexOf('{{') >= 0 ? 'ng-attr-href="#sc-icon-' + name + '"' : 'href="#sc-icon-' + name + '"';
-			return '<svg class="scp-icon" aria-hidden="true"><use ' + href + '/></svg>';
+			var href = name.indexOf('{{') >= 0 ? 'ng-attr-href="#convoy-icon-' + name + '"' : 'href="#convoy-icon-' + name + '"';
+			return '<svg class="convoy-phone-icon" aria-hidden="true"><use ' + href + '/></svg>';
 		}
 	};
 }]);
 
 // A row of buttons to pick one (Fuel: the order, Tow: the winch's strength); the chosen one is
-// orange. <scp-segment-select label="Strength" options="list" selected="id" on-select="set(id)">
+// orange. <convoy-phone-segment-select label="Strength" options="list" selected="id" on-select="set(id)">
 //   label      optional, a name in front of the buttons
 //   options    [{id, name, icon?}] – keep it the same array between updates (a new array on every
 //              call makes AngularJS check again and again until it gives up)
 //   selected   the id of the chosen option
 //   on-select  called with the id of the button that was clicked
-careerConvoyPhoneApp.directive('scpSegmentSelect', [function () {
+careerConvoyPhoneApp.directive('convoyPhoneSegmentSelect', [function () {
 	return {
 		restrict: 'E',
 		replace: true,
@@ -109,7 +109,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	var host = null;
 	setTimeout(function () {
 		try {
-			host = $element[0].querySelector('.scp-host');
+			host = $element[0].querySelector('.convoy-phone-host');
 			if (host && !$scope.$$destroyed) document.body.appendChild(host);
 		} catch (error) {}
 	}, 0);
@@ -205,17 +205,17 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	$scope.segStyle = function (segment) {
 		var strain = $scope.tow.winch === 1 ? ($scope.tow.strain || 0) : 0;
 		if (strain * 10 <= segment) return {};
-		if (strain >= 0.95) return {'background': 'var(--scp-danger)'};
-		return {'background': segment < 5 ? 'var(--scp-ok)' : segment < 8 ? 'var(--scp-warn)' : 'var(--scp-accent)'};
+		if (strain >= 0.95) return {'background': 'var(--convoy-phone-danger)'};
+		return {'background': segment < 5 ? 'var(--convoy-phone-ok)' : segment < 8 ? 'var(--convoy-phone-warn)' : 'var(--convoy-phone-accent)'};
 	};
 	// the rope's load (share of its breaking load), in words
 	$scope.ropeState = function () {
 		var tow = $scope.tow;
-		if (tow.slack) return {text: 'Slack', cls: 'scp-rope-slack'};
+		if (tow.slack) return {text: 'Slack', cls: 'convoy-phone-rope-slack'};
 		var ropeLoad = tow.ropeLoad || 0;
-		if (ropeLoad < 0.4) return {text: 'OK', cls: 'scp-rope-ok'};
-		if (ropeLoad < 0.7) return {text: 'High load', cls: 'scp-rope-high'};
-		return {text: 'Near breaking!', cls: 'scp-rope-critical'};
+		if (ropeLoad < 0.4) return {text: 'OK', cls: 'convoy-phone-rope-ok'};
+		if (ropeLoad < 0.7) return {text: 'High load', cls: 'convoy-phone-rope-high'};
+		return {text: 'Near breaking!', cls: 'convoy-phone-rope-critical'};
 	};
 	// the rope strip at the top: the rope sags while slack and is straight when taut
 	$scope.ropePath = function () {
@@ -234,9 +234,9 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	};
 	// a strap's load as a colored dot: green, yellow, red near breaking; grey when slack
 	$scope.strapDot = function (strap) {
-		if (strap.slack) return 'scp-dot-slack';
-		if (strap.load < 0.4) return 'scp-dot-ok';
-		return strap.load < 0.7 ? 'scp-dot-high' : 'scp-dot-critical';
+		if (strap.slack) return 'convoy-phone-dot-slack';
+		if (strap.load < 0.4) return 'convoy-phone-dot-ok';
+		return strap.load < 0.7 ? 'convoy-phone-dot-high' : 'convoy-phone-dot-critical';
 	};
 	onHook('CareerConvoyStraps', function (event, data) {
 		$scope.$evalAsync(function () {
@@ -317,7 +317,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 
 	//== Settings app: how the phone looks, when the speed limit sign shows and in which unit; kept on this PC (localStorage) ==
 	// A wallpaper is a file ui/careerConvoy/wallpapers/<id>.svg; an icon theme is a class
-	// scp-app-icon-<id> in app.css ("Colors": each app in the color it registered with). The speed
+	// convoy-phone-app-icon-<id> in app.css ("Colors": each app in the color it registered with). The speed
 	// limit sign (CareerConvoy-SpeedLimit/app.js) reads its choices from the same keys and hears a change
 	// as a window event (LOOK_EVENTS). The first of each list is the default.
 	$scope.WALLPAPERS = [{id: 'ember', name: 'Ember'}, {id: 'dusk', name: 'Dusk'}, {id: 'night-road', name: 'Night road'},
@@ -357,7 +357,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 		return {'background-image': 'url(/ui/careerConvoy/wallpapers/' + (id || $scope.look.wallpaper) + '.svg)'};
 	};
 	// an app icon in an icon theme (default: the chosen one): its class, and its own color in "Colors"
-	$scope.appIconClass = function (theme) { return 'scp-app-icon-' + (theme || $scope.look.icons); };
+	$scope.appIconClass = function (theme) { return 'convoy-phone-app-icon-' + (theme || $scope.look.icons); };
 	$scope.appIconStyle = function (app, theme) {
 		return (theme || $scope.look.icons) === 'colors' && app ? {'background': app.color} : {};
 	};
@@ -447,7 +447,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	// whether icons.svg (ui/careerConvoy/, loaded into the page by phone.html) has this icon; else the
 	// name is shown as text (an app that registered a letter, e.g. "T")
 	$scope.hasIcon = function (name) {
-		return typeof name === 'string' && name !== '' && !!document.getElementById('sc-icon-' + name);
+		return typeof name === 'string' && name !== '' && !!document.getElementById('convoy-icon-' + name);
 	};
 	$scope.money = function (amount) { return '$' + Math.round(Number(amount) || 0).toLocaleString('en-US'); };
 	// the XP a job gives, under its pay ('' without any)
@@ -461,7 +461,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	// your level as a ring: the part that is filled shows the way to the next level
 	$scope.levelRing = function (level) {
 		var deg = Math.round(360 * Math.max(0, Math.min(1, Number(level && level.share) || 0)));
-		return 'conic-gradient(var(--scp-info) ' + deg + 'deg, var(--scp-control) ' + deg + 'deg)';
+		return 'conic-gradient(var(--convoy-phone-info) ' + deg + 'deg, var(--convoy-phone-control) ' + deg + 'deg)';
 	};
 	// a job's tags in one line, for the list ("Engine failure · Flat tire")
 	$scope.tagLine = function (job) {

@@ -7,12 +7,12 @@
 --
 -- Career-Convoy:
 --   * price = base price × factor from the server, without the random part -> everyone pays the same.
---   * The factors come from the server (sc_fuelPrices). Here priceBaseline/random part are set in
+--   * The factors come from the server (convoy_fuelPrices). Here priceBaseline/random part are set in
 --     the station data and setDisplayPrices() is called: the game recalculates and labels the
 --     signs itself.
 --   * Fuel deliveries: career_modules_delivery_progress.onCargoDelivered gets wrapped.
 --     Our own deliveries of gasoline/diesel to a station go to the server
---     (sc_fuelDelivered), which lowers the price of that fuel there for everyone.
+--     (convoy_fuelDelivered), which lowers the price of that fuel there for everyone.
 -- Switch off: server.fuelEconomy = false (then the normal game prices apply).
 --
 -- Messages: the server's fuel.lua.
@@ -191,7 +191,7 @@ function fuel.reportDelivered(cargoItems)
 			if total.amount > 0 then
 				util.log("I", "fuel", string.format("delivered %s %s to %s", tostring(total.amount), fuelType, station))
 				util.send(
-					"sc_fuelDelivered",
+					"convoy_fuelDelivered",
 					{ station = station, fuel = fuelType, amount = total.amount, stationName = total.name }
 				)
 			end
@@ -531,7 +531,7 @@ end
 
 function fuel.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("sc_fuelPrices", rxFuelPrices)
+	util.on("convoy_fuelPrices", rxFuelPrices)
 end
 
 fuel.onInit = function()

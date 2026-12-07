@@ -94,13 +94,13 @@ careerConvoySpeedLimitApp.controller('CareerConvoySpeedLimit', ['$scope', '$elem
 		});
 	}
 	// BeamNG's frame around an app catches clicks over its whole area, even with the sign hidden.
-	// So while the menu is open the whole frame is moved off the screen (class scs-frame-away in
+	// So while the menu is open the whole frame is moved off the screen (class convoy-speed-limit-frame-away in
 	// app.css, with !important so the game's own frame styles can't undo it): a sign placed over
 	// the menu then never blocks its buttons. The frame is the part around the sign that stands
 	// next to the menu's frame (below the element both share). Checked again every 0.5 s, as the
 	// game may rebuild the frame and the menu may load after the sign.
 	function frame() {
-		var menu = document.querySelector('.scMenu:not(.scm-dialog-host)');
+		var menu = document.querySelector('.convoy-menu:not(.convoy-menu-dialog-host)');
 		if (!menu) return null;
 		for (var element = $element[0]; element.parentElement; element = element.parentElement) {
 			if (element.parentElement.contains(menu)) return element;
@@ -110,7 +110,7 @@ careerConvoySpeedLimitApp.controller('CareerConvoySpeedLimit', ['$scope', '$elem
 	function moveFrame(away) {
 		try {
 			var element = frame();
-			if (element && element.classList.contains('scs-frame-away') !== away) element.classList.toggle('scs-frame-away', away);
+			if (element && element.classList.contains('convoy-speed-limit-frame-away') !== away) element.classList.toggle('convoy-speed-limit-frame-away', away);
 		} catch (error) {}
 	}
 	var frameTimer = setInterval(function () { moveFrame($scope.menuOpen); }, 500);

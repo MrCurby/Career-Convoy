@@ -4,18 +4,18 @@
 -- licenses for sale and their prices (FOR_SALE) and who owns which (config/licenses.json, per
 -- profile like progress.json), so a client can't make up a license or pay less.
 -- Money lives in the buyer's save, so for a purchase the server asks the buyer's
--- client to debit the price (sc_licenseCharge); once it answers ok (sc_licenseChargeResult),
+-- client to debit the price (convoy_licenseCharge); once it answers ok (convoy_licenseChargeResult),
 -- the license is theirs. No answer within PURCHASE_TIMEOUT s: the purchase is dropped.
--- A license with a jobType is needed to take jobs of that type (sc_jobTake, jobs.lua); the Jobs
+-- A license with a jobType is needed to take jobs of that type (convoy_jobTake, jobs.lua); the Jobs
 -- app shows which one is missing.
 -- owned[profile][id] = {at (os.time() of the purchase), price}
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   in   sc_licensesRequest      the shop again
---   in   sc_licenseBuy           {license}  buy this license
---   out  sc_licenseCharge        {id, license, name, price}  debit the price from your save
---   in   sc_licenseChargeResult  {id, ok, reason}  debited (or not)
---   out  sc_licenses             {list = [{id, name, price, jobType, owned, buying}], message}
+--   in   convoy_licensesRequest      the shop again
+--   in   convoy_licenseBuy           {license}  buy this license
+--   out  convoy_licenseCharge        {id, license, name, price}  debit the price from your save
+--   in   convoy_licenseChargeResult  {id, ok, reason}  debited (or not)
+--   out  convoy_licenses             {list = [{id, name, price, jobType, owned, buying}], message}
 
 local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
@@ -84,7 +84,7 @@ function licenses.send(player_id, note)
 			buying = pending ~= nil and pending.license == license.id,
 		})
 	end
-	util.send(player_id, "sc_licenses", { list = list, message = note })
+	util.send(player_id, "convoy_licenses", { list = list, message = note })
 end
 
 --== Called by main.lua ========================================================
@@ -131,14 +131,14 @@ end
 
 licenses.events = {}
 
-function licenses.events.sc_licensesRequest(player_id)
+function licenses.events.convoy_licensesRequest(player_id)
 	if players.byId[player_id] then
 		licenses.send(player_id)
 	end
 end
 
 -- The player wants a license: {license}
-function licenses.events.sc_licenseBuy(player_id, data)
+function licenses.events.convoy_licenseBuy(player_id, data)
 	local entry = players.byId[player_id]
 	local message = util.decodeTable(data)
 	local license = message and forSale(message.license)
@@ -162,14 +162,14 @@ function licenses.events.sc_licenseBuy(player_id, data)
 	purchases[id] = { id = id, player = player_id, license = license.id, createdAt = util.now() }
 	util.send(
 		player_id,
-		"sc_licenseCharge",
+		"convoy_licenseCharge",
 		{ id = id, license = license.id, name = license.name, price = license.price }
 	)
 	licenses.send(player_id)
 end
 
 -- The client debited the price (or not): {id, ok, reason}
-function licenses.events.sc_licenseChargeResult(player_id, data)
+function licenses.events.convoy_licenseChargeResult(player_id, data)
 	local message = util.decodeTable(data)
 	local purchase = message and type(message.id) == "string" and purchases[message.id]
 	if not purchase or purchase.player ~= player_id then

@@ -1,6 +1,6 @@
 -- Career-Convoy :: same time of day for everyone, environment locked in the pause menu
 --
--- Time of day: the server runs the clock (hour 0–24) and sends it every 30 s (sc_time).
+-- Time of day: the server runs the clock (hour 0–24) and sends it every 30 s (convoy_time).
 -- Day and night run at different speeds (server.dayMinutes / nightMinutes, boundaries
 -- dayStartHour / nightStartHour). Between syncs the time runs on here by itself; when
 -- day <-> night switches, updatePace switches to the other speed immediately.
@@ -27,7 +27,7 @@ local env = {}
 local util
 
 local MAX_DRIFT_HOURS = 0.05 -- 3 game minutes
--- the hour of the last time change sent from the menu, until the server answers with sc_time
+-- the hour of the last time change sent from the menu, until the server answers with convoy_time
 -- (see "Time controls" below)
 local sentHour = nil
 
@@ -228,7 +228,7 @@ end
 --== Time controls of the Career-Convoy menu ======================================
 -- The menu window (ui/modules/apps/CareerConvoy-Menu/, state from menu.lua) shows the time and
 -- day/night; every player can change the time and the day/night length. The window calls the
--- ui* functions below; they go to the server (sc_timeControl), which applies the change and
+-- ui* functions below; they go to the server (convoy_timeControl), which applies the change and
 -- sends it to everyone.
 
 --- The time of day for the menu window: hour, day/night, lengths, who may change it.
@@ -274,7 +274,7 @@ local sinceControl = CONTROL_GAP
 local function sendNext()
 	if #queue > 0 and sinceControl >= CONTROL_GAP then
 		local payload = table.remove(queue, 1)
-		util.send("sc_timeControl", payload)
+		util.send("convoy_timeControl", payload)
 		sinceControl = 0
 		if payload.action == "set" then
 			sentHour = payload.hour
@@ -371,7 +371,7 @@ end
 
 function env.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("sc_time", rxTime)
+	util.on("convoy_time", rxTime)
 end
 
 env.onInit = function()

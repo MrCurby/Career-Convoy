@@ -1,8 +1,8 @@
 -- Career-Convoy :: the shared job list (server)
 --
 -- The server keeps one list for everyone; the clients make the jobs up (they know the map: road
--- network, repair shops, vehicles) when the server asks one of them (sc_jobGenerate) – one whose
--- client has that job type (it tells its job types in sc_jobsRequest). A job goes to the first
+-- network, repair shops, vehicles) when the server asks one of them (convoy_jobGenerate) – one whose
+-- client has that job type (it tells its job types in convoy_jobsRequest). A job goes to the first
 -- player who takes it, is paid once (payouts.lua) and is open again if that player leaves, gives
 -- up or runs out of time. Who may take which job and for what pay: levels.lua, licenses.lua.
 -- What a job is about is up to its job type on the client (jobs.lua, towJobs.lua, taxiJobs.lua
@@ -17,15 +17,15 @@
 -- don't wait for it.
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   in   sc_jobsRequest  {types}  the Jobs app wants the list; types: the job types this client
+--   in   convoy_jobsRequest  {types}  the Jobs app wants the list; types: the job types this client
 --                        can make up
---   out  sc_jobs         {enabled, jobs = [job, with state "open" | "taken" | "mine", takenBy
+--   out  convoy_jobs         {enabled, jobs = [job, with state "open" | "taken" | "mine", takenBy
 --                        (name), minLevel, locked, pay and xp (yours)], levels = {type: level}}
---   out  sc_jobGenerate  {type, tier}  please make up a new job
---   in   sc_jobOffer     {type, tier, title, pos, dest, length, pay, data}  a new job
---   in   sc_jobTake      {id}
---   in   sc_jobGiveUp    {id}
---   in   sc_jobDone      {id, share, tip}  done (the pay: payouts.lua)
+--   out  convoy_jobGenerate  {type, tier}  please make up a new job
+--   in   convoy_jobOffer     {type, tier, title, pos, dest, length, pay, data}  a new job
+--   in   convoy_jobTake      {id}
+--   in   convoy_jobGiveUp    {id}
+--   in   convoy_jobDone      {id, share, tip}  done (the pay: payouts.lua)
 
 local util = require("careerConvoy.util")
 local config = require("careerConvoy.config")
@@ -181,7 +181,7 @@ function jobs.send(player_id)
 			return left.id < right.id
 		end)
 	end
-	util.send(player_id, "sc_jobs", { enabled = enabled(), jobs = list, levels = levels.levelsFor(player_id) })
+	util.send(player_id, "convoy_jobs", { enabled = enabled(), jobs = list, levels = levels.levelsFor(player_id) })
 end
 
 function jobs.sendToPlaying()
@@ -240,7 +240,7 @@ function jobs.tick()
 	asks[need.type .. "|" .. need.tier] = util.now()
 	util.send(
 		ids[(jobCounter + math.floor(util.now())) % #ids + 1],
-		"sc_jobGenerate",
+		"convoy_jobGenerate",
 		{ type = need.type, tier = need.tier }
 	)
 end
@@ -261,7 +261,7 @@ end
 jobs.consoleCommands = {
 	{
 		name = "jobs",
-		help = { { "sc jobs | sc jobs reset", "show jobs / drop all of them" } },
+		help = { { "convoy jobs | convoy jobs reset", "show jobs / drop all of them" } },
 		run = function(words)
 			if words[1] and words[1]:lower() == "reset" then
 				jobsById = {}
@@ -294,14 +294,14 @@ jobs.consoleCommands = {
 	},
 	{
 		name = "levels",
-		help = { { "sc levels | sc levels reset <name>", "show job levels / back to level 1" } },
+		help = { { "convoy levels | convoy levels reset <name>", "show job levels / back to level 1" } },
 		run = function(words)
 			if not (words[1] and words[1]:lower() == "reset") then
 				return levels.describe()
 			end
 			local name = table.concat(words, " ", 2)
 			if name == "" then
-				return "Usage: sc levels reset <player or profile>"
+				return "Usage: convoy levels reset <player or profile>"
 			end
 			local profile = levels.reset(name)
 			if not profile then
@@ -315,9 +315,9 @@ jobs.consoleCommands = {
 
 jobs.events = {}
 
--- The client sends it when its career starts, before it reports the start (sc_careerResult): the
+-- The client sends it when its career starts, before it reports the start (convoy_careerResult): the
 -- types are kept even then, the list follows with the report.
-function jobs.events.sc_jobsRequest(player_id, data)
+function jobs.events.convoy_jobsRequest(player_id, data)
 	local entry = players.byId[player_id]
 	if not entry then
 		return
@@ -340,8 +340,8 @@ function jobs.events.sc_jobsRequest(player_id, data)
 	end
 end
 
--- A client made up a job (after sc_jobGenerate).
-function jobs.events.sc_jobOffer(player_id, data)
+-- A client made up a job (after convoy_jobGenerate).
+function jobs.events.convoy_jobOffer(player_id, data)
 	local _, message = players.readFromPlaying(player_id, data)
 	if not message or not enabled() then
 		return
@@ -402,7 +402,7 @@ function jobs.events.sc_jobOffer(player_id, data)
 	jobs.sendToPlaying()
 end
 
-function jobs.events.sc_jobTake(player_id, data)
+function jobs.events.convoy_jobTake(player_id, data)
 	local _, message = players.readFromPlaying(player_id, data)
 	local job = message and jobsById[tonumber(message.id)]
 	if not job or not enabled() then
@@ -439,7 +439,7 @@ function jobs.events.sc_jobTake(player_id, data)
 	jobs.sendToPlaying()
 end
 
-function jobs.events.sc_jobGiveUp(player_id, data)
+function jobs.events.convoy_jobGiveUp(player_id, data)
 	local message = util.decodeTable(data)
 	local job = message and jobsById[tonumber(message.id)]
 	if not job or job.takenBy ~= player_id then
@@ -454,7 +454,7 @@ end
 -- share: how much of the pay was earned, 0..1 – less after new damage; tip: a tip on top, as a
 -- share of the pay, at most TIP_MAX. Paid once: that share of the taker's pay (with the level
 -- bonus) and the tip; the taker gets the XP of the share.
-function jobs.events.sc_jobDone(player_id, data)
+function jobs.events.convoy_jobDone(player_id, data)
 	local entry = players.byId[player_id]
 	local message = util.decodeTable(data)
 	local job = message and jobsById[tonumber(message.id)]

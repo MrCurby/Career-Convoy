@@ -1,6 +1,6 @@
 -- Career-Convoy :: pay for finished jobs, credited exactly once (server)
 --
--- A finished job (sc_jobDone, jobs.lua) becomes a payout for the taker's save (profile). It is kept
+-- A finished job (convoy_jobDone, jobs.lua) becomes a payout for the taker's save (profile). It is kept
 -- in config/payouts.json and sent until that player's client confirms that it credited and saved
 -- it: every RESEND s while they play, and at once on their next career start. So a crash, a lost
 -- connection or a loading screen never costs the pay; the client credits each payout id only once.
@@ -8,9 +8,9 @@
 --           deduction, tip, xp, profile, sentAt}
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   out  sc_jobPaid     {payout, job, type, title, pay, deduction, tip, xp}  credit this (again
---                       until sc_jobPaidAck)
---   in   sc_jobPaidAck  {payout}  credited and saved
+--   out  convoy_jobPaid     {payout, job, type, title, pay, deduction, tip, xp}  credit this (again
+--                       until convoy_jobPaidAck)
+--   in   convoy_jobPaidAck  {payout}  credited and saved
 
 local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
@@ -45,7 +45,7 @@ end
 -- Sends a payout to the player of its save (again until confirmed, see payouts.tick).
 function payouts.send(player_id, payout)
 	payout.sentAt = util.now()
-	util.send(player_id, "sc_jobPaid", {
+	util.send(player_id, "convoy_jobPaid", {
 		payout = payout.id,
 		job = payout.job,
 		type = payout.type,
@@ -90,7 +90,7 @@ function payouts.deliver(player_id)
 	end
 end
 
--- sc jobs: one console line per payout that isn't confirmed yet
+-- convoy jobs: one console line per payout that isn't confirmed yet
 function payouts.lines()
 	local lines = {}
 	for _, payout in pairs(payoutsById) do
@@ -156,7 +156,7 @@ end
 
 payouts.events = {}
 
-function payouts.events.sc_jobPaidAck(player_id, data)
+function payouts.events.convoy_jobPaidAck(player_id, data)
 	local entry = players.byId[player_id]
 	local message = util.decodeTable(data)
 	local payout = message and type(message.payout) == "string" and payoutsById[message.payout]

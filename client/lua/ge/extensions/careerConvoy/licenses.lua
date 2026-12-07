@@ -27,7 +27,7 @@ local LIST_ICON = "doorIn" -- big map list (the UI's icon font, other names than
 local NAME = "License Office"
 local SHOP = "licenses" -- the dialog's kind
 
-local list = nil -- the shop from the server (sc_licenses), nil until it arrived
+local list = nil -- the shop from the server (convoy_licenses), nil until it arrived
 local charged = {} -- purchase id -> true: a charge that arrives twice is only confirmed
 
 local function welcome()
@@ -104,14 +104,14 @@ local function showShop()
 end
 
 function licenses.openShop()
-	util.send("sc_licensesRequest", {})
+	util.send("convoy_licensesRequest", {})
 	showShop()
 end
 
 --- From the window: "Buy" next to a license.
 function licenses.uiBuy(id)
 	if type(id) == "string" then
-		util.send("sc_licenseBuy", { license = id })
+		util.send("convoy_licenseBuy", { license = id })
 	end
 end
 
@@ -141,7 +141,7 @@ local function rxCharge(data)
 		return
 	end
 	if charged[message.id] then
-		util.send("sc_licenseChargeResult", { id = message.id, ok = true })
+		util.send("convoy_licenseChargeResult", { id = message.id, ok = true })
 		return
 	end
 	local price, cash = tonumber(message.price), util.money()
@@ -154,7 +154,7 @@ local function rxCharge(data)
 		reason = "Not enough money."
 	end
 	if reason then
-		util.send("sc_licenseChargeResult", { id = message.id, ok = false, reason = reason })
+		util.send("convoy_licenseChargeResult", { id = message.id, ok = false, reason = reason })
 		return
 	end
 	career_modules_playerAttributes.addAttributes(
@@ -163,7 +163,7 @@ local function rxCharge(data)
 	)
 	charged[message.id] = true
 	util.saveCareer("licenses")
-	util.send("sc_licenseChargeResult", { id = message.id, ok = true })
+	util.send("convoy_licenseChargeResult", { id = message.id, ok = true })
 end
 
 --== The marker ====================================================================
@@ -230,8 +230,8 @@ end
 
 function licenses.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("sc_licenses", rxLicenses)
-	util.on("sc_licenseCharge", rxCharge)
+	util.on("convoy_licenses", rxLicenses)
+	util.on("convoy_licenseCharge", rxCharge)
 end
 
 licenses.onInit = function()

@@ -18,7 +18,7 @@
 -- 2. Finding the cause: each vehicle in the log line also says what happened just before -
 --    its speed, how long ago it was spawned, reset or set in place by BeamMP, whether it was
 --    coupled, the nearest other player's vehicle (distance, owner, hidden or not) and the game
---    speed. A glitch that hit one of your own vehicles goes to the server too (sc_glitch), so
+--    speed. A glitch that hit one of your own vehicles goes to the server too (convoy_glitch), so
 --    the server log has every player's glitches in one place.
 --
 -- 3. Showing a glitch: all reports of onInstabilityDetected within BURST seconds belong to one
@@ -37,7 +37,7 @@ local LOG_DROPS_EVERY = 10 -- s: dropped placements are summed up in one log lin
 local BURST = 0.5 -- s: reports within this time belong to one glitch
 local TOAST_SECONDS = 8
 local NEAR_RANGE = 50 -- m: the nearest other player's vehicle is named only within this range
-local MAX_LISTED = 5 -- own vehicles listed in one sc_glitch
+local MAX_LISTED = 5 -- own vehicles listed in one convoy_glitch
 
 local sinceCheck = CHECK_EVERY
 local drops = { count = 0, since = 0, owners = {} }
@@ -312,7 +312,7 @@ local function finishBurst()
 	end
 	table.sort(others)
 	if #listed > 0 then
-		util.send("sc_glitch", { mine = listed, others = others, total = total, simSpeed = simSpeed() })
+		util.send("convoy_glitch", { mine = listed, others = others, total = total, simSpeed = simSpeed() })
 	end
 	util.log(
 		"W",

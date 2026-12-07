@@ -280,13 +280,13 @@ installCareer()
 local mine = addVehicle(1, "0-0", true)
 local theirs = addVehicle(2, "1-0", false)
 extensions.hook("onWorldReadyState", 2)
-check(lastSent("sc_hello") ~= nil, "hello sent after world ready")
-handlers.sc_config(json.encode(config))
+check(lastSent("convoy_hello") ~= nil, "hello sent after world ready")
+handlers.convoy_config(json.encode(config))
 check(
-	handlerNames.sc_config
-		and handlerNames.sc_config:find("join.lua", 1, true)
-		and handlerNames.sc_vehStates
-		and handlerNames.sc_vehStates:find("vehicles.lua", 1, true),
+	handlerNames.convoy_config
+		and handlerNames.convoy_config:find("join.lua", 1, true)
+		and handlerNames.convoy_vehicleStates
+		and handlerNames.convoy_vehicleStates:find("vehicles.lua", 1, true),
 	"each event handler is named after its own module, not util.lua"
 )
 check(world.careerArgs.name == "johndoe99srv", "profile name cleaned up: " .. tostring(world.careerArgs.name))
@@ -304,7 +304,7 @@ check(settings.getValue("simplifyRemoteVehicles") == true, "BeamMP setting simpl
 check(settings.getValue("trafficAllowMods") == false, "no mod cars in the traffic")
 update()
 check(world.activeRoad == 4, "server traffic overrides the career setting afterwards")
-check(lastSent("sc_careerResult") and lastSent("sc_careerResult").ok == true, "success reported to the server")
+check(lastSent("convoy_careerResult") and lastSent("convoy_careerResult").ok == true, "success reported to the server")
 update()
 update()
 local saved = core_vehicles.removeAll
@@ -321,42 +321,42 @@ for key, value in pairs(config) do
 	configWithProfile[key] = value
 end
 configWithProfile.profileBase = "anna"
-handlers.sc_config(json.encode(configWithProfile))
+handlers.convoy_config(json.encode(configWithProfile))
 check(
 	world.careerArgs.name == "annasrv",
 	"server profile + suffix instead of BeamMP name: " .. tostring(world.careerArgs.name)
 )
 update()
-check(lastSent("sc_careerResult").profile == "annasrv", "profile name reported to the server")
+check(lastSent("convoy_careerResult").profile == "annasrv", "profile name reported to the server")
 
 --== 2. Start hangs in the loading screen -> released after the timeout ==========
 resetWorld()
 installCareer({ trafficHang = true })
 extensions.hook("onWorldReadyState", 2)
-handlers.sc_config(json.encode(config))
+handlers.convoy_config(json.encode(config))
 for _ = 1, 50 do
 	update(0.1)
 end
-check(lastSent("sc_careerResult") == nil, "no result yet while the start is running")
+check(lastSent("convoy_careerResult") == nil, "no result yet while the start is running")
 for _ = 1, 600 do
 	update(0.1)
 end
 check(loadingScreens.careerVehicles == nil, "hanging loading screen released")
-check(lastSent("sc_careerResult").ok == true, "career was running -> success anyway")
+check(lastSent("convoy_careerResult").ok == true, "career was running -> success anyway")
 
 --== 3. Start throws an error -> failure reported ================================
 resetWorld()
 installCareer({ fail = true })
 extensions.hook("onWorldReadyState", 2)
-handlers.sc_config(json.encode(config))
-local result = lastSent("sc_careerResult")
+handlers.convoy_config(json.encode(config))
+local result = lastSent("convoy_careerResult")
 check(result and result.ok == false and tostring(result.reason):find("kaputt"), "error is reported")
 check(core_vehicles.removeAll ~= nil and #toasts > 0, "player sees an error message")
 
 --== 4. Career module only arrives later ========================================
 resetWorld()
 extensions.hook("onWorldReadyState", 2)
-handlers.sc_config(json.encode(config))
+handlers.convoy_config(json.encode(config))
 check(world.careerArgs == nil, "waits for career_career")
 installCareer()
 update()
@@ -377,7 +377,7 @@ registerExtension("career_modules_b", {
 })
 installCareer()
 extensions.hook("onWorldReadyState", 2)
-handlers.sc_config(json.encode(config))
+handlers.convoy_config(json.encode(config))
 check(ran.b == true, "handler after the failing one still runs")
 check(careerConvoy_protect.getFailures()[1] == "career_modules_a", "error is logged")
 update()
@@ -405,55 +405,55 @@ local function startWithSave(money)
 	end
 	extensions.hook("onSetProfile", SAVE)
 	extensions.hook("onWorldReadyState", 2)
-	handlers.sc_config(json.encode(config))
+	handlers.convoy_config(json.encode(config))
 end
 local function money()
 	return career_modules_playerAttributes.money()
 end
 
 startWithSave(1000)
-handlers.sc_payFunds(json.encode({ id = "f1", amount = 5000 }))
-check(lastSent("sc_payFundsResult").ok == false, "funds check: not enough")
-handlers.sc_payFunds(json.encode({ id = "f2", amount = 300 }))
-check(lastSent("sc_payFundsResult").ok == true and money() == 1000, "funds check: enough, nothing debited")
+handlers.convoy_payFunds(json.encode({ id = "f1", amount = 5000 }))
+check(lastSent("convoy_payFundsResult").ok == false, "funds check: not enough")
+handlers.convoy_payFunds(json.encode({ id = "f2", amount = 300 }))
+check(lastSent("convoy_payFundsResult").ok == true and money() == 1000, "funds check: enough, nothing debited")
 
-handlers.sc_payDebit(json.encode({ id = "a", amount = 5000, to = "Ben" }))
-check(lastSent("sc_payDebitResult").ok == false and money() == 1000, "not enough money -> nothing debited")
-handlers.sc_payDebit(json.encode({ id = "b", amount = 300, to = "Ben" }))
-check(lastSent("sc_payDebitResult").ok == true and money() == 700, "debited")
+handlers.convoy_payDebit(json.encode({ id = "a", amount = 5000, to = "Ben" }))
+check(lastSent("convoy_payDebitResult").ok == false and money() == 1000, "not enough money -> nothing debited")
+handlers.convoy_payDebit(json.encode({ id = "b", amount = 300, to = "Ben" }))
+check(lastSent("convoy_payDebitResult").ok == true and money() == 700, "debited")
 check((world.saved or 0) >= 1, "saved after debit")
-handlers.sc_payDebit(json.encode({ id = "b", amount = 300, to = "Ben" }))
-check(money() == 700 and lastSent("sc_payDebitResult").ok == true, "duplicate message doesn't debit twice")
-handlers.sc_payCredit(json.encode({ id = "c", amount = 50, from = "Ben" }))
-handlers.sc_payCredit(json.encode({ id = "c", amount = 50, from = "Ben" }))
+handlers.convoy_payDebit(json.encode({ id = "b", amount = 300, to = "Ben" }))
+check(money() == 700 and lastSent("convoy_payDebitResult").ok == true, "duplicate message doesn't debit twice")
+handlers.convoy_payCredit(json.encode({ id = "c", amount = 50, from = "Ben" }))
+handlers.convoy_payCredit(json.encode({ id = "c", amount = 50, from = "Ben" }))
 check(money() == 750, "credit exactly once")
-check(lastSent("sc_payCreditAck").id == "c" and lastSent("sc_payCreditAck").ok == true, "credit confirmed")
-handlers.sc_payDebit(json.encode({ id = "d", amount = -100, to = "Ben" }))
-check(lastSent("sc_payDebitResult").ok == false and money() == 750, "negative amount rejected")
+check(lastSent("convoy_payCreditAck").id == "c" and lastSent("convoy_payCreditAck").ok == true, "credit confirmed")
+handlers.convoy_payDebit(json.encode({ id = "d", amount = -100, to = "Ben" }))
+check(lastSent("convoy_payDebitResult").ok == false and money() == 750, "negative amount rejected")
 
 -- a check only answers whether the id was booked, and never books it afterwards
-handlers.sc_payDebit(json.encode({ id = "b", amount = 300, to = "Ben", check = true }))
-check(lastSent("sc_payDebitResult").ok == true and money() == 750, "check: debit was booked")
-handlers.sc_payDebit(json.encode({ id = "e", amount = 100, to = "Ben", check = true }))
-check(lastSent("sc_payDebitResult").ok == false and money() == 750, "check: debit was not booked")
-handlers.sc_payDebit(json.encode({ id = "e", amount = 100, to = "Ben" }))
-check(lastSent("sc_payDebitResult").ok == false and money() == 750, "a refused debit is never booked later")
-handlers.sc_payCredit(json.encode({ id = "g", amount = 40, from = "Ben", check = true }))
-check(lastSent("sc_payCreditAck").ok == false and money() == 750, "check: credit was not booked")
-handlers.sc_payCredit(json.encode({ id = "g", amount = 40, from = "Ben" }))
-check(lastSent("sc_payCreditAck").ok == false and money() == 750, "a refused credit is never booked later")
+handlers.convoy_payDebit(json.encode({ id = "b", amount = 300, to = "Ben", check = true }))
+check(lastSent("convoy_payDebitResult").ok == true and money() == 750, "check: debit was booked")
+handlers.convoy_payDebit(json.encode({ id = "e", amount = 100, to = "Ben", check = true }))
+check(lastSent("convoy_payDebitResult").ok == false and money() == 750, "check: debit was not booked")
+handlers.convoy_payDebit(json.encode({ id = "e", amount = 100, to = "Ben" }))
+check(lastSent("convoy_payDebitResult").ok == false and money() == 750, "a refused debit is never booked later")
+handlers.convoy_payCredit(json.encode({ id = "g", amount = 40, from = "Ben", check = true }))
+check(lastSent("convoy_payCreditAck").ok == false and money() == 750, "check: credit was not booked")
+handlers.convoy_payCredit(json.encode({ id = "g", amount = 40, from = "Ben" }))
+check(lastSent("convoy_payCreditAck").ok == false and money() == 750, "a refused credit is never booked later")
 
 -- leaving the server and a game restart keep what was booked (it is in the career save)
 extensions.hook("onBeamMPServerLeave")
-handlers.sc_payCredit(json.encode({ id = "c", amount = 50, from = "Ben" }))
+handlers.convoy_payCredit(json.encode({ id = "c", amount = 50, from = "Ben" }))
 check(money() == 750, "after leaving the server: no second credit")
 startWithSave(750)
-handlers.sc_payCredit(json.encode({ id = "c", amount = 50, from = "Ben" }))
-check(money() == 750 and lastSent("sc_payCreditAck").ok == true, "after a restart: no second credit")
-handlers.sc_payDebit(json.encode({ id = "b", amount = 300, to = "Ben", check = true }))
-check(lastSent("sc_payDebitResult").ok == true and money() == 750, "after a restart: the debit is known")
-handlers.sc_payCredit(json.encode({ id = "b", amount = 300, from = "Ben", refund = true }))
-check(money() == 1050 and lastSent("sc_payCreditAck").ok == true, "a refund is booked once")
+handlers.convoy_payCredit(json.encode({ id = "c", amount = 50, from = "Ben" }))
+check(money() == 750 and lastSent("convoy_payCreditAck").ok == true, "after a restart: no second credit")
+handlers.convoy_payDebit(json.encode({ id = "b", amount = 300, to = "Ben", check = true }))
+check(lastSent("convoy_payDebitResult").ok == true and money() == 750, "after a restart: the debit is known")
+handlers.convoy_payCredit(json.encode({ id = "b", amount = 300, from = "Ben", refund = true }))
+check(money() == 1050 and lastSent("convoy_payCreditAck").ok == true, "a refund is booked once")
 _G.jsonWriteFile, _G.jsonReadFile = nil, nil
 
 print(string.format("Client: %d ok, %d failed", passed, failures))

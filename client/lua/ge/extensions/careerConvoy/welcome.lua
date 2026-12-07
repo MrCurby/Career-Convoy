@@ -5,11 +5,11 @@
 --   "Got it"            closes the dialog (it comes back on the next join)
 --   "Don't show again"  remembers that in settings/careerConvoy/state.json (welcomeHidden) on
 --                       this PC – the dialog does not come back
--- It also shows messages from the server (sc_dialog) as a dialog.
+-- It also shows messages from the server (convoy_dialog) as a dialog.
 -- Clicking the steering-wheel logo in the Career-Convoy menu shows the dialog again at any time (show(true)).
 -- Server switch: client.showWelcome = false shows it to nobody.
 --
--- Messages: the server's util.lua (sc_dialog).
+-- Messages: the server's util.lua (convoy_dialog).
 
 local welcome = {}
 
@@ -202,7 +202,7 @@ end
 
 function welcome.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("sc_dialog", rxDialog)
+	util.on("convoy_dialog", rxDialog)
 end
 
 welcome.onInit = function()

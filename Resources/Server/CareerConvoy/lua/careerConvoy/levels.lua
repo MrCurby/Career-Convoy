@@ -183,7 +183,7 @@ function levels.countGivenUp(player_id, kind)
 	save()
 end
 
--- sc levels reset <name>: a player on the server (part of the name is enough) or a profile back to
+-- convoy levels reset <name>: a player on the server (part of the name is enough) or a profile back to
 -- level 1. Returns the profile, or nil if it has no levels.
 function levels.reset(name)
 	local profile = progress[name] and name or nil
@@ -203,7 +203,7 @@ function levels.reset(name)
 	return profile
 end
 
--- sc levels: every player's job levels
+-- convoy levels: every player's job levels
 function levels.describe()
 	local lines = {}
 	for profile, kinds in pairs(progress) do

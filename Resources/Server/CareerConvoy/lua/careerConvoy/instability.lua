@@ -1,13 +1,13 @@
 -- Career-Convoy :: physics glitches and resets in the server log (server)
 --
 -- To find out why vehicles blow up ("Instability detected"), every client reports the glitches
--- that hit its own vehicles, with what happened just before (sc_glitch), and the server logs them
+-- that hit its own vehicles, with what happened just before (convoy_glitch), and the server logs them
 -- with the player's name. BeamMP resets a vehicle that blew up; that reset (onVehicleReset) is
 -- logged too, with where the vehicle ended up, for every vehicle that is not traffic.
 -- Only for the log: nothing is changed or sent back.
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   in   sc_glitch  {mine = [{model, kind, speed, spawned, reset, coupled, near, nearOwner,
+--   in   convoy_glitch  {mine = [{model, kind, speed, spawned, reset, coupled, near, nearOwner,
 --                   nearHidden}], others, total, simSpeed}  own vehicles blew up
 
 local util = require("careerConvoy.util")
@@ -70,7 +70,7 @@ end
 
 instability.events = {}
 
-function instability.events.sc_glitch(player_id, data)
+function instability.events.convoy_glitch(player_id, data)
 	local report = util.decodeTable(data)
 	if not report or not players.byId[player_id] or type(report.mine) ~= "table" then
 		return
