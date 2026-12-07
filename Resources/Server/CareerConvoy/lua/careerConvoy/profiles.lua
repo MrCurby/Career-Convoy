@@ -5,29 +5,29 @@
 -- join per BeamMP account (config/profiles.json). Existing profiles simply keep working.
 -- Guests have no account: their profile is tied to the guest name.
 
-local U = require("careerConvoy.util")
+local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
 
-local M = {}
+local profiles = {}
 
 local FILE = "profiles.json"
-local profiles = {} -- BeamMP account ID (string) -> profile name
+local profileByAccount = {} -- BeamMP account ID (string) -> profile name
 
 -- A profile name: lowercase letters and digits only.
-function M.sanitize(name)
-	local s = string.lower(tostring(name or "")):gsub("[^a-z0-9]", "")
-	if s == "" then
-		s = "careerconvoy"
+function profiles.sanitize(name)
+	local cleaned = string.lower(tostring(name or "")):gsub("[^a-z0-9]", "")
+	if cleaned == "" then
+		cleaned = "careerconvoy"
 	end
-	return s
+	return cleaned
 end
 
 local function save()
-	U.writeJson(FILE, next(profiles) and profiles or {})
+	util.writeJson(FILE, next(profileByAccount) and profileByAccount or {})
 end
 
 -- {account = "<id>"|nil, guest = bool}
-function M.identityOf(player_id)
+function profiles.identityOf(player_id)
 	local guest = false
 	if type(MP.IsPlayerGuest) == "function" then
 		local ok, value = pcall(MP.IsPlayerGuest, player_id)
@@ -47,30 +47,30 @@ function M.identityOf(player_id)
 end
 
 -- Profile name for this player on join (without the server suffix; the client appends that).
-function M.assign(player_id, identity)
+function profiles.assign(player_id, identity)
 	if identity.account then
-		local known = profiles[identity.account]
+		local known = profileByAccount[identity.account]
 		if known then
 			return known
 		end
-		local name = M.sanitize(players.name(player_id))
-		profiles[identity.account] = name
+		local name = profiles.sanitize(players.name(player_id))
+		profileByAccount[identity.account] = name
 		save()
 		return name
 	end
-	return M.sanitize(players.name(player_id))
+	return profiles.sanitize(players.name(player_id))
 end
 
 -- The profile a player plays, or nil if they aren't here.
-function M.ofPlayer(player_id)
+function profiles.ofPlayer(player_id)
 	local entry = players.byId[player_id]
-	return entry and (entry.profile or M.sanitize(players.name(player_id))) or nil
+	return entry and (entry.profile or profiles.sanitize(players.name(player_id))) or nil
 end
 
 -- The player who plays this profile right now (career running), or nil.
-function M.playerOf(profile)
+function profiles.playerOf(profile)
 	for _, id in ipairs(players.playing()) do
-		if M.ofPlayer(id) == profile then
+		if profiles.ofPlayer(id) == profile then
 			return id
 		end
 	end
@@ -79,17 +79,17 @@ end
 
 --== Called by main.lua ========================================================
 
-function M.load()
-	local value = U.readJson(FILE, "it will be rewritten on the next join")
+function profiles.load()
+	local value = util.readJson(FILE, "it will be rewritten on the next join")
 	if not value then
 		return
 	end
-	profiles = {}
+	profileByAccount = {}
 	for account, name in pairs(value) do
 		if type(name) == "string" then
-			profiles[tostring(account)] = M.sanitize(name)
+			profileByAccount[tostring(account)] = profiles.sanitize(name)
 		end
 	end
 end
 
-return M
+return profiles

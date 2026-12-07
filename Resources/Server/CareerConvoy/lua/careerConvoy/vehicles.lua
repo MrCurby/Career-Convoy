@@ -10,16 +10,16 @@
 --   in   sc_vehStatesRequest  the whole list again
 --   out  sc_vehStates         {["<pid>-<vid>"] = {active, traffic}}  on join: all; then changes
 
-local U = require("careerConvoy.util")
+local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
 
-local M = {}
+local vehicles = {}
 
 -- "<player_id>-<vehicle_id>" -> {active = bool, traffic = bool|nil}
 local states = {}
 
 -- A client may only report its own vehicles ("<its player_id>-<vehicle_id>").
-function M.owns(player_id, serverVehicleID)
+function vehicles.owns(player_id, serverVehicleID)
 	if type(serverVehicleID) ~= "string" then
 		return false
 	end
@@ -28,18 +28,18 @@ function M.owns(player_id, serverVehicleID)
 end
 
 -- The state of a vehicle ("<pid>-<vid>"), or nil before it spawned.
-function M.state(id)
+function vehicles.state(id)
 	return states[id]
 end
 
 -- The whole list to one player (on join).
-function M.sendAll(player_id)
-	U.send(player_id, "sc_vehStates", states)
+function vehicles.sendAllTo(player_id)
+	util.send(player_id, "sc_vehStates", states)
 end
 
 --== Called by main.lua ========================================================
 
-function M.leave(player_id)
+function vehicles.leave(player_id)
 	local prefix = tostring(player_id) .. "-"
 	for id in pairs(states) do
 		if id:sub(1, #prefix) == prefix then
@@ -48,18 +48,18 @@ function M.leave(player_id)
 	end
 end
 
-M.events = {}
+vehicles.events = {}
 
 -- The sender's own vehicles: {["<pid>-<vid>"] = {active = bool, traffic = bool}, ...}
-function M.events.sc_vehReport(player_id, data)
-	local report = U.decodeTable(data)
+function vehicles.events.sc_vehReport(player_id, data)
+	local report = util.decodeTable(data)
 	if not report then
 		return
 	end
 	local changed = {}
 	for id, reported in pairs(report) do
 		local state = states[id]
-		if type(reported) == "table" and state and M.owns(player_id, id) then
+		if type(reported) == "table" and state and vehicles.owns(player_id, id) then
 			local differs = false
 			if type(reported.active) == "boolean" and state.active ~= reported.active then
 				state.active, differs = reported.active, true
@@ -77,21 +77,21 @@ function M.events.sc_vehReport(player_id, data)
 	end
 end
 
-function M.events.sc_vehStatesRequest(player_id)
+function vehicles.events.sc_vehStatesRequest(player_id)
 	if players.byId[player_id] then
-		M.sendAll(player_id)
+		vehicles.sendAllTo(player_id)
 	end
 end
 
 -- New vehicle: visible; the owner reports afterwards whether it is traffic.
-function M.events.onVehicleSpawn(player_id, vehicle_id, data)
+function vehicles.events.onVehicleSpawn(player_id, vehicle_id, data)
 	local id = player_id .. "-" .. vehicle_id
 	states[id] = { active = true }
 	players.sendToConnected("sc_vehStates", { [id] = states[id] })
 end
 
 -- A newly built car is active again, for everyone.
-function M.events.onVehicleEdited(player_id, vehicle_id, data)
+function vehicles.events.onVehicleEdited(player_id, vehicle_id, data)
 	local id = player_id .. "-" .. vehicle_id
 	local state = states[id] or {}
 	state.active = true
@@ -99,8 +99,8 @@ function M.events.onVehicleEdited(player_id, vehicle_id, data)
 	players.sendToConnected("sc_vehStates", { [id] = state })
 end
 
-function M.events.onVehicleDeleted(player_id, vehicle_id)
+function vehicles.events.onVehicleDeleted(player_id, vehicle_id)
 	states[player_id .. "-" .. vehicle_id] = nil
 end
 
-return M
+return vehicles

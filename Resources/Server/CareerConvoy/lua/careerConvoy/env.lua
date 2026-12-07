@@ -15,18 +15,18 @@
 --   in   sc_timeControl  {action = "set", hour} | {action = "lengths", dayMinutes, nightMinutes}
 --                        | {action = "pause", paused} | {action = "realtime", on}  from the menu
 
-local U = require("careerConvoy.util")
+local util = require("careerConvoy.util")
 local config = require("careerConvoy.config")
 local players = require("careerConvoy.players")
 
-local M = {}
+local env = {}
 
 local REAL_DAY_SECONDS = 24 * 60 * 60
 local CONTROL_COOLDOWN = 1 -- s between two changes from the menu by one player
 local LENGTH_MIN, LENGTH_MAX = 1, 600
 
 -- server.* settings of the clock: pin the current time before they change (settings.lua)
-M.KEYS = {
+env.CLOCK_SETTINGS = {
 	dayMinutes = true,
 	nightMinutes = true,
 	dayStartHour = true,
@@ -92,41 +92,45 @@ local ZONES = {
 }
 
 -- Days since 1970-01-01 for a date (any year, no time zone involved).
-local function daysFromCivil(y, m, d)
-	if m <= 2 then
-		y = y - 1
+local function daysFromCivil(year, month, day)
+	if month <= 2 then
+		year = year - 1
 	end
-	local era = (y >= 0 and y or y - 399) // 400
-	local yoe = y - era * 400
-	local doy = (153 * (m > 2 and m - 3 or m + 9) + 2) // 5 + d - 1
-	local doe = yoe * 365 + yoe // 4 - yoe // 100 + doy
-	return era * 146097 + doe - 719468
+	local era = (year >= 0 and year or year - 399) // 400
+	local yearOfEra = year - era * 400
+	local dayOfYear = (153 * (month > 2 and month - 3 or month + 9) + 2) // 5 + day - 1
+	local dayOfEra = yearOfEra * 365 + yearOfEra // 4 - yearOfEra // 100 + dayOfYear
+	return era * 146097 + dayOfEra - 719468
 end
 
--- Day of the month of the n-th Sunday (n = -1: the last one).
-local function sunday(y, m, n)
-	if n > 0 then
-		local weekday = (daysFromCivil(y, m, 1) + 4) % 7 -- 0 = Sunday
-		return 1 + (7 - weekday) % 7 + 7 * (n - 1)
+-- Day of the month of the nth Sunday of the month (nthSunday = -1: the last one).
+local function sunday(year, month, nthSunday)
+	if nthSunday > 0 then
+		local weekday = (daysFromCivil(year, month, 1) + 4) % 7 -- 0 = Sunday
+		return 1 + (7 - weekday) % 7 + 7 * (nthSunday - 1)
 	end
-	local last = daysFromCivil(m == 12 and y + 1 or y, m == 12 and 1 or m + 1, 1) - daysFromCivil(y, m, 1)
-	return last - (daysFromCivil(y, m, last) + 4) % 7
+	local last = daysFromCivil(month == 12 and year + 1 or year, month == 12 and 1 or month + 1, 1)
+		- daysFromCivil(year, month, 1)
+	return last - (daysFromCivil(year, month, last) + 4) % 7
 end
 
 -- UTC seconds of a day at `hour` UTC.
-local function utcAt(y, m, d, hour)
-	return daysFromCivil(y, m, d) * 86400 + hour * 3600
+local function utcAt(year, month, day, hour)
+	return daysFromCivil(year, month, day) * 86400 + hour * 3600
 end
 
 -- Is summer time on at UTC second `t` for a zone with `offset` hours and `rule`?
-local function summerTime(t, offset, rule)
-	local y = os.date("!*t", t).year
+local function summerTime(utcSeconds, offset, rule)
+	local year = os.date("!*t", utcSeconds).year
 	if rule == "eu" then
-		return t >= utcAt(y, 3, sunday(y, 3, -1), 1) and t < utcAt(y, 10, sunday(y, 10, -1), 1)
+		return utcSeconds >= utcAt(year, 3, sunday(year, 3, -1), 1)
+			and utcSeconds < utcAt(year, 10, sunday(year, 10, -1), 1)
 	elseif rule == "us" then
-		return t >= utcAt(y, 3, sunday(y, 3, 2), 2 - offset) and t < utcAt(y, 11, sunday(y, 11, 1), 2 - offset - 1)
+		return utcSeconds >= utcAt(year, 3, sunday(year, 3, 2), 2 - offset)
+			and utcSeconds < utcAt(year, 11, sunday(year, 11, 1), 2 - offset - 1)
 	elseif rule == "au" then
-		return t >= utcAt(y, 10, sunday(y, 10, 1), 2 - offset) or t < utcAt(y, 4, sunday(y, 4, 1), 3 - offset - 1)
+		return utcSeconds >= utcAt(year, 10, sunday(year, 10, 1), 2 - offset)
+			or utcSeconds < utcAt(year, 4, sunday(year, 4, 1), 3 - offset - 1)
 	end
 	return false
 end
@@ -142,13 +146,13 @@ local function timeZone()
 	if ZONES[name] then
 		return ZONES[name]
 	end
-	local sign, h, m = name:match("^UTC([+-])(%d+):?(%d*)$")
+	local sign, hours, minutes = name:match("^UTC([+-])(%d+):?(%d*)$")
 	if sign then
-		return { (tonumber(h) + (tonumber(m) or 0) / 60) * (sign == "-" and -1 or 1) }
+		return { (tonumber(hours) + (tonumber(minutes) or 0) / 60) * (sign == "-" and -1 or 1) }
 	end
 	if warnedZone ~= name then
 		warnedZone = name
-		U.log('unknown time zone "' .. name .. "\" in server.realtimeZone – using the server's local time")
+		util.log('unknown time zone "' .. name .. "\" in server.realtimeZone – using the server's local time")
 	end
 	return nil
 end
@@ -162,15 +166,15 @@ end
 -- (summer/winter time included in both).
 local function realHour()
 	local zone = timeZone()
-	local t
+	local date
 	if zone then
 		local utc = os.time()
 		local offset = zone[1] + (summerTime(utc, zone[1], zone[2]) and 1 or 0)
-		t = os.date("!*t", utc + math.floor(offset * 3600 + 0.5))
+		date = os.date("!*t", utc + math.floor(offset * 3600 + 0.5))
 	else
-		t = os.date("*t")
+		date = os.date("*t")
 	end
-	return t.hour + t.min / 60 + t.sec / 3600
+	return date.hour + date.min / 60 + date.sec / 3600
 end
 
 local function realtimeOn()
@@ -180,7 +184,7 @@ end
 --== The game clock: day and night at their own speed ==========================
 
 -- {dayStart, nightStart, daySpeed, nightSpeed} or nil when time stands still.
-local function phases()
+local function currentPhases()
 	local dayStart = tonumber(config.server.dayStartHour) or 6
 	local nightStart = tonumber(config.server.nightStartHour) or 20
 	if not (dayStart >= 0 and dayStart < nightStart and nightStart < 24) then
@@ -200,19 +204,19 @@ local function phases()
 	}
 end
 
-local function isDay(hour, ph)
-	return hour >= ph.dayStart and hour < ph.nightStart
+local function isDay(hour, phases)
+	return hour >= phases.dayStart and hour < phases.nightStart
 end
 
 -- Time after `seconds` real seconds starting at `hour`.
-local function advance(hour, seconds, ph)
+local function advance(hour, seconds, phases)
 	hour = hour % 24
 	local guard = 0
 	while seconds > 0 and guard < 1000 do
 		guard = guard + 1
-		local day = isDay(hour, ph)
-		local speed = day and ph.daySpeed or ph.nightSpeed
-		local boundary = day and ph.nightStart or ph.dayStart
+		local day = isDay(hour, phases)
+		local speed = day and phases.daySpeed or phases.nightSpeed
+		local boundary = day and phases.nightStart or phases.dayStart
 		local untilBoundary = (boundary - hour) % 24
 		if untilBoundary == 0 then
 			untilBoundary = 24
@@ -232,21 +236,21 @@ local function currentHour()
 		return realHour()
 	end
 	if not state then
-		state = { hour = (tonumber(config.server.startHour) or 10) % 24, at = U.now() }
+		state = { hour = (tonumber(config.server.startHour) or 10) % 24, at = util.now() }
 	end
-	local ph = phases()
-	if not ph or config.server.timePaused == true then
+	local phases = currentPhases()
+	if not phases or config.server.timePaused == true then
 		return state.hour
 	end
-	return advance(state.hour, U.now() - state.at, ph)
+	return advance(state.hour, util.now() - state.at, phases)
 end
 
 local function setHour(hour)
-	state = { hour = hour % 24, at = U.now() }
+	state = { hour = hour % 24, at = util.now() }
 end
 
 -- Before changing the speed: pin the current time, otherwise it jumps.
-function M.rebase()
+function env.pinTime()
 	setHour(currentHour())
 end
 
@@ -255,7 +259,7 @@ end
 -- dayLength = length of a whole day in real seconds at the respective speed
 -- (that's how BeamNG calculates); depending on the time, the client uses dayLengthDay or -Night.
 local function payload()
-	local ph = phases()
+	local phases = currentPhases()
 	local hour = currentHour()
 	-- For the UI window: configured lengths and whether players may control them.
 	local paused = config.server.timePaused == true
@@ -270,8 +274,8 @@ local function payload()
 	if realtimeOn() then
 		local dayStart = tonumber(config.server.dayStartHour) or 6
 		local nightStart = tonumber(config.server.nightStartHour) or 20
-		if ph then
-			dayStart, nightStart = ph.dayStart, ph.nightStart
+		if phases then
+			dayStart, nightStart = phases.dayStart, phases.nightStart
 		end
 		out = {
 			hour = hour,
@@ -283,7 +287,7 @@ local function payload()
 			nightStart = nightStart,
 		}
 		extra.paused, extra.realtime = false, true
-	elseif not ph or paused then
+	elseif not phases or paused then
 		out = {
 			hour = hour,
 			play = false,
@@ -292,44 +296,44 @@ local function payload()
 			nightStart = tonumber(config.server.nightStartHour) or 20,
 		}
 	else
-		local lenDay, lenNight = 24 / ph.daySpeed, 24 / ph.nightSpeed
+		local dayLengthAtDay, dayLengthAtNight = 24 / phases.daySpeed, 24 / phases.nightSpeed
 		out = {
 			hour = hour,
 			play = true,
-			dayLength = isDay(hour, ph) and lenDay or lenNight,
-			dayLengthDay = lenDay,
-			dayLengthNight = lenNight,
-			dayStart = ph.dayStart,
-			nightStart = ph.nightStart,
+			dayLength = isDay(hour, phases) and dayLengthAtDay or dayLengthAtNight,
+			dayLengthDay = dayLengthAtDay,
+			dayLengthNight = dayLengthAtNight,
+			dayStart = phases.dayStart,
+			nightStart = phases.nightStart,
 		}
 	end
-	for k, v in pairs(extra) do
-		out[k] = v
+	for key, value in pairs(extra) do
+		out[key] = value
 	end
 	return out
 end
 
-function M.send(player_id)
+function env.send(player_id)
 	if config.client.syncTimeOfDay ~= true then
 		return
 	end
-	U.send(player_id, "sc_time", payload())
+	util.send(player_id, "sc_time", payload())
 end
 
 -- The clock to all players with a running career (on changes and every 30 s).
-local function sendToAll()
+local function sendToPlaying()
 	if config.client.syncTimeOfDay == true then
 		players.sendToPlaying("sc_time", payload())
 	end
 end
 
 local function formatHour(hour)
-	local h = math.floor(hour)
-	local m = math.floor((hour - h) * 60 + 0.5)
-	if m == 60 then
-		h, m = (h + 1) % 24, 0
+	local hours = math.floor(hour)
+	local minutes = math.floor((hour - hours) * 60 + 0.5)
+	if minutes == 60 then
+		hours, minutes = (hours + 1) % 24, 0
 	end
-	return string.format("%02d:%02d", h, m)
+	return string.format("%02d:%02d", hours, minutes)
 end
 
 -- Real time on/off. Off: pin the real time first, so the clock runs on from there without
@@ -338,7 +342,7 @@ local function setRealtime(on)
 	if realtimeOn() == on then
 		return false
 	end
-	M.rebase()
+	env.pinTime()
 	config.server.realtimeSync = on
 	if on then
 		config.server.timePaused = false
@@ -353,7 +357,7 @@ local function setPaused(paused)
 	if (config.server.timePaused == true) == paused then
 		return false
 	end
-	M.rebase()
+	env.pinTime()
 	config.server.timePaused = paused
 	config.save()
 	return true
@@ -362,35 +366,35 @@ end
 --== Called by main.lua ========================================================
 
 -- sc time [<HH:MM> | <hour> | stop | start | real]
-local function console(arg)
-	local lower = arg and arg:lower()
+local function console(argument)
+	local lower = argument and argument:lower()
 	if lower == "real" then
 		setRealtime(true)
-		sendToAll()
+		sendToPlaying()
 		return "Real time: " .. formatHour(currentHour()) .. " (" .. zoneLabel() .. ")"
 	end
 	if lower == "stop" or lower == "start" then
 		setRealtime(false)
 		setPaused(lower == "stop")
-		sendToAll()
+		sendToPlaying()
 		return lower == "stop" and ("Clock paused at " .. formatHour(currentHour()))
 			or ("Clock running again from " .. formatHour(currentHour()))
 	end
-	if arg then
-		local hour = tonumber((arg:gsub(",", ".")))
-		local hh, mm = arg:match("^(%d+):(%d+)$")
-		if hh then
-			hour = tonumber(hh) + tonumber(mm) / 60
+	if argument then
+		local hour = tonumber((argument:gsub(",", ".")))
+		local hours, minutes = argument:match("^(%d+):(%d+)$")
+		if hours then
+			hour = tonumber(hours) + tonumber(minutes) / 60
 		end
 		if not hour or hour < 0 or hour >= 24 then
 			return "Time must be 0 to 23.99 or HH:MM, e.g. sc time 18:30"
 		end
 		setRealtime(false)
 		setHour(hour)
-		sendToAll()
+		sendToPlaying()
 		return "Time for everyone: " .. formatHour(hour)
 	end
-	local ph = phases()
+	local phases = currentPhases()
 	if realtimeOn() then
 		return "Time: "
 			.. formatHour(currentHour())
@@ -401,20 +405,20 @@ local function console(arg)
 	if config.server.timePaused == true then
 		return "Time: " .. formatHour(currentHour()) .. " (paused – sc time start)"
 	end
-	if not ph then
+	if not phases then
 		return "Time: " .. formatHour(currentHour()) .. " (stopped)"
 	end
 	return string.format(
 		"Time: %s (day %s–%s: %s min, night: %s min)",
 		formatHour(currentHour()),
-		formatHour(ph.dayStart),
-		formatHour(ph.nightStart),
+		formatHour(phases.dayStart),
+		formatHour(phases.nightStart),
 		tostring(config.server.dayMinutes),
 		tostring(config.server.nightMinutes)
 	)
 end
 
-M.consoleCommands = {
+env.consoleCommands = {
 	{
 		name = "time",
 		help = {
@@ -430,9 +434,9 @@ M.consoleCommands = {
 }
 
 -- event -> every so many seconds
-M.timers = { sc_timeTick = 30 } -- every player gets the clock again
+env.timers = { sc_timeTick = 30 } -- every player gets the clock again
 
-M.events = {}
+env.events = {}
 
 -- Control from the Career-Convoy menu window (every player, if allowed):
 --   {action = "set", hour = 0..24}                               set the time for everyone
@@ -442,58 +446,58 @@ M.events = {}
 -- While real time is on, "set" and "lengths" are ignored (the window hides them); "pause"
 -- ends real time and stops the clock at the real time.
 -- At most one change per second and player; everyone gets a notification.
-function M.events.sc_timeControl(player_id, data)
-	local entry, msg = players.readFromPlaying(player_id, data)
+function env.events.sc_timeControl(player_id, data)
+	local entry, message = players.readFromPlaying(player_id, data)
 	if not entry then
 		return
 	end
 	if config.server.allowPlayerTimeControl ~= true then
-		U.notify(player_id, "Only the server owner can change the time of day on this server.", "warning")
-		M.send(player_id)
+		util.notify(player_id, "Only the server owner can change the time of day on this server.", "warning")
+		env.send(player_id)
 		return
 	end
-	local t = U.now()
-	if entry.lastTimeControl and t - entry.lastTimeControl < CONTROL_COOLDOWN then
+	local now = util.now()
+	if entry.lastTimeControl and now - entry.lastTimeControl < CONTROL_COOLDOWN then
 		return
 	end
-	entry.lastTimeControl = t
+	entry.lastTimeControl = now
 
 	local name = players.name(player_id)
-	if msg.action == "realtime" then
-		local on = msg.on == true
+	if message.action == "realtime" then
+		local on = message.on == true
 		if not setRealtime(on) then
-			M.send(player_id)
+			env.send(player_id)
 			return
 		end
-		U.log(name .. (on and " turns real time on" or (" turns real time off at " .. formatHour(currentHour()))))
-		sendToAll()
+		util.log(name .. (on and " turns real time on" or (" turns real time off at " .. formatHour(currentHour()))))
+		sendToPlaying()
 		players.notifyAll(name .. (on and " turned on real time" or " turned off real time"), "schedule")
-	elseif msg.action == "pause" then
-		local paused = msg.paused == true
+	elseif message.action == "pause" then
+		local paused = message.paused == true
 		local wasReal = paused and setRealtime(false)
 		if not setPaused(paused) and not wasReal then
-			M.send(player_id)
+			env.send(player_id)
 			return
 		end
-		U.log(name .. (paused and " pauses the clock at " or " resumes the clock at ") .. formatHour(currentHour()))
-		sendToAll()
+		util.log(name .. (paused and " pauses the clock at " or " resumes the clock at ") .. formatHour(currentHour()))
+		sendToPlaying()
 		players.notifyAll(
 			name .. (paused and " paused the clock (" or " resumed the clock (") .. formatHour(currentHour()) .. ")",
 			"schedule"
 		)
 	elseif realtimeOn() then
-		M.send(player_id)
-	elseif msg.action == "set" then
-		local hour = tonumber(msg.hour)
+		env.send(player_id)
+	elseif message.action == "set" then
+		local hour = tonumber(message.hour)
 		if not hour or hour ~= hour or hour < 0 or hour > 24 then
 			return
 		end
 		setHour(hour % 24)
-		U.log(name .. " sets the time to " .. formatHour(hour % 24))
-		sendToAll()
+		util.log(name .. " sets the time to " .. formatHour(hour % 24))
+		sendToPlaying()
 		players.notifyAll(name .. " set the time to " .. formatHour(hour % 24), "schedule")
-	elseif msg.action == "lengths" then
-		local day, night = tonumber(msg.dayMinutes), tonumber(msg.nightMinutes)
+	elseif message.action == "lengths" then
+		local day, night = tonumber(message.dayMinutes), tonumber(message.nightMinutes)
 		if not day or not night or day ~= day or night ~= night then
 			return
 		end
@@ -502,16 +506,16 @@ function M.events.sc_timeControl(player_id, data)
 		if day == config.server.dayMinutes and night == config.server.nightMinutes then
 			return
 		end
-		M.rebase() -- pin the time, only the speed changes
+		env.pinTime() -- pin the time, only the speed changes
 		config.server.dayMinutes, config.server.nightMinutes = day, night
 		config.save()
-		U.log(string.format("%s sets day/night to %d/%d min", name, day, night))
-		sendToAll()
+		util.log(string.format("%s sets day/night to %d/%d min", name, day, night))
+		sendToPlaying()
 		players.notifyAll(string.format("%s: day %d min, night %d min", name, day, night), "schedule")
 	end
 end
 
 -- Time sync every 30 s; in between, the day runs on by itself on every player's PC.
-M.events.sc_timeTick = sendToAll
+env.events.sc_timeTick = sendToPlaying
 
-return M
+return env

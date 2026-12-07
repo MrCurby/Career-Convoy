@@ -8,56 +8,59 @@
 --   in   sc_couplings  {list = [{a, an, b, bn}]}  couplings of the sender's vehicles
 --   out  sc_couplings  {pid, list}  a player's couplings, to everyone else (on join: all)
 
-local U = require("careerConvoy.util")
+local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
 local vehicles = require("careerConvoy.vehicles")
 
-local M = {}
+local couplings = {}
 
 local states = {} -- player_id -> the last sc_couplings message (JSON, with pid) of that player
 
 -- Every player's couplings to one player (on join).
-function M.sendAll(player_id)
-	for _, couplings in pairs(states) do
-		U.send(player_id, "sc_couplings", couplings)
+function couplings.sendAllTo(player_id)
+	for _, playerCouplings in pairs(states) do
+		util.send(player_id, "sc_couplings", playerCouplings)
 	end
 end
 
 --== Called by main.lua ========================================================
 
 -- The player's vehicles are gone: nothing of theirs is coupled any more.
-function M.leave(player_id)
+function couplings.leave(player_id)
 	if states[player_id] then
 		states[player_id] = nil
 		players.sendToOthers(player_id, "sc_couplings", { pid = player_id, list = {} })
 	end
 end
 
-M.events = {}
+couplings.events = {}
 
 -- {list = {{a = "<pid>-<vid>", an = node, b = "<pid>-<vid>", bn = node}, ...}}: every coupling
 -- must involve one of the sender's vehicles
-function M.events.sc_couplings(player_id, data)
-	local msg = U.decodeTable(data)
-	if not msg or type(msg.list) ~= "table" then
+function couplings.events.sc_couplings(player_id, data)
+	local message = util.decodeTable(data)
+	if not message or type(message.list) ~= "table" then
 		return
 	end
 	local list = {}
-	for _, p in ipairs(msg.list) do
+	for _, coupling in ipairs(message.list) do
 		if
-			type(p) == "table"
-			and tonumber(p.an)
-			and tonumber(p.bn)
-			and (vehicles.owns(player_id, p.a) or vehicles.owns(player_id, p.b))
-			and type(p.a) == "string"
-			and type(p.b) == "string"
+			type(coupling) == "table"
+			and tonumber(coupling.an)
+			and tonumber(coupling.bn)
+			and (vehicles.owns(player_id, coupling.a) or vehicles.owns(player_id, coupling.b))
+			and type(coupling.a) == "string"
+			and type(coupling.b) == "string"
 		then
-			table.insert(list, { a = p.a, an = tonumber(p.an), b = p.b, bn = tonumber(p.bn) })
+			table.insert(
+				list,
+				{ a = coupling.a, an = tonumber(coupling.an), b = coupling.b, bn = tonumber(coupling.bn) }
+			)
 		end
 	end
-	local out = U.encode({ pid = player_id, list = list })
+	local out = util.encode({ pid = player_id, list = list })
 	states[player_id] = out
 	players.sendToOthers(player_id, "sc_couplings", out)
 end
 
-return M
+return couplings

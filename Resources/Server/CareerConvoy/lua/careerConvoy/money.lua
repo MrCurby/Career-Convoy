@@ -30,12 +30,12 @@
 --   out  sc_payCredit       {id, amount, from, refund, check}  credit (or refund)
 --   in   sc_payCreditAck    {id, ok}
 
-local U = require("careerConvoy.util")
+local util = require("careerConvoy.util")
 local config = require("careerConvoy.config")
 local players = require("careerConvoy.players")
 local profiles = require("careerConvoy.profiles")
 
-local M = {}
+local money = {}
 
 local FILE = "transfers.json"
 local PAY_SECONDS = {
@@ -51,132 +51,136 @@ local offers = {}
 -- id -> {id, fromProfile, toProfile, fromName, toName, amount, stage = "debit" | "credit" |
 --        "refund", check (only ask whether it was booked), sentAt (nil: not sent to this player yet)}
 local transfers = {}
-local transferSeq = 0
+local transferCounter = 0
 
 local function save()
 	local stored = {}
-	for id, t in pairs(transfers) do
+	for id, transfer in pairs(transfers) do
 		stored[id] = {
-			fromProfile = t.fromProfile,
-			toProfile = t.toProfile,
-			fromName = t.fromName,
-			toName = t.toName,
-			amount = t.amount,
-			stage = t.stage,
+			fromProfile = transfer.fromProfile,
+			toProfile = transfer.toProfile,
+			fromName = transfer.fromName,
+			toName = transfer.toName,
+			amount = transfer.amount,
+			stage = transfer.stage,
 		}
 	end
-	U.writeJson(FILE, stored)
+	util.writeJson(FILE, stored)
 end
 
-local function notifyProfile(profile, msg, icon)
+local function notifyProfile(profile, message, icon)
 	local id = profiles.playerOf(profile)
 	if id then
-		U.notify(id, msg, icon)
+		util.notify(id, message, icon)
 	end
 end
 
 -- The profile whose client the transfer waits for: the receiver's for the credit, else the sender's.
-local function waitsFor(t)
-	return t.stage == "credit" and t.toProfile or t.fromProfile
+local function waitsFor(transfer)
+	return transfer.stage == "credit" and transfer.toProfile or transfer.fromProfile
 end
 
 -- Sends the transfer's step to the player it waits for, if they play.
-local function sendStep(t)
-	local id = profiles.playerOf(waitsFor(t))
+local function sendStep(transfer)
+	local id = profiles.playerOf(waitsFor(transfer))
 	if not id then
 		return
 	end
-	t.sentAt = U.now()
-	if t.stage == "debit" then
-		U.send(id, "sc_payDebit", { id = t.id, amount = t.amount, to = t.toName, check = t.check })
+	transfer.sentAt = util.now()
+	if transfer.stage == "debit" then
+		util.send(
+			id,
+			"sc_payDebit",
+			{ id = transfer.id, amount = transfer.amount, to = transfer.toName, check = transfer.check }
+		)
 	else
-		local refund = t.stage == "refund"
-		U.send(id, "sc_payCredit", {
-			id = t.id,
-			amount = t.amount,
-			from = refund and t.toName or t.fromName,
+		local refund = transfer.stage == "refund"
+		util.send(id, "sc_payCredit", {
+			id = transfer.id,
+			amount = transfer.amount,
+			from = refund and transfer.toName or transfer.fromName,
 			refund = refund,
-			check = t.check,
+			check = transfer.check,
 		})
 	end
 end
 
-local function setStage(t, stage)
-	t.stage, t.check, t.sentAt = stage, false, nil
+local function setStage(transfer, stage)
+	transfer.stage, transfer.check, transfer.sentAt = stage, false, nil
 	save()
-	sendStep(t)
+	sendStep(transfer)
 end
 
-local function finishTransfer(t)
-	transfers[t.id] = nil
+local function finishTransfer(transfer)
+	transfers[transfer.id] = nil
 	save()
 end
 
 -- The offer is over without a booking; each side that is still here may get a short note.
-local function endOffer(o, toSender, toReceiver)
-	offers[o.id] = nil
-	if o.stage == "ringing" and players.isConnected(o.to) then
-		U.send(o.to, "sc_payOfferEnd", { id = o.id })
+local function endOffer(offer, toSender, toReceiver)
+	offers[offer.id] = nil
+	if offer.stage == "ringing" and players.isConnected(offer.to) then
+		util.send(offer.to, "sc_payOfferEnd", { id = offer.id })
 	end
-	if toSender and players.isConnected(o.from) then
-		U.notify(o.from, toSender, "warning")
+	if toSender and players.isConnected(offer.from) then
+		util.notify(offer.from, toSender, "warning")
 	end
-	if toReceiver and players.isConnected(o.to) then
-		U.notify(o.to, toReceiver, "warning")
+	if toReceiver and players.isConnected(offer.to) then
+		util.notify(offer.to, toReceiver, "warning")
 	end
 end
 
 -- /pay <name> <amount>: checks it and asks the sender's client whether the money is there.
 local function pay(player_id, targetQuery, amountText)
 	if not config.server.allowPayments then
-		U.notify(player_id, "Payments are switched off on this server.")
+		util.notify(player_id, "Payments are switched off on this server.")
 		return
 	end
 	local sender = players.byId[player_id]
 	if not sender or not sender.careerActive then
-		U.notify(player_id, "Your career is not running yet.")
+		util.notify(player_id, "Your career is not running yet.")
 		return
 	end
 	local amount = tonumber(amountText)
 	if not amount or amount ~= math.floor(amount) or amount < 1 or amount > config.server.paymentMax then
-		U.notify(player_id, "Invalid amount. Allowed: 1 to " .. config.server.paymentMax .. " (whole dollars).")
+		util.notify(player_id, "Invalid amount. Allowed: 1 to " .. config.server.paymentMax .. " (whole dollars).")
 		return
 	end
-	local target, err = players.find(targetQuery)
+	local target, findError = players.find(targetQuery)
 	if not target then
-		U.notify(player_id, err)
+		util.notify(player_id, findError)
 		return
 	end
 	if target == player_id then
-		U.notify(player_id, "You cannot send money to yourself.")
+		util.notify(player_id, "You cannot send money to yourself.")
 		return
 	end
 	if not players.byId[target].careerActive then
-		U.notify(player_id, players.name(target) .. " has not started their career yet.")
+		util.notify(player_id, players.name(target) .. " has not started their career yet.")
 		return
 	end
-	local t = U.now()
-	if sender.lastPaymentAt and t - sender.lastPaymentAt < config.server.paymentCooldownSeconds then
-		U.notify(player_id, "Please wait a moment before the next payment.")
+	local now = util.now()
+	if sender.lastPaymentAt and now - sender.lastPaymentAt < config.server.paymentCooldownSeconds then
+		util.notify(player_id, "Please wait a moment before the next payment.")
 		return
 	end
 	local profile = profiles.ofPlayer(player_id)
-	for _, o in pairs(offers) do
-		if o.from == player_id then
-			U.notify(player_id, "Your last payment is still in progress.")
+	for _, offer in pairs(offers) do
+		if offer.from == player_id then
+			util.notify(player_id, "Your last payment is still in progress.")
 			return
 		end
 	end
 	for _, transfer in pairs(transfers) do
 		if transfer.fromProfile == profile and transfer.stage == "debit" then
-			U.notify(player_id, "Your last payment is still in progress.")
+			util.notify(player_id, "Your last payment is still in progress.")
 			return
 		end
 	end
-	sender.lastPaymentAt = t
-	transferSeq = transferSeq + 1
+	sender.lastPaymentAt = now
+	transferCounter = transferCounter + 1
 	-- unique across server restarts: the clients keep the ids they booked
-	local id = string.format("%d-%d", os.time(), transferSeq)
+	local id = string.format("%d-%d", os.time(), transferCounter)
 	offers[id] = {
 		id = id,
 		from = player_id,
@@ -185,39 +189,39 @@ local function pay(player_id, targetQuery, amountText)
 		toName = players.name(target),
 		amount = amount,
 		stage = "funds",
-		createdAt = t,
+		createdAt = now,
 	}
-	U.send(player_id, "sc_payFunds", { id = id, amount = amount })
+	util.send(player_id, "sc_payFunds", { id = id, amount = amount })
 end
 
 --== Called by main.lua ========================================================
 
 -- After a restart nobody knows what was booked meanwhile: every open debit and credit is asked.
-function M.load()
-	local value = U.readJson(FILE, "open payments are not finished")
+function money.load()
+	local value = util.readJson(FILE, "open payments are not finished")
 	if not value then
 		return
 	end
 	transfers = {}
-	for id, t in pairs(value) do
-		local amount = type(t) == "table" and tonumber(t.amount)
+	for id, transfer in pairs(value) do
+		local amount = type(transfer) == "table" and tonumber(transfer.amount)
 		if
 			type(id) == "string"
 			and amount
 			and amount >= 1
-			and type(t.fromProfile) == "string"
-			and type(t.toProfile) == "string"
-			and (t.stage == "debit" or t.stage == "credit" or t.stage == "refund")
+			and type(transfer.fromProfile) == "string"
+			and type(transfer.toProfile) == "string"
+			and (transfer.stage == "debit" or transfer.stage == "credit" or transfer.stage == "refund")
 		then
 			transfers[id] = {
 				id = id,
-				fromProfile = t.fromProfile,
-				toProfile = t.toProfile,
-				fromName = tostring(t.fromName or t.fromProfile),
-				toName = tostring(t.toName or t.toProfile),
+				fromProfile = transfer.fromProfile,
+				toProfile = transfer.toProfile,
+				fromName = tostring(transfer.fromName or transfer.fromProfile),
+				toName = tostring(transfer.toName or transfer.toProfile),
 				amount = amount,
-				stage = t.stage,
-				check = t.stage ~= "refund",
+				stage = transfer.stage,
+				check = transfer.stage ~= "refund",
 			}
 		end
 	end
@@ -225,17 +229,17 @@ end
 
 -- Every second: offers that ran out of time end; transfer steps without an answer are asked
 -- (check) or sent again, also to a player who just came back.
-function M.tick()
-	local t = U.now()
-	for _, o in pairs(offers) do
-		if o.stage == "funds" and t - o.createdAt > PAY_SECONDS.funds then
-			endOffer(o, "Payment failed. Try again.")
-		elseif o.stage == "ringing" and t - o.createdAt > PAY_SECONDS.ring + PAY_SECONDS.answer then
-			endOffer(o, o.toName .. " didn't answer.")
+function money.tick()
+	local now = util.now()
+	for _, offer in pairs(offers) do
+		if offer.stage == "funds" and now - offer.createdAt > PAY_SECONDS.funds then
+			endOffer(offer, "Payment failed. Try again.")
+		elseif offer.stage == "ringing" and now - offer.createdAt > PAY_SECONDS.ring + PAY_SECONDS.answer then
+			endOffer(offer, offer.toName .. " didn't answer.")
 		end
 	end
 	for _, transfer in pairs(transfers) do
-		local waited = transfer.sentAt and t - transfer.sentAt
+		local waited = transfer.sentAt and now - transfer.sentAt
 		if not waited then
 			sendStep(transfer)
 		elseif transfer.stage ~= "refund" and not transfer.check then
@@ -250,24 +254,24 @@ function M.tick()
 end
 
 -- A player leaves: their offers end; a step that waits for them is asked again when they are back.
-function M.leave(player_id)
-	for _, o in pairs(offers) do
-		if o.from == player_id then
-			endOffer(o, nil, o.fromName .. " left.")
-		elseif o.to == player_id then
-			endOffer(o, o.toName .. " left.")
+function money.leave(player_id)
+	for _, offer in pairs(offers) do
+		if offer.from == player_id then
+			endOffer(offer, nil, offer.fromName .. " left.")
+		elseif offer.to == player_id then
+			endOffer(offer, offer.toName .. " left.")
 		end
 	end
 	local profile = profiles.ofPlayer(player_id)
-	for _, t in pairs(transfers) do
-		if waitsFor(t) == profile then
-			t.check = t.stage ~= "refund"
-			t.sentAt = nil
+	for _, transfer in pairs(transfers) do
+		if waitsFor(transfer) == profile then
+			transfer.check = transfer.stage ~= "refund"
+			transfer.sentAt = nil
 		end
 	end
 end
 
-M.chatCommands = {
+money.chatCommands = {
 	{
 		name = "pay",
 		syntax = "/pay <name> <amount>",
@@ -275,7 +279,7 @@ M.chatCommands = {
 		run = function(player_id, rest)
 			local target, amount = rest:match("^(.-)%s+(%S+)$")
 			if not target then
-				U.chat(player_id, "Usage: /pay <name> <amount>")
+				util.chat(player_id, "Usage: /pay <name> <amount>")
 			else
 				pay(player_id, target, amount)
 			end
@@ -283,101 +287,109 @@ M.chatCommands = {
 	},
 }
 
-M.events = {}
+money.events = {}
 
 -- The sender's client: is the money there? {id, ok}
-function M.events.sc_payFundsResult(player_id, data)
-	local msg = U.decodeTable(data)
-	local o = msg and type(msg.id) == "string" and offers[msg.id]
-	if not o or o.from ~= player_id or o.stage ~= "funds" then
+function money.events.sc_payFundsResult(player_id, data)
+	local message = util.decodeTable(data)
+	local offer = message and type(message.id) == "string" and offers[message.id]
+	if not offer or offer.from ~= player_id or offer.stage ~= "funds" then
 		return
 	end
-	if msg.ok ~= true then
-		endOffer(o, "Not enough money.")
+	if message.ok ~= true then
+		endOffer(offer, "Not enough money.")
 		return
 	end
-	if not players.isConnected(o.to) then
-		endOffer(o, o.toName .. " left.")
+	if not players.isConnected(offer.to) then
+		endOffer(offer, offer.toName .. " left.")
 		return
 	end
-	o.stage, o.createdAt = "ringing", U.now()
-	U.send(o.to, "sc_payOffer", { id = o.id, amount = o.amount, from = o.fromName, seconds = PAY_SECONDS.ring })
-	U.notify(player_id, "Calling " .. o.toName .. "...", "phone")
+	offer.stage, offer.createdAt = "ringing", util.now()
+	util.send(
+		offer.to,
+		"sc_payOffer",
+		{ id = offer.id, amount = offer.amount, from = offer.fromName, seconds = PAY_SECONDS.ring }
+	)
+	util.notify(player_id, "Calling " .. offer.toName .. "...", "phone")
 end
 
 -- The receiver answers the call: {id, accept, missed, busy (the phone couldn't ring)}
-function M.events.sc_payAnswer(player_id, data)
-	local msg = U.decodeTable(data)
-	local o = msg and type(msg.id) == "string" and offers[msg.id]
-	if not o or o.to ~= player_id or o.stage ~= "ringing" then
+function money.events.sc_payAnswer(player_id, data)
+	local message = util.decodeTable(data)
+	local offer = message and type(message.id) == "string" and offers[message.id]
+	if not offer or offer.to ~= player_id or offer.stage ~= "ringing" then
 		return
 	end
-	if msg.accept ~= true then
-		local why = msg.busy and " can't answer now." or msg.missed and " didn't answer." or " declined."
-		endOffer(o, o.toName .. why)
+	if message.accept ~= true then
+		local why = message.busy and " can't answer now." or message.missed and " didn't answer." or " declined."
+		endOffer(offer, offer.toName .. why)
 		return
 	end
-	if not players.isConnected(o.from) then
-		endOffer(o, nil, o.fromName .. " left.")
+	if not players.isConnected(offer.from) then
+		endOffer(offer, nil, offer.fromName .. " left.")
 		return
 	end
-	offers[o.id] = nil
-	local t = {
-		id = o.id,
-		fromProfile = profiles.ofPlayer(o.from),
-		toProfile = profiles.ofPlayer(o.to),
-		fromName = o.fromName,
-		toName = o.toName,
-		amount = o.amount,
+	offers[offer.id] = nil
+	local transfer = {
+		id = offer.id,
+		fromProfile = profiles.ofPlayer(offer.from),
+		toProfile = profiles.ofPlayer(offer.to),
+		fromName = offer.fromName,
+		toName = offer.toName,
+		amount = offer.amount,
 	}
-	transfers[t.id] = t
-	setStage(t, "debit")
+	transfers[transfer.id] = transfer
+	setStage(transfer, "debit")
 end
 
 -- The sender's client debited (ok) or not: {id, ok, reason}. After a check, ok = it had debited.
-function M.events.sc_payDebitResult(player_id, data)
-	local msg = U.decodeTable(data)
-	local t = msg and type(msg.id) == "string" and transfers[msg.id]
-	if not t or t.stage ~= "debit" or profiles.ofPlayer(player_id) ~= t.fromProfile then
+function money.events.sc_payDebitResult(player_id, data)
+	local message = util.decodeTable(data)
+	local transfer = message and type(message.id) == "string" and transfers[message.id]
+	if not transfer or transfer.stage ~= "debit" or profiles.ofPlayer(player_id) ~= transfer.fromProfile then
 		return
 	end
-	if msg.ok ~= true then
-		finishTransfer(t)
-		local reason = type(msg.reason) == "string" and (": " .. msg.reason:sub(1, 100)) or "."
-		U.notify(player_id, "Payment to " .. t.toName .. " cancelled" .. reason, "warning")
-		notifyProfile(t.toProfile, "Payment from " .. t.fromName .. " cancelled.", "warning")
+	if message.ok ~= true then
+		finishTransfer(transfer)
+		local reason = type(message.reason) == "string" and (": " .. message.reason:sub(1, 100)) or "."
+		util.notify(player_id, "Payment to " .. transfer.toName .. " cancelled" .. reason, "warning")
+		notifyProfile(transfer.toProfile, "Payment from " .. transfer.fromName .. " cancelled.", "warning")
 		return
 	end
-	if profiles.playerOf(t.toProfile) then
-		setStage(t, "credit")
+	if profiles.playerOf(transfer.toProfile) then
+		setStage(transfer, "credit")
 	else
-		U.notify(player_id, t.toName .. " left. Money comes back.", "warning")
-		setStage(t, "refund")
+		util.notify(player_id, transfer.toName .. " left. Money comes back.", "warning")
+		setStage(transfer, "refund")
 	end
 end
 
 -- The receiver credited, or the sender booked the refund: {id, ok}. After a check, ok = false
 -- means the credit never happened (and never will).
-function M.events.sc_payCreditAck(player_id, data)
-	local msg = U.decodeTable(data)
-	local t = msg and type(msg.id) == "string" and transfers[msg.id]
-	if not t then
+function money.events.sc_payCreditAck(player_id, data)
+	local message = util.decodeTable(data)
+	local transfer = message and type(message.id) == "string" and transfers[message.id]
+	if not transfer then
 		return
 	end
 	local profile = profiles.ofPlayer(player_id)
-	if t.stage == "credit" and profile == t.toProfile then
-		if msg.ok == false then
-			notifyProfile(t.fromProfile, "Payment to " .. t.toName .. " failed. Money comes back.", "warning")
-			setStage(t, "refund")
+	if transfer.stage == "credit" and profile == transfer.toProfile then
+		if message.ok == false then
+			notifyProfile(
+				transfer.fromProfile,
+				"Payment to " .. transfer.toName .. " failed. Money comes back.",
+				"warning"
+			)
+			setStage(transfer, "refund")
 			return
 		end
-		finishTransfer(t)
-		U.log(string.format("Payment: %s -> %s $%d", t.fromName, t.toName, t.amount))
-		notifyProfile(t.fromProfile, string.format("Sent $%d to %s.", t.amount, t.toName), "check")
-	elseif t.stage == "refund" and profile == t.fromProfile and msg.ok ~= false then
-		finishTransfer(t)
-		U.log(string.format("Payment refunded: %s -> %s $%d", t.fromName, t.toName, t.amount))
+		finishTransfer(transfer)
+		util.log(string.format("Payment: %s -> %s $%d", transfer.fromName, transfer.toName, transfer.amount))
+		notifyProfile(transfer.fromProfile, string.format("Sent $%d to %s.", transfer.amount, transfer.toName), "check")
+	elseif transfer.stage == "refund" and profile == transfer.fromProfile and message.ok ~= false then
+		finishTransfer(transfer)
+		util.log(string.format("Payment refunded: %s -> %s $%d", transfer.fromName, transfer.toName, transfer.amount))
 	end
 end
 
-return M
+return money

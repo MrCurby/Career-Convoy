@@ -10,11 +10,11 @@
 --   out  sc_fuelPrices     {enabled, factors = {[station] = {gasoline = 0.9, ...}}}  on career
 --                          start and whenever a discount changes
 
-local U = require("careerConvoy.util")
+local util = require("careerConvoy.util")
 local config = require("careerConvoy.config")
 local players = require("careerConvoy.players")
 
-local M = {}
+local fuel = {}
 
 local FILE = "fuelprices.json"
 local TYPES = { gasoline = true, diesel = true }
@@ -23,42 +23,42 @@ local discounts = {}
 local recoveryElapsed = 0
 
 local function save()
-	U.writeJson(FILE, next(discounts) and discounts or {})
+	util.writeJson(FILE, next(discounts) and discounts or {})
 end
 
 local function payload()
 	local factors = {}
 	for station, fuels in pairs(discounts) do
 		factors[station] = {}
-		for fuel, d in pairs(fuels) do
-			factors[station][fuel] = 1 - d / 100
+		for fuelType, discount in pairs(fuels) do
+			factors[station][fuelType] = 1 - discount / 100
 		end
 	end
 	return { enabled = config.server.fuelEconomy == true, factors = factors }
 end
 
-function M.send(player_id)
-	U.send(player_id, "sc_fuelPrices", payload())
+function fuel.send(player_id)
+	util.send(player_id, "sc_fuelPrices", payload())
 end
 
-function M.sendToAll()
+function fuel.sendToPlaying()
 	players.sendToPlaying("sc_fuelPrices", payload())
 end
 
 --== Called by main.lua ========================================================
 
-function M.load()
-	local value = U.readJson(FILE, "starting with normal prices")
+function fuel.load()
+	local value = util.readJson(FILE, "starting with normal prices")
 	if not value then
 		return
 	end
 	discounts = {}
 	for station, fuels in pairs(value) do
 		if type(fuels) == "table" then
-			for fuel, d in pairs(fuels) do
-				if TYPES[fuel] and tonumber(d) and tonumber(d) > 0 then
+			for fuelType, discount in pairs(fuels) do
+				if TYPES[fuelType] and tonumber(discount) and tonumber(discount) > 0 then
 					discounts[station] = discounts[station] or {}
-					discounts[station][fuel] = tonumber(d)
+					discounts[station][fuelType] = tonumber(discount)
 				end
 			end
 		end
@@ -66,7 +66,7 @@ function M.load()
 end
 
 -- Every second: discounts drop slowly (prices return to the normal price).
-function M.tick()
+function fuel.tick()
 	if config.server.fuelEconomy ~= true or not next(discounts) then
 		return
 	end
@@ -81,23 +81,23 @@ function M.tick()
 		return
 	end
 	for station, fuels in pairs(discounts) do
-		for fuel, d in pairs(fuels) do
-			fuels[fuel] = d - step > 0.01 and d - step or nil
+		for fuelType, discount in pairs(fuels) do
+			fuels[fuelType] = discount - step > 0.01 and discount - step or nil
 		end
 		if not next(fuels) then
 			discounts[station] = nil
 		end
 	end
 	save()
-	M.sendToAll()
+	fuel.sendToPlaying()
 end
 
 -- sc fuel: the discounts
 local function describe()
 	local lines = {}
 	for station, fuels in pairs(discounts) do
-		for fuel, d in pairs(fuels) do
-			table.insert(lines, string.format("  %s %s: -%.1f%%", station, fuel, d))
+		for fuelType, discount in pairs(fuels) do
+			table.insert(lines, string.format("  %s %s: -%.1f%%", station, fuelType, discount))
 		end
 	end
 	table.sort(lines)
@@ -107,7 +107,7 @@ local function describe()
 	return "Fuel discounts:\n" .. table.concat(lines, "\n")
 end
 
-M.consoleCommands = {
+fuel.consoleCommands = {
 	{
 		name = "fuel",
 		help = { { "sc fuel | sc fuel reset", "show fuel discounts / reset all to normal" } },
@@ -115,7 +115,7 @@ M.consoleCommands = {
 			if args[1] and args[1]:lower() == "reset" then
 				discounts = {}
 				save()
-				M.sendToAll()
+				fuel.sendToPlaying()
 				return "Fuel prices reset to normal at all stations"
 			end
 			return describe()
@@ -123,16 +123,16 @@ M.consoleCommands = {
 	},
 }
 
-M.events = {}
+fuel.events = {}
 
 -- A client reports its own fuel delivery: {station, fuel, amount, stationName?}
-function M.events.sc_fuelDelivered(player_id, data)
-	local _, msg = players.readFromPlaying(player_id, data)
-	if not msg or config.server.fuelEconomy ~= true then
+function fuel.events.sc_fuelDelivered(player_id, data)
+	local _, message = players.readFromPlaying(player_id, data)
+	if not message or config.server.fuelEconomy ~= true then
 		return
 	end
-	local station, fuel, amount = msg.station, msg.fuel, tonumber(msg.amount)
-	if type(station) ~= "string" or #station == 0 or #station > 64 or not TYPES[fuel] then
+	local station, fuelType, amount = message.station, message.fuel, tonumber(message.amount)
+	if type(station) ~= "string" or #station == 0 or #station > 64 or not TYPES[fuelType] then
 		return
 	end
 	if not amount or amount ~= amount or amount <= 0 then
@@ -140,21 +140,22 @@ function M.events.sc_fuelDelivered(player_id, data)
 	end
 	amount = math.min(amount, MAX_AMOUNT)
 	local perStep = math.max(1, tonumber(config.server.fuelLitersPerStep) or 1000)
-	local maxD = math.max(0, math.min(90, tonumber(config.server.fuelMaxDiscount) or 30))
+	local maxDiscount = math.max(0, math.min(90, tonumber(config.server.fuelMaxDiscount) or 30))
 	local add = amount / perStep * (tonumber(config.server.fuelDiscountPerStep) or 5)
 	discounts[station] = discounts[station] or {}
-	local before = discounts[station][fuel] or 0
-	local after = math.min(maxD, before + add)
-	discounts[station][fuel] = after
+	local before = discounts[station][fuelType] or 0
+	local after = math.min(maxDiscount, before + add)
+	discounts[station][fuelType] = after
 	save()
-	M.sendToAll()
-	local name = type(msg.stationName) == "string" and msg.stationName ~= "" and msg.stationName:sub(1, 64) or station
-	U.log(
+	fuel.sendToPlaying()
+	local name = type(message.stationName) == "string" and message.stationName ~= "" and message.stationName:sub(1, 64)
+		or station
+	util.log(
 		string.format(
 			"%s delivered %d l %s to %s: discount %.1f%% -> %.1f%%",
 			players.name(player_id),
 			amount,
-			fuel,
+			fuelType,
 			station,
 			before,
 			after
@@ -165,13 +166,13 @@ function M.events.sc_fuelDelivered(player_id, data)
 			"%s delivered %d l of %s to %s – %s there is now %d%% cheaper",
 			players.name(player_id),
 			math.floor(amount + 0.5),
-			fuel,
+			fuelType,
 			name,
-			fuel,
+			fuelType,
 			math.floor(after + 0.5)
 		),
 		"local_gas_station"
 	)
 end
 
-return M
+return fuel

@@ -12,57 +12,57 @@
 --                       until sc_jobPaidAck)
 --   in   sc_jobPaidAck  {payout}  credited and saved
 
-local U = require("careerConvoy.util")
+local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
 local profiles = require("careerConvoy.profiles")
 
-local M = {}
+local payouts = {}
 
 local FILE = "payouts.json"
 local RESEND = 10
 local TITLE_MAX = 128
 
-local payouts = {}
-local payoutSeq = 0
+local payoutsById = {}
+local payoutCounter = 0
 
 local function save()
 	local stored = {}
-	for id, p in pairs(payouts) do
+	for id, payout in pairs(payoutsById) do
 		stored[id] = {
-			job = p.job,
-			type = p.type,
-			title = p.title,
-			pay = p.pay,
-			deduction = p.deduction,
-			tip = p.tip,
-			xp = p.xp,
-			profile = p.profile,
+			job = payout.job,
+			type = payout.type,
+			title = payout.title,
+			pay = payout.pay,
+			deduction = payout.deduction,
+			tip = payout.tip,
+			xp = payout.xp,
+			profile = payout.profile,
 		}
 	end
-	U.writeJson(FILE, stored)
+	util.writeJson(FILE, stored)
 end
 
--- Sends a payout to the player of its save (again until confirmed, see M.tick).
-function M.send(player_id, p)
-	p.sentAt = U.now()
-	U.send(player_id, "sc_jobPaid", {
-		payout = p.id,
-		job = p.job,
-		type = p.type,
-		title = p.title,
-		pay = p.pay,
-		deduction = p.deduction,
-		tip = p.tip,
-		xp = p.xp,
+-- Sends a payout to the player of its save (again until confirmed, see payouts.tick).
+function payouts.send(player_id, payout)
+	payout.sentAt = util.now()
+	util.send(player_id, "sc_jobPaid", {
+		payout = payout.id,
+		job = payout.job,
+		type = payout.type,
+		title = payout.title,
+		pay = payout.pay,
+		deduction = payout.deduction,
+		tip = payout.tip,
+		xp = payout.xp,
 	})
 end
 
--- A finished job of this player: kept until their client confirms it. Returns the payout; M.send
--- sends it.
-function M.add(player_id, job, pay, deduction, tip, xp)
-	payoutSeq = payoutSeq + 1
-	local p = {
-		id = string.format("%d-%d-%d", os.time(), job.id, payoutSeq),
+-- A finished job of this player: kept until their client confirms it. Returns the payout;
+-- payouts.send sends it.
+function payouts.add(player_id, job, pay, deduction, tip, xp)
+	payoutCounter = payoutCounter + 1
+	local payout = {
+		id = string.format("%d-%d-%d", os.time(), job.id, payoutCounter),
 		job = job.id,
 		type = job.type,
 		title = job.title,
@@ -72,31 +72,36 @@ function M.add(player_id, job, pay, deduction, tip, xp)
 		xp = xp,
 		profile = profiles.ofPlayer(player_id),
 	}
-	payouts[p.id] = p
+	payoutsById[payout.id] = payout
 	save()
-	return p
+	return payout
 end
 
 -- Sends this player every payout of their save that is still open (on their career start).
-function M.deliver(player_id)
+function payouts.deliver(player_id)
 	local entry = players.byId[player_id]
 	if not entry or not entry.careerActive or not entry.profile then
 		return
 	end
-	for _, p in pairs(payouts) do
-		if p.profile == entry.profile then
-			M.send(player_id, p)
+	for _, payout in pairs(payoutsById) do
+		if payout.profile == entry.profile then
+			payouts.send(player_id, payout)
 		end
 	end
 end
 
 -- sc jobs: one console line per payout that isn't confirmed yet
-function M.lines()
+function payouts.lines()
 	local lines = {}
-	for _, p in pairs(payouts) do
+	for _, payout in pairs(payoutsById) do
 		table.insert(
 			lines,
-			string.format("  payout $%d for %s to save %s – not confirmed yet", p.pay, tostring(p.title), p.profile)
+			string.format(
+				"  payout $%d for %s to save %s – not confirmed yet",
+				payout.pay,
+				tostring(payout.title),
+				payout.profile
+			)
 		)
 	end
 	return lines
@@ -104,34 +109,34 @@ end
 
 --== Called by main.lua ========================================================
 
-function M.load()
-	local value = U.readJson(FILE, "open job payouts are not sent")
+function payouts.load()
+	local value = util.readJson(FILE, "open job payouts are not sent")
 	if not value then
 		return
 	end
-	payouts = {}
-	for id, p in pairs(value) do
-		local pay = type(p) == "table" and tonumber(p.pay)
-		if type(id) == "string" and pay and pay >= 0 and type(p.profile) == "string" then
+	payoutsById = {}
+	for id, payout in pairs(value) do
+		local pay = type(payout) == "table" and tonumber(payout.pay)
+		if type(id) == "string" and pay and pay >= 0 and type(payout.profile) == "string" then
 			-- older versions only had towing jobs and called the title "vehicle"
-			payouts[id] = {
+			payoutsById[id] = {
 				id = id,
-				job = tonumber(p.job),
-				type = U.word(p.type) or "tow",
-				title = U.text(p.title, TITLE_MAX) or U.text(p.vehicle, TITLE_MAX),
+				job = tonumber(payout.job),
+				type = util.checkedWord(payout.type) or "tow",
+				title = util.checkedText(payout.title, TITLE_MAX) or util.checkedText(payout.vehicle, TITLE_MAX),
 				pay = pay,
-				deduction = tonumber(p.deduction) or 0,
-				tip = tonumber(p.tip) or 0,
-				xp = tonumber(p.xp) or 0,
-				profile = p.profile,
+				deduction = tonumber(payout.deduction) or 0,
+				tip = tonumber(payout.tip) or 0,
+				xp = tonumber(payout.xp) or 0,
+				profile = payout.profile,
 			}
 		end
 	end
 end
 
 -- Every second: payouts without confirmation go out again.
-function M.tick()
-	if not next(payouts) then
+function payouts.tick()
+	if not next(payoutsById) then
 		return
 	end
 	local byProfile = {}
@@ -141,26 +146,26 @@ function M.tick()
 			byProfile[profile] = id
 		end
 	end
-	for _, p in pairs(payouts) do
-		local id = byProfile[p.profile]
-		if id and U.now() - (p.sentAt or -math.huge) >= RESEND then
-			M.send(id, p)
+	for _, payout in pairs(payoutsById) do
+		local id = byProfile[payout.profile]
+		if id and util.now() - (payout.sentAt or -math.huge) >= RESEND then
+			payouts.send(id, payout)
 		end
 	end
 end
 
-M.events = {}
+payouts.events = {}
 
-function M.events.sc_jobPaidAck(player_id, data)
+function payouts.events.sc_jobPaidAck(player_id, data)
 	local entry = players.byId[player_id]
-	local msg = U.decodeTable(data)
-	local p = msg and type(msg.payout) == "string" and payouts[msg.payout]
-	if not entry or not p or p.profile ~= entry.profile then
+	local message = util.decodeTable(data)
+	local payout = message and type(message.payout) == "string" and payoutsById[message.payout]
+	if not entry or not payout or payout.profile ~= entry.profile then
 		return
 	end
-	payouts[p.id] = nil
+	payoutsById[payout.id] = nil
 	save()
-	U.log(string.format("%s received $%d for job %s", players.name(player_id), p.pay, tostring(p.job)))
+	util.log(string.format("%s received $%d for job %s", players.name(player_id), payout.pay, tostring(payout.job)))
 end
 
-return M
+return payouts

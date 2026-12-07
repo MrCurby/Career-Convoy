@@ -30,14 +30,15 @@
 --   jobs         the shared list of jobs: every job goes to one player
 --
 -- Every module is built the same way: a header with what it does and its MESSAGES, then its
--- own functions, then what main.lua calls (all optional):
---   M.load()            at start: read its files (config first)
---   M.tick()            every second
---   M.leave(player_id)  a player left (players last: the others need the name and profile)
---   M.consoleCommands   sc ... (see commands.lua)
---   M.chatCommands      /... (see commands.lua)
---   M.timers            {event = seconds}: the event in M.events runs that often
---   M.events            BeamMP events and client messages: event name -> handler
+-- own functions, then what main.lua calls. Its table is named like the module (local fuel = {},
+-- return fuel); main.lua uses these parts of it (all optional):
+--   load()              at start: read its files (config first)
+--   tick()              every second
+--   leave(player_id)    a player left (players last: the others need the name and profile)
+--   consoleCommands     sc ... (see commands.lua)
+--   chatCommands        /... (see commands.lua)
+--   timers              {event = seconds}: the event in events runs that often
+--   events              BeamMP events and client messages: event name -> handler
 --
 -- FILES (Resources/Server/CareerConvoy/config/)
 --   config.json      settings (see config.lua) + the defaults the file was written with
@@ -79,8 +80,8 @@ for _, name in ipairs(MODULES) do
 	package.loaded["careerConvoy." .. name] = nil
 end
 
-local U = require("careerConvoy.util")
-U.VERSION = VERSION
+local util = require("careerConvoy.util")
+util.VERSION = VERSION
 local players = require("careerConvoy.players")
 local commands = require("careerConvoy.commands")
 local traffic = require("careerConvoy.traffic")
@@ -144,5 +145,5 @@ function onInit()
 	for event, seconds in pairs(timers) do
 		MP.CreateEventTimer(event, seconds * 1000)
 	end
-	U.log("Version " .. VERSION .. " loaded. Console: sc help")
+	util.log("Version " .. VERSION .. " loaded. Console: sc help")
 end

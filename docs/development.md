@@ -130,7 +130,9 @@ BeamMP runs every `.lua` file right in the plugin folder, all in one Lua state, 
 
 1. a header: what it does, then `MESSAGES` (every message it sends or receives, with its fields);
 2. its own functions (what other modules use is in `M`);
-3. after `--== Called by main.lua ===`, the parts `main.lua` uses, all optional:
+3. after `--== Called by main.lua ===`, the parts `main.lua` uses, all optional.
+
+The module's table is named like the module (`local fuel = {}` … `return fuel`), and the other modules use the same name (`local fuel = require("careerConvoy.fuel")`), so a name reads the same everywhere. No one-letter names, also not for loop variables or parameters.
 
 | Part | What it is |
 |---|---|

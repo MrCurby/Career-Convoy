@@ -1,12 +1,12 @@
 -- Career-Convoy :: the server settings and how they survive updates (server)
 --
--- M.server and M.client hold the settings in effect (see DEFAULTS); they stay the same tables for
--- the whole run, also when config.json is read again (sc reload), so every module can read them
--- at any time. Changing a setting from the console or the menu: settings.lua.
+-- config.server and config.client hold the settings in effect (see DEFAULTS); they stay the same
+-- tables for the whole run, also when config.json is read again (sc reload), so every module can
+-- read them at any time. Changing a setting from the console or the menu: settings.lua.
 
-local U = require("careerConvoy.util")
+local util = require("careerConvoy.util")
 
-local M = {}
+local config = {}
 
 local FILE = "config.json"
 
@@ -187,15 +187,16 @@ local REMOVED = {
 	},
 }
 
-M.DEFAULTS, M.RENAMED, M.REMOVED = DEFAULTS, RENAMED, REMOVED
-M.SECTIONS = { "server", "client" }
-M.server, M.client = {}, {}
+config.DEFAULTS, config.RENAMED, config.REMOVED = DEFAULTS, RENAMED, REMOVED
+config.SECTIONS = { "server", "client" }
+config.server, config.client = {}, {}
 
 local retired = {} -- "section.name" -> value of settings this version doesn't use (see merge)
 
 local function wasDefault(section, key, value, recorded)
-	local rec = type(recorded) == "table" and type(recorded[section]) == "table" and recorded[section] or nil
-	return rec ~= nil and rec[key] ~= nil and rec[key] == value
+	local recordedSection = type(recorded) == "table" and type(recorded[section]) == "table" and recorded[section]
+		or nil
+	return recordedSection ~= nil and recordedSection[key] ~= nil and recordedSection[key] == value
 end
 
 -- Merges the loaded file with DEFAULTS (see above). Returns the settings, the retired values,
@@ -267,28 +268,28 @@ local function merge(loaded)
 end
 
 -- Besides the settings, the file contains the defaults it was last written with
--- (_defaults). From that, M.load recognizes after an update which values are still
+-- (_defaults). From that, config.load recognizes after an update which values are still
 -- on the old default (-> they get the new one) and which someone changed (-> they stay).
 -- That way simply installing an update is enough.
-function M.save()
-	return U.writeJson(FILE, {
-		server = M.server,
-		client = M.client,
+function config.save()
+	return util.writeJson(FILE, {
+		server = config.server,
+		client = config.client,
 		_retired = next(retired) and retired or nil,
 		_defaults = DEFAULTS,
-		_version = U.VERSION,
+		_version = util.VERSION,
 	})
 end
 
 --== Called by main.lua ========================================================
 
 -- Reads config.json (again) and merges it with DEFAULTS.
-function M.load()
-	local loaded = U.readJson(FILE, "using default settings")
+function config.load()
+	local loaded = util.readJson(FILE, "using default settings")
 	local result, updated, newlyRetired
 	result, retired, updated, newlyRetired = merge(loaded)
-	for _, section in ipairs(M.SECTIONS) do
-		local values = M[section]
+	for _, section in ipairs(config.SECTIONS) do
+		local values = config[section]
 		for key in pairs(values) do
 			values[key] = nil
 		end
@@ -297,36 +298,36 @@ function M.load()
 		end
 	end
 	if #updated > 0 then
-		U.log("Update: " .. #updated .. " setting(s) moved to the new default (values you changed are kept):")
+		util.log("Update: " .. #updated .. " setting(s) moved to the new default (values you changed are kept):")
 		for _, line in ipairs(updated) do
-			U.log("  " .. line)
+			util.log("  " .. line)
 		end
 	end
 	if #newlyRetired > 0 then
-		U.log(
+		util.log(
 			"Update: " .. #newlyRetired .. " setting(s) this version doesn't use, kept in config.json under _retired:"
 		)
 		for _, line in ipairs(newlyRetired) do
-			U.log("  " .. line)
+			util.log("  " .. line)
 		end
 	end
-	M.save() -- new settings and defaults show up in the file automatically this way
+	config.save() -- new settings and defaults show up in the file automatically this way
 end
 
-M.consoleCommands = {
+config.consoleCommands = {
 	{
 		name = "get",
 		help = { { "sc get", "show all settings" } },
 		run = function()
 			local lines = {}
-			for _, section in ipairs(M.SECTIONS) do
+			for _, section in ipairs(config.SECTIONS) do
 				local keys = {}
-				for key in pairs(M[section]) do
+				for key in pairs(config[section]) do
 					table.insert(keys, key)
 				end
 				table.sort(keys)
 				for _, key in ipairs(keys) do
-					table.insert(lines, section .. "." .. key .. " = " .. tostring(M[section][key]))
+					table.insert(lines, section .. "." .. key .. " = " .. tostring(config[section][key]))
 				end
 			end
 			return table.concat(lines, "\n")
@@ -336,10 +337,10 @@ M.consoleCommands = {
 		name = "reload",
 		help = { { "sc reload", "reload config.json" } },
 		run = function()
-			M.load()
+			config.load()
 			return "Configuration reloaded"
 		end,
 	},
 }
 
-return M
+return config

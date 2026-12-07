@@ -17,11 +17,11 @@
 --   in   sc_licenseChargeResult  {id, ok, reason}  debited (or not)
 --   out  sc_licenses             {list = [{id, name, price, jobType, owned, buying}], message}
 
-local U = require("careerConvoy.util")
+local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
 local profiles = require("careerConvoy.profiles")
 
-local M = {}
+local licenses = {}
 
 local FILE = "licenses.json"
 -- the licenses for sale, in the order of the shop; price in $; jobType: the jobs it allows
@@ -32,19 +32,19 @@ local FOR_SALE = {
 local PURCHASE_TIMEOUT = 30
 local owned = {}
 local purchases = {} -- purchase id -> {id, player, license, createdAt}
-local purchaseSeq = 0
+local purchaseCounter = 0
 
-local function byId(id)
-	for _, l in ipairs(FOR_SALE) do
-		if l.id == id then
-			return l
+local function forSale(id)
+	for _, license in ipairs(FOR_SALE) do
+		if license.id == id then
+			return license
 		end
 	end
 	return nil
 end
 
 local function save()
-	U.writeJson(FILE, { version = 1, profiles = owned })
+	util.writeJson(FILE, { version = 1, profiles = owned })
 end
 
 local function owns(profile, id)
@@ -52,46 +52,46 @@ local function owns(profile, id)
 end
 
 -- The license a player is missing for jobs of this type, or nil (owned, or none needed).
-function M.missing(player_id, jobType)
-	for _, l in ipairs(FOR_SALE) do
-		if l.jobType == jobType and not owns(profiles.ofPlayer(player_id), l.id) then
-			return l
+function licenses.missing(player_id, jobType)
+	for _, license in ipairs(FOR_SALE) do
+		if license.jobType == jobType and not owns(profiles.ofPlayer(player_id), license.id) then
+			return license
 		end
 	end
 	return nil
 end
 
 local function pendingPurchase(player_id)
-	for _, p in pairs(purchases) do
-		if p.player == player_id then
-			return p
+	for _, purchase in pairs(purchases) do
+		if purchase.player == player_id then
+			return purchase
 		end
 	end
 	return nil
 end
 
 -- The shop for this player: {list = [{id, name, price, jobType, owned, buying}], message}
-function M.send(player_id, message)
+function licenses.send(player_id, note)
 	local profile, pending = profiles.ofPlayer(player_id), pendingPurchase(player_id)
 	local list = {}
-	for _, l in ipairs(FOR_SALE) do
+	for _, license in ipairs(FOR_SALE) do
 		table.insert(list, {
-			id = l.id,
-			name = l.name,
-			price = l.price,
-			jobType = l.jobType,
-			owned = owns(profile, l.id),
-			buying = pending ~= nil and pending.license == l.id,
+			id = license.id,
+			name = license.name,
+			price = license.price,
+			jobType = license.jobType,
+			owned = owns(profile, license.id),
+			buying = pending ~= nil and pending.license == license.id,
 		})
 	end
-	U.send(player_id, "sc_licenses", { list = list, message = message })
+	util.send(player_id, "sc_licenses", { list = list, message = note })
 end
 
 --== Called by main.lua ========================================================
 
-function M.load()
-	local value = U.readJson(FILE, "nobody owns a license now", function(v)
-		return type(v.profiles) == "table"
+function licenses.load()
+	local value = util.readJson(FILE, "nobody owns a license now", function(loaded)
+		return type(loaded.profiles) == "table"
 	end)
 	if not value then
 		return
@@ -99,10 +99,10 @@ function M.load()
 	owned = {}
 	for profile, list in pairs(value.profiles) do
 		if type(profile) == "string" and type(list) == "table" then
-			for id, l in pairs(list) do
-				if type(id) == "string" and type(l) == "table" then
+			for id, license in pairs(list) do
+				if type(id) == "string" and type(license) == "table" then
 					owned[profile] = owned[profile] or {}
-					owned[profile][id] = { at = tonumber(l.at) or 0, price = tonumber(l.price) or 0 }
+					owned[profile][id] = { at = tonumber(license.at) or 0, price = tonumber(license.price) or 0 }
 				end
 			end
 		end
@@ -110,80 +110,84 @@ function M.load()
 end
 
 -- Every second: purchases without an answer are dropped (nothing was debited, or the player is gone).
-function M.tick()
-	for id, p in pairs(purchases) do
-		if U.now() - p.createdAt > PURCHASE_TIMEOUT then
+function licenses.tick()
+	for id, purchase in pairs(purchases) do
+		if util.now() - purchase.createdAt > PURCHASE_TIMEOUT then
 			purchases[id] = nil
-			if players.isConnected(p.player) then
-				M.send(p.player, "Purchase failed. Try again.")
+			if players.isConnected(purchase.player) then
+				licenses.send(purchase.player, "Purchase failed. Try again.")
 			end
 		end
 	end
 end
 
-function M.leave(player_id)
-	for id, p in pairs(purchases) do
-		if p.player == player_id then
+function licenses.leave(player_id)
+	for id, purchase in pairs(purchases) do
+		if purchase.player == player_id then
 			purchases[id] = nil
 		end
 	end
 end
 
-M.events = {}
+licenses.events = {}
 
-function M.events.sc_licensesRequest(player_id)
+function licenses.events.sc_licensesRequest(player_id)
 	if players.byId[player_id] then
-		M.send(player_id)
+		licenses.send(player_id)
 	end
 end
 
 -- The player wants a license: {license}
-function M.events.sc_licenseBuy(player_id, data)
+function licenses.events.sc_licenseBuy(player_id, data)
 	local entry = players.byId[player_id]
-	local msg = U.decodeTable(data)
-	local l = msg and byId(msg.license)
-	if not entry or not l then
+	local message = util.decodeTable(data)
+	local license = message and forSale(message.license)
+	if not entry or not license then
 		return
 	end
 	if not entry.careerActive then
-		M.send(player_id, "Your career is not running yet.")
+		licenses.send(player_id, "Your career is not running yet.")
 		return
 	end
-	if owns(profiles.ofPlayer(player_id), l.id) then
-		M.send(player_id)
+	if owns(profiles.ofPlayer(player_id), license.id) then
+		licenses.send(player_id)
 		return
 	end
 	if pendingPurchase(player_id) then
-		M.send(player_id, "Your last purchase is still going.")
+		licenses.send(player_id, "Your last purchase is still going.")
 		return
 	end
-	purchaseSeq = purchaseSeq + 1
-	local id = string.format("%d-%d", math.floor(U.now() * 1000), purchaseSeq)
-	purchases[id] = { id = id, player = player_id, license = l.id, createdAt = U.now() }
-	U.send(player_id, "sc_licenseCharge", { id = id, license = l.id, name = l.name, price = l.price })
-	M.send(player_id)
+	purchaseCounter = purchaseCounter + 1
+	local id = string.format("%d-%d", math.floor(util.now() * 1000), purchaseCounter)
+	purchases[id] = { id = id, player = player_id, license = license.id, createdAt = util.now() }
+	util.send(
+		player_id,
+		"sc_licenseCharge",
+		{ id = id, license = license.id, name = license.name, price = license.price }
+	)
+	licenses.send(player_id)
 end
 
 -- The client debited the price (or not): {id, ok, reason}
-function M.events.sc_licenseChargeResult(player_id, data)
-	local msg = U.decodeTable(data)
-	local p = msg and type(msg.id) == "string" and purchases[msg.id]
-	if not p or p.player ~= player_id then
+function licenses.events.sc_licenseChargeResult(player_id, data)
+	local message = util.decodeTable(data)
+	local purchase = message and type(message.id) == "string" and purchases[message.id]
+	if not purchase or purchase.player ~= player_id then
 		return
 	end
-	purchases[p.id] = nil
-	local l = byId(p.license)
-	if msg.ok ~= true then
-		M.send(player_id, tostring(msg.reason or "Not enough money."))
+	purchases[purchase.id] = nil
+	local license = forSale(purchase.license)
+	if message.ok ~= true then
+		licenses.send(player_id, tostring(message.reason or "Not enough money."))
 		return
 	end
 	local profile = profiles.ofPlayer(player_id)
 	owned[profile] = owned[profile] or {}
-	owned[profile][l.id] = { at = os.time(), price = l.price }
+	owned[profile][license.id] = { at = os.time(), price = license.price }
 	save()
-	U.log(string.format("%s bought the %s for $%d", players.name(player_id), l.name, l.price))
-	M.send(player_id)
-	U.notify(player_id, l.name .. " bought!", "check")
+	util.log(string.format("%s bought the %s for $%d", players.name(player_id), license.name, license.price))
+	licenses.send(player_id)
+	util.notify(player_id, license.name .. " bought!", "check")
 end
 
-return M
+return licenses

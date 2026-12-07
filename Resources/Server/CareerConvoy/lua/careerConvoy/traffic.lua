@@ -23,11 +23,11 @@
 --                    (the first share comes with the settings, see settings.lua)
 --   out  sc_signals  traffic light cycle (seconds; timer sc_signalTick)
 
-local U = require("careerConvoy.util")
+local util = require("careerConvoy.util")
 local config = require("careerConvoy.config")
 local players = require("careerConvoy.players")
 
-local M = {}
+local traffic = {}
 
 local OWN_CARS = 10 -- cars per player kept free from traffic under BeamMP's car limit
 local REFUSED_NOTE_EVERY = 30 -- s: a player hears that a car was refused at most this often
@@ -41,11 +41,11 @@ local function maxCars()
 	if type(MP.Get) ~= "function" or type(MP.Settings) ~= "table" or MP.Settings.MaxCars == nil then
 		return nil
 	end
-	local ok, n = pcall(MP.Get, MP.Settings.MaxCars)
-	if not ok or type(n) ~= "number" or n ~= n or n < 1 then
+	local ok, limit = pcall(MP.Get, MP.Settings.MaxCars)
+	if not ok or type(limit) ~= "number" or limit ~= limit or limit < 1 then
 		return nil
 	end
-	return math.floor(n)
+	return math.floor(limit)
 end
 
 -- Driving, parked and reserve traffic of one player, fitted under the car limit. The fourth
@@ -69,44 +69,44 @@ end
 
 -- A player's share: perPlayer each, until all together exceed `total`.
 local function shareOf(perPlayer, total, ids, player_id)
-	perPlayer = U.clampInt(perPlayer, 0, 50)
-	total = U.clampInt(total, 0, 400)
-	local n = #ids
-	if total == 0 or n == 0 or perPlayer * n <= total then
+	perPlayer = util.clampInt(perPlayer, 0, 50)
+	total = util.clampInt(total, 0, 400)
+	local playerCount = #ids
+	if total == 0 or playerCount == 0 or perPlayer * playerCount <= total then
 		return perPlayer
 	end
-	local each = math.floor(total / n)
-	local spare = total - each * n
-	for i, id in ipairs(ids) do
+	local each = math.floor(total / playerCount)
+	local spare = total - each * playerCount
+	for index, id in ipairs(ids) do
 		if id == player_id then
-			return math.min(perPlayer, each + (i <= spare and 1 or 0))
+			return math.min(perPlayer, each + (index <= spare and 1 or 0))
 		end
 	end
 	return math.min(perPlayer, each)
 end
 
 -- {road, parked, reserve} for this player, and true if the car limit made it smaller.
-function M.shareFor(player_id)
-	local ids = players.counted()
+function traffic.shareFor(player_id)
+	local ids = players.joined()
 	local road, parked, reserve, limited = fitToCarLimit(
 		shareOf(config.client.roadTraffic, config.server.roadTrafficTotal, ids, player_id),
 		shareOf(config.client.parkedTraffic, config.server.parkedTrafficTotal, ids, player_id),
-		U.clampInt(config.client.trafficReserve, 0, 50)
+		util.clampInt(config.client.trafficReserve, 0, 50)
 	)
 	return { road = road, parked = parked, reserve = reserve }, limited
 end
 
 -- The player got this share with their settings (sc_config / sc_configUpdate).
-function M.shareSent(player_id, share)
+function traffic.rememberShareSent(player_id, share)
 	sharesSent[player_id] = share
 end
 
 -- One log line whenever the car limit starts or stops making the traffic smaller than set.
-function M.checkCarLimit()
+function traffic.checkCarLimit()
 	local limit = maxCars()
-	local road = U.clampInt(config.client.roadTraffic, 0, 50)
-	local parked = U.clampInt(config.client.parkedTraffic, 0, 50)
-	local reserve = U.clampInt(config.client.trafficReserve, 0, 50)
+	local road = util.clampInt(config.client.roadTraffic, 0, 50)
+	local parked = util.clampInt(config.client.parkedTraffic, 0, 50)
+	local reserve = util.clampInt(config.client.trafficReserve, 0, 50)
 	local fitRoad, fitParked, fitReserve = fitToCarLimit(road, parked, reserve)
 	local note
 	if not limit then
@@ -127,19 +127,19 @@ function M.checkCarLimit()
 	end
 	if note ~= carLimitNote then
 		carLimitNote = note
-		U.log(note)
+		util.log(note)
 	end
 end
 
 -- Sends every player with a running career their new share if it changed.
-function M.updateShares()
-	M.checkCarLimit()
-	for _, id in ipairs(players.counted()) do
-		local share = M.shareFor(id)
+function traffic.updateShares()
+	traffic.checkCarLimit()
+	for _, id in ipairs(players.joined()) do
+		local share = traffic.shareFor(id)
 		local last = sharesSent[id]
 		if players.isConnected(id) and last and (last.road ~= share.road or last.parked ~= share.parked) then
 			sharesSent[id] = share
-			U.send(id, "sc_traffic", share)
+			util.send(id, "sc_traffic", share)
 		end
 	end
 end
@@ -147,23 +147,23 @@ end
 --== Called by main.lua ========================================================
 
 -- At start: one log line about the car limit.
-function M.load()
-	M.checkCarLimit()
+function traffic.load()
+	traffic.checkCarLimit()
 end
 
-function M.leave(player_id)
+function traffic.leave(player_id)
 	sharesSent[player_id] = nil
 	refusedNoted[player_id] = nil
 end
 
 -- event -> every so many seconds
-M.timers = { sc_signalTick = 10 } -- the traffic light cycle
+traffic.timers = { sc_signalTick = 10 } -- the traffic light cycle
 
-M.events = {}
+traffic.events = {}
 
 -- BeamMP refused a car (car limit, or another plugin cancelled it) and deleted it on the
 -- player's PC. Logged every time; the player hears about it at most every REFUSED_NOTE_EVERY s.
-function M.events.postVehicleSpawn(confirmed, player_id, vehicle_id, data)
+function traffic.events.postVehicleSpawn(confirmed, player_id, vehicle_id, data)
 	if confirmed ~= false or not players.byId[player_id] then
 		return
 	end
@@ -177,7 +177,7 @@ function M.events.postVehicleSpawn(confirmed, player_id, vehicle_id, data)
 	end
 	local limit = maxCars()
 	local atLimit = limit ~= nil and count >= limit
-	U.log(
+	util.log(
 		string.format(
 			"%s: the server refused a car (%s, %s)",
 			players.name(player_id),
@@ -186,19 +186,19 @@ function M.events.postVehicleSpawn(confirmed, player_id, vehicle_id, data)
 				or ("has " .. count .. " cars; refused by another plugin?")
 		)
 	)
-	local t = U.now()
-	if atLimit and (not refusedNoted[player_id] or t - refusedNoted[player_id] >= REFUSED_NOTE_EVERY) then
-		refusedNoted[player_id] = t
-		U.notify(player_id, "Server car limit reached", "warning")
+	local now = util.now()
+	if atLimit and (not refusedNoted[player_id] or now - refusedNoted[player_id] >= REFUSED_NOTE_EVERY) then
+		refusedNoted[player_id] = now
+		util.notify(player_id, "Server car limit reached", "warning")
 	end
 end
 
 -- every 10 s: the traffic light cycle for everyone
-function M.events.sc_signalTick()
+function traffic.events.sc_signalTick()
 	if not config.server.trafficSignalSync then
 		return
 	end
-	players.sendToPlaying("sc_signals", tostring(U.now()))
+	players.sendToPlaying("sc_signals", tostring(util.now()))
 end
 
-return M
+return traffic

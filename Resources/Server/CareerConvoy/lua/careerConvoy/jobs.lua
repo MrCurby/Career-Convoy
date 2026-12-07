@@ -27,14 +27,14 @@
 --   in   sc_jobGiveUp    {id}
 --   in   sc_jobDone      {id, share, tip}  done (the pay: payouts.lua)
 
-local U = require("careerConvoy.util")
+local util = require("careerConvoy.util")
 local config = require("careerConvoy.config")
 local players = require("careerConvoy.players")
 local levels = require("careerConvoy.levels")
 local licenses = require("careerConvoy.licenses")
 local payouts = require("careerConvoy.payouts")
 
-local M = {}
+local jobs = {}
 
 local ASK_EVERY = 5 -- s between two requests for a new job
 local RETRY = 30 -- s before a job type and tier is asked for again when no job of it came
@@ -43,61 +43,70 @@ local DATA_MAX = 2048
 local TYPES_MAX = 16 -- job types one client may tell
 local TIP_MAX = 0.25 -- share of the pay a tip may be at most
 
-local jobs = {} -- id -> job
-local jobSeq = 0
+local jobsById = {} -- id -> job
+local jobCounter = 0
 local askedAt = -math.huge
 local asks = {} -- "type|tier" -> when it was asked for, until a job of it comes
 
+-- Jobs are switched on on this server.
 local function enabled()
 	return config.server.jobs == true
 end
 
-local function openWanted()
+-- How many open jobs each job type and tier should have.
+local function openJobsWanted()
 	return math.max(0, tonumber(config.server.jobsOpen) or 3)
 end
 
-local function vecOf(v, withZ)
-	if type(v) ~= "table" then
+-- A position {x, y, z} from a client (z only needed with withZ), or nil if it is none.
+local function checkedPosition(value, withZ)
+	if type(value) ~= "table" then
 		return nil
 	end
-	local x, y, z = tonumber(v.x), tonumber(v.y), tonumber(v.z)
-	if not x or not y or x ~= x or y ~= y or (withZ and (not z or z ~= z)) then
+	local positionX, positionY, positionZ = tonumber(value.x), tonumber(value.y), tonumber(value.z)
+	if
+		not positionX
+		or not positionY
+		or positionX ~= positionX
+		or positionY ~= positionY
+		or (withZ and (not positionZ or positionZ ~= positionZ))
+	then
 		return nil
 	end
-	if math.abs(x) > 1e6 or math.abs(y) > 1e6 or (z and math.abs(z) > 1e6) then
+	if math.abs(positionX) > 1e6 or math.abs(positionY) > 1e6 or (positionZ and math.abs(positionZ) > 1e6) then
 		return nil
 	end
-	return { x = x, y = y, z = z }
+	return { x = positionX, y = positionY, z = positionZ }
 end
 
 -- A job type's own fields: a table, small enough.
-local function dataOf(v)
-	if v == nil then
+local function checkedJobData(value)
+	if value == nil then
 		return {}
 	end
-	if type(v) ~= "table" then
+	if type(value) ~= "table" then
 		return nil
 	end
-	local ok, json = pcall(U.encode, v)
+	local ok, json = pcall(util.encode, value)
 	if not ok or type(json) ~= "string" or #json > DATA_MAX then
 		return nil
 	end
-	return v
+	return value
 end
 
 -- open jobs of a job type and tier
 local function openCount(kind, tier)
-	local n = 0
-	for _, job in pairs(jobs) do
+	local count = 0
+	for _, job in pairs(jobsById) do
 		if not job.takenBy and job.type == kind and job.tier == tier then
-			n = n + 1
+			count = count + 1
 		end
 	end
-	return n
+	return count
 end
 
 -- The players whose client can make up jobs of this type (sorted).
-local function makers(kind)
+local function jobMakers(kind)
 	local ids = {}
 	for _, id in ipairs(players.playing()) do
 		local types = players.byId[id].jobTypes
@@ -121,21 +130,21 @@ local function wantedTiers()
 		table.insert(wanted, { type = kind, tier = tier, open = openCount(kind, tier) })
 	end
 	for kind in pairs(levels.knownTypes) do
-		if #makers(kind) > 0 then
+		if #jobMakers(kind) > 0 then
 			want(kind, 1)
 			for _, id in ipairs(players.playing()) do
 				want(kind, levels.topTierFor(id, kind))
 			end
 		end
 	end
-	table.sort(wanted, function(a, b)
-		if a.open ~= b.open then
-			return a.open < b.open
+	table.sort(wanted, function(left, right)
+		if left.open ~= right.open then
+			return left.open < right.open
 		end
-		if a.type ~= b.type then
-			return a.type < b.type
+		if left.type ~= right.type then
+			return left.type < right.type
 		end
-		return a.tier < b.tier
+		return left.tier < right.tier
 	end)
 	return wanted
 end
@@ -162,32 +171,32 @@ local function jobFor(job, player_id)
 	}
 end
 
-function M.send(player_id)
+function jobs.send(player_id)
 	local list = {}
 	if enabled() then
-		for _, job in pairs(jobs) do
+		for _, job in pairs(jobsById) do
 			table.insert(list, jobFor(job, player_id))
 		end
-		table.sort(list, function(a, b)
-			return a.id < b.id
+		table.sort(list, function(left, right)
+			return left.id < right.id
 		end)
 	end
-	U.send(player_id, "sc_jobs", { enabled = enabled(), jobs = list, levels = levels.levelsFor(player_id) })
+	util.send(player_id, "sc_jobs", { enabled = enabled(), jobs = list, levels = levels.levelsFor(player_id) })
 end
 
-function M.sendToAll()
+function jobs.sendToPlaying()
 	for _, id in ipairs(players.playing()) do
-		M.send(id)
+		jobs.send(id)
 	end
 end
 
 local function reopen(job, why)
 	local taker = job.takenBy
-	levels.addGivenUp(taker, job.type)
+	levels.countGivenUp(taker, job.type)
 	job.takenBy, job.takenAt = nil, nil
-	U.log(string.format("job %d is open again (%s)", job.id, why))
+	util.log(string.format("job %d is open again (%s)", job.id, why))
 	if taker and MP.IsPlayerConnected(taker) then
-		U.notify(taker, "Job cancelled: " .. why, "warning")
+		util.notify(taker, "Job cancelled: " .. why, "warning")
 	end
 end
 
@@ -195,65 +204,72 @@ end
 
 -- Every second: taken jobs that ran out of time are open again; if a wanted tier is missing jobs
 -- (wantedTiers), one player (in turn) is asked to make one up for it.
-function M.tick()
+function jobs.tick()
 	if not enabled() then
 		return
 	end
 	local timeout = math.max(1, tonumber(config.server.jobTimeoutMinutes) or 30) * 60
 	local changed = false
-	for _, job in pairs(jobs) do
-		if job.takenBy and U.now() - job.takenAt > timeout then
+	for _, job in pairs(jobsById) do
+		if job.takenBy and util.now() - job.takenAt > timeout then
 			reopen(job, "out of time")
 			changed = true
 		end
 	end
 	if changed then
-		M.sendToAll()
+		jobs.sendToPlaying()
 	end
-	if U.now() - askedAt < ASK_EVERY then
+	if util.now() - askedAt < ASK_EVERY then
 		return
 	end
 	local need
-	for _, w in ipairs(wantedTiers()) do
-		if w.open < openWanted() and U.now() - (asks[w.type .. "|" .. w.tier] or -math.huge) >= RETRY then
-			need = w
+	for _, wanted in ipairs(wantedTiers()) do
+		if
+			wanted.open < openJobsWanted()
+			and util.now() - (asks[wanted.type .. "|" .. wanted.tier] or -math.huge) >= RETRY
+		then
+			need = wanted
 			break
 		end
 	end
 	if not need then
 		return
 	end
-	local ids = makers(need.type)
-	askedAt = U.now()
-	asks[need.type .. "|" .. need.tier] = U.now()
-	U.send(ids[(jobSeq + math.floor(U.now())) % #ids + 1], "sc_jobGenerate", { type = need.type, tier = need.tier })
+	local ids = jobMakers(need.type)
+	askedAt = util.now()
+	asks[need.type .. "|" .. need.tier] = util.now()
+	util.send(
+		ids[(jobCounter + math.floor(util.now())) % #ids + 1],
+		"sc_jobGenerate",
+		{ type = need.type, tier = need.tier }
+	)
 end
 
-function M.leave(player_id)
+function jobs.leave(player_id)
 	local changed = false
-	for _, job in pairs(jobs) do
+	for _, job in pairs(jobsById) do
 		if job.takenBy == player_id then
 			reopen(job, players.name(player_id) .. " left")
 			changed = true
 		end
 	end
 	if changed then
-		M.sendToAll()
+		jobs.sendToPlaying()
 	end
 end
 
-M.consoleCommands = {
+jobs.consoleCommands = {
 	{
 		name = "jobs",
 		help = { { "sc jobs | sc jobs reset", "show jobs / drop all of them" } },
 		run = function(args)
 			if args[1] and args[1]:lower() == "reset" then
-				jobs = {}
-				M.sendToAll()
+				jobsById = {}
+				jobs.sendToPlaying()
 				return "Jobs dropped (new ones follow)"
 			end
 			local lines = payouts.lines()
-			for _, job in pairs(jobs) do
+			for _, job in pairs(jobsById) do
 				table.insert(
 					lines,
 					string.format(
@@ -291,27 +307,27 @@ M.consoleCommands = {
 			if not profile then
 				return "No job levels for " .. name
 			end
-			M.sendToAll()
+			jobs.sendToPlaying()
 			return "Job levels of " .. profile .. " reset to level 1"
 		end,
 	},
 }
 
-M.events = {}
+jobs.events = {}
 
 -- The client sends it when its career starts, before it reports the start (sc_careerResult): the
 -- types are kept even then, the list follows with the report.
-function M.events.sc_jobsRequest(player_id, data)
+function jobs.events.sc_jobsRequest(player_id, data)
 	local entry = players.byId[player_id]
 	if not entry then
 		return
 	end
-	local msg = U.decodeTable(data)
-	if msg and type(msg.types) == "table" then
+	local message = util.decodeTable(data)
+	if message and type(message.types) == "table" then
 		entry.jobTypes = {}
 		local count = 0
-		for _, v in pairs(msg.types) do -- pairs: whatever the decoder numbers the list from
-			local kind = U.word(v)
+		for _, typeName in pairs(message.types) do -- pairs: whatever the decoder numbers the list from
+			local kind = util.checkedWord(typeName)
 			if kind and count < TYPES_MAX then
 				count = count + 1
 				entry.jobTypes[kind] = true
@@ -320,48 +336,59 @@ function M.events.sc_jobsRequest(player_id, data)
 		end
 	end
 	if entry.careerActive then
-		M.send(player_id)
+		jobs.send(player_id)
 	end
 end
 
 -- A client made up a job (after sc_jobGenerate).
-function M.events.sc_jobOffer(player_id, data)
-	local _, msg = players.readFromPlaying(player_id, data)
-	if not msg or not enabled() then
+function jobs.events.sc_jobOffer(player_id, data)
+	local _, message = players.readFromPlaying(player_id, data)
+	if not message or not enabled() then
 		return
 	end
-	local dest = msg.dest
-	local kind, title, own = U.word(msg.type), U.text(msg.title, TEXT_MAX), dataOf(msg.data)
-	local tier = tonumber(msg.tier)
-	local pos = vecOf(msg.pos, true)
-	local destPos = type(dest) == "table" and vecOf(dest.pos, true)
-	local length, pay = tonumber(msg.length), tonumber(msg.pay)
+	local destination = message.dest
+	local kind, title, own =
+		util.checkedWord(message.type), util.checkedText(message.title, TEXT_MAX), checkedJobData(message.data)
+	local tier = tonumber(message.tier)
+	local position = checkedPosition(message.pos, true)
+	local destinationPosition = type(destination) == "table" and checkedPosition(destination.pos, true)
+	local length, pay = tonumber(message.length), tonumber(message.pay)
 	if
-		not (kind and title and own and tier and levels.tierLevel(kind, tier) and pos and destPos and length and pay)
+		not (
+			kind
+			and title
+			and own
+			and tier
+			and levels.tierLevel(kind, tier)
+			and position
+			and destinationPosition
+			and length
+			and pay
+		)
 		or length ~= length
 		or pay ~= pay
 	then
 		return
 	end
 	asks[kind .. "|" .. tier] = nil
-	if openCount(kind, tier) >= openWanted() then
+	if openCount(kind, tier) >= openJobsWanted() then
 		return
 	end
 	levels.knownTypes[kind] = true
-	jobSeq = jobSeq + 1
+	jobCounter = jobCounter + 1
 	local job = {
-		id = jobSeq,
+		id = jobCounter,
 		type = kind,
 		tier = tier,
 		title = title,
 		data = own,
-		pos = pos,
-		dest = { name = U.text(dest.name, TEXT_MAX) or "Destination", pos = destPos },
+		pos = position,
+		dest = { name = util.checkedText(destination.name, TEXT_MAX) or "Destination", pos = destinationPosition },
 		length = math.max(0, math.min(1e5, length)),
 		pay = math.floor(math.max(0, math.min(tonumber(config.server.jobPayMax) or 5000, pay)) + 0.5),
 	}
-	jobs[job.id] = job
-	U.log(
+	jobsById[job.id] = job
+	util.log(
 		string.format(
 			"new job %d (%s, tier %d): %s to %s, $%d",
 			job.id,
@@ -372,91 +399,93 @@ function M.events.sc_jobOffer(player_id, data)
 			job.pay
 		)
 	)
-	M.sendToAll()
+	jobs.sendToPlaying()
 end
 
-function M.events.sc_jobTake(player_id, data)
-	local _, msg = players.readFromPlaying(player_id, data)
-	local job = msg and jobs[tonumber(msg.id)]
+function jobs.events.sc_jobTake(player_id, data)
+	local _, message = players.readFromPlaying(player_id, data)
+	local job = message and jobsById[tonumber(message.id)]
 	if not job or not enabled() then
 		return
 	end
 	if job.takenBy then
 		if job.takenBy ~= player_id then
-			U.notify(player_id, players.name(job.takenBy) .. " took that job first")
+			util.notify(player_id, players.name(job.takenBy) .. " took that job first")
 		end
-		M.send(player_id)
+		jobs.send(player_id)
 		return
 	end
-	for _, other in pairs(jobs) do
+	for _, other in pairs(jobsById) do
 		if other.takenBy == player_id then
-			U.notify(player_id, "Finish your job first", "warning")
-			M.send(player_id)
+			util.notify(player_id, "Finish your job first", "warning")
+			jobs.send(player_id)
 			return
 		end
 	end
 	local license = licenses.missing(player_id, job.type)
 	if license then
-		U.notify(player_id, "Needs the " .. license.name, "warning")
-		M.send(player_id)
+		util.notify(player_id, "Needs the " .. license.name, "warning")
+		jobs.send(player_id)
 		return
 	end
 	local minLevel = levels.tierLevel(job.type, job.tier) or 1
 	if levels.levelFor(player_id, job.type) < minLevel then
-		U.notify(player_id, "Needs level " .. minLevel, "warning")
-		M.send(player_id)
+		util.notify(player_id, "Needs level " .. minLevel, "warning")
+		jobs.send(player_id)
 		return
 	end
-	job.takenBy, job.takenAt = player_id, U.now()
-	U.log(string.format("%s took job %d", players.name(player_id), job.id))
-	M.sendToAll()
+	job.takenBy, job.takenAt = player_id, util.now()
+	util.log(string.format("%s took job %d", players.name(player_id), job.id))
+	jobs.sendToPlaying()
 end
 
-function M.events.sc_jobGiveUp(player_id, data)
-	local msg = U.decodeTable(data)
-	local job = msg and jobs[tonumber(msg.id)]
+function jobs.events.sc_jobGiveUp(player_id, data)
+	local message = util.decodeTable(data)
+	local job = message and jobsById[tonumber(message.id)]
 	if not job or job.takenBy ~= player_id then
 		return
 	end
-	levels.addGivenUp(player_id, job.type)
+	levels.countGivenUp(player_id, job.type)
 	job.takenBy, job.takenAt = nil, nil
-	U.log(string.format("%s gave up job %d", players.name(player_id), job.id))
-	M.sendToAll()
+	util.log(string.format("%s gave up job %d", players.name(player_id), job.id))
+	jobs.sendToPlaying()
 end
 
 -- share: how much of the pay was earned, 0..1 – less after new damage; tip: a tip on top, as a
 -- share of the pay, at most TIP_MAX. Paid once: that share of the taker's pay (with the level
 -- bonus) and the tip; the taker gets the XP of the share.
-function M.events.sc_jobDone(player_id, data)
+function jobs.events.sc_jobDone(player_id, data)
 	local entry = players.byId[player_id]
-	local msg = U.decodeTable(data)
-	local job = msg and jobs[tonumber(msg.id)]
+	local message = util.decodeTable(data)
+	local job = message and jobsById[tonumber(message.id)]
 	if not entry or not job or job.takenBy ~= player_id then
 		return
 	end
-	local share = tonumber(msg.share)
+	local share = tonumber(message.share)
 	share = share and share == share and math.max(0, math.min(1, share)) or 1
-	local tip = tonumber(msg.tip)
+	local tip = tonumber(message.tip)
 	tip = tip and tip == tip and math.max(0, math.min(TIP_MAX, tip)) or 0
 	local full = levels.payAt(job, levels.levelFor(player_id, job.type))
 	local earned = math.floor(full * share + 0.5)
 	local deduction = full - earned
 	tip = math.floor(full * tip + 0.5)
 	local pay = earned + tip
-	jobs[job.id] = nil
+	jobsById[job.id] = nil
 	local xp, level, levelUp, newTier = levels.addJobXp(player_id, job, share, pay, deduction)
 	local payout = payouts.add(player_id, job, pay, deduction, tip, xp)
-	U.log(string.format("%s finished job %d: $%d, %d XP (level %d)", players.name(player_id), job.id, pay, xp, level))
-	M.sendToAll() -- the new level first, so the client's save copy has it when the pay is saved
+	util.log(
+		string.format("%s finished job %d: $%d, %d XP (level %d)", players.name(player_id), job.id, pay, xp, level)
+	)
+	jobs.sendToPlaying() -- the new level first, so the client's save copy has it when the pay is saved
 	payouts.send(player_id, payout)
 	if newTier then
-		U.notify(player_id, string.format("Level %d – new jobs!", level), "star")
+		util.notify(player_id, string.format("Level %d – new jobs!", level), "star")
 	elseif levelUp then
-		U.notify(player_id, string.format("Level %d – more pay!", level), "star")
+		util.notify(player_id, string.format("Level %d – more pay!", level), "star")
 	end
 	for _, id in ipairs(players.playing()) do
 		if id ~= player_id then
-			U.notify(
+			util.notify(
 				id,
 				string.format("%s brought the %s to %s", players.name(player_id), job.title, job.dest.name),
 				"local_shipping"
@@ -465,4 +494,4 @@ function M.events.sc_jobDone(player_id, data)
 	end
 end
 
-return M
+return jobs

@@ -12,7 +12,7 @@
 --   out  sc_config        the client settings and the traffic share (see settings.lua)
 --   in   sc_careerResult  {ok, reason, profile}  the career started (or not)
 
-local U = require("careerConvoy.util")
+local util = require("careerConvoy.util")
 local config = require("careerConvoy.config")
 local players = require("careerConvoy.players")
 local profiles = require("careerConvoy.profiles")
@@ -26,38 +26,38 @@ local jobs = require("careerConvoy.jobs")
 local payouts = require("careerConvoy.payouts")
 local licenses = require("careerConvoy.licenses")
 
-local M = {}
+local join = {}
 
-M.events = {}
+join.events = {}
 
-function M.events.onPlayerJoin(player_id)
+function join.events.onPlayerJoin(player_id)
 	players.byId[player_id] = { name = MP.GetPlayerName(player_id), careerActive = false }
 end
 
 -- The client is ready (map loaded) and wants the settings: {version}
-function M.events.sc_hello(player_id, data)
+function join.events.sc_hello(player_id, data)
 	local entry = players.byId[player_id]
 	if not entry then
 		return
 	end
-	local hello = U.decodeTable(data) or {}
-	if hello.version and hello.version ~= U.VERSION then
-		U.log(
+	local hello = util.decodeTable(data) or {}
+	if hello.version and hello.version ~= util.VERSION then
+		util.log(
 			string.format(
 				"%s uses client version %s, server is %s",
 				players.name(player_id),
 				tostring(hello.version),
-				U.VERSION
+				util.VERSION
 			)
 		)
-		U.dialog(
+		util.dialog(
 			player_id,
 			"Career-Convoy: version mismatch",
 			string.format(
 				"Your mod is version %s, the server runs %s. Please fully restart BeamNG "
 					.. "and reconnect, otherwise errors may occur.",
 				tostring(hello.version),
-				U.VERSION
+				util.VERSION
 			),
 			true
 		)
@@ -68,7 +68,9 @@ function M.events.sc_hello(player_id, data)
 	if identity.account then
 		for id, other in pairs(players.byId) do
 			if id ~= player_id and other.account == identity.account and MP.IsPlayerConnected(id) then
-				U.log(players.name(player_id) .. " refused: this account is already connected as " .. players.name(id))
+				util.log(
+					players.name(player_id) .. " refused: this account is already connected as " .. players.name(id)
+				)
 				MP.DropPlayer(player_id, "Career-Convoy: this BeamMP account is already on the server.")
 				return
 			end
@@ -78,21 +80,21 @@ function M.events.sc_hello(player_id, data)
 	entry.guest = identity.guest
 	entry.profile = profiles.assign(player_id, identity)
 
-	entry.counted = true
+	entry.joined = true
 	local mine = settings.forPlayer(player_id)
-	traffic.shareSent(player_id, mine.trafficShare)
-	U.send(player_id, "sc_config", mine)
-	vehicles.sendAll(player_id)
-	couplings.sendAll(player_id)
+	traffic.rememberShareSent(player_id, mine.trafficShare)
+	util.send(player_id, "sc_config", mine)
+	vehicles.sendAllTo(player_id)
+	couplings.sendAllTo(player_id)
 	-- On a full server the others get their smaller share immediately.
 	traffic.updateShares()
 	players.sendList()
 end
 
 -- Result of the career start: {ok = true, profile} or {ok = false, reason = "..."}
-function M.events.sc_careerResult(player_id, data)
+function join.events.sc_careerResult(player_id, data)
 	local entry = players.byId[player_id]
-	local result = U.decodeTable(data)
+	local result = util.decodeTable(data)
 	if not entry or not result then
 		return
 	end
@@ -100,7 +102,7 @@ function M.events.sc_careerResult(player_id, data)
 		entry.careerActive = true
 		entry.startFailed = false
 		local profile = type(result.profile) == "string" and result.profile:sub(1, 64) or entry.profile
-		U.log(
+		util.log(
 			players.name(player_id)
 				.. " started their career (profile "
 				.. tostring(profile)
@@ -108,7 +110,7 @@ function M.events.sc_careerResult(player_id, data)
 				.. ")"
 		)
 		if entry.guest then
-			U.dialog(
+			util.dialog(
 				player_id,
 				"Career-Convoy: you are playing as a guest",
 				'Your progress is saved under the guest name "'
@@ -119,7 +121,7 @@ function M.events.sc_careerResult(player_id, data)
 				false
 			)
 		else
-			U.notify(player_id, "Career-Convoy: career loaded (save " .. tostring(profile) .. ")", "check")
+			util.notify(player_id, "Career-Convoy: career loaded (save " .. tostring(profile) .. ")", "check")
 		end
 		env.send(player_id)
 		fuel.send(player_id)
@@ -131,11 +133,11 @@ function M.events.sc_careerResult(player_id, data)
 		entry.careerActive = false
 		entry.startFailed = true
 		local reason = tostring(result.reason or "unknown"):sub(1, 200)
-		U.log(players.name(player_id) .. ": career start failed: " .. reason)
+		util.log(players.name(player_id) .. ": career start failed: " .. reason)
 		if config.server.kickOnFailedStart then
 			MP.DropPlayer(player_id, "Career-Convoy: career could not start")
 		else
-			U.dialog(
+			util.dialog(
 				player_id,
 				"Career-Convoy: career could not start",
 				reason
@@ -147,4 +149,4 @@ function M.events.sc_careerResult(player_id, data)
 	end
 end
 
-return M
+return join
