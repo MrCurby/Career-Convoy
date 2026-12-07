@@ -33,14 +33,14 @@ careerConvoySpeedLimitApp.controller('CareerConvoySpeedLimit', ['$scope', '$elem
 	function alive() {
 		try {
 			if (document.documentElement.contains($element[0])) return true;
-		} catch (e) { return true; }
+		} catch (error) { return true; }
 		if (!$scope.$$destroyed) $scope.$destroy();
 		return false;
 	}
 	var aliveTimer = setInterval(alive, 1000);
 	$scope.$on('$destroy', function () { clearInterval(aliveTimer); });
-	function onHook(name, fn) {
-		$scope.$on(name, function (event, data) { if (alive()) fn(event, data); });
+	function onHook(name, handler) {
+		$scope.$on(name, function (event, data) { if (alive()) handler(event, data); });
 	}
 
 	// the mod was called SharedCareer: what is kept under the old key names moves over once
@@ -51,13 +51,13 @@ careerConvoySpeedLimitApp.controller('CareerConvoySpeedLimit', ['$scope', '$elem
 				window.localStorage.setItem(key, window.localStorage.getItem(old));
 			}
 			window.localStorage.removeItem(old);
-		} catch (e) {}
+		} catch (error) {}
 	});
 	var SIGN_KEY = 'careerConvoySpeedSign'; // kept by the phone (CareerConvoy-Phone/app.js)
 	var UNIT_KEY = 'careerConvoySpeedUnit'; // kept by the phone
 	var MENU_KEY = 'careerConvoyMenuCollapsed'; // kept by the menu (CareerConvoy-Menu/app.js)
 	function stored(key) {
-		try { return window.localStorage.getItem(key); } catch (e) { return null; }
+		try { return window.localStorage.getItem(key); } catch (error) { return null; }
 	}
 	$scope.sign = {};
 	$scope.mode = stored(SIGN_KEY) || 'off';
@@ -65,9 +65,9 @@ careerConvoySpeedLimitApp.controller('CareerConvoySpeedLimit', ['$scope', '$elem
 	$scope.menuOpen = stored(MENU_KEY) !== '1';
 	// the sign shows: a limit, the player wants it now (always, or on a taxi ride), the menu is closed
 	$scope.shown = function () {
-		var s = $scope.sign;
-		var wanted = $scope.mode === 'always' || ($scope.mode === 'taxi' && s.taxi === true);
-		return !!s.kmh && wanted && !$scope.menuOpen;
+		var sign = $scope.sign;
+		var wanted = $scope.mode === 'always' || ($scope.mode === 'taxi' && sign.taxi === true);
+		return !!sign.kmh && wanted && !$scope.menuOpen;
 	};
 	// the unit on the sign: the player's choice, else the game's; and the limit in it
 	$scope.unit = function () {
@@ -81,15 +81,15 @@ careerConvoySpeedLimitApp.controller('CareerConvoySpeedLimit', ['$scope', '$elem
 			$scope.sign = data && typeof data.kmh === 'number' ? data : {};
 		});
 	});
-	function onMode(ev) {
-		$scope.$evalAsync(function () { $scope.mode = ev && ev.detail ? ev.detail : 'off'; });
+	function onMode(event) {
+		$scope.$evalAsync(function () { $scope.mode = event && event.detail ? event.detail : 'off'; });
 	}
-	function onUnit(ev) {
-		$scope.$evalAsync(function () { $scope.unitChoice = ev && ev.detail ? ev.detail : 'game'; });
+	function onUnit(event) {
+		$scope.$evalAsync(function () { $scope.unitChoice = event && event.detail ? event.detail : 'game'; });
 	}
-	function onMenu(ev) {
+	function onMenu(event) {
 		$scope.$evalAsync(function () {
-			$scope.menuOpen = !!(ev && ev.detail);
+			$scope.menuOpen = !!(event && event.detail);
 			moveFrame($scope.menuOpen);
 		});
 	}
@@ -102,16 +102,16 @@ careerConvoySpeedLimitApp.controller('CareerConvoySpeedLimit', ['$scope', '$elem
 	function frame() {
 		var menu = document.querySelector('.scMenu:not(.scm-dialog-host)');
 		if (!menu) return null;
-		for (var el = $element[0]; el.parentElement; el = el.parentElement) {
-			if (el.parentElement.contains(menu)) return el;
+		for (var element = $element[0]; element.parentElement; element = element.parentElement) {
+			if (element.parentElement.contains(menu)) return element;
 		}
 		return null;
 	}
 	function moveFrame(away) {
 		try {
-			var el = frame();
-			if (el && el.classList.contains('scs-frame-away') !== away) el.classList.toggle('scs-frame-away', away);
-		} catch (e) {}
+			var element = frame();
+			if (element && element.classList.contains('scs-frame-away') !== away) element.classList.toggle('scs-frame-away', away);
+		} catch (error) {}
 	}
 	var frameTimer = setInterval(function () { moveFrame($scope.menuOpen); }, 500);
 	window.addEventListener('careerConvoySpeedSign', onMode);

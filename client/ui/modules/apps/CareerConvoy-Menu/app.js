@@ -57,14 +57,14 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 	function alive() {
 		try {
 			if (document.documentElement.contains($element[0])) return true;
-		} catch (e) { return true; }
+		} catch (error) { return true; }
 		if (!$scope.$$destroyed) $scope.$destroy();
 		return false;
 	}
 	var aliveTimer = setInterval(alive, 1000);
 	$scope.$on('$destroy', function () { clearInterval(aliveTimer); });
-	function onHook(name, fn) {
-		$scope.$on(name, function (event, data) { if (alive()) fn(event, data); });
+	function onHook(name, handler) {
+		$scope.$on(name, function (event, data) { if (alive()) handler(event, data); });
 	}
 
 	// the mod was called SharedCareer: what is kept under the old key names moves over once
@@ -75,14 +75,14 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 				window.localStorage.setItem(key, window.localStorage.getItem(old));
 			}
 			window.localStorage.removeItem(old);
-		} catch (e) {}
+		} catch (error) {}
 	});
 	var STORAGE_KEY = "careerConvoyMenuCollapsed";
 
 	$scope.state = null;
 	// Collapsed (only the tab at the edge visible)? Remembered per player.
 	$scope.collapsed = false;
-	try { $scope.collapsed = window.localStorage.getItem(STORAGE_KEY) === "1"; } catch (e) {}
+	try { $scope.collapsed = window.localStorage.getItem(STORAGE_KEY) === "1"; } catch (error) {}
 
 	// Tells Lua whether the expanded menu is visible (it only sends the state while someone looks).
 	function reportVisible(visible) {
@@ -94,16 +94,16 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 	// "careerConvoyMenuShown", true = open): the speed limit sign hides while the menu is open.
 	function setCollapsed(value) {
 		$scope.collapsed = value;
-		try { window.localStorage.setItem(STORAGE_KEY, value ? "1" : "0"); } catch (e) {}
+		try { window.localStorage.setItem(STORAGE_KEY, value ? "1" : "0"); } catch (error) {}
 		reportVisible(!value);
-		try { window.dispatchEvent(new CustomEvent("careerConvoyMenuShown", {detail: !value})); } catch (e) {}
+		try { window.dispatchEvent(new CustomEvent("careerConvoyMenuShown", {detail: !value})); } catch (error) {}
 		if (!value) {
-			try { window.dispatchEvent(new CustomEvent("careerConvoyPanelOpen", {detail: "menu"})); } catch (e) {}
+			try { window.dispatchEvent(new CustomEvent("careerConvoyPanelOpen", {detail: "menu"})); } catch (error) {}
 		}
 	}
 	$scope.toggleCollapsed = function () { setCollapsed(!$scope.collapsed); };
-	function onOtherOpened(ev) {
-		if (ev && ev.detail !== "menu" && !$scope.collapsed) {
+	function onOtherOpened(event) {
+		if (event && event.detail !== "menu" && !$scope.collapsed) {
 			$scope.$evalAsync(function () { setCollapsed(true); });
 		}
 	}
@@ -113,11 +113,11 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 	// active tab, remembered as well
 	var TAB_KEY = "careerConvoyMenuTab";
 	$scope.tab = "time";
-	try { $scope.tab = window.localStorage.getItem(TAB_KEY) || "time"; } catch (e) {}
+	try { $scope.tab = window.localStorage.getItem(TAB_KEY) || "time"; } catch (error) {}
 	if (["time", "traffic", "options", "players"].indexOf($scope.tab) < 0) $scope.tab = "time";
 	$scope.setTab = function (tab) {
 		$scope.tab = tab;
-		try { window.localStorage.setItem(TAB_KEY, tab); } catch (e) {}
+		try { window.localStorage.setItem(TAB_KEY, tab); } catch (error) {}
 	};
 
 	// Dialog (guihook "CareerConvoyDialog" from welcome.lua): welcome or a message from the server
@@ -132,7 +132,7 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 			if (!host || $scope.$$destroyed) return;
 			document.body.appendChild(host);
 			dialogHost = host;
-		} catch (e) {}
+		} catch (error) {}
 	}, 0);
 	$scope.$on('$destroy', function () {
 		if (dialogHost && dialogHost.parentNode) dialogHost.parentNode.removeChild(dialogHost);
@@ -142,9 +142,9 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 	// it tells the others (window event "careerConvoyDialogShown"), and a copy with a dialog of the
 	// same kind behind it closes that without a word (no button is sent to Lua).
 	var me = {};
-	function onOtherDialog(ev) {
-		var d = ev && ev.detail;
-		if (!d || d.from === me || !$scope.dialog || $scope.dialog.kind !== d.kind) return;
+	function onOtherDialog(event) {
+		var detail = event && event.detail;
+		if (!detail || detail.from === me || !$scope.dialog || $scope.dialog.kind !== detail.kind) return;
 		$scope.$evalAsync(function () { $scope.dialog = null; });
 	}
 	window.addEventListener("careerConvoyDialogShown", onOtherDialog);
@@ -155,21 +155,21 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 			if (!$scope.dialog) return;
 			try {
 				window.dispatchEvent(new CustomEvent("careerConvoyDialogShown", {detail: {from: me, kind: $scope.dialog.kind}}));
-			} catch (e) {}
+			} catch (error) {}
 		});
 	});
-	$scope.dialogButton = function (b) {
-		var d = $scope.dialog;
+	$scope.dialogButton = function (button) {
+		var dialog = $scope.dialog;
 		$scope.dialog = null;
-		if (!d || !b) return;
+		if (!dialog || !button) return;
 		bngApi.engineLua('if careerConvoy_welcome then careerConvoy_welcome.uiDialogButton(' +
-			JSON.stringify(String(d.kind || "")) + ', ' + JSON.stringify(String(b.action || "")) + ') end');
+			JSON.stringify(String(dialog.kind || "")) + ', ' + JSON.stringify(String(button.action || "")) + ') end');
 	};
 
 	// license shop (licenses.lua): "Buy" next to a license; the dialog stays open and Lua updates it
-	$scope.buy = function (it) {
+	$scope.buy = function (item) {
 		bngApi.engineLua('if careerConvoy_licenses then careerConvoy_licenses.uiBuy(' +
-			JSON.stringify(String(it.buy)) + ') end');
+			JSON.stringify(String(item.buy)) + ') end');
 	};
 
 	// click on the steering-wheel logo: show the welcome dialog again
@@ -180,8 +180,8 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 	//== Players tab ==
 	var STATUS_TEXT = {mission: "Mission", walking: "On foot", loading: "Loading"};
 	$scope.statusText = function (status) { return STATUS_TEXT[status] || ""; };
-	function players(cmd) {
-		bngApi.engineLua('if careerConvoy_players then careerConvoy_players.' + cmd + ' end');
+	function players(command) {
+		bngApi.engineLua('if careerConvoy_players then careerConvoy_players.' + command + ' end');
 	}
 	function quote(name) { return JSON.stringify(String(name)); }
 	$scope.navigate = function (name) { players('uiNavigate(' + quote(name) + ')'); };
@@ -206,29 +206,29 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 		return !!($scope.state && $scope.state.settings && $scope.state.settings.canEdit);
 	};
 
-	$scope.val = function (key) {
+	$scope.value = function (key) {
 		if (pending[key]) return pending[key].value;
-		var s = ($scope.state && $scope.state.settings) || {};
-		return s[field(key)];
+		var settings = ($scope.state && $scope.state.settings) || {};
+		return settings[field(key)];
 	};
 
 	function sendSetting(key, value) {
-		var v = (typeof value === "boolean") ? (value ? "true" : "false") : Number(value);
-		bngApi.engineLua('if careerConvoy_menu then careerConvoy_menu.uiSetSetting("' + key + '", ' + v + ') end');
+		var luaValue = (typeof value === "boolean") ? (value ? "true" : "false") : Number(value);
+		bngApi.engineLua('if careerConvoy_menu then careerConvoy_menu.uiSetSetting("' + key + '", ' + luaValue + ') end');
 	}
 
 	function setPending(key, value, delay) {
-		var p = pending[key] || {};
-		if (p.timer) clearTimeout(p.timer);
-		p.value = value; p.age = 0;
-		p.timer = setTimeout(function () { p.timer = null; sendSetting(key, p.value); }, delay);
-		pending[key] = p;
+		var entry = pending[key] || {};
+		if (entry.timer) clearTimeout(entry.timer);
+		entry.value = value; entry.age = 0;
+		entry.timer = setTimeout(function () { entry.timer = null; sendSetting(key, entry.value); }, delay);
+		pending[key] = entry;
 	}
 
-	$scope.step = function (key, delta, min, max) {
+	$scope.step = function (key, delta, minimum, maximum) {
 		if (!$scope.canEdit()) return;
-		var v = Number($scope.val(key)) || 0;
-		setPending(key, Math.max(min, Math.min(max, v + delta)), SEND_DELAY);
+		var current = Number($scope.value(key)) || 0;
+		setPending(key, Math.max(minimum, Math.min(maximum, current + delta)), SEND_DELAY);
 	};
 
 	// Options tab: one switch each. `invert`: the setting says the opposite of the label
@@ -239,23 +239,23 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 		{key: 'server.trafficSignalSync', label: 'Synced traffic lights'},
 		{key: 'client.showPlayerStatus', label: 'Player status on name tags'},
 	];
-	$scope.optionOn = function (o) { return o.invert ? !$scope.val(o.key) : !!$scope.val(o.key); };
+	$scope.optionOn = function (option) { return option.invert ? !$scope.value(option.key) : !!$scope.value(option.key); };
 
 	$scope.toggle = function (key) {
 		if (!$scope.canEdit()) return;
-		setPending(key, !$scope.val(key), 0);
+		setPending(key, !$scope.value(key), 0);
 	};
 
-	$scope.setAggression = function (v) {
+	$scope.setAggression = function (level) {
 		if (!$scope.canEdit()) return;
-		setPending('client.trafficAggression', v, 0);
+		setPending('client.trafficAggression', level, 0);
 	};
 
 	$scope.aggression = function () {
-		var a = Number($scope.val('client.trafficAggression'));
-		if (!a) return "game";
-		if (a < 0.22) return "careful";
-		if (a < 0.4) return "normal";
+		var value = Number($scope.value('client.trafficAggression'));
+		if (!value) return "game";
+		if (value < 0.22) return "careful";
+		if (value < 0.4) return "normal";
 		return "fast";
 	};
 
@@ -266,7 +266,7 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 	// "You: 5 driving, 8 parked · 3 online" – what this player gets now (the server limit shared,
 	// at most the cars loaded at the join); "· rejoin for more" only when the share is bigger
 	$scope.trafficNote = function () {
-		var s = ($scope.state && $scope.state.settings) || {};
+		var settings = ($scope.state && $scope.state.settings) || {};
 		var more = false;
 		function gets(share, pool) {
 			if (typeof share !== "number") return "?";
@@ -274,8 +274,8 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 			if (share > pool) more = true;
 			return Math.min(share, pool);
 		}
-		var text = "You: " + gets(s.shareRoad, s.poolRoad) + " driving, " + gets(s.shareParked, s.poolParked) +
-			" parked · " + (s.players || 1) + " online";
+		var text = "You: " + gets(settings.shareRoad, settings.poolRoad) + " driving, " + gets(settings.shareParked, settings.poolParked) +
+			" parked · " + (settings.players || 1) + " online";
 		return more ? text + " · rejoin for more" : text;
 	};
 	// lengths that were just set but not confirmed by the server yet: {day, night, age, timer}
@@ -283,55 +283,55 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 
 	// the next value of LENGTHS above (direction 1) or below (-1) `minutes`; at the ends it stays
 	function nextLength(minutes, direction) {
-		var i;
+		var index;
 		if (direction > 0) {
-			for (i = 0; i < LENGTHS.length; i++) if (LENGTHS[i] > minutes) return LENGTHS[i];
+			for (index = 0; index < LENGTHS.length; index++) if (LENGTHS[index] > minutes) return LENGTHS[index];
 			return LENGTHS[LENGTHS.length - 1];
 		}
-		for (i = LENGTHS.length - 1; i >= 0; i--) if (LENGTHS[i] < minutes) return LENGTHS[i];
+		for (index = LENGTHS.length - 1; index >= 0; index--) if (LENGTHS[index] < minutes) return LENGTHS[index];
 		return LENGTHS[0];
 	}
 
 	// 50 -> "50 min", 90 -> "1 h 30", 120 -> "2 h"
 	$scope.lengthText = function (minutes) {
 		if (minutes < 60) return minutes + " min";
-		var h = Math.floor(minutes / 60), m = minutes % 60;
-		return h + " h" + (m ? " " + pad(m) : "");
+		var hours = Math.floor(minutes / 60), restMinutes = minutes % 60;
+		return hours + " h" + (restMinutes ? " " + pad(restMinutes) : "");
 	};
 
-	function pad(n) { return (n < 10 ? "0" : "") + n; }
+	function pad(number) { return (number < 10 ? "0" : "") + number; }
 
 	$scope.clock = function () {
-		var s = $scope.state;
-		if (!s || typeof s.hour !== "number") return "--:--";
-		var total = Math.floor(s.hour * 60 + 0.5) % (24 * 60);
+		var state = $scope.state;
+		if (!state || typeof state.hour !== "number") return "--:--";
+		var total = Math.floor(state.hour * 60 + 0.5) % (24 * 60);
 		return pad(Math.floor(total / 60)) + ":" + pad(total % 60);
 	};
 
 	$scope.phaseText = function () {
-		var s = $scope.state;
-		if (!s || typeof s.hour !== "number") return "";
-		var phase = s.isDay ? "Day" : "Night";
-		if (s.paused) return phase + " · paused";
-		if (s.realtime) return phase + " · real time";
-		if (!s.running) return phase + " · stopped";
-		if (typeof s.secondsToSwitch !== "number") return phase;
-		var min = Math.max(0, Math.round(s.secondsToSwitch / 60));
-		return phase + " · " + (s.isDay ? "night" : "day") + " in " + (min < 1 ? "< 1" : min) + " min";
+		var state = $scope.state;
+		if (!state || typeof state.hour !== "number") return "";
+		var phase = state.isDay ? "Day" : "Night";
+		if (state.paused) return phase + " · paused";
+		if (state.realtime) return phase + " · real time";
+		if (!state.running) return phase + " · stopped";
+		if (typeof state.secondsToSwitch !== "number") return phase;
+		var minutesLeft = Math.max(0, Math.round(state.secondsToSwitch / 60));
+		return phase + " · " + (state.isDay ? "night" : "day") + " in " + (minutesLeft < 1 ? "< 1" : minutesLeft) + " min";
 	};
 
 	$scope.lengths = function () {
-		var s = $scope.state || {};
-		var p = $scope.pending;
+		var state = $scope.state || {};
+		var pendingLengths = $scope.pending;
 		return {
-			day: p ? p.day : (s.dayMinutes || 0),
-			night: p ? p.night : (s.nightMinutes || 0)
+			day: pendingLengths ? pendingLengths.day : (state.dayMinutes || 0),
+			night: pendingLengths ? pendingLengths.night : (state.nightMinutes || 0)
 		};
 	};
 
 	// time controls: lua/ge/extensions/careerConvoy/env.lua
-	function timeControl(cmd) {
-		bngApi.engineLua('if careerConvoy_env then careerConvoy_env.' + cmd + ' end');
+	function timeControl(command) {
+		bngApi.engineLua('if careerConvoy_env then careerConvoy_env.' + command + ' end');
 	}
 
 	$scope.shift = function (delta) {
@@ -346,9 +346,9 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 
 	// "run", "pause" or "real" (real time)
 	$scope.clockMode = function () {
-		var s = $scope.state || {};
-		if (s.realtime) return "real";
-		return s.paused ? "pause" : "run";
+		var state = $scope.state || {};
+		if (state.realtime) return "real";
+		return state.paused ? "pause" : "run";
 	};
 
 	// Pause also ends real time (the server stops the clock at the real time).
@@ -365,26 +365,26 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 	// direction 1 (+) or -1 (−); sent once the clicks stop (SEND_DELAY)
 	$scope.changeLength = function (which, direction) {
 		if (!$scope.state || !$scope.state.canControl) return;
-		var l = $scope.lengths();
-		var p = $scope.pending || {day: l.day, night: l.night};
-		if (p.timer) clearTimeout(p.timer);
-		p[which] = nextLength(Number(p[which]) || 0, direction);
-		p.age = 0;
-		p.timer = setTimeout(function () {
-			p.timer = null;
-			timeControl('uiSetLengths(' + p.day + ',' + p.night + ')');
+		var current = $scope.lengths();
+		var pendingLengths = $scope.pending || {day: current.day, night: current.night};
+		if (pendingLengths.timer) clearTimeout(pendingLengths.timer);
+		pendingLengths[which] = nextLength(Number(pendingLengths[which]) || 0, direction);
+		pendingLengths.age = 0;
+		pendingLengths.timer = setTimeout(function () {
+			pendingLengths.timer = null;
+			timeControl('uiSetLengths(' + pendingLengths.day + ',' + pendingLengths.night + ')');
 		}, SEND_DELAY);
-		$scope.pending = p;
+		$scope.pending = pendingLengths;
 	};
 
 	onHook('CareerConvoyState', function (event, data) {
 		$scope.$evalAsync(function () {
 			$scope.state = data || null;
 			// the server confirmed settings: remove pending values that are correct now
-			var s = (data && data.settings) || {};
+			var settings = (data && data.settings) || {};
 			Object.keys(pending).forEach(function (key) {
-				var p = pending[key];
-				if (!p.timer && s[field(key)] === p.value) delete pending[key];
+				var entry = pending[key];
+				if (!entry.timer && settings[field(key)] === entry.value) delete pending[key];
 			});
 			// the server confirmed (or rejected) the new lengths: show the server's values again
 			if ($scope.pending && !$scope.pending.timer && data && data.dayMinutes === $scope.pending.day && data.nightMinutes === $scope.pending.night) {
@@ -404,10 +404,10 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 			if ($scope.pending.age > 3) $scope.$evalAsync(function () { $scope.pending = null; });
 		}
 		Object.keys(pending).forEach(function (key) {
-			var p = pending[key];
-			if (p.timer) return;
-			p.age = (p.age || 0) + 1;
-			if (p.age > PENDING_MAX) $scope.$evalAsync(function () { delete pending[key]; });
+			var entry = pending[key];
+			if (entry.timer) return;
+			entry.age = (entry.age || 0) + 1;
+			if (entry.age > PENDING_MAX) $scope.$evalAsync(function () { delete pending[key]; });
 		});
 	}, 1000);
 	$scope.$on('$destroy', function () { clearInterval(pendingTimer); reportVisible(false); });

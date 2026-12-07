@@ -20,11 +20,11 @@
 			<scp-icon name="road"></scp-icon>To the road
 		</button>
 		<div class="scp-section-title" ng-if="tow.nearby.length">Your vehicles</div>
-		<button class="scp-row" ng-repeat="v in tow.nearby track by v.id" ng-click="towCall('uiAttachVehicle(' + v.id + ')')"
+		<button class="scp-row" ng-repeat="vehicle in tow.nearby track by vehicle.id" ng-click="towCall('uiAttachVehicle(' + vehicle.id + ')')"
 			title="Attach the rope">
 			<span class="scp-row-icon"><scp-icon name="car-front"></scp-icon></span>
-			<span class="scp-row-name" ng-bind="v.name"></span>
-			<span class="scp-dim-text" ng-bind="v.distance + ' m'"></span>
+			<span class="scp-row-name" ng-bind="vehicle.name"></span>
+			<span class="scp-dim-text" ng-bind="vehicle.distance + ' m'"></span>
 			<scp-icon class="scp-row-go" name="plus"></scp-icon>
 		</button>
 		<div class="scp-hint" ng-if="!tow.nearby.length">No vehicle nearby.</div>
@@ -70,7 +70,7 @@
 			<div class="scp-panel-head">
 				<span class="scp-section-title"><scp-icon name="winch"></scp-icon>Winch</span>
 				<span class="scp-segs" title="How hard the winch works">
-					<i ng-repeat="n in winchSegs track by $index" ng-style="segStyle($index)"></i>
+					<i ng-repeat="segment in winchSegs track by $index" ng-style="segStyle($index)"></i>
 				</span>
 				<span class="scp-meter-text" ng-class="{'scp-meter-limit': tow.winch === 1 && tow.strain >= 0.95}"
 					ng-bind="winchText()"></span>

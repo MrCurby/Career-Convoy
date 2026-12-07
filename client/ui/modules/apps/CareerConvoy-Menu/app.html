@@ -80,13 +80,13 @@
 				<span class="scm-label" ng-bind="kind === 'road' ? 'Driving' : 'Parked'"></span>
 				<span class="scm-col scm-stepper">
 					<button class="scm-btn scm-step" ng-disabled="!canEdit()" ng-click="step(trafficKey(kind), -1, 0, 50)">−</button>
-					<span class="scm-value" ng-bind="val(trafficKey(kind))"></span>
+					<span class="scm-value" ng-bind="value(trafficKey(kind))"></span>
 					<button class="scm-btn scm-step" ng-disabled="!canEdit()" ng-click="step(trafficKey(kind), 1, 0, 50)">+</button>
 				</span>
 				<span class="scm-col scm-stepper">
 					<button class="scm-btn scm-step" ng-disabled="!canEdit()" ng-click="step(totalKey(kind), -2, 0, 400)">−</button>
-					<span class="scm-value" title="{{ val(totalKey(kind)) === 0 ? 'No limit' : '' }}"
-						ng-bind="val(totalKey(kind)) === 0 ? '∞' : val(totalKey(kind))"></span>
+					<span class="scm-value" title="{{ value(totalKey(kind)) === 0 ? 'No limit' : '' }}"
+						ng-bind="value(totalKey(kind)) === 0 ? '∞' : value(totalKey(kind))"></span>
 					<button class="scm-btn scm-step" ng-disabled="!canEdit()" ng-click="step(totalKey(kind), 2, 0, 400)">+</button>
 				</span>
 			</div>
@@ -103,10 +103,10 @@
 
 		<!-- Options tab -->
 		<div class="scm-body" ng-if="state && state.connected && state.settings && tab === 'options'">
-			<div class="scm-row" ng-repeat="o in OPTIONS">
-				<span class="scm-label scm-grow" ng-bind="o.label"></span>
-				<button class="scm-switch" ng-disabled="!canEdit()" ng-class="{'scm-on': optionOn(o)}" ng-click="toggle(o.key)"
-					title="{{ optionOn(o) ? 'On' : 'Off' }}"><span class="scm-knob"></span></button>
+			<div class="scm-row" ng-repeat="option in OPTIONS">
+				<span class="scm-label scm-grow" ng-bind="option.label"></span>
+				<button class="scm-switch" ng-disabled="!canEdit()" ng-class="{'scm-on': optionOn(option)}" ng-click="toggle(option.key)"
+					title="{{ optionOn(option) ? 'On' : 'Off' }}"><span class="scm-knob"></span></button>
 			</div>
 			<div class="scm-note" ng-if="!canEdit()">Only the server owner can change these</div>
 		</div>
@@ -117,17 +117,17 @@
 				<span class="scm-label scm-grow">Watching {{ state.players.watching }}</span>
 				<button class="scm-btn scm-on" ng-click="back()">Back to my car</button>
 			</div>
-			<div class="scm-row" ng-repeat="p in state.players.list track by p.name">
-				<span class="scm-player scm-grow" ng-bind="p.name"></span>
-				<span class="scm-you" ng-if="p.me">you</span>
-				<span class="scm-status" ng-if="statusText(p.status)" ng-bind="statusText(p.status)"></span>
-				<span class="scm-seg" ng-if="!p.me">
-					<button class="scm-btn" ng-if="state.players.navigating !== p.name" ng-click="navigate(p.name)"
+			<div class="scm-row" ng-repeat="player in state.players.list track by player.name">
+				<span class="scm-player scm-grow" ng-bind="player.name"></span>
+				<span class="scm-you" ng-if="player.me">you</span>
+				<span class="scm-status" ng-if="statusText(player.status)" ng-bind="statusText(player.status)"></span>
+				<span class="scm-seg" ng-if="!player.me">
+					<button class="scm-btn" ng-if="state.players.navigating !== player.name" ng-click="navigate(player.name)"
 						title="Show the way to this player on the road">Navigate</button>
-					<button class="scm-btn scm-on" ng-if="state.players.navigating === p.name" ng-click="stopNavigate()"
+					<button class="scm-btn scm-on" ng-if="state.players.navigating === player.name" ng-click="stopNavigate()"
 						title="Stop navigation">Stop</button>
-					<button class="scm-btn" ng-click="watch(p.name)" title="Move the camera to this player">Watch</button>
-					<button class="scm-btn" ng-if="state.players.canTeleport" ng-click="teleport(p.name)"
+					<button class="scm-btn" ng-click="watch(player.name)" title="Move the camera to this player">Watch</button>
+					<button class="scm-btn" ng-if="state.players.canTeleport" ng-click="teleport(player.name)"
 						title="Teleport your current vehicle to this player">Go</button>
 				</span>
 			</div>
@@ -145,16 +145,16 @@
 			<div class="scm-dialog-text" ng-if="dialog.intro" ng-bind="dialog.intro"></div>
 			<ul class="scm-dialog-list" ng-class="{'scm-dialog-rows': dialog.kind === 'licenses'}"
 				ng-if="dialog.items && dialog.items.length">
-				<li ng-repeat="it in dialog.items">
-					<b ng-bind="it.head"></b> <span ng-class="{'scm-owned': it.owned}" ng-bind="it.text"></span>
-					<button class="scm-btn scm-dialog-btn scm-end" ng-if="it.buy" ng-disabled="it.disabled"
-						ng-click="buy(it)">Buy</button>
+				<li ng-repeat="item in dialog.items">
+					<b ng-bind="item.head"></b> <span ng-class="{'scm-owned': item.owned}" ng-bind="item.text"></span>
+					<button class="scm-btn scm-dialog-btn scm-end" ng-if="item.buy" ng-disabled="item.disabled"
+						ng-click="buy(item)">Buy</button>
 				</li>
 			</ul>
 			<div class="scm-dialog-text scm-dialog-muted" ng-if="dialog.outro" ng-bind="dialog.outro"></div>
 			<div class="scm-dialog-buttons">
-				<button class="scm-btn scm-dialog-btn" ng-repeat="b in dialog.buttons" ng-class="{'scm-on': b.primary}"
-					ng-click="dialogButton(b)" ng-bind="b.label"></button>
+				<button class="scm-btn scm-dialog-btn" ng-repeat="button in dialog.buttons" ng-class="{'scm-on': button.primary}"
+					ng-click="dialogButton(button)" ng-bind="button.label"></button>
 			</div>
 		</div>
 	</div></div>
