@@ -127,33 +127,6 @@ local function save()
 	U.writeJson(FILE, { version = 1, profiles = progress })
 end
 
-function M.load()
-	local value = U.readJson(FILE, "job levels start over", function(v)
-		return type(v.profiles) == "table"
-	end)
-	if not value then
-		return
-	end
-	progress = {}
-	for profile, kinds in pairs(value.profiles) do
-		if type(profile) == "string" and type(kinds) == "table" then
-			for kind, p in pairs(kinds) do
-				local xp = type(p) == "table" and tonumber(p.xp)
-				if type(kind) == "string" and xp and xp >= 0 then
-					local entry = progressOf(profile, kind, true)
-					entry.xp, entry.level = xp, levelOf(rulesOf(kind), xp)
-					local stats = type(p.stats) == "table" and p.stats or {}
-					for k in pairs(entry.stats) do
-						entry.stats[k] = tonumber(stats[k]) or 0
-					end
-					entry.history = type(p.history) == "table" and p.history or {}
-					M.knownTypes[kind] = true
-				end
-			end
-		end
-	end
-end
-
 -- A player's levels for the Jobs app: type -> {level, xp, from, to} (from/to: the XP of this level
 -- and the next one; to = nil at the top level). Every known job type, level 1 without progress.
 function M.levelsFor(player_id)
@@ -245,6 +218,35 @@ function M.describe()
 		return "Job levels: nobody has any yet"
 	end
 	return "Job levels:\n" .. table.concat(lines, "\n")
+end
+
+--== Called by main.lua ========================================================
+
+function M.load()
+	local value = U.readJson(FILE, "job levels start over", function(v)
+		return type(v.profiles) == "table"
+	end)
+	if not value then
+		return
+	end
+	progress = {}
+	for profile, kinds in pairs(value.profiles) do
+		if type(profile) == "string" and type(kinds) == "table" then
+			for kind, p in pairs(kinds) do
+				local xp = type(p) == "table" and tonumber(p.xp)
+				if type(kind) == "string" and xp and xp >= 0 then
+					local entry = progressOf(profile, kind, true)
+					entry.xp, entry.level = xp, levelOf(rulesOf(kind), xp)
+					local stats = type(p.stats) == "table" and p.stats or {}
+					for k in pairs(entry.stats) do
+						entry.stats[k] = tonumber(stats[k]) or 0
+					end
+					entry.history = type(p.history) == "table" and p.history or {}
+					M.knownTypes[kind] = true
+				end
+			end
+		end
+	end
 end
 
 return M

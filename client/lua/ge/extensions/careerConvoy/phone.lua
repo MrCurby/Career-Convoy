@@ -337,7 +337,7 @@ function M.onUiChangedState(toState)
 	end
 end
 
--- settings from the server changed (called by core.lua): phone on/off
+-- settings from the server changed (called by join.lua): phone on/off
 function M.onConfigChanged()
 	push()
 end

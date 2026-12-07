@@ -22,19 +22,6 @@ function M.sanitize(name)
 	return s
 end
 
-function M.load()
-	local value = U.readJson(FILE, "it will be rewritten on the next join")
-	if not value then
-		return
-	end
-	profiles = {}
-	for account, name in pairs(value) do
-		if type(name) == "string" then
-			profiles[tostring(account)] = M.sanitize(name)
-		end
-	end
-end
-
 local function save()
 	U.writeJson(FILE, next(profiles) and profiles or {})
 end
@@ -88,6 +75,21 @@ function M.playerOf(profile)
 		end
 	end
 	return nil
+end
+
+--== Called by main.lua ========================================================
+
+function M.load()
+	local value = U.readJson(FILE, "it will be rewritten on the next join")
+	if not value then
+		return
+	end
+	profiles = {}
+	for account, name in pairs(value) do
+		if type(name) == "string" then
+			profiles[tostring(account)] = M.sanitize(name)
+		end
+	end
 end
 
 return M

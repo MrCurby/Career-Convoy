@@ -2,15 +2,19 @@
 --
 -- What a client gets (sc_config on join, sc_configUpdate on changes): all client.* settings, its
 -- traffic share, and under "ui" the server values that the Career-Convoy menu shows.
--- A setting changes with "sc set" on the console (commands.lua) or, for the few settings in MENU,
+-- A setting changes with "sc set" on the console or, for the few settings in MENU,
 -- from the Career-Convoy menu (sc_setSetting); it is saved and applies to everyone at once.
 -- The settings themselves and config.json: config.lua.
+--
+-- MESSAGES  (in: from a client, out: to a client)
+--   out  sc_configUpdate  the settings again (as sc_config, see join.lua) after a change
+--   in   sc_setSetting    {key = "client.roadTraffic", value}  from the menu, MENU settings only
 
 local U = require("careerConvoy.util")
 local config = require("careerConvoy.config")
 local players = require("careerConvoy.players")
 local traffic = require("careerConvoy.traffic")
-local time = require("careerConvoy.time")
+local env = require("careerConvoy.env")
 local fuel = require("careerConvoy.fuel")
 local jobs = require("careerConvoy.jobs")
 
@@ -71,7 +75,7 @@ local function sendToAll()
 	end
 end
 
--- "sc set": check the value (same type as the default), save it and make it effective.
+-- Check the value (same type as the default), save it and make it effective.
 -- client.*: immediately to all players (sc_configUpdate). Exception: saveSuffix only applies
 -- on the next join, because the profile is chosen at the career start.
 function M.set(path, valueText)
@@ -95,8 +99,8 @@ function M.set(path, valueText)
 	if value == nil then
 		return "Invalid value for " .. path .. " (expected " .. type(old) .. ")"
 	end
-	if section == "server" and time.KEYS[key] then
-		time.rebase()
+	if section == "server" and env.KEYS[key] then
+		env.rebase()
 	end
 	config[section][key] = value
 	config.save()
@@ -115,6 +119,18 @@ end
 local function onOff(v)
 	return v and "on" or "off"
 end
+
+--== Called by main.lua ========================================================
+
+M.consoleCommands = {
+	{
+		name = "set",
+		help = { { "sc set <server|client>.<name> <value>", "change a setting (live, saved)" } },
+		run = function(args)
+			return M.set(args[1], args[2])
+		end,
+	},
+}
 
 M.events = {}
 

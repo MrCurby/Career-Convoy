@@ -1,136 +1,68 @@
 -- Career-Convoy :: chat and console commands (server)
 --
--- CONSOLE (everything starting with "sc")
---   sc help                           short help
---   sc get                            show all settings
---   sc set <server|client>.<name> <value>
---                                     change a setting; it is saved and client.* is sent to
---                                     all players immediately. Without <value> = empty text.
---   sc time                           show the current time and the day/night length
---   sc time <HH:MM | hour>            set the time for everyone, e.g. sc time 18:30
---   sc time stop | start              pause the clock (time stands still) / let it run again
---   sc time real                      the time follows the real clock (server.realtimeZone)
---   sc players                        players and whether their career is running
---   sc fuel | sc fuel reset           show station discounts / reset all of them
---   sc jobs | sc jobs reset           show the jobs / drop all of them (new ones follow)
---   sc levels                         show every player's job levels
---   sc levels reset <name>            back to level 1 (a player on the server or a profile name)
---   sc reload                         read config.json again
---
--- CHAT (for players; they are not shown in the chat: the handler returns 1)
---   /pay <name> <amount>              send money to a player (part of the name is enough)
---   /players                          who is here, who is still loading
---   /schelp (or /help)                help
--- Normal chat messages stay untouched.
+-- Every module brings its own commands (see main.lua); this file only passes the input on and
+-- builds the help from them.
+--   console  everything starting with "sc": "sc <name> <args...>"; "sc" alone or an unknown name
+--            shows the help
+--   chat     "/<name> <rest>" from a player; not shown in the chat (the handler returns 1).
+--            /schelp (or /help) shows the help. Normal chat messages stay untouched.
+-- A command is a table in the module's list:
+--   consoleCommands  {name, help = {{syntax, what}, ...}, run(args) -> answer}  args: the words
+--                    after the name
+--   chatCommands     {name, syntax, what, run(player_id, rest)}  rest: the text after the name
 
 local U = require("careerConvoy.util")
-local config = require("careerConvoy.config")
-local players = require("careerConvoy.players")
-local settings = require("careerConvoy.settings")
-local time = require("careerConvoy.time")
-local fuel = require("careerConvoy.fuel")
-local jobs = require("careerConvoy.jobs")
-local levels = require("careerConvoy.levels")
-local payouts = require("careerConvoy.payouts")
-local money = require("careerConvoy.money")
 
 local M = {}
 
-local CHAT_HELP =
-	"Career-Convoy: /pay <name> <amount> – send money | /players – player list | /schelp – this help"
+local console = {} -- in the order they were added
+local chat = {}
 
-local CONSOLE_HELP = table.concat({
-	"Career-Convoy %s – commands:",
-	"  sc get                              show all settings",
-	"  sc set <server|client>.<name> <value> change a setting (live, saved)",
-	"  sc time                             show time and day/night length",
-	"  sc time <HH:MM>                     set the time for everyone, e.g. sc time 18:30",
-	"  sc time stop | start                pause / resume the clock",
-	"  sc time real                        real time (zone: server.realtimeZone; sc time <HH:MM> ends it)",
-	"  sc players                          players and career status",
-	"  sc fuel | sc fuel reset             show fuel discounts / reset all to normal",
-	"  sc jobs | sc jobs reset             show jobs / drop all of them",
-	"  sc levels | sc levels reset <name>  show job levels / back to level 1",
-	"  sc reload                           reload config.json",
+local CONSOLE_EXAMPLES = {
 	"  examples: sc set client.trafficAggression 0.15 | sc set server.nightMinutes 5",
 	"            sc set client.saveSuffix   (no value = empty)",
-}, "\n")
+}
 
-local function isReset(word)
-	return word ~= nil and word:lower() == "reset"
+-- The commands of a module (its consoleCommands and chatCommands).
+function M.add(module)
+	for _, command in ipairs(module.consoleCommands or {}) do
+		table.insert(console, command)
+	end
+	for _, command in ipairs(module.chatCommands or {}) do
+		table.insert(chat, command)
+	end
 end
 
--- sc <command> <words...>: the answer for the console
-local CONSOLE = {
-	set = function(words)
-		return settings.set(words[3], words[4])
-	end,
-	get = function()
-		local lines = {}
-		for _, section in ipairs(config.SECTIONS) do
-			local keys = {}
-			for key in pairs(config[section]) do
-				table.insert(keys, key)
-			end
-			table.sort(keys)
-			for _, key in ipairs(keys) do
-				table.insert(lines, section .. "." .. key .. " = " .. tostring(config[section][key]))
-			end
+local function find(list, name)
+	for _, command in ipairs(list) do
+		if command.name == name then
+			return command
 		end
-		return table.concat(lines, "\n")
-	end,
-	time = function(words)
-		return time.console(words[3])
-	end,
-	fuel = function(words)
-		if isReset(words[3]) then
-			fuel.reset()
-			return "Fuel prices reset to normal at all stations"
+	end
+	return nil
+end
+
+local function consoleHelp()
+	local lines = { "Career-Convoy " .. U.VERSION .. " – commands:" }
+	for _, command in ipairs(console) do
+		for _, line in ipairs(command.help) do
+			table.insert(lines, string.format("  %-35s %s", line[1], line[2]))
 		end
-		return fuel.describe()
-	end,
-	jobs = function(words)
-		if isReset(words[3]) then
-			jobs.reset()
-			return "Jobs dropped (new ones follow)"
-		end
-		local lines = jobs.lines()
-		for _, line in ipairs(payouts.lines()) do
-			table.insert(lines, line)
-		end
-		table.sort(lines)
-		if #lines == 0 then
-			return "Jobs: none" .. (jobs.enabled() and "" or " (switched off)")
-		end
-		return "Jobs:\n" .. table.concat(lines, "\n")
-	end,
-	levels = function(words)
-		if not isReset(words[3]) then
-			return levels.describe()
-		end
-		local name = table.concat(words, " ", 4)
-		if name == "" then
-			return "Usage: sc levels reset <player or profile>"
-		end
-		local profile = levels.reset(name)
-		if not profile then
-			return "No job levels for " .. name
-		end
-		jobs.sendToAll()
-		return "Job levels of " .. profile .. " reset to level 1"
-	end,
-	reload = function()
-		config.load()
-		return "Configuration reloaded"
-	end,
-	players = function()
-		local lines = {}
-		for id, entry in pairs(players.byId) do
-			table.insert(lines, string.format("%d %s career=%s", id, players.name(id), tostring(entry.careerActive)))
-		end
-		return #lines > 0 and table.concat(lines, "\n") or "No players"
-	end,
-}
+	end
+	for _, line in ipairs(CONSOLE_EXAMPLES) do
+		table.insert(lines, line)
+	end
+	return table.concat(lines, "\n")
+end
+
+local function chatHelp()
+	local parts = {}
+	for _, command in ipairs(chat) do
+		table.insert(parts, command.syntax .. " – " .. command.what)
+	end
+	table.insert(parts, "/schelp – this help")
+	return "Career-Convoy: " .. table.concat(parts, " | ")
+end
 
 M.events = {}
 
@@ -138,28 +70,18 @@ function M.events.onChatMessage(player_id, name, message)
 	if type(message) ~= "string" then
 		return
 	end
-	local cmd, rest = message:match("^%s*/(%S+)%s*(.-)%s*$")
-	if not cmd then
+	local word, rest = message:match("^%s*/(%S+)%s*(.-)%s*$")
+	if not word then
 		return
 	end
-	cmd = cmd:lower()
-	if cmd == "pay" then
-		local target, amount = rest:match("^(.-)%s+(%S+)$")
-		if not target then
-			U.chat(player_id, "Usage: /pay <name> <amount>")
-		else
-			money.pay(player_id, target, amount)
-		end
+	word = word:lower()
+	if word == "schelp" or word == "help" then
+		U.chat(player_id, chatHelp())
 		return 1
-	elseif cmd == "players" then
-		local parts = {}
-		for id, entry in pairs(players.byId) do
-			table.insert(parts, players.name(id) .. (entry.careerActive and "" or " (loading)"))
-		end
-		U.chat(player_id, "Players: " .. table.concat(parts, ", "))
-		return 1
-	elseif cmd == "schelp" or cmd == "help" then
-		U.chat(player_id, CHAT_HELP)
+	end
+	local command = find(chat, word)
+	if command then
+		command.run(player_id, rest)
 		return 1
 	end
 end
@@ -172,11 +94,11 @@ function M.events.onConsoleInput(input)
 	if not words[1] or words[1]:lower() ~= "sc" then
 		return
 	end
-	local command = CONSOLE[(words[2] or "help"):lower()]
-	if command then
-		return command(words)
+	local command = find(console, (words[2] or "help"):lower())
+	if not command then
+		return consoleHelp()
 	end
-	return string.format(CONSOLE_HELP, U.VERSION)
+	return command.run({ table.unpack(words, 3) })
 end
 
 return M

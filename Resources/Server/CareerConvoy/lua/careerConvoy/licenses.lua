@@ -9,6 +9,13 @@
 -- A license with a jobType is needed to take jobs of that type (sc_jobTake, jobs.lua); the Jobs
 -- app shows which one is missing.
 -- owned[profile][id] = {at (os.time() of the purchase), price}
+--
+-- MESSAGES  (in: from a client, out: to a client)
+--   in   sc_licensesRequest      the shop again
+--   in   sc_licenseBuy           {license}  buy this license
+--   out  sc_licenseCharge        {id, license, name, price}  debit the price from your save
+--   in   sc_licenseChargeResult  {id, ok, reason}  debited (or not)
+--   out  sc_licenses             {list = [{id, name, price, jobType, owned, buying}], message}
 
 local U = require("careerConvoy.util")
 local players = require("careerConvoy.players")
@@ -38,26 +45,6 @@ end
 
 local function save()
 	U.writeJson(FILE, { version = 1, profiles = owned })
-end
-
-function M.load()
-	local value = U.readJson(FILE, "nobody owns a license now", function(v)
-		return type(v.profiles) == "table"
-	end)
-	if not value then
-		return
-	end
-	owned = {}
-	for profile, list in pairs(value.profiles) do
-		if type(profile) == "string" and type(list) == "table" then
-			for id, l in pairs(list) do
-				if type(id) == "string" and type(l) == "table" then
-					owned[profile] = owned[profile] or {}
-					owned[profile][id] = { at = tonumber(l.at) or 0, price = tonumber(l.price) or 0 }
-				end
-			end
-		end
-	end
 end
 
 local function owns(profile, id)
@@ -98,6 +85,28 @@ function M.send(player_id, message)
 		})
 	end
 	U.send(player_id, "sc_licenses", { list = list, message = message })
+end
+
+--== Called by main.lua ========================================================
+
+function M.load()
+	local value = U.readJson(FILE, "nobody owns a license now", function(v)
+		return type(v.profiles) == "table"
+	end)
+	if not value then
+		return
+	end
+	owned = {}
+	for profile, list in pairs(value.profiles) do
+		if type(profile) == "string" and type(list) == "table" then
+			for id, l in pairs(list) do
+				if type(id) == "string" and type(l) == "table" then
+					owned[profile] = owned[profile] or {}
+					owned[profile][id] = { at = tonumber(l.at) or 0, price = tonumber(l.price) or 0 }
+				end
+			end
+		end
+	end
 end
 
 -- Every second: purchases without an answer are dropped (nothing was debited, or the player is gone).

@@ -2,6 +2,9 @@
 --
 -- Logging, JSON, messages to players (send, chat, notify, dialog), the clock and the files in the
 -- config folder.
+--
+-- MESSAGES  (in: from a client, out: to a client)
+--   out  sc_dialog  {title, body, warning}  a message as a dialog in the menu window
 
 local M = {}
 
@@ -68,6 +71,22 @@ end
 function M.dialog(player_id, title, body, warning)
 	M.send(player_id, "sc_dialog", { title = title, body = body, warning = warning == true })
 	M.notify(player_id, title .. ": " .. tostring(body):gsub("%s+", " "):sub(1, 200), warning and "warning" or "info")
+end
+
+-- A short word from a client (a job type, an id): letters, digits and _, at most 32; nil if it is none.
+function M.word(v)
+	if type(v) ~= "string" or #v > 32 or not v:match("^%a[%w_]*$") then
+		return nil
+	end
+	return v
+end
+
+-- A text from a client, cut to `max` characters; nil if there is none.
+function M.text(v, max)
+	if type(v) ~= "string" or v == "" then
+		return nil
+	end
+	return v:sub(1, max)
 end
 
 function M.clampInt(value, low, high)

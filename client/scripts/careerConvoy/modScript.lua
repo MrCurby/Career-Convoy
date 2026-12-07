@@ -42,10 +42,10 @@
 --
 --   cleanup   UI layouts: removes Mileage leftovers (red "Unknown app" boxes) and adds the
 --             Career-Convoy apps to the career layout once
---   core      join flow: get settings, start the career, report the result
+--   join      join flow: get settings, start the career, report the result
 --
 -- Order matters: util first (all others use it), jobs before the job types (they register
--- there), protect before core
+-- there), protect before join
 -- (the protection must be in place before any career starts).
 -- 'manual' keeps the extensions alive across map changes – the career keeps
 -- switching levels and reloading its modules.
@@ -83,4 +83,4 @@ loadPersistent("careerConvoy/speedLimit")
 loadPersistent("careerConvoy/buildingSigns")
 loadPersistent("careerConvoy/signLights")
 loadPersistent("careerConvoy/cleanup")
-loadPersistent("careerConvoy/core")
+loadPersistent("careerConvoy/join")

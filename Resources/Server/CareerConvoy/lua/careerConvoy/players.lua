@@ -1,7 +1,12 @@
 -- Career-Convoy :: who is on the server, and the player list for the Players tab (server)
 --
--- Every client reports its status (sc_status); the server sends the list to everyone
--- (sc_players) on join, career start, status change and leave.
+-- players.byId holds everyone who is connected (join.lua adds them; when they leave, M.leave
+-- removes them, after every other module has forgotten them). Every client reports its status; the server sends the list to everyone on join,
+-- career start, status change and leave.
+--
+-- MESSAGES  (in: from a client, out: to a client)
+--   in   sc_status   {status = driving|walking|mission|loading}
+--   out  sc_players  {players = [{id, name, status}]}  (Players tab, name tags)
 
 local U = require("careerConvoy.util")
 
@@ -108,6 +113,43 @@ function M.sendList()
 		end
 	end
 end
+
+--== Called by main.lua ========================================================
+
+-- Off the list; the others get the new list.
+function M.leave(player_id)
+	players[player_id] = nil
+	M.sendList()
+end
+
+M.consoleCommands = {
+	{
+		name = "players",
+		help = { { "sc players", "players and career status" } },
+		run = function()
+			local lines = {}
+			for id, entry in pairs(players) do
+				table.insert(lines, string.format("%d %s career=%s", id, M.name(id), tostring(entry.careerActive)))
+			end
+			return #lines > 0 and table.concat(lines, "\n") or "No players"
+		end,
+	},
+}
+
+M.chatCommands = {
+	{
+		name = "players",
+		syntax = "/players",
+		what = "player list",
+		run = function(player_id)
+			local parts = {}
+			for id, entry in pairs(players) do
+				table.insert(parts, M.name(id) .. (entry.careerActive and "" or " (loading)"))
+			end
+			U.chat(player_id, "Players: " .. table.concat(parts, ", "))
+		end,
+	},
+}
 
 M.events = {}
 

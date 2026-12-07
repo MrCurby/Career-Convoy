@@ -5,6 +5,10 @@
 -- with the player's name. BeamMP resets a vehicle that blew up; that reset (onVehicleReset) is
 -- logged too, with where the vehicle ended up, for every vehicle that is not traffic.
 -- Only for the log: nothing is changed or sent back.
+--
+-- MESSAGES  (in: from a client, out: to a client)
+--   in   sc_glitch  {mine = [{model, kind, speed, spawned, reset, coupled, near, nearOwner,
+--                   nearHidden}], others, total, simSpeed}  own vehicles blew up
 
 local U = require("careerConvoy.util")
 local players = require("careerConvoy.players")
@@ -57,6 +61,8 @@ local function describe(c)
 	end
 	return short(c.model or "?") .. ": " .. table.concat(parts, ", ")
 end
+
+--== Called by main.lua ========================================================
 
 function M.leave(player_id)
 	lastReport[player_id] = nil

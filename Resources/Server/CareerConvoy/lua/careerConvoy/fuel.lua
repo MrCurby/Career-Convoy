@@ -3,7 +3,12 @@
 -- discounts[station][fuel] = discount in percent (0..fuelMaxDiscount). Station = ID of the
 -- gas station as in the game (freeroam_facilities gasStations), fuel = "gasoline" | "diesel".
 -- A fuel delivery to a station makes that fuel cheaper there for everyone; the discount drops
--- slowly back to the normal price. Sent to everyone as sc_fuelPrices {enabled, factors}.
+-- slowly back to the normal price.
+--
+-- MESSAGES  (in: from a client, out: to a client)
+--   in   sc_fuelDelivered  {station, fuel, amount, stationName}  own fuel delivery to a station
+--   out  sc_fuelPrices     {enabled, factors = {[station] = {gasoline = 0.9, ...}}}  on career
+--                          start and whenever a discount changes
 
 local U = require("careerConvoy.util")
 local config = require("careerConvoy.config")
@@ -16,24 +21,6 @@ local TYPES = { gasoline = true, diesel = true }
 local MAX_AMOUNT = 100000 -- liters of one delivery
 local discounts = {}
 local recoveryElapsed = 0
-
-function M.load()
-	local value = U.readJson(FILE, "starting with normal prices")
-	if not value then
-		return
-	end
-	discounts = {}
-	for station, fuels in pairs(value) do
-		if type(fuels) == "table" then
-			for fuel, d in pairs(fuels) do
-				if TYPES[fuel] and tonumber(d) and tonumber(d) > 0 then
-					discounts[station] = discounts[station] or {}
-					discounts[station][fuel] = tonumber(d)
-				end
-			end
-		end
-	end
-end
 
 local function save()
 	U.writeJson(FILE, next(discounts) and discounts or {})
@@ -61,12 +48,32 @@ function M.sendToAll()
 	end
 end
 
+--== Called by main.lua ========================================================
+
+function M.load()
+	local value = U.readJson(FILE, "starting with normal prices")
+	if not value then
+		return
+	end
+	discounts = {}
+	for station, fuels in pairs(value) do
+		if type(fuels) == "table" then
+			for fuel, d in pairs(fuels) do
+				if TYPES[fuel] and tonumber(d) and tonumber(d) > 0 then
+					discounts[station] = discounts[station] or {}
+					discounts[station][fuel] = tonumber(d)
+				end
+			end
+		end
+	end
+end
+
 -- Every second: discounts drop slowly (prices return to the normal price).
-function M.tick(dt)
+function M.tick()
 	if config.server.fuelEconomy ~= true or not next(discounts) then
 		return
 	end
-	recoveryElapsed = recoveryElapsed + dt
+	recoveryElapsed = recoveryElapsed + 1
 	local every = math.max(0.1, tonumber(config.server.fuelRecoveryMinutes) or 5) * 60
 	if recoveryElapsed < every then
 		return
@@ -88,15 +95,8 @@ function M.tick(dt)
 	M.sendToAll()
 end
 
--- sc fuel reset: normal prices at every station
-function M.reset()
-	discounts = {}
-	save()
-	M.sendToAll()
-end
-
 -- sc fuel: the discounts
-function M.describe()
+local function describe()
 	local lines = {}
 	for station, fuels in pairs(discounts) do
 		for fuel, d in pairs(fuels) do
@@ -109,6 +109,22 @@ function M.describe()
 	end
 	return "Fuel discounts:\n" .. table.concat(lines, "\n")
 end
+
+M.consoleCommands = {
+	{
+		name = "fuel",
+		help = { { "sc fuel | sc fuel reset", "show fuel discounts / reset all to normal" } },
+		run = function(args)
+			if args[1] and args[1]:lower() == "reset" then
+				discounts = {}
+				save()
+				M.sendToAll()
+				return "Fuel prices reset to normal at all stations"
+			end
+			return describe()
+		end,
+	},
+}
 
 M.events = {}
 

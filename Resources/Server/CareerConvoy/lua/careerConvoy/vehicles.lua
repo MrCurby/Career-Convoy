@@ -4,6 +4,11 @@
 -- doesn't sync that. So every client reports its own cars regularly (visible, traffic);
 -- the server keeps the list (states) and sends only real changes to everyone else.
 -- New players get the whole list on join.
+--
+-- MESSAGES  (in: from a client, out: to a client)
+--   in   sc_vehReport         {["<pid>-<vid>"] = {active, traffic}}  the sender's own vehicles
+--   in   sc_vehStatesRequest  the whole list again
+--   out  sc_vehStates         {["<pid>-<vid>"] = {active, traffic}}  on join: all; then changes
 
 local U = require("careerConvoy.util")
 local players = require("careerConvoy.players")
@@ -41,6 +46,8 @@ end
 function M.sendAll(player_id)
 	U.send(player_id, "sc_vehStates", states)
 end
+
+--== Called by main.lua ========================================================
 
 function M.leave(player_id)
 	local prefix = tostring(player_id) .. "-"

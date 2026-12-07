@@ -1,18 +1,14 @@
 -- Career-Convoy :: money transfers between players (client side)
 --
--- The server drives /pay (see the server's money.lua):
---   sc_payFunds    {id, amount}             is the money there? -> sc_payFundsResult {id, ok}
---   sc_payOffer    {id, amount, from, seconds}
---                                           the phone rings -> sc_payAnswer {id, accept, missed, busy}
---   sc_payOfferEnd {id}                     the offer is over: the phone stops ringing
---   sc_payDebit    {id, amount, to, check}  debit and save -> sc_payDebitResult {id, ok, reason}
---   sc_payCredit   {id, amount, from, refund, check}
---                                           credit and save -> sc_payCreditAck {id, ok}
+-- The server drives /pay: it asks whether the money is there, rings the receiver's phone, then
+-- has the sender debited and the receiver credited (or the sender refunded).
 -- Each transfer id is booked at most once. Which ids were booked (or refused) is kept in the
 -- career save (BOOKED_FILE), written together with the money, so a message that comes again –
 -- also after a reconnect, a crash or a server restart – is only answered. With check the server
 -- only asks whether the id was booked: nothing is booked then, and an id not booked yet is
 -- refused for good.
+--
+-- Messages: the server's money.lua.
 
 local M = {}
 

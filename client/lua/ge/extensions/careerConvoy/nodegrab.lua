@@ -100,7 +100,7 @@ function M.onActionFilterUpdated()
 	M.update()
 end
 
--- new settings from the server (called by core.lua)
+-- new settings from the server (called by join.lua)
 function M.onConfigChanged()
 	if allowed() then
 		M.update()
@@ -116,7 +116,7 @@ function M.onCareerActive(active)
 	end
 end
 
--- Leaving: other extensions still change the input filter while they clean up (e.g. core.lua
+-- Leaving: other extensions still change the input filter while they clean up (e.g. join.lua
 -- lifts its console block), which fires onActionFilterUpdated – `left` keeps us out of that.
 function M.onBeamMPServerLeave()
 	left = true

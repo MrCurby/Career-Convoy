@@ -9,14 +9,14 @@
 -- So couplings are synced by state, like the vehicle visibility:
 --   * every client tracks the couplings it sees (the game's onCouplerAttached / onCouplerDetached
 --     hooks) and reports those of its own vehicles to the server every few seconds and right after
---     a change (sc_couplings {list = {{a, an, b, bn}}}: server vehicle ids and coupler node ids)
+--     a change (sc_couplings: server vehicle ids and coupler node ids)
 --   * a coupling of other players' vehicles that is missing here is tried again every RETRY
 --     seconds with BeamMP's own coupling (couplerVE.toggleCouplerState), from one side and then
 --     the other, until it holds; one that the owners no longer report is undone after GRACE
 --     seconds (time for their report to arrive)
 -- Couplings that involve one of our own vehicles are left to our own physics.
 --
--- Receives: sc_couplings {pid, list}. Sends: sc_couplings {list}.
+-- Messages: the server's couplings.lua.
 
 local M = {}
 

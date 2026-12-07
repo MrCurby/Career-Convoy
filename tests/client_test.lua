@@ -284,7 +284,7 @@ check(lastSent("sc_hello") ~= nil, "hello sent after world ready")
 handlers.sc_config(json.encode(config))
 check(
 	handlerNames.sc_config
-		and handlerNames.sc_config:find("core.lua", 1, true)
+		and handlerNames.sc_config:find("join.lua", 1, true)
 		and handlerNames.sc_vehStates
 		and handlerNames.sc_vehStates:find("vehicles.lua", 1, true),
 	"each event handler is named after its own module, not util.lua"

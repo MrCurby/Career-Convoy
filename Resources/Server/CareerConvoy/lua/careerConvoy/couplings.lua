@@ -3,6 +3,10 @@
 -- BeamMP sends a coupling (trailer, dolly) only once; copies that miss it stay uncoupled. Every
 -- client reports the couplings of its own vehicles (sc_couplings, see couplings.lua on the client);
 -- the server passes each player's list on and keeps it for players who join later.
+--
+-- MESSAGES  (in: from a client, out: to a client)
+--   in   sc_couplings  {list = [{a, an, b, bn}]}  couplings of the sender's vehicles
+--   out  sc_couplings  {pid, list}  a player's couplings, to everyone else (on join: all)
 
 local U = require("careerConvoy.util")
 local players = require("careerConvoy.players")
@@ -26,6 +30,8 @@ function M.sendAll(player_id)
 		MP.TriggerClientEvent(player_id, "sc_couplings", couplings)
 	end
 end
+
+--== Called by main.lua ========================================================
 
 -- The player's vehicles are gone: nothing of theirs is coupled any more.
 function M.leave(player_id)

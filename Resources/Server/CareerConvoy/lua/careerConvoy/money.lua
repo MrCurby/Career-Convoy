@@ -1,6 +1,6 @@
 -- Career-Convoy :: money transfers between players (server)
 --
--- /pay <name> <amount> (commands.lua) moves money from one player's save to another's, only while
+-- /pay <name> <amount> moves money from one player's save to another's, only while
 -- both play.
 -- 1. The offer (nothing is booked yet, so it is only kept in memory):
 --    the sender's client checks that the money is there (sc_payFunds -> sc_payFundsResult), then
@@ -18,6 +18,17 @@
 --    payment is cancelled. Credit not booked, or the receiver is gone after the debit: refund.
 --    So money is only credited while both play, and only refunded when the credit surely
 --    didn't happen.
+--
+-- MESSAGES  (in: from a client, out: to a client)
+--   out  sc_payFunds        {id, amount}  is the money there?
+--   in   sc_payFundsResult  {id, ok}
+--   out  sc_payOffer        {id, amount, from, seconds}  ring the receiver's phone
+--   in   sc_payAnswer       {id, accept, missed, busy}
+--   out  sc_payOfferEnd     {id}  stop ringing
+--   out  sc_payDebit        {id, amount, to, check}  debit (check: only say whether it was booked)
+--   in   sc_payDebitResult  {id, ok, reason}
+--   out  sc_payCredit       {id, amount, from, refund, check}  credit (or refund)
+--   in   sc_payCreditAck    {id, ok}
 
 local U = require("careerConvoy.util")
 local config = require("careerConvoy.config")
@@ -55,37 +66,6 @@ local function save()
 		}
 	end
 	U.writeJson(FILE, stored)
-end
-
--- After a restart nobody knows what was booked meanwhile: every open debit and credit is asked.
-function M.load()
-	local value = U.readJson(FILE, "open payments are not finished")
-	if not value then
-		return
-	end
-	transfers = {}
-	for id, t in pairs(value) do
-		local amount = type(t) == "table" and tonumber(t.amount)
-		if
-			type(id) == "string"
-			and amount
-			and amount >= 1
-			and type(t.fromProfile) == "string"
-			and type(t.toProfile) == "string"
-			and (t.stage == "debit" or t.stage == "credit" or t.stage == "refund")
-		then
-			transfers[id] = {
-				id = id,
-				fromProfile = t.fromProfile,
-				toProfile = t.toProfile,
-				fromName = tostring(t.fromName or t.fromProfile),
-				toName = tostring(t.toName or t.toProfile),
-				amount = amount,
-				stage = t.stage,
-				check = t.stage ~= "refund",
-			}
-		end
-	end
 end
 
 local function notifyProfile(profile, msg, icon)
@@ -147,7 +127,7 @@ local function endOffer(o, toSender, toReceiver)
 end
 
 -- /pay <name> <amount>: checks it and asks the sender's client whether the money is there.
-function M.pay(player_id, targetQuery, amountText)
+local function pay(player_id, targetQuery, amountText)
 	if not config.server.allowPayments then
 		U.notify(player_id, "Payments are switched off on this server.")
 		return
@@ -210,6 +190,39 @@ function M.pay(player_id, targetQuery, amountText)
 	U.send(player_id, "sc_payFunds", { id = id, amount = amount })
 end
 
+--== Called by main.lua ========================================================
+
+-- After a restart nobody knows what was booked meanwhile: every open debit and credit is asked.
+function M.load()
+	local value = U.readJson(FILE, "open payments are not finished")
+	if not value then
+		return
+	end
+	transfers = {}
+	for id, t in pairs(value) do
+		local amount = type(t) == "table" and tonumber(t.amount)
+		if
+			type(id) == "string"
+			and amount
+			and amount >= 1
+			and type(t.fromProfile) == "string"
+			and type(t.toProfile) == "string"
+			and (t.stage == "debit" or t.stage == "credit" or t.stage == "refund")
+		then
+			transfers[id] = {
+				id = id,
+				fromProfile = t.fromProfile,
+				toProfile = t.toProfile,
+				fromName = tostring(t.fromName or t.fromProfile),
+				toName = tostring(t.toName or t.toProfile),
+				amount = amount,
+				stage = t.stage,
+				check = t.stage ~= "refund",
+			}
+		end
+	end
+end
+
 -- Every second: offers that ran out of time end; transfer steps without an answer are asked
 -- (check) or sent again, also to a player who just came back.
 function M.tick()
@@ -253,6 +266,22 @@ function M.leave(player_id)
 		end
 	end
 end
+
+M.chatCommands = {
+	{
+		name = "pay",
+		syntax = "/pay <name> <amount>",
+		what = "send money",
+		run = function(player_id, rest)
+			local target, amount = rest:match("^(.-)%s+(%S+)$")
+			if not target then
+				U.chat(player_id, "Usage: /pay <name> <amount>")
+			else
+				pay(player_id, target, amount)
+			end
+		end,
+	},
+}
 
 M.events = {}
 

@@ -280,6 +280,8 @@ function M.save()
 	})
 end
 
+--== Called by main.lua ========================================================
+
 -- Reads config.json (again) and merges it with DEFAULTS.
 function M.load()
 	local loaded = U.readJson(FILE, "using default settings")
@@ -310,5 +312,34 @@ function M.load()
 	end
 	M.save() -- new settings and defaults show up in the file automatically this way
 end
+
+M.consoleCommands = {
+	{
+		name = "get",
+		help = { { "sc get", "show all settings" } },
+		run = function()
+			local lines = {}
+			for _, section in ipairs(M.SECTIONS) do
+				local keys = {}
+				for key in pairs(M[section]) do
+					table.insert(keys, key)
+				end
+				table.sort(keys)
+				for _, key in ipairs(keys) do
+					table.insert(lines, section .. "." .. key .. " = " .. tostring(M[section][key]))
+				end
+			end
+			return table.concat(lines, "\n")
+		end,
+	},
+	{
+		name = "reload",
+		help = { { "sc reload", "reload config.json" } },
+		run = function()
+			M.load()
+			return "Configuration reloaded"
+		end,
+	},
+}
 
 return M

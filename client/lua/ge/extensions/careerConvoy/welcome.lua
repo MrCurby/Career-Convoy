@@ -8,6 +8,8 @@
 -- It also shows messages from the server (sc_dialog) as a dialog.
 -- Clicking the steering-wheel logo in the Career-Convoy menu shows the dialog again at any time (show(true)).
 -- Server switch: client.showWelcome = false shows it to nobody.
+--
+-- Messages: the server's util.lua (sc_dialog).
 
 local M = {}
 
@@ -175,8 +177,8 @@ function M.onUpdate(dtReal)
 	if shownThisJoin or not U.isMP() then
 		return
 	end
-	local core = U.ext("careerConvoy_core")
-	if not core or type(core.isReady) ~= "function" or not core.isReady() or not U.careerActive() then
+	local join = U.ext("careerConvoy_join")
+	if not join or type(join.isReady) ~= "function" or not join.isReady() or not U.careerActive() then
 		waitTime = 0
 		return
 	end

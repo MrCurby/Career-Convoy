@@ -17,6 +17,11 @@
 -- mission vehicles). The visible traffic comes first; the reserve gets what is left.
 --
 -- Traffic lights: sc_signalTick sends everyone the same cycle every 10 s (server.trafficSignalSync).
+--
+-- MESSAGES  (in: from a client, out: to a client)
+--   out  sc_traffic  {road, parked, reserve}  new traffic share when the number of players changes
+--                    (the first share comes with the settings, see settings.lua)
+--   out  sc_signals  traffic light cycle (seconds; timer sc_signalTick)
 
 local U = require("careerConvoy.util")
 local config = require("careerConvoy.config")
@@ -139,10 +144,20 @@ function M.updateShares()
 	end
 end
 
+--== Called by main.lua ========================================================
+
+-- At start: one log line about the car limit.
+function M.load()
+	M.checkCarLimit()
+end
+
 function M.leave(player_id)
 	sharesSent[player_id] = nil
 	refusedNoted[player_id] = nil
 end
+
+-- event -> every so many seconds
+M.timers = { sc_signalTick = 10 } -- the traffic light cycle
 
 M.events = {}
 

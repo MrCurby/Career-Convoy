@@ -1,10 +1,19 @@
 -- Career-Convoy :: the same time of day for everyone (server)
 --
+-- The client side (env.lua there) also locks the environment in the pause menu; the server only
+-- runs the clock.
 -- The server runs the clock: state.hour was valid at time state.at. Day and night run at their
 -- own speed (game hours per real second); the clock is computed ahead piece by piece up to the
 -- next boundary (day start / night start). Players sync every 30 s (sc_timeTick) and switch to
 -- the other speed themselves when day/night changes.
 -- Real time (server.realtimeSync): the clock is the server's local time instead.
+--
+-- MESSAGES  (in: from a client, out: to a client)
+--   out  sc_time         {hour, play, dayLength, dayLengthDay, dayLengthNight, dayStart, nightStart,
+--                        dayMinutes, nightMinutes, canControl, paused, realtime}  on career start,
+--                        on changes and every 30 s (timer sc_timeTick)
+--   in   sc_timeControl  {action = "set", hour} | {action = "lengths", dayMinutes, nightMinutes}
+--                        | {action = "pause", paused} | {action = "realtime", on}  from the menu
 
 local U = require("careerConvoy.util")
 local config = require("careerConvoy.config")
@@ -344,8 +353,10 @@ local function setPaused(paused)
 	return true
 end
 
--- sc time [<HH:MM> | <hour> | stop | start | real] (see commands.lua)
-function M.console(arg)
+--== Called by main.lua ========================================================
+
+-- sc time [<HH:MM> | <hour> | stop | start | real]
+local function console(arg)
 	local lower = arg and arg:lower()
 	if lower == "real" then
 		setRealtime(true)
@@ -396,6 +407,24 @@ function M.console(arg)
 		tostring(config.server.nightMinutes)
 	)
 end
+
+M.consoleCommands = {
+	{
+		name = "time",
+		help = {
+			{ "sc time", "show time and day/night length" },
+			{ "sc time <HH:MM>", "set the time for everyone, e.g. sc time 18:30" },
+			{ "sc time stop | start", "pause / resume the clock" },
+			{ "sc time real", "real time (zone: server.realtimeZone; sc time <HH:MM> ends it)" },
+		},
+		run = function(args)
+			return console(args[1])
+		end,
+	},
+}
+
+-- event -> every so many seconds
+M.timers = { sc_timeTick = 30 } -- every player gets the clock again
 
 M.events = {}
 

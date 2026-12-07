@@ -70,6 +70,8 @@
 --
 -- Settings: server.jobs (on/off, also the Jobs app), server.jobsOpen, server.jobTimeoutMinutes,
 -- server.jobPayMax (server); client.jobPay (factor on the pay, payFactor).
+--
+-- Messages: the server's jobs.lua and payouts.lua (sc_jobPaid).
 
 local M = {}
 

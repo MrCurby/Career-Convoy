@@ -19,6 +19,8 @@
 -- shown read-only by letting them read "restrictScenarios" = true during their call.
 -- That is the game's built-in lock for scenarios.
 -- Can be switched off with client.lockEnvironment = false.
+--
+-- Messages: the server's env.lua.
 
 local M = {}
 
@@ -257,7 +259,7 @@ function M.timeState()
 end
 
 -- The server takes at most one time change per second and player and drops the rest without a
--- word (CONTROL_COOLDOWN in the server's time.lua). So changes are sent at least CONTROL_GAP apart (a
+-- word (CONTROL_COOLDOWN in the server's env.lua). So changes are sent at least CONTROL_GAP apart (a
 -- little more than that second, as the network can bring two closer together): a click in
 -- between waits in the queue instead of getting lost. A newer click of the same kind replaces
 -- the waiting one (Night after Morning: only Night counts).

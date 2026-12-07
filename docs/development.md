@@ -96,16 +96,51 @@ Step by step, for everyone: **[Making a release](releasing.md)**. In short: on G
 
 ## How it works
 
+### Features: one name on client and server
+
+The mod is split into features. A feature that needs the server has a file of **the same name** on
+both sides: `client/lua/ge/extensions/careerConvoy/<name>.lua` and
+`Resources/Server/CareerConvoy/lua/careerConvoy/<name>.lua`. Its messages are described in one
+place: the header of the server file (`MESSAGES`, with `in` from a client and `out` to a client);
+the client file points there.
+
+| Feature | Client | Server | UI | Messages |
+|---|---|---|---|---|
+| Joining, career start | `join.lua` | `join.lua` | – | `sc_hello`, `sc_config`, `sc_careerResult` |
+| Settings | `menu.lua` | `settings.lua` (`config.lua`) | Menu: Traffic, Options | `sc_configUpdate`, `sc_setSetting` |
+| Players | `players.lua` | `players.lua` | Menu: Players | `sc_status`, `sc_players` |
+| Traffic, traffic lights | `traffic.lua` | `traffic.lua` | Menu: Traffic | `sc_traffic`, `sc_signals` |
+| Visible and hidden cars | `vehicles.lua` | `vehicles.lua` | – | `sc_vehReport`, `sc_vehStatesRequest`, `sc_vehStates` |
+| Couplings | `couplings.lua` | `couplings.lua` | – | `sc_couplings` |
+| Glitches in the log | `instability.lua` | `instability.lua` | – | `sc_glitch` |
+| Time of day | `env.lua` | `env.lua` | Menu: Time | `sc_time`, `sc_timeControl` |
+| Fuel prices | `fuel.lua` | `fuel.lua` | Phone: Fuel | `sc_fuelDelivered`, `sc_fuelPrices` |
+| Money transfers | `money.lua` | `money.lua` | Phone: call | `sc_payFunds`, `sc_payFundsResult`, `sc_payOffer`, `sc_payAnswer`, `sc_payOfferEnd`, `sc_payDebit`, `sc_payDebitResult`, `sc_payCredit`, `sc_payCreditAck` |
+| Jobs | `jobs.lua`, `towJobs.lua`, `taxiJobs.lua` | `jobs.lua`, `levels.lua`, `payouts.lua` | Phone: Jobs | `sc_jobsRequest`, `sc_jobs`, `sc_jobGenerate`, `sc_jobOffer`, `sc_jobTake`, `sc_jobGiveUp`, `sc_jobDone`, `sc_jobPaid`, `sc_jobPaidAck` |
+| Licenses | `licenses.lua` | `licenses.lua` | Menu: license shop | `sc_licensesRequest`, `sc_licenses`, `sc_licenseBuy`, `sc_licenseCharge`, `sc_licenseChargeResult` |
+| Dialogs | `welcome.lua` | `util.lua` (`U.dialog`) | Menu: dialog | `sc_dialog` |
+
+Only on the client: `protect`, `garage`, `sendRate`, `nodegrab`, `rope`, `ropeRemote`, `tow`,
+`straps`, `phone`, `speedLimit`, `buildingSigns`, `signLights`, `cleanup` (see `modScript.lua`).
+Only on the server, the shared core: `util`, `config`, `profiles`, `commands`.
+
 ### Server modules
 
-BeamMP runs every `.lua` file right in the plugin folder, all in one Lua state, and finds `require("careerConvoy.<name>")` in the plugin's `lua/` folder. So `main.lua` is the only file there; it only wires up the modules in `lua/careerConvoy/`. A server module is named like the client file of the same feature where there is one (`fuel.lua`, `jobs.lua`, `money.lua` ...) and returns a table with what it offers. `main.lua` uses these parts by the same names in every module:
+BeamMP runs every `.lua` file right in the plugin folder, all in one Lua state, and finds `require("careerConvoy.<name>")` in the plugin's `lua/` folder. So `main.lua` is the only file there; it only wires up the modules in `lua/careerConvoy/`. Every module is built the same way:
+
+1. a header: what it does, then `MESSAGES` (every message it sends or receives, with its fields);
+2. its own functions (what other modules use is in `M`);
+3. after `--== Called by main.lua ===`, the parts `main.lua` uses, all optional:
 
 | Part | What it is |
 |---|---|
-| `events` | the handlers for BeamMP and client events (`sc_jobTake`, `onPlayerJoin` ...): `main.lua` makes each a global of that name and registers it |
-| `load()` | reads the module's file in `config/` on start (`onInit`) |
-| `tick()` | every second (`sc_tick` in `main.lua`) |
-| `leave(player_id)` | the player left: forget them (called by `join.lua`) |
+| `load()` | at start (`onInit`): read the module's file in `config/`; `config` loads first |
+| `tick()` | every second (`sc_tick`) |
+| `leave(player_id)` | the player left: forget them. `players` goes last (the others still need the name and profile), then everyone gets their new traffic share |
+| `consoleCommands` | `sc <name> ...`: `{name, help = {{syntax, what}}, run(args) -> answer}`; `commands.lua` builds `sc help` from them |
+| `chatCommands` | `/<name> ...`: `{name, syntax, what, run(player_id, rest)}`; `commands.lua` builds `/schelp` from them |
+| `timers` | `{event = seconds}`: the event of `events` runs that often |
+| `events` | handlers for BeamMP and client events (`sc_jobTake`, `onPlayerJoin` ...): `main.lua` makes each a global of that name and registers it |
 
 Helpers every module uses are in `util.lua` (logging, JSON, messages to players, the files in `config/`). A new module goes into `MODULES` in `main.lua`; a hot reload of `main.lua` then loads it again too.
 
@@ -117,8 +152,8 @@ One line per problem. Each file starts with a comment that explains the details.
 |---|---|---|
 | Starting the career **deletes all other players' cars** | During `activateCareer`, `removeAll` and the "safe list" skip remote vehicles | `protect.lua` |
 | One broken career module blocks all others (for example insurance) | Every `onCareerActive` handler runs inside `xpcall` during the start | `protect.lua` |
-| The career has to start automatically on join | The server sends settings; the client starts the profile in *Open World* mode | `core.lua` |
-| Joining hangs forever in a loading screen | Hanging loading screens are released after 60 s and the result is reported to the server | `core.lua` |
+| The career has to start automatically on join | The server sends settings; the client starts the profile in *Open World* mode | `join.lua` |
+| Joining hangs forever in a loading screen | Hanging loading screens are released after 60 s and the result is reported to the server | `join.lua` |
 | BeamNG 0.40 sometimes lands in the main menu after joining | After the career start the mod switches back to the driving screen once | `welcome.lua` |
 | The career hides and shows cars (garage, dealer, hidden traffic reserve), but others don't see it | Every client reports its own cars' visibility every second (also cars hidden before BeamMP gave them a server id); the server sends the changes to everyone | `vehicles.lua` |
 | Your name tag above every one of your traffic cars | Traffic and parked cars are marked and their name tags hidden | `vehicles.lua` |
@@ -132,14 +167,14 @@ One line per problem. Each file starts with a comment that explains the details.
 | **Duplicate cars** when tuning, changing parts or painting | BeamMP rebuilds the wrong car, so `getPlayerVehicle(0)` points at the right one for that call | `garage.lua` |
 | Other players on foot are invisible | A visible BeamMP unicycle variant | `garage.lua` |
 | You have to stand exactly in front of a garage computer | Enlarged computer zones on West Coast USA (generated from the original level file), plus a range boost while playing on other maps | `levels/…`, `tools/zones/`, `garage.lua` |
-| Traffic costs a lot of performance on every PC | Traffic spawns as simplified vehicles, and BeamMP sends that model to everyone | `core.lua`, `traffic.lua` |
+| Traffic costs a lot of performance on every PC | Traffic spawns as simplified vehicles, and BeamMP sends that model to everyone | `join.lua`, `traffic.lua` |
 | A mission start deletes all your traffic and parked cars and spawns them again at its end. BeamMP builds other players' new cars only once you slow down (its spawn queue), so while you drive their new traffic is missing on your PC, and on its owner's PC you crash into it | On a server the cars are hidden for the mission instead (`gameplay_traffic.freezeState` / `unfreezeState` with `despawnVehicles` / `respawnVehicles` off) and shown again at its end; the visibility sync hides them for everyone | `traffic.lua`, `vehicles.lua` |
-| A mod car in someone's traffic is missing for players without the mod | The server turns off mod cars in the traffic (`trafficAllowMods`) | `core.lua`, server |
+| A mod car in someone's traffic is missing for players without the mod | The server turns off mod cars in the traffic (`trafficAllowMods`) | `join.lua`, server |
 | Too much traffic with many players | The server splits a total limit across all players | `traffic.lua`, server |
 | BeamMP refuses cars over its limit (`MaxCars`, per player) and deletes them at once: traffic goes missing, a car out of the garage vanishes. All of a player's traffic counts, the hidden reserve too | The server reads the limit (`MP.Get(MP.Settings.MaxCars)`) and fits every share 10 cars below it: both kinds of traffic shrink alike, the reserve gets what is left (the client takes it from the share). The log says when traffic is reduced and which `MaxCars` would fit; a refused car (`postVehicleSpawn`) is logged and the player is told | server, `traffic.lua` |
 | Traffic AI drives too close and rams players | Lower aggression and grip estimate, larger safety gap and sight range (set inside `ai.lua` through upvalues, no game files edited). Police excluded | `traffic.lua`, `careerConvoyVeh.lua` |
 | Everybody has a different time of day | The server runs the clock, and the pause-menu environment controls are locked | `env.lua`, server |
-| Different traffic light cycles | The server syncs the signal timer | `core.lua`, server |
+| Different traffic light cycles | The server syncs the signal timer | `traffic.lua`, server |
 | Finding friends on the map | Players tab: navigate, watch, optional teleport, status on name tags | `players.lua` |
 | Fuel prices differ per player, and deliveries have no effect on the world | Shared base prices, deliveries lower prices for everyone | `fuel.lua`, server |
 | Settings can only be changed in the console | The Career-Convoy menu syncs every change to all players | `ui/…/CareerConvoy-Menu`, `menu.lua`, `env.lua` (time) |
