@@ -7,7 +7,7 @@
 -- (SPREAD m to each side of the door, LIFT m up) go towards the building. Seen square, a flat
 -- facade is hit by many rays at the same distance; window bars and pillars stick out of it and
 -- don't count. The direction where most rays hit one flat part wins, and the sign hangs flat
--- on it, centered over the door. Without such a facade it hangs in the rough direction.
+-- on it, over the door (moved `shift` m to the right). Without such a facade it hangs in the rough direction.
 
 local M = {}
 
@@ -16,7 +16,7 @@ local U
 local SIGN_DIR = "/levels/west_coast_usa/art/shapes/careerConvoy/"
 
 -- the signs per map: door = the building's entrance, facing = rough direction out of the door
--- (degrees: 0 north, 90 east, 180 south)
+-- (degrees: 0 north, 90 east, 180 south), shift = m to the right of the door (seen from the front)
 local SIGNS = {
 	west_coast_usa = {
 		{
@@ -24,11 +24,12 @@ local SIGNS = {
 			shape = SIGN_DIR .. "casino_sign/casino_sign.dae",
 			door = { x = -507.005, y = 255.681, z = 102.587 },
 			facing = 157.5,
+			shift = 0.2,
 		},
 	},
 }
 
-local LIFT = 5.1 -- m from the ground at the door to the middle of the sign
+local LIFT = 6.1 -- m from the ground at the door to the middle of the sign
 local GAP = 0.07 -- m from the facade to the middle of the sign (half its depth and a little)
 local LOOK_FROM = 8 -- m in front of the door the rays start
 local FAN = 60 -- degrees to each side of the rough direction that are tried
@@ -133,6 +134,8 @@ local function place(sign)
 	end
 	local z = groundAt(sign.door) + LIFT
 	local pos, out = onFacade(sign, z)
+	local shift = sign.shift or 0
+	pos = { x = pos.x - out.y * shift, y = pos.y + out.x * shift }
 	local rot = quatFromDir(vec3(out.x, out.y, 0), vec3(0, 0, 1))
 	local o = createObject("TSStatic")
 	o.shapeName = sign.shape
