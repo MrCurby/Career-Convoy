@@ -24,12 +24,12 @@ local SIGNS = {
 			shape = SIGN_DIR .. "casino_sign/casino_sign.dae",
 			door = { x = -507.005, y = 255.681, z = 102.587 },
 			facing = 157.5,
-			shift = 0.2,
+			shift = 0.15,
 		},
 	},
 }
 
-local LIFT = 6.35 -- m from the ground at the door to the middle of the sign
+local LIFT = 6.65 -- m from the ground at the door to the middle of the sign
 local GAP = 0.07 -- m from the facade to the middle of the sign (half its depth and a little)
 local LOOK_FROM = 8 -- m in front of the door the rays start
 local FAN = 60 -- degrees to each side of the rough direction that are tried
