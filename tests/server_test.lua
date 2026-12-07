@@ -15,6 +15,8 @@ local tmpFuel = os.tmpname()
 os.remove(tmpFuel)
 local tmpPayouts = os.tmpname()
 os.remove(tmpPayouts)
+local tmpTransfers = os.tmpname()
+os.remove(tmpTransfers)
 local tmpProgress = os.tmpname()
 os.remove(tmpProgress)
 local tmpLicenses = os.tmpname()
@@ -95,6 +97,10 @@ source = source:gsub('local FUEL_FILE = CONFIG_DIR %.%. "/fuelprices%.json"', 'l
 source =
 	source:gsub('local PAYOUTS_FILE = CONFIG_DIR %.%. "/payouts%.json"', 'local PAYOUTS_FILE = "' .. tmpPayouts .. '"')
 source = source:gsub(
+	'local TRANSFERS_FILE = CONFIG_DIR %.%. "/transfers%.json"',
+	'local TRANSFERS_FILE = "' .. tmpTransfers .. '"'
+)
+source = source:gsub(
 	'local PROGRESS_FILE = CONFIG_DIR %.%. "/progress%.json"',
 	'local PROGRESS_FILE = "' .. tmpProgress .. '"'
 )
@@ -170,25 +176,88 @@ join(1, "Ben")
 join(2, "Cem")
 join(3, "Dana")
 
---== Money transfer: success ==
+--== Money transfer: offer, accept, booking ==
+local function readTransfers()
+	local f = io.open(tmpTransfers)
+	if not f then
+		return {}
+	end
+	local text = f:read("*a")
+	f:close()
+	return json.decode(text)
+end
+local function leave(id)
+	connected[id] = false
+	onPlayerDisconnect(id)
+end
+-- /pay up to the ringing phone; returns the offer the receiver got
+local function payOffer(from, fromName, command, to)
+	fakeTime = fakeTime + 10 -- past the cooldown
+	onChatMessage(from, fromName, command)
+	sc_payFundsResult(from, json.encode({ id = lastTo(from, "sc_payFunds").id, ok = true }))
+	return lastTo(to, "sc_payOffer")
+end
+
 check(onChatMessage(0, "Anna", "/pay Ben 500") == 1, "/pay is filtered out of the chat")
+local funds = lastTo(0, "sc_payFunds")
+check(funds and funds.amount == 500, "the sender's money is checked first")
+check(lastTo(1, "sc_payOffer") == nil, "no call before the money is checked")
+sc_payFundsResult(1, json.encode({ id = funds.id, ok = true }))
+check(lastTo(1, "sc_payOffer") == nil, "only the sender's client may report the money")
+sc_payFundsResult(0, json.encode({ id = funds.id, ok = true }))
+local offer = lastTo(1, "sc_payOffer")
+check(offer and offer.amount == 500 and offer.from == "Anna" and offer.seconds == 30, "the receiver's phone rings")
+sc_payAnswer(0, json.encode({ id = offer.id, accept = true }))
+check(lastTo(0, "sc_payDebit") == nil, "only the receiver may accept")
+sc_payAnswer(1, json.encode({ id = offer.id, accept = true }))
 local debit = lastTo(0, "sc_payDebit")
-check(debit and debit.amount == 500 and debit.to == "Ben", "sender is asked to debit")
+check(debit and debit.amount == 500 and debit.to == "Ben" and not debit.check, "debit after accept")
+check(readTransfers()[debit.id] ~= nil, "the booking is saved")
+sc_payDebitResult(1, json.encode({ id = debit.id, ok = true }))
+check(lastTo(1, "sc_payCredit") == nil, "only the sender may report the debit")
 sc_payDebitResult(0, json.encode({ id = debit.id, ok = true }))
 local credit = lastTo(1, "sc_payCredit")
-check(credit and credit.amount == 500 and credit.from == "Anna", "receiver gets the credit")
-sc_payCreditAck(1, json.encode({ id = credit.id }))
-check(lastChat(0):find("500") ~= nil, "sender gets a confirmation")
+check(
+	credit and credit.amount == 500 and credit.from == "Anna" and not credit.check and not credit.refund,
+	"the receiver gets the credit"
+)
+sc_payCreditAck(2, json.encode({ id = credit.id, ok = true }))
+check(readTransfers()[credit.id] ~= nil, "only the receiver may confirm the credit")
+sc_payCreditAck(1, json.encode({ id = credit.id, ok = true }))
+check(lastChat(0):find("500") ~= nil, "the sender gets a confirmation")
+check(next(readTransfers()) == nil, "a finished transfer leaves the file")
 
---== Money transfer: a different client cannot confirm for someone else ==
+--== Offer ends without a booking ==
 fakeTime = fakeTime + 10
-onChatMessage(0, "Anna", "/pay ben 100")
-local d2 = lastTo(0, "sc_payDebit")
-local creditsBefore = countTo(1, "sc_payCredit")
-sc_payDebitResult(1, json.encode({ id = d2.id, ok = true }))
-check(countTo(1, "sc_payCredit") == creditsBefore, "only the sender may report the debit")
-sc_payDebitResult(0, json.encode({ id = d2.id, ok = false, reason = "not enough money" }))
-check(lastChat(0):find("not enough money") ~= nil, "rejected debit is reported")
+onChatMessage(0, "Anna", "/pay Ben 100")
+local offersBefore = countTo(1, "sc_payOffer")
+sc_payFundsResult(0, json.encode({ id = lastTo(0, "sc_payFunds").id, ok = false }))
+check(countTo(1, "sc_payOffer") == offersBefore, "not enough money: the phone doesn't ring")
+check(lastChat(0):find("Not enough money") ~= nil, "not enough money is reported")
+
+local o2 = payOffer(0, "Anna", "/pay Ben 100", 1)
+sc_payAnswer(1, json.encode({ id = o2.id, accept = false }))
+check(lastChat(0):find("declined") ~= nil, "declined is reported")
+sc_payAnswer(1, json.encode({ id = o2.id, accept = true }))
+check(lastTo(0, "sc_payDebit").id ~= o2.id, "a declined offer can't be accepted later")
+
+local o3 = payOffer(0, "Anna", "/pay Ben 100", 1)
+sc_payAnswer(1, json.encode({ id = o3.id, accept = false, busy = true }))
+check(lastChat(0):find("can't answer") ~= nil, "a phone that can't ring is reported")
+
+local o4 = payOffer(0, "Anna", "/pay Ben 100", 1)
+fakeTime = fakeTime + 36
+sc_tick()
+check(lastTo(1, "sc_payOfferEnd").id == o4.id, "the call ends after its time")
+sc_payAnswer(1, json.encode({ id = o4.id, accept = true }))
+check(lastTo(0, "sc_payDebit").id ~= o4.id, "too late to accept")
+
+local o5 = payOffer(0, "Anna", "/pay Cem 100", 2)
+leave(0)
+check(lastTo(2, "sc_payOfferEnd").id == o5.id, "the sender leaves: the phone stops ringing")
+sc_payAnswer(2, json.encode({ id = o5.id, accept = true }))
+check(readTransfers()[o5.id] == nil, "no booking after the sender left")
+join(0, "Anna")
 
 --== Invalid input ==
 fakeTime = fakeTime + 10
@@ -202,40 +271,103 @@ onChatMessage(0, "Anna", "/pay Zoe 5")
 check(lastChat(0):find("No player") ~= nil, "unknown player")
 check(onChatMessage(0, "Anna", "hallo") == nil, "normal chat stays")
 
---== Cooldown ==
+--== Cooldown and one payment at a time ==
 fakeTime = fakeTime + 10
 onChatMessage(0, "Anna", "/pay Ben 1")
-local d3 = lastTo(0, "sc_payDebit")
-sc_payDebitResult(0, json.encode({ id = d3.id, ok = true }))
-sc_payCreditAck(1, json.encode({ id = lastTo(1, "sc_payCredit").id }))
-local debits = countTo(0, "sc_payDebit")
+local fundsAsked = countTo(0, "sc_payFunds")
 onChatMessage(0, "Anna", "/pay Ben 1")
-check(countTo(0, "sc_payDebit") == debits, "cooldown prevents spam")
-
---== Receiver leaves during the credit -> refund ==
+check(countTo(0, "sc_payFunds") == fundsAsked, "cooldown prevents spam")
 fakeTime = fakeTime + 10
-onChatMessage(0, "Anna", "/pay Cem 300")
-local d4 = lastTo(0, "sc_payDebit")
-sc_payDebitResult(0, json.encode({ id = d4.id, ok = true }))
-connected[2] = false
-onPlayerDisconnect(2)
-local refund = lastTo(0, "sc_payCredit")
-check(refund and refund.refund == true and refund.amount == 300, "refund when the receiver leaves")
+onChatMessage(0, "Anna", "/pay Ben 1")
+check(countTo(0, "sc_payFunds") == fundsAsked, "one payment at a time")
+fakeTime = fakeTime + 11
+sc_tick() -- the open money check runs out
 
---== Credit without confirmation -> refund after the timeout ==
-fakeTime = fakeTime + 10
-onChatMessage(0, "Anna", "/pay Dana 50")
-local d5 = lastTo(0, "sc_payDebit")
-sc_payDebitResult(0, json.encode({ id = d5.id, ok = true }))
+--== The debit fails ==
+local o6 = payOffer(0, "Anna", "/pay Ben 300", 1)
+sc_payAnswer(1, json.encode({ id = o6.id, accept = true }))
+sc_payDebitResult(0, json.encode({ id = o6.id, ok = false, reason = "not enough money" }))
+check(lastChat(0):find("not enough money") ~= nil, "a failed debit is reported to the sender")
+check(lastChat(1):find("cancelled") ~= nil, "... and to the receiver")
+check(next(readTransfers()) == nil, "nothing stays open")
+
+--== The sender leaves before the debit is reported: asked when back ==
+local o7 = payOffer(0, "Anna", "/pay Ben 200", 1)
+sc_payAnswer(1, json.encode({ id = o7.id, accept = true }))
+leave(0)
+join(0, "Anna")
+sc_tick()
+local ask = lastTo(0, "sc_payDebit")
+check(ask.id == o7.id and ask.check == true, "the sender is asked whether they paid")
+sc_payDebitResult(0, json.encode({ id = o7.id, ok = true }))
+check(lastTo(1, "sc_payCredit").id == o7.id, "had paid: the receiver gets the credit")
+sc_payCreditAck(1, json.encode({ id = o7.id, ok = true }))
+
+local o8 = payOffer(0, "Anna", "/pay Ben 200", 1)
+sc_payAnswer(1, json.encode({ id = o8.id, accept = true }))
 fakeTime = fakeTime + 31
 sc_tick()
-local r2 = lastTo(0, "sc_payCredit")
-check(r2 and r2.id == d5.id and r2.refund == true, "refund after the timeout")
-sc_payCreditAck(0, json.encode({ id = d5.id }))
+check(lastTo(0, "sc_payDebit").check == true, "no answer: the sender is asked")
+sc_payDebitResult(0, json.encode({ id = o8.id, ok = false }))
+check(lastTo(1, "sc_payCredit").id ~= o8.id, "had not paid: no credit")
+check(next(readTransfers()) == nil, "had not paid: cancelled")
 
--- Dana leaves
-connected[3] = false
-onPlayerDisconnect(3)
+--== The receiver leaves after the accept: refund ==
+local o9 = payOffer(0, "Anna", "/pay Cem 300", 2)
+sc_payAnswer(2, json.encode({ id = o9.id, accept = true }))
+leave(2)
+sc_payDebitResult(0, json.encode({ id = o9.id, ok = true }))
+local refund = lastTo(0, "sc_payCredit")
+check(refund and refund.id == o9.id and refund.refund == true and refund.amount == 300, "refund to the sender")
+-- the sender leaves before the refund is confirmed: sent again when they are back
+leave(0)
+join(0, "Anna")
+local refundsBefore = countTo(0, "sc_payCredit")
+sc_tick()
+check(countTo(0, "sc_payCredit") == refundsBefore + 1, "the refund is sent again after a reconnect")
+sc_payCreditAck(0, json.encode({ id = o9.id, ok = true }))
+check(next(readTransfers()) == nil, "refund confirmed: done")
+join(2, "Cem")
+
+--== The credit isn't confirmed in time: asked, never refunded on a guess ==
+local o10 = payOffer(0, "Anna", "/pay Dana 50", 3)
+sc_payAnswer(3, json.encode({ id = o10.id, accept = true }))
+sc_payDebitResult(0, json.encode({ id = o10.id, ok = true }))
+local refundsAtTimeout = countTo(0, "sc_payCredit")
+fakeTime = fakeTime + 31
+sc_tick()
+check(lastTo(3, "sc_payCredit").check == true, "no confirmation: the receiver is asked")
+check(countTo(0, "sc_payCredit") == refundsAtTimeout, "no refund while it isn't known")
+sc_payCreditAck(3, json.encode({ id = o10.id, ok = true }))
+check(countTo(0, "sc_payCredit") == refundsAtTimeout, "a late confirmation: still no refund")
+check(next(readTransfers()) == nil, "late confirmation: done")
+
+local o11 = payOffer(0, "Anna", "/pay Dana 70", 3)
+sc_payAnswer(3, json.encode({ id = o11.id, accept = true }))
+sc_payDebitResult(0, json.encode({ id = o11.id, ok = true }))
+leave(3)
+join(3, "Dana")
+sc_tick()
+check(lastTo(3, "sc_payCredit").check == true, "the receiver left: asked when back")
+sc_payCreditAck(3, json.encode({ id = o11.id, ok = false }))
+local r2 = lastTo(0, "sc_payCredit")
+check(r2.id == o11.id and r2.refund == true, "credit never arrived: refund")
+sc_payCreditAck(0, json.encode({ id = o11.id, ok = true }))
+
+--== A server restart keeps open transfers ==
+local o12 = payOffer(0, "Anna", "/pay Ben 80", 1)
+sc_payAnswer(1, json.encode({ id = o12.id, accept = true }))
+sc_payDebitResult(0, json.encode({ id = o12.id, ok = true }))
+onInit() -- loads the files again
+sc_tick()
+local afterRestart = lastTo(1, "sc_payCredit")
+check(afterRestart.id == o12.id and afterRestart.check == true, "after a restart the receiver is asked")
+sc_payCreditAck(1, json.encode({ id = o12.id, ok = true }))
+check(next(readTransfers()) == nil, "after a restart: done")
+
+-- Cem and Dana leave
+leave(2)
+leave(3)
 
 --== Console ==
 check(onConsoleInput("sc set client.roadTraffic 3"):find("= 3") ~= nil, "set a setting")
@@ -911,6 +1043,7 @@ os.remove(tmp)
 os.remove(tmpProfiles)
 os.remove(tmpFuel)
 os.remove(tmpPayouts)
+os.remove(tmpTransfers)
 os.remove(tmpProgress)
 
 --== Saving: a failed save keeps the old file, a good one leaves no .tmp behind ==

@@ -30,8 +30,9 @@
 --
 -- Calls: an extension can ring the phone (ring, e.g. taxiJobs.lua: a ride nearby while you are on
 -- duty). The phone comes out and shows the call (title, two lines, Accept / Decline) until it is
--- answered (uiAnswer), the caller hangs up (hangUp) or it rings out after RING_SECONDS. Its
--- onAnswer(accepted, missed) learns which; "Accept" also opens the app (and page) the call names.
+-- answered (uiAnswer), the caller hangs up (hangUp) or it rings out (after its seconds, default
+-- RING_SECONDS). Its onAnswer(accepted, missed) learns which; "Accept" also opens the app (and
+-- page) the call names.
 -- One call at a time, only while you drive (no game menu open).
 --
 -- guihooks: CareerConvoyPhone {enabled, apps = [{id, title, icon, color, removable, installed}]} (state),
@@ -46,13 +47,13 @@ local U
 
 local ACTION = "careerConvoyPhone"
 local KEY = "f4"
-local RING_SECONDS = 15 -- s a call rings before it counts as missed
+local RING_SECONDS = 15 -- s a call rings before it counts as missed (unless it names its own)
 
 local apps = {} -- id -> {id, title, icon, color, order, removable, onOpen, onClose, onRemove}
 local removed = nil -- id -> true: the apps the player removed (state.json "removedApps"), read once
 local keyRegistered = false
 local screen = "play" -- the game's current screen (UI route), from onUiChangedState
-local call = nil -- the call that rings: {id, title, text, detail, icon, open, onAnswer, left}
+local call = nil -- the call that rings: {id, title, text, detail, icon, open, onAnswer, seconds, left}
 
 local function enabled()
 	local config = U.config()
@@ -223,7 +224,7 @@ local function pushCall()
 			text = call.text,
 			detail = call.detail,
 			icon = call.icon,
-			seconds = RING_SECONDS,
+			seconds = call.seconds,
 			open = call.open,
 		} or nil,
 	})
@@ -243,12 +244,14 @@ local function endCall(accepted, missed)
 end
 
 --- Rings the phone: def = {id, title, text, detail, icon, open = {app, page} (opened on Accept),
---- onAnswer = function(accepted, missed)}. Returns false (nothing rings) while another call rings,
---- the phone is off or a game menu is open.
+--- seconds (how long it rings, default RING_SECONDS), onAnswer = function(accepted, missed)}.
+--- Returns false (nothing rings) while another call rings, the phone is off or a game menu is open.
 function M.ring(def)
 	if call or not enabled() or not driving() or type(def) ~= "table" or type(def.id) ~= "string" then
 		return false
 	end
+	local seconds = tonumber(def.seconds)
+	seconds = seconds and seconds > 0 and seconds or RING_SECONDS
 	call = {
 		id = def.id,
 		title = tostring(def.title or "Call"),
@@ -257,7 +260,8 @@ function M.ring(def)
 		icon = def.icon and tostring(def.icon) or "phone",
 		open = type(def.open) == "table" and def.open or nil,
 		onAnswer = type(def.onAnswer) == "function" and def.onAnswer or nil,
-		left = RING_SECONDS,
+		seconds = seconds,
+		left = seconds,
 	}
 	pushCall()
 	return true
