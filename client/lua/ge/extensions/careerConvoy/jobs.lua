@@ -452,7 +452,7 @@ end
 function jobs.sendToVehicle(id, command)
 	local vehicle = id and be:getObjectByID(id)
 	if vehicle and type(vehicle.queueLuaCommand) == "function" then
-		vehicle:queueLuaCommand("if careerConvoyVeh then " .. command .. " end")
+		vehicle:queueLuaCommand("if careerConvoyVehicle then " .. command .. " end")
 	end
 end
 

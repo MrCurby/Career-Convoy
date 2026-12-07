@@ -2,7 +2,7 @@
 --
 -- The game's node grabber is weak in the career (the engine limits its force; a mod can't change
 -- that). So Career-Convoy has its own ropes, computed with physics inside the vehicle
--- (lua/vehicle/extensions/auto/careerConvoyVeh.lua, "Ropes"). This file keeps every rope that is
+-- (lua/vehicle/extensions/auto/careerConvoyVehicle.lua, "Ropes"). This file keeps every rope that is
 -- on, talks to the vehicles and draws the ropes. Two apps use it:
 --   tow.lua     the Tow app: one rope with a winch, the anchor moved with a remote (kind TOW)
 --   straps.lua  the Straps app: ratchet straps that hold a car on a trailer or truck (kind STRAP)
@@ -125,7 +125,7 @@ end
 function rope.sendToVehicle(id, command)
 	local vehicle = be:getObjectByID(id)
 	if vehicle and type(vehicle.queueLuaCommand) == "function" then
-		vehicle:queueLuaCommand("if careerConvoyVeh then " .. command .. " end")
+		vehicle:queueLuaCommand("if careerConvoyVehicle then " .. command .. " end")
 	end
 end
 local sendToVehicle = rope.sendToVehicle
@@ -371,12 +371,12 @@ function rope.release(tiedRope, text)
 	if not tiedRope or ropes[tiedRope.id] ~= tiedRope then
 		return
 	end
-	sendToVehicle(tiedRope.veh, string.format("careerConvoyVeh.ropeRelease(%d)", tiedRope.id))
+	sendToVehicle(tiedRope.veh, string.format("careerConvoyVehicle.ropeRelease(%d)", tiedRope.id))
 	if tiedRope.anchorVeh then
-		sendToVehicle(tiedRope.anchorVeh.id, string.format("careerConvoyVeh.anchorRelease(%d)", tiedRope.id))
+		sendToVehicle(tiedRope.anchorVeh.id, string.format("careerConvoyVehicle.anchorRelease(%d)", tiedRope.id))
 	end
 	if tiedRope.hookWanted then
-		sendToVehicle(tiedRope.hookWanted.vid, string.format("careerConvoyVeh.anchorRelease(%d)", tiedRope.id))
+		sendToVehicle(tiedRope.hookWanted.vid, string.format("careerConvoyVehicle.anchorRelease(%d)", tiedRope.id))
 	end
 	startLetGo(tiedRope)
 	ropes[tiedRope.id] = nil
@@ -401,7 +401,7 @@ function rope.hook(tiedRope, vehicleId, nodeId)
 		return
 	end
 	tiedRope.hookWanted = { vid = vehicleId, cid = nodeId }
-	sendToVehicle(vehicleId, string.format("careerConvoyVeh.anchorHook(%d, %d)", tiedRope.id, nodeId))
+	sendToVehicle(vehicleId, string.format("careerConvoyVehicle.anchorHook(%d, %d)", tiedRope.id, nodeId))
 end
 
 --- The rope comes off its anchor vehicle; the anchor stays where it is, in the world.
@@ -409,7 +409,7 @@ function rope.unhook(tiedRope, text)
 	if not tiedRope or not tiedRope.anchorVeh then
 		return
 	end
-	sendToVehicle(tiedRope.anchorVeh.id, string.format("careerConvoyVeh.anchorRelease(%d)", tiedRope.id))
+	sendToVehicle(tiedRope.anchorVeh.id, string.format("careerConvoyVehicle.anchorRelease(%d)", tiedRope.id))
 	table.insert(flashes, { pos = tiedRope.target, age = 0, off = true })
 	tiedRope.anchorVeh, tiedRope.anchorVel = nil, nil
 	tiedRope.since = SEND_EVERY
@@ -457,7 +457,7 @@ local function askHookPoints(tiedRope, seconds)
 			sendToVehicle(
 				id,
 				string.format(
-					"careerConvoyVeh.anchorNear(%d, %.3f, %.3f, %.3f)",
+					"careerConvoyVehicle.anchorNear(%d, %.3f, %.3f, %.3f)",
 					tiedRope.id,
 					target.x,
 					target.y,
@@ -601,7 +601,7 @@ local function step(tiedRope, seconds, simulationSeconds)
 	sendToVehicle(
 		tiedRope.veh,
 		string.format(
-			"careerConvoyVeh.ropeUpdate(%d, %.3f, %.3f, %.3f, %d, %d, %.2f, %.1f, %.3f, %.3f, %.3f, %d)",
+			"careerConvoyVehicle.ropeUpdate(%d, %.3f, %.3f, %.3f, %d, %d, %.2f, %.1f, %.3f, %.3f, %.3f, %d)",
 			tiedRope.id,
 			target.x,
 			target.y,
@@ -690,11 +690,11 @@ function rope.onRopePull(id, ropeId, pullX, pullY, pullZ)
 	end
 	sendToVehicle(
 		tiedRope.anchorVeh.id,
-		string.format("careerConvoyVeh.anchorPull(%d, %.1f, %.1f, %.1f)", ropeId, pull.x, pull.y, pull.z)
+		string.format("careerConvoyVehicle.anchorPull(%d, %.1f, %.1f, %.1f)", ropeId, pull.x, pull.y, pull.z)
 	)
 end
 
---- A vehicle near a loose end: its tow hitches ("cid,cid,...") and its hook point (cid, -1 = none).
+--- A vehicle near a loose end: its tow hitches ("nodeId,nodeId,...") and its hook point (`nodeId`, -1 = none).
 function rope.onAnchorNear(id, ropeId, list, nodeId, hitch)
 	local tiedRope = ropes[ropeId]
 	if not tiedRope or tiedRope.anchorVeh then
@@ -726,7 +726,7 @@ function rope.onAnchorNode(id, ropeId, node, hitch)
 		or tiedRope.hookWanted.vid ~= id
 		or not rope.canHold(vehicle, id, tiedRope.veh)
 	then
-		sendToVehicle(id, string.format("careerConvoyVeh.anchorRelease(%d)", ropeId))
+		sendToVehicle(id, string.format("careerConvoyVehicle.anchorRelease(%d)", ropeId))
 		return
 	end
 	tiedRope.hookWanted = nil
@@ -808,7 +808,7 @@ local function updateProbe(seconds)
 	sendToVehicle(
 		found.id,
 		string.format(
-			"careerConvoyVeh.tieProbe(%.3f, %.3f, %.3f, %.4f, %.4f, %.4f, %d)",
+			"careerConvoyVehicle.tieProbe(%.3f, %.3f, %.3f, %.4f, %.4f, %.4f, %d)",
 			cameraPosition.x,
 			cameraPosition.y,
 			cameraPosition.z,

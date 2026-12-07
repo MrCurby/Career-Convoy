@@ -239,7 +239,7 @@ local function applyGhosts()
 			if ghosts[gameId] ~= ghost then
 				ghosts[gameId] = ghost
 				vehicle:queueLuaCommand(
-					"if careerConvoyVeh then careerConvoyVeh.setGhost(" .. tostring(ghost) .. ") end"
+					"if careerConvoyVehicle then careerConvoyVehicle.setGhost(" .. tostring(ghost) .. ") end"
 				)
 			end
 		end

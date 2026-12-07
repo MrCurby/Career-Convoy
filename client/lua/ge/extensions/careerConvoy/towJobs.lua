@@ -28,10 +28,10 @@
 --     1. the route leads to the place; within SPAWN_RANGE m the broken-down vehicle appears there
 --        (spawned by this player, so it is theirs: the rope works on it, BeamMP shows it to
 --        everyone). The vehicle breaks down: neutral, parking brake on, hazard lights on, a flat
---        tire and its faults if the job says so (careerConvoyVeh.jobBreakDown). A reset
+--        tire and its faults if the job says so (careerConvoyVehicle.jobBreakDown). A reset
 --        (R) repairs it, so the job breaks it down again
 --     2. near the vehicle the route switches to the repair shop, and a broken radiator's engine
---        that was kept hot so it steams from afar may cool down (careerConvoyVeh.jobCoolDown)
+--        that was kept hot so it steams from afar may cool down (careerConvoyVehicle.jobCoolDown)
 --     3. standing still in the drop-off zone (DROP_RADIUS m around the shop's doors) for
 --        DROP_STILL s, nobody inside: handed over (jobs.handOver). New damage since the breakdown
 --        costs up to PENALTY_MAX of the pay (DAMAGE_FOR_MAX damage points cost all of it)
@@ -437,12 +437,12 @@ local function breakDown(activeJob)
 	end
 
 	local command = string.format(
-		"careerConvoyVeh.jobBreakDown(%s, {%s})",
+		"careerConvoyVehicle.jobBreakDown(%s, {%s})",
 		tostring(data(activeJob).flatTire == true),
 		table.concat(faults, ", ")
 	)
 	if activeJob.phase == "toDestination" then
-		command = command .. "; careerConvoyVeh.jobCoolDown()" -- the player is there already
+		command = command .. "; careerConvoyVehicle.jobCoolDown()" -- the player is there already
 	end
 	jobs.sendToVehicle(activeJob.vehId, command)
 end
@@ -616,7 +616,7 @@ function towJobs.step(activeJob, seconds)
 	local position = util.plainVector(vehicle:getPosition())
 	if activeJob.phase == "toVehicle" and me and position and jobs.distance2D(me, position) <= NEAR_VEHICLE then
 		activeJob.phase = "toDestination"
-		jobs.sendToVehicle(activeJob.vehId, "careerConvoyVeh.jobCoolDown()")
+		jobs.sendToVehicle(activeJob.vehId, "careerConvoyVehicle.jobCoolDown()")
 		util.toast("info", "Route set: tow it to " .. job.dest.name, 6)
 	end
 	local inZone = position
@@ -631,7 +631,7 @@ function towJobs.step(activeJob, seconds)
 		activeJob.stillFor = activeJob.stillFor + seconds
 		if activeJob.stillFor >= DROP_STILL then
 			activeJob.checkingSince, activeJob.damageNow = clock, nil
-			jobs.sendToVehicle(activeJob.vehId, "careerConvoyVeh.jobReportDamage()")
+			jobs.sendToVehicle(activeJob.vehId, "careerConvoyVehicle.jobReportDamage()")
 		end
 	else
 		activeJob.stillFor = 0

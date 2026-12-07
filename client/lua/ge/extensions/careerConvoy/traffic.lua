@@ -156,8 +156,8 @@ end
 -- The game resets the parameters when the AI gets a new route, so it is re-sent
 -- regularly together with the aggression. client.trafficGrip = 0 leaves it alone.
 --
--- Third lever: reacting earlier to obstacles without driving slower (careerConvoyVeh.setAiTuning,
--- see lua/vehicle/extensions/auto/careerConvoyVeh.lua):
+-- Third lever: reacting earlier to obstacles without driving slower (careerConvoyVehicle.setAiTuning,
+-- see lua/vehicle/extensions/auto/careerConvoyVehicle.lua):
 --   client.trafficReactionGap  safety gap in seconds to a vehicle on the AI's path (game 0.3)
 --   client.trafficSightRange   how far ahead it checks for vehicles: (speed + 10) * factor
 --                              meters (game factor 3)
@@ -190,7 +190,7 @@ local function aiCommand(aggression, grip, tuning)
 	local command = #parts > 0 and ("if ai then " .. table.concat(parts, " ") .. " end") or nil
 	if tuning then
 		local tuningCommand = string.format(
-			"if careerConvoyVeh and careerConvoyVeh.setAiTuning then careerConvoyVeh.setAiTuning(%.3f, %.3f) end",
+			"if careerConvoyVehicle and careerConvoyVehicle.setAiTuning then careerConvoyVehicle.setAiTuning(%.3f, %.3f) end",
 			tuning.gap,
 			tuning.sight
 		)
