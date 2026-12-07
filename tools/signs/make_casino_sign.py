@@ -99,8 +99,7 @@ def draw_text(w, h):
     x = left + (right - left - tw) / 2 - box[0]
     y = (h - th) / 2 - box[1]
     d.text((x, y), text, font=font, fill=GOLD + (255,), stroke_width=6 * SS, stroke_fill=ORANGE + (255,))
-    ink = d.textbbox((x, y), text, font=font)
-    return glow(layer, 14 * SS), [v / SS for v in ink]
+    return glow(layer, 14 * SS)
 
 
 def bulbs():
@@ -140,13 +139,12 @@ def make_picture():
     shade = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     ImageDraw.Draw(shade).ellipse((-w * 0.1, -h * 0.6, w * 1.1, h * 1.6), fill=(60, 30, 90, 90))
     img = Image.alpha_composite(img, shade.filter(ImageFilter.GaussianBlur(120 * SS)))
-    text, ink = draw_text(w, h)
-    for layer in (draw_frame(w, h), draw_sun(w, h), text):
+    for layer in (draw_frame(w, h), draw_sun(w, h), draw_text(w, h)):
         img = Image.alpha_composite(img, layer)
     img = img.resize((TEX_W, TEX_H), Image.LANCZOS).convert("RGB")
     out = io.BytesIO()
     img.save(out, format="PNG", optimize=True)
-    return out.getvalue(), ink
+    return out.getvalue()
 
 
 # == The lights' layout =====================================================
@@ -158,17 +156,13 @@ def to_sign(x, y):
     return [round((x / TEX_W - 0.5) * WIDTH, 4), round((0.5 - y / TEX_H) * HEIGHT, 4)]
 
 
-def make_layout(ink):
+def make_layout():
     """Where signLights.lua draws (m on the sign's front, see to_sign):
-    size [width, height, depth]; bulbs: the bulbs in order around the sign, bulbRadius;
-    sun: [middle, disc radius, ray length]; text: [lower left, upper right] of "CASINO"."""
-    scale = WIDTH / TEX_W
+    size [width, height, depth]; bulbs: the bulbs in order around the sign, bulbRadius."""
     return {
         "size": [WIDTH, HEIGHT, DEPTH],
         "bulbs": [to_sign(x, y) for x, y in bulbs()],
-        "bulbRadius": round(BULB_R * scale, 4),
-        "sun": [to_sign(SUN_X, TEX_H / 2), round(SUN_DISC * scale, 4), round(SUN_LONG * scale, 4)],
-        "text": [to_sign(ink[0], ink[3]), to_sign(ink[2], ink[1])],
+        "bulbRadius": round(BULB_R * WIDTH / TEX_W, 4),
     }
 
 
@@ -352,7 +346,7 @@ def write(name, data):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    picture, ink = make_picture()
+    picture = make_picture()
     model = make_model()
     stem = "casino_sign_" + hashlib.sha256(picture + model.encode()).hexdigest()[:8]
     for old in glob.glob(os.path.join(OUT, "casino_sign*")):
@@ -361,6 +355,6 @@ if __name__ == "__main__":
     write(stem + ".dae", model)
     write("main.materials.json", make_materials(GAME_DIR + "/" + stem + ".png"))
     sign = {"shape": GAME_DIR + "/" + stem + ".dae"}
-    sign.update(make_layout(ink))
+    sign.update(make_layout())
     write("casino_sign.json", json.dumps(sign) + "\n")
     print("written to " + os.path.relpath(OUT, ROOT) + " (" + stem + ")")
