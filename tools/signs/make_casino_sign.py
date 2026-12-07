@@ -8,7 +8,8 @@ Writes to client/levels/west_coast_usa/art/shapes/careerConvoy/casino_sign/:
   casino_sign_<id>.png     the picture: a sun and "CASINO" with marquee bulbs (glows at night)
   casino_sign_<id>.dae     the model (Collada; base00 > start01 > casinoSign2, no collision)
   main.materials.json      the two materials; the game loads it with the map
-  casino_sign.json         {"shape": the model's path}, read by buildingSigns.lua
+  casino_sign.json         the model's path and where its lights are, read by buildingSigns.lua
+                           and signLights.lua (see make_layout)
 
 <id> comes from the content: a changed sign gets new file names. The game keeps converted
 models and pictures in its cache under their old names and would otherwise go on showing an
@@ -43,6 +44,11 @@ ORANGE = (255, 128, 24)
 GOLD = (255, 210, 63)
 WARM = (255, 244, 200)
 
+# the picture's layout in pixels
+SUN_X, SUN_DISC, SUN_LONG, SUN_SHORT = 260, 98, 182, 150  # middle, disc radius, ray lengths
+BULB_EDGE, BULB_R, BULB_STEP = 60, 9, 45  # bulb rows/columns from the edge, radius, about apart
+TEXT_LEFT, TEXT_RIGHT = 520, TEX_W - 90  # "CASINO" is centered between these
+
 
 # == The picture ============================================================
 
@@ -57,13 +63,13 @@ def glow(layer, radius):
 def draw_sun(w, h):
     layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    cx, cy = 260 * SS, h // 2
-    disc = 98 * SS
+    cx, cy = SUN_X * SS, h // 2
+    disc = SUN_DISC * SS
     rays = 16
     for i in range(rays):
         a = 2 * math.pi * i / rays
         long_ray = i % 2 == 0
-        reach = (182 if long_ray else 150) * SS
+        reach = (SUN_LONG if long_ray else SUN_SHORT) * SS
         half = math.radians(7 if long_ray else 6)
         base = disc + 12 * SS
         pts = [
@@ -87,13 +93,31 @@ def draw_text(w, h):
     d = ImageDraw.Draw(layer)
     font = ImageFont.truetype(FONT, 300 * SS)
     text = "CASINO"
-    left, right = 520 * SS, w - 90 * SS
+    left, right = TEXT_LEFT * SS, TEXT_RIGHT * SS
     box = d.textbbox((0, 0), text, font=font)
     tw, th = box[2] - box[0], box[3] - box[1]
     x = left + (right - left - tw) / 2 - box[0]
     y = (h - th) / 2 - box[1]
     d.text((x, y), text, font=font, fill=GOLD + (255,), stroke_width=6 * SS, stroke_fill=ORANGE + (255,))
-    return glow(layer, 14 * SS)
+    ink = d.textbbox((x, y), text, font=font)
+    return glow(layer, 14 * SS), [v / SS for v in ink]
+
+
+def bulbs():
+    """The marquee bulbs (pixels), once around the sign clockwise from the top left corner."""
+    left, right, top, bottom = BULB_EDGE, TEX_W - BULB_EDGE, BULB_EDGE - 14, TEX_H - BULB_EDGE + 14
+    across = round((right - left) / BULB_STEP)
+    down = round((bottom - top) / BULB_STEP)
+    out = []
+    for i in range(across):
+        out.append((left + (right - left) * i / across, top))
+    for i in range(down):
+        out.append((right, top + (bottom - top) * i / down))
+    for i in range(across):
+        out.append((right - (right - left) * i / across, bottom))
+    for i in range(down):
+        out.append((left, bottom - (bottom - top) * i / down))
+    return out
 
 
 def draw_frame(w, h):
@@ -101,13 +125,11 @@ def draw_frame(w, h):
     d = ImageDraw.Draw(layer)
     m = 18 * SS
     d.rounded_rectangle((m, m, w - m, h - m), radius=36 * SS, outline=ORANGE + (255,), width=10 * SS)
-    # marquee bulbs along the top and the bottom
-    r = 9 * SS
-    n = 44
-    for i in range(n):
-        x = (60 + i * (TEX_W - 120) / (n - 1)) * SS
-        for y in (46 * SS, h - 46 * SS):
-            d.ellipse((x - r, y - r, x + r, y + r), fill=WARM + (255,))
+    # marquee bulbs all around
+    r = BULB_R * SS
+    for x, y in bulbs():
+        x, y = x * SS, y * SS
+        d.ellipse((x - r, y - r, x + r, y + r), fill=WARM + (255,))
     return glow(layer, 8 * SS)
 
 
@@ -118,12 +140,36 @@ def make_picture():
     shade = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     ImageDraw.Draw(shade).ellipse((-w * 0.1, -h * 0.6, w * 1.1, h * 1.6), fill=(60, 30, 90, 90))
     img = Image.alpha_composite(img, shade.filter(ImageFilter.GaussianBlur(120 * SS)))
-    for layer in (draw_frame(w, h), draw_sun(w, h), draw_text(w, h)):
+    text, ink = draw_text(w, h)
+    for layer in (draw_frame(w, h), draw_sun(w, h), text):
         img = Image.alpha_composite(img, layer)
     img = img.resize((TEX_W, TEX_H), Image.LANCZOS).convert("RGB")
     out = io.BytesIO()
     img.save(out, format="PNG", optimize=True)
-    return out.getvalue()
+    return out.getvalue(), ink
+
+
+# == The lights' layout =====================================================
+
+
+def to_sign(x, y):
+    """Pixels of the picture -> m on the sign's front: right and up from its middle, as seen
+    from the front."""
+    return [round((x / TEX_W - 0.5) * WIDTH, 4), round((0.5 - y / TEX_H) * HEIGHT, 4)]
+
+
+def make_layout(ink):
+    """Where signLights.lua draws (m on the sign's front, see to_sign):
+    size [width, height, depth]; bulbs: the bulbs in order around the sign, bulbRadius;
+    sun: [middle, disc radius, ray length]; text: [lower left, upper right] of "CASINO"."""
+    scale = WIDTH / TEX_W
+    return {
+        "size": [WIDTH, HEIGHT, DEPTH],
+        "bulbs": [to_sign(x, y) for x, y in bulbs()],
+        "bulbRadius": round(BULB_R * scale, 4),
+        "sun": [to_sign(SUN_X, TEX_H / 2), round(SUN_DISC * scale, 4), round(SUN_LONG * scale, 4)],
+        "text": [to_sign(ink[0], ink[3]), to_sign(ink[2], ink[1])],
+    }
 
 
 # == The model ==============================================================
@@ -306,7 +352,7 @@ def write(name, data):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    picture = make_picture()
+    picture, ink = make_picture()
     model = make_model()
     stem = "casino_sign_" + hashlib.sha256(picture + model.encode()).hexdigest()[:8]
     for old in glob.glob(os.path.join(OUT, "casino_sign*")):
@@ -314,5 +360,7 @@ if __name__ == "__main__":
     write(stem + ".png", picture)
     write(stem + ".dae", model)
     write("main.materials.json", make_materials(GAME_DIR + "/" + stem + ".png"))
-    write("casino_sign.json", json.dumps({"shape": GAME_DIR + "/" + stem + ".dae"}, indent=2) + "\n")
+    sign = {"shape": GAME_DIR + "/" + stem + ".dae"}
+    sign.update(make_layout(ink))
+    write("casino_sign.json", json.dumps(sign) + "\n")
     print("written to " + os.path.relpath(OUT, ROOT) + " (" + stem + ")")

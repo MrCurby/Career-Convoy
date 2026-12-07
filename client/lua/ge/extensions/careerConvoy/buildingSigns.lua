@@ -3,7 +3,8 @@
 -- Each sign is a model of the mod (levels/<map>/art/shapes/careerConvoy/<sign>/, made by
 -- tools/signs/), placed when the map is ready and removed when you leave the server. Its file
 -- names change with its content, so the game's cache can't show an old sign after an update;
--- <sign>.json there names the current model.
+-- <sign>.json there names the current model and says where its lights are (signLights.lua
+-- draws them; it gets the placed signs from M.placed()).
 -- Only the building's door and the rough direction out of it are known; the sign finds the
 -- facade itself. For every direction within FAN degrees of the rough one, RAYS parallel rays
 -- (SPREAD m to each side of the door, LIFT m up) go towards the building. Seen square, a flat
@@ -44,7 +45,7 @@ local MIN_FLAT = 5 -- rays that must hit one flat part to count as the facade
 local RAY_RANGE = 20 -- m a ray looks
 local GROUND_RAY = 3 -- m above and below the door the ground is looked for
 
-local placed = {} -- name -> the sign's object
+local placed = {} -- name -> {object, pos = {x, y, z} (middle), out = {x, y}, model = <sign>.json}
 
 -- The direction (x, y, length 1) of a heading in degrees.
 local function headingDir(deg)
@@ -150,7 +151,7 @@ local function place(sign)
 	o:registerObject(sign.name)
 	-- part of the map: the game removes it with the map
 	scenetree.MissionGroup:addObject(o)
-	placed[sign.name] = o
+	placed[sign.name] = { object = o, pos = { x = pos.x, y = pos.y, z = z }, out = out, model = model }
 end
 
 local function placeAll()
@@ -167,12 +168,18 @@ local function placeAll()
 end
 
 local function removeAll()
-	for name, o in pairs(placed) do
+	for name, p in pairs(placed) do
 		pcall(function()
-			o:delete()
+			p.object:delete()
 		end)
 		placed[name] = nil
 	end
+end
+
+--- The signs hanging on this map: {[name] = {pos = {x, y, z} (middle), out = {x, y} (direction
+--- its front faces), model = its <sign>.json}}. Don't change them.
+function M.placed()
+	return placed
 end
 
 --== Hooks =====================================================================
