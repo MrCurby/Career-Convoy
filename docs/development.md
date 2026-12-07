@@ -237,7 +237,7 @@ The mod ships a modified copy of a West Coast USA level file (`career_garage/gar
 
 ### Building signs
 
-`buildingSigns.lua` hangs signs on buildings when the map is ready: the casino sign on West Coast USA. Each sign only knows the building's door and the rough direction out of it (`SIGNS`); rays find the wall, and the sign hangs centered over the door, `LIFT` m above the ground. The model, its picture and its materials come from `python3 tools/signs/make_casino_sign.py` (needs Pillow); a new sign gets its own script there and an entry in `SIGNS`.
+`buildingSigns.lua` hangs signs on buildings when the map is ready: the casino sign on West Coast USA. Each sign only knows the building's door and the rough direction out of it (`SIGNS`); rays find the flat facade, and the sign hangs flat on it, centered over the door, `LIFT` m above the ground. The model, its picture and its materials come from `python3 tools/signs/make_casino_sign.py` (needs Pillow); a new sign gets its own script there and an entry in `SIGNS`.
 
 ## Known limitations
 

@@ -2,11 +2,12 @@
 --
 -- Each sign is a model of the mod (levels/<map>/art/shapes/careerConvoy/<sign>/, made by
 -- tools/signs/), placed when the map is ready and removed when you leave the server.
--- Only the building's door and the rough direction out of it are known. The sign finds the
--- wall itself: rays from a point LOOK_FROM m in front of the door, in a fan towards the
--- building; the shortest one meets the wall square, its neighbours give the wall's direction.
--- The sign hangs LIFT m above the ground at the door, centered over the door, facing out.
--- Without a wall (nothing hit, or a hit far from the door) it hangs in the rough direction.
+-- Only the building's door and the rough direction out of it are known; the sign finds the
+-- facade itself. For every direction within FAN degrees of the rough one, RAYS parallel rays
+-- (SPREAD m to each side of the door, LIFT m up) go towards the building. Seen square, a flat
+-- facade is hit by many rays at the same distance; window bars and pillars stick out of it and
+-- don't count. The direction where most rays hit one flat part wins, and the sign hangs flat
+-- on it, centered over the door. Without such a facade it hangs in the rough direction.
 
 local M = {}
 
@@ -27,13 +28,17 @@ local SIGNS = {
 	},
 }
 
-local LIFT = 3.6 -- m from the ground at the door to the middle of the sign
-local GAP = 0.15 -- m from the wall to the middle of the sign (half its depth and a little)
+local LIFT = 4.35 -- m from the ground at the door to the middle of the sign
+local GAP = 0.07 -- m from the facade to the middle of the sign (half its depth and a little)
 local LOOK_FROM = 8 -- m in front of the door the rays start
-local FAN = 70 -- degrees to each side of the rough direction the rays look
-local FAN_STEP = 2.5 -- degrees between two rays
+local FAN = 60 -- degrees to each side of the rough direction that are tried
+local FAN_STEP = 1 -- degrees between two directions
+local FINE_STEP = 0.1 -- degrees between two directions around the best one
+local RAYS = 13 -- parallel rays per direction
+local SPREAD = 3 -- m to each side of the door the rays cover
+local FLAT = 0.05 -- m: hits this close to each other are on one flat part
+local MIN_FLAT = 5 -- rays that must hit one flat part to count as the facade
 local RAY_RANGE = 20 -- m a ray looks
-local DOOR_RANGE = 3 -- m the wall may be from the door
 local GROUND_RAY = 3 -- m above and below the door the ground is looked for
 
 local placed = {} -- name -> the sign's object
@@ -50,46 +55,76 @@ local function groundAt(door)
 	return hit and door.z + GROUND_RAY - hit or door.z
 end
 
--- Where the sign hangs {x, y} and the direction out of the wall {x, y}, at height z.
-local function onWall(sign, z)
-	local out = headingDir(sign.facing)
-	local from = { x = sign.door.x + out.x * LOOK_FROM, y = sign.door.y + out.y * LOOK_FROM }
-	local hits = {}
-	local best = nil
-	for a = -FAN, FAN, FAN_STEP do
-		local d = headingDir(sign.facing + 180 + a)
-		local dist = U.castRay(vec3(from.x, from.y, z), vec3(d.x, d.y, 0), RAY_RANGE)
-		local hit = dist and { x = from.x + d.x * dist, y = from.y + d.y * dist, dist = dist } or false
-		table.insert(hits, hit)
-		if hit and (not best or hit.dist < hits[best].dist) then
-			best = #hits
+-- The flat part of the facade seen from direction `out` at height z: how many rays hit it, how
+-- far it is from the rays' start and how uneven it is (m).
+local function flatPart(door, out, z)
+	local dists = {}
+	for i = 0, RAYS - 1 do
+		local s = SPREAD * (2 * i / (RAYS - 1) - 1)
+		local x = door.x + out.x * LOOK_FROM + out.y * s
+		local y = door.y + out.y * LOOK_FROM - out.x * s
+		local d = U.castRay(vec3(x, y, z), vec3(-out.x, -out.y, 0), RAY_RANGE)
+		if d then
+			table.insert(dists, d)
 		end
 	end
-	local before = { x = sign.door.x + out.x * GAP, y = sign.door.y + out.y * GAP }
+	table.sort(dists)
+	local count, dist, uneven = 0, nil, nil
+	local first = 1
+	for last = 1, #dists do
+		while dists[last] - dists[first] > FLAT do
+			first = first + 1
+		end
+		local n, spread = last - first + 1, dists[last] - dists[first]
+		if n > count or (n == count and spread < uneven) then
+			count, dist, uneven = n, dists[first], spread
+		end
+	end
+	return count, dist, uneven
+end
+
+-- The best facade {out, count, dist, uneven} of the directions `center` ± `range` degrees in
+-- steps of `step` (nearer to `center` first: it wins a tie), or `best` when none is better.
+local function search(door, z, center, range, step, best)
+	for a = 0, range + step / 2, step do
+		for _, turn in ipairs(a == 0 and { 0 } or { a, -a }) do
+			local heading = center + turn
+			local out = headingDir(heading)
+			local count, dist, uneven = flatPart(door, out, z)
+			local better = not best or count > best.count or (count == best.count and uneven < best.uneven)
+			if count >= MIN_FLAT and better then
+				best = { heading = heading, out = out, count = count, dist = dist, uneven = uneven }
+			end
+		end
+	end
+	return best
+end
+
+-- Where the sign hangs {x, y} and the direction out of the facade {x, y}, at height z.
+local function onFacade(sign, z)
+	local best = search(sign.door, z, sign.facing, FAN, FAN_STEP, nil)
+	if best then
+		best = search(sign.door, z, best.heading, FAN_STEP, FINE_STEP, best)
+	end
 	if not best then
-		return before, out
+		U.log("W", "signs", sign.name .. ": no facade found, hangs in the rough direction")
+		local out = headingDir(sign.facing)
+		return { x = sign.door.x + out.x * GAP, y = sign.door.y + out.y * GAP }, out
 	end
-	-- the wall's direction from the hits next to the nearest one (or the nearest one itself)
-	local a, b = hits[best - 1] or hits[best], hits[best + 1] or hits[best]
-	local tx, ty = b.x - a.x, b.y - a.y
-	local len = math.sqrt(tx * tx + ty * ty)
-	if len < 0.01 then
-		return before, out
-	end
-	tx, ty = tx / len, ty / len
-	-- out of the wall: the side the rays came from
-	local nx, ny = -ty, tx
-	if nx * (from.x - hits[best].x) + ny * (from.y - hits[best].y) < 0 then
-		nx, ny = -nx, -ny
-	end
-	-- the door, moved onto the wall
-	local w = hits[best]
-	local dx, dy = sign.door.x - w.x, sign.door.y - w.y
-	if math.abs(dx * nx + dy * ny) > DOOR_RANGE then
-		return before, out
-	end
-	local along = dx * tx + dy * ty
-	return { x = w.x + tx * along + nx * GAP, y = w.y + ty * along + ny * GAP }, { x = nx, y = ny }
+	local out, away = best.out, LOOK_FROM - best.dist + GAP
+	U.log(
+		"I",
+		"signs",
+		string.format(
+			"%s: facade %.2f m from the door point, facing %.0f degrees (%d of %d rays flat)",
+			sign.name,
+			LOOK_FROM - best.dist,
+			(math.deg(math.atan2(out.x, out.y)) + 360) % 360,
+			best.count,
+			RAYS
+		)
+	)
+	return { x = sign.door.x + out.x * away, y = sign.door.y + out.y * away }, out
 end
 
 local function place(sign)
@@ -97,7 +132,7 @@ local function place(sign)
 		return
 	end
 	local z = groundAt(sign.door) + LIFT
-	local pos, out = onWall(sign, z)
+	local pos, out = onFacade(sign, z)
 	local rot = quatFromDir(vec3(out.x, out.y, 0), vec3(0, 0, 1))
 	local o = createObject("TSStatic")
 	o.shapeName = sign.shape
