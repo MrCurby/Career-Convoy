@@ -1,6 +1,6 @@
 -- Career-Convoy :: jobs: the shared job list and the Jobs app, for every kind of job
 --
--- The server keeps one list of jobs for everyone (server.jobs, see main.lua "Jobs"). This file is
+-- The server keeps one list of jobs for everyone (server.jobs, see the server's jobs.lua). This file is
 -- what all jobs have in common. What a job is about comes from its job type, an extension that
 -- registers itself here (registerType): towJobs.lua (towing jobs), taxiJobs.lua (taxi rides). A job type:
 --   id               short name, sent with every job ("tow")
@@ -16,7 +16,7 @@
 --                    +$480 · +40 XP · Smooth ride bonus +$60"; default "Tip"
 --   steps            the steps of a job in the Jobs app, e.g. {"Pick up", "Tow", "Paid"}; the last
 --                    one is reached when the pay arrives
---   generate(tier)   makes up a job of this tier (1 easy .. 4 hard, see main.lua "Job levels") on
+--   generate(tier)   makes up a job of this tier (1 easy .. 4 hard, see the server's levels.lua) on
 --                    this map: {title, pos, dest = {name, pos}, length, pay, data} (pos: where it
 --                    starts; pay: at level 1; data: the type's own fields, the server passes them
 --                    on), or nil and why not
@@ -48,13 +48,13 @@
 --                  (sc_jobGenerate {type, tier}); this client asks that job type and sends the job
 --                  (sc_jobOffer). The helpers below find places for it (randomRoadside,
 --                  inTown, farFromVehicles, pickDestination, roadLength)
---   levels         every player has a level per job type; the server keeps it and decides (main.lua
---                  "Job levels"): which tiers you can take, your pay, the XP. The Jobs app has a
+--   levels         every player has a level per job type; the server keeps it and decides (the
+--                  server's levels.lua): which tiers you can take, your pay, the XP. The Jobs app has a
 --                  section per job type with your level in it and its jobs by level, the ones you
 --                  can't take yet at the bottom.
 --                  The last levels the server sent are kept in the career save (LEVELS_FILE), to
 --                  show them before the server's list has arrived
---   licenses       a job type can need a license (main.lua "Licenses"): the server refuses its jobs
+--   licenses       a job type can need a license (the server's licenses.lua): the server refuses its jobs
 --                  without it; the app greys them out and offers the route to the license office
 --                  (licenses.lua)
 --   taking         sc_jobTake, the server gives it to the first one; then the type's start() and
@@ -64,7 +64,7 @@
 --                  PAID_WAIT s the job ends here (a pay the server did book still arrives later)
 --   the pay        sc_jobPaid: credited to the career (playerAttributes), the career is saved and
 --                  the server gets sc_jobPaidAck; until then it sends the pay again (also after a
---                  crash or reconnect, see main.lua "Payouts"). Each payout is credited once, with
+--                  crash or reconnect, see the server's payouts.lua). Each payout is credited once, with
 --                  the job's XP also as the game's BeamXP (and branch XP). The type's stop()
 --                  follows REMOVE_AFTER s later
 --

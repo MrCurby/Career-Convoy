@@ -1,6 +1,6 @@
 -- Career-Convoy :: money transfers between players (client side)
 --
--- The server drives /pay (see main.lua "Money transfers"):
+-- The server drives /pay (see the server's money.lua):
 --   sc_payFunds    {id, amount}             is the money there? -> sc_payFundsResult {id, ok}
 --   sc_payOffer    {id, amount, from, seconds}
 --                                           the phone rings -> sc_payAnswer {id, accept, missed, busy}

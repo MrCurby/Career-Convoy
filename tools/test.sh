@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 for f in $(find client -name '*.lua'); do luajit -e "assert(loadfile('$f'))"; done
-lua5.3 -e "assert(loadfile('Resources/Server/CareerConvoy/main.lua'))"
+for f in $(find Resources/Server/CareerConvoy -name '*.lua' -not -path '*/config/*'); do lua5.3 -e "assert(loadfile('$f'))"; done
 luajit tests/client_test.lua
 lua5.3 tests/server_test.lua
 lua5.3 tests/config_update_test.lua

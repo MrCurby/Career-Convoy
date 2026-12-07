@@ -39,7 +39,7 @@ local M = {}
 
 local U
 
--- Keys the menu may change (must match the MENU_SETTINGS list on the server).
+-- Keys the menu may change (must match the MENU list in the server's settings.lua).
 local KEYS = {
 	["client.roadTraffic"] = true,
 	["client.parkedTraffic"] = true,

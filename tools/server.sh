@@ -54,7 +54,7 @@ CHANNEL="release"
 BRANCH=""
 DEV_PREFIX="build-"   # tag of a branch's dev build: build-<branch>, a GitHub pre-release (dev-build.yml)
 BACKUPS_KEEP=5
-PLUGIN="Resources/Server/CareerConvoy"          # the server plugin (main.lua, settings in config/)
+PLUGIN="Resources/Server/CareerConvoy"          # the server plugin (main.lua, modules in lua/, settings in config/)
 CLIENT_ZIP="Resources/Client/CareerConvoy.zip"  # the client mod BeamMP sends to the players
 # shellcheck disable=SC1091
 [ -f "$DIR/server.conf" ] && . "$DIR/server.conf"
@@ -406,6 +406,8 @@ cmd_update() {
 	if [ "${#what[@]}" -gt 0 ]; then
 		if tar czf "$backup" "${what[@]}"; then info "Backup: $backup"; else red "Backup failed – aborting."; exit 1; fi
 	fi
+	# the plugin's modules come complete from the package: none of an older version stays behind
+	rm -rf "$PLUGIN/lua"
 	unzip -o -q "$zip" -x server.sh || { red "Unpacking failed."; exit 1; }
 	update_script "$zip"
 	# clean up old zips (the newest 3 stay)

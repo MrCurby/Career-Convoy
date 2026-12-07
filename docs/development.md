@@ -27,7 +27,7 @@ client/                          client mod (packed into Resources/Client/Career
   levels/west_coast_usa/…          enlarged garage-computer zones (generated, see tools/zones) and
                                    the models of the building signs (art/shapes/careerConvoy/,
                                    generated, see tools/signs)
-Resources/Server/CareerConvoy/   server plugin (main.lua)
+Resources/Server/CareerConvoy/   server plugin: main.lua wires up the modules in lua/careerConvoy/
 tests/                           tests for money, saved data and server settings, the language check
 tools/                           build, test, package, release and server scripts
 docs/                            documentation
@@ -83,18 +83,31 @@ StyLua puts only one space before a comment at the end of a line, so comments ar
 
 Step by step, for everyone: **[Making a release](releasing.md)**. In short: on GitHub, **Actions → Release → Run workflow**, pick patch, minor or major, run. How it works inside:
 
-- **Version:** the code says `VERSION = "dev"` (`util.lua`, `main.lua`); the releases are the tags `v<x.y.z>`. `tools/version.sh` gives the next version after the last tag (or checks an exact one), and `tools/package.sh <version>` stamps it into the package only. Client and server versions in a package always match; players with a mismatching cached mod see a dialog.
+- **Version:** the code says `VERSION = "dev"` (the client's `util.lua`, the server's `main.lua`); the releases are the tags `v<x.y.z>`. `tools/version.sh` gives the next version after the last tag (or checks an exact one), and `tools/package.sh <version>` stamps it into the package only. Client and server versions in a package always match; players with a mismatching cached mod see a dialog.
 - **The run** (`.github/workflows/release.yml`): stops with a note if `client/`, `Resources/` and `tools/server.sh` are unchanged since the last tag; otherwise runs all tests, builds `CareerConvoy-<version>.zip` and creates release `v<version>` on the commit of `main`. If a test fails, nothing is released.
 - **Notes:** title and text of every pull request merged into `main` since the last release (`tools/release_notes.sh`). Write every pull request text for players and server owners: `.github/pull_request_template.md` gives the sections (short bullet points), and its hints (HTML comments) are left out.
 - **Discord:** the same notes are posted to the releases channel (`tools/discord_release.sh`), through the webhook in the repository secret `DISCORD_RELEASE_WEBHOOK` (Settings → Secrets and variables → Actions; the webhook comes from Edit Channel → Integrations → Webhooks). Without the secret, nothing is posted.
 - **Review first:** the release is created as a draft and not posted. Publishing it by hand fires the `release: published` event; the workflow's job `discord` then posts the release's text. A release the workflow publishes itself fires no event (events of the workflow's own token start no workflows), so nothing is posted twice.
 - `tests/config_update_test.lua` compares with the last release tag (`v*`); the `build-*` tags of dev builds don't count.
 
-**Changing a default:** just change it in `DEFAULTS` in `main.lua`. Existing servers pick up the new default automatically, unless someone changed that value (see [How settings survive updates](configuration.md#how-settings-survive-updates)).
+**Changing a default:** just change it in `DEFAULTS` in the server's `config.lua`. Existing servers pick up the new default automatically, unless someone changed that value (see [How settings survive updates](configuration.md#how-settings-survive-updates)).
 
-**Renaming or removing a setting:** add it to `RENAMED` (new name → old name) or `REMOVED` in `main.lua`. Servers keep the old value under `_retired` either way, and a rename takes it from there. `tests/config_update_test.lua` compares `DEFAULTS` with the last release (git tag) and fails if a setting is gone without an entry or changed its type, so this can't be forgotten.
+**Renaming or removing a setting:** add it to `RENAMED` (new name → old name) or `REMOVED` in the server's `config.lua`. Servers keep the old value under `_retired` either way, and a rename takes it from there. `tests/config_update_test.lua` compares `DEFAULTS` with the last release (git tag) and fails if a setting is gone without an entry or changed its type, so this can't be forgotten.
 
 ## How it works
+
+### Server modules
+
+BeamMP runs every `.lua` file right in the plugin folder, all in one Lua state, and finds `require("careerConvoy.<name>")` in the plugin's `lua/` folder. So `main.lua` is the only file there; it only wires up the modules in `lua/careerConvoy/`. A server module is named like the client file of the same feature where there is one (`fuel.lua`, `jobs.lua`, `money.lua` ...) and returns a table with what it offers. `main.lua` uses these parts by the same names in every module:
+
+| Part | What it is |
+|---|---|
+| `events` | the handlers for BeamMP and client events (`sc_jobTake`, `onPlayerJoin` ...): `main.lua` makes each a global of that name and registers it |
+| `load()` | reads the module's file in `config/` on start (`onInit`) |
+| `tick()` | every second (`sc_tick` in `main.lua`) |
+| `leave(player_id)` | the player left: forget them (called by `join.lua`) |
+
+Helpers every module uses are in `util.lua` (logging, JSON, messages to players, the files in `config/`). A new module goes into `MODULES` in `main.lua`; a hot reload of `main.lua` then loads it again too.
 
 ### What the mod fixes, and where
 
@@ -161,15 +174,15 @@ The Jobs app knows nothing about towing or taxis: `jobs.lua` is the core, and ea
 6. **Tiers:** `generate(tier)` makes a job of tier 1 (easy) to 4 (hard). A harder tier should be harder to do and pay more (`pay` is the pay at level 1). Levels, unlocking, the level bonus and the XP come from the core and the server. Every job type levels on its own, by the same rules unless it needs others (see [Job levels](#job-levels)).
 7. **An icon** in the Jobs app: `icon` names an icon of `icons.svg` (see [Icons](#icons)); a new one goes there. A name that isn't there is shown as text. Optionally `iconOf(job)` gives a job an icon of its own (towing jobs: the kind of vehicle – `car`, `suv`, `pickup`, `van`, `bus`, `truck`, kept in `job.data.kind`); `nil` falls back to `icon`.
 8. **Its card** on the Jobs app's start page comes by itself as soon as Lua sends the job type. Its look (the livery colors and band) is `.scp-jobtype-<id>` in the phone's `app.css`; without one it is blue.
-9. **A license** (optional): an entry with its `jobType` in `LICENSES` in the server's `main.lua`; the server then refuses its jobs to players without it.
+9. **A license** (optional): an entry with its `jobType` in `FOR_SALE` in the server's `licenses.lua`; the server then refuses its jobs to players without it.
 
 The server needs no other change for a new job type: each client tells it its job types (`sc_jobsRequest {types}`), the server asks only those clients for jobs of a type, and keeps levels per job type from then on. A client that doesn't know a job's type (an older mod version) lists it but doesn't start it. `server.jobsOpen` counts per job type.
 
 ### Job levels
 
-The server is the referee for levels (`main.lua`, "Job levels"): the job list is shared, so who may take which job can't come from a client. A client's save keeps only a copy to show (`career/careerConvoyJobLevels.json`, written with the career).
+The server is the referee for levels (the server's `levels.lua`): the job list is shared, so who may take which job can't come from a client. A client's save keeps only a copy to show (`career/careerConvoyJobLevels.json`, written with the career).
 
-Every job type levels on its own: towing level 8 doesn't help in a new job type, which starts at level 1. The rules are `LEVEL_RULES`, the same for every job type. A job type that needs other rules (other tiers, faster levels) gets an entry in `LEVEL_RULES_BY_TYPE` with only the values that differ, for example `delivery = {tierLevel = {1, 4, 7}, tierXp = {50, 90, 140}}`; taxi jobs have `taxi = {bonus = 0.03}` (a smaller level bonus: a ride is easier than a tow, and a smooth one earns a tip). They stay on the server, so a client can't change them.
+Every job type levels on its own: towing level 8 doesn't help in a new job type, which starts at level 1. The rules are `RULES` in the server's `levels.lua`, the same for every job type. A job type that needs other rules (other tiers, faster levels) gets an entry in `RULES_BY_TYPE` with only the values that differ, for example `delivery = {tierLevel = {1, 4, 7}, tierXp = {50, 90, 140}}`; taxi jobs have `taxi = {bonus = 0.03}` (a smaller level bonus: a ride is easier than a tow, and a smooth one earns a tip). They stay on the server, so a client can't change them.
 
 - **progress.json:** per profile and job type `{xp, level, stats = {done, givenUp, earned, deducted, bestTier}, history}` (the last 20 jobs). The level follows from the XP: `xpBase × (level − 1)^1.5` XP for a level (xpBase 100), at most `maxLevel` (10).
 - **Tiers:** tier t from level `tierLevel[t]` = 1, 3, 5, 8. A job of a higher tier is listed with `locked = true` and `sc_jobTake` refuses it; a tier a job type doesn't have is refused in `sc_jobOffer`.

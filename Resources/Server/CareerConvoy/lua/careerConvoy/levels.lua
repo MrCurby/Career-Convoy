@@ -1,0 +1,250 @@
+-- Career-Convoy :: job levels per player and job type (server)
+--
+-- Every player has a level per job type. The server keeps it (config/progress.json, per profile
+-- like payouts.json) and is the referee: the shared job list decides who gets which job, so a
+-- level must not come from a client. A client's save only keeps a copy to show (the client's jobs.lua).
+-- The rules come from RULES: the same for every job type, unless a job type has its own
+-- (RULES_BY_TYPE, only the values that differ):
+--   tierLevel  every job has a tier; tier t can be taken from level tierLevel[t]
+--   bonus      the job's pay + bonus per level above 1: everyone sees their own pay
+--   tierXp     tierXp[tier] x the share of the pay that was earned (new damage costs XP too);
+--              lowTierXp of it for a job two or more tiers below the highest one you can take
+--   level      follows from the XP (levelXp: xpBase x (level - 1)^1.5), at most maxLevel
+-- progress[profile][type] = {xp, level, stats = {done, givenUp, earned, deducted, bestTier},
+--                            history = {{at, job, tier, pay, deduction, xp, levelAfter}, ...}}
+--                            (the last HISTORY_MAX jobs, newest first)
+
+local U = require("careerConvoy.util")
+local config = require("careerConvoy.config")
+local players = require("careerConvoy.players")
+local profiles = require("careerConvoy.profiles")
+
+local M = {}
+
+local FILE = "progress.json"
+local RULES = {
+	tierLevel = { 1, 3, 5, 8 },
+	tierXp = { 40, 70, 110, 160 },
+	maxLevel = 10,
+	xpBase = 100,
+	bonus = 0.05,
+	lowTierXp = 0.5,
+}
+-- job type -> the rules that differ from RULES, e.g. delivery = {tierLevel = {1, 4, 7}, tierXp = {50, 90, 140}}
+M.RULES_BY_TYPE = {
+	-- a taxi ride is easier than a tow, and a smooth one earns a tip: a smaller level bonus
+	taxi = { bonus = 0.03 },
+}
+local HISTORY_MAX = 20
+
+local progress = {}
+-- job types seen (in progress.json, from a client or in an offer): everyone sees their level in them
+M.knownTypes = {}
+
+-- The level rules of a job type: RULES with the type's own values over them.
+local function rulesOf(kind)
+	local own = M.RULES_BY_TYPE[kind]
+	if not own then
+		return RULES
+	end
+	local rules = {}
+	for k, v in pairs(RULES) do
+		rules[k] = own[k] ~= nil and own[k] or v
+	end
+	return rules
+end
+
+-- The XP a level needs.
+local function levelXp(rules, level)
+	return math.floor(rules.xpBase * (level - 1) ^ 1.5 + 0.5)
+end
+
+local function levelOf(rules, xp)
+	local level = 1
+	while level < rules.maxLevel and xp >= levelXp(rules, level + 1) do
+		level = level + 1
+	end
+	return level
+end
+
+-- The highest tier this level can take.
+local function topTier(rules, level)
+	local tier = 1
+	for t, needed in ipairs(rules.tierLevel) do
+		if level >= needed then
+			tier = t
+		end
+	end
+	return tier
+end
+
+-- The level a tier needs, or nil for a tier the job type doesn't have.
+function M.tierLevel(kind, tier)
+	return rulesOf(kind).tierLevel[tier]
+end
+
+-- A player's progress in a job type; with create, it is added to progress (a new player: level 1).
+local function progressOf(profile, kind, create)
+	local mine = profile and progress[profile]
+	local p = mine and mine[kind]
+	if p then
+		return p
+	end
+	p = { xp = 0, level = 1, stats = { done = 0, givenUp = 0, earned = 0, deducted = 0, bestTier = 0 }, history = {} }
+	if create and profile then
+		progress[profile] = mine or {}
+		progress[profile][kind] = p
+	end
+	return p
+end
+
+function M.levelFor(player_id, kind)
+	return progressOf(profiles.ofPlayer(player_id), kind).level
+end
+
+-- The highest tier of a job type this player can take.
+function M.topTierFor(player_id, kind)
+	return topTier(rulesOf(kind), M.levelFor(player_id, kind))
+end
+
+-- The pay of a job for a player of this level.
+function M.payAt(job, level)
+	local pay = job.pay * (1 + rulesOf(job.type).bonus * (level - 1))
+	return math.floor(math.min(tonumber(config.server.jobPayMax) or 5000, pay) + 0.5)
+end
+
+-- The XP a job gives a player of this level when all of its pay is earned (not rounded).
+function M.xpAt(job, level)
+	local rules = rulesOf(job.type)
+	local xp = rules.tierXp[job.tier] or rules.tierXp[1]
+	if topTier(rules, level) - job.tier >= 2 then
+		xp = xp * rules.lowTierXp
+	end
+	return xp
+end
+
+local function save()
+	U.writeJson(FILE, { version = 1, profiles = progress })
+end
+
+function M.load()
+	local value = U.readJson(FILE, "job levels start over", function(v)
+		return type(v.profiles) == "table"
+	end)
+	if not value then
+		return
+	end
+	progress = {}
+	for profile, kinds in pairs(value.profiles) do
+		if type(profile) == "string" and type(kinds) == "table" then
+			for kind, p in pairs(kinds) do
+				local xp = type(p) == "table" and tonumber(p.xp)
+				if type(kind) == "string" and xp and xp >= 0 then
+					local entry = progressOf(profile, kind, true)
+					entry.xp, entry.level = xp, levelOf(rulesOf(kind), xp)
+					local stats = type(p.stats) == "table" and p.stats or {}
+					for k in pairs(entry.stats) do
+						entry.stats[k] = tonumber(stats[k]) or 0
+					end
+					entry.history = type(p.history) == "table" and p.history or {}
+					M.knownTypes[kind] = true
+				end
+			end
+		end
+	end
+end
+
+-- A player's levels for the Jobs app: type -> {level, xp, from, to} (from/to: the XP of this level
+-- and the next one; to = nil at the top level). Every known job type, level 1 without progress.
+function M.levelsFor(player_id)
+	local out = {}
+	for kind in pairs(M.knownTypes) do
+		local p, rules = progressOf(profiles.ofPlayer(player_id), kind), rulesOf(kind)
+		out[kind] = {
+			level = p.level,
+			xp = p.xp,
+			from = levelXp(rules, p.level),
+			to = p.level < rules.maxLevel and levelXp(rules, p.level + 1) or nil,
+		}
+	end
+	return out
+end
+
+-- A finished job (share: of the pay earned, 0..1): XP and stats for the taker. Returns the XP, the level, whether it rose and
+-- whether a new tier opened.
+function M.addJobXp(player_id, job, share, pay, deduction)
+	local kind = job.type
+	local p = progressOf(profiles.ofPlayer(player_id), kind, true)
+	local rules = rulesOf(kind)
+	local before, levelBefore = topTier(rules, p.level), p.level
+	local xp = math.floor(M.xpAt(job, p.level) * share + 0.5)
+	p.xp = p.xp + xp
+	p.level = levelOf(rules, p.xp)
+	p.stats.done = p.stats.done + 1
+	p.stats.earned = p.stats.earned + pay
+	p.stats.deducted = p.stats.deducted + deduction
+	p.stats.bestTier = math.max(p.stats.bestTier, job.tier)
+	table.insert(p.history, 1, {
+		at = os.time(),
+		job = job.id,
+		tier = job.tier,
+		pay = pay,
+		deduction = deduction,
+		xp = xp,
+		levelAfter = p.level,
+	})
+	while #p.history > HISTORY_MAX do
+		table.remove(p.history)
+	end
+	save()
+	return xp, p.level, p.level > levelBefore, topTier(rules, p.level) > before
+end
+
+function M.addGivenUp(player_id, kind)
+	if not player_id or not kind then
+		return
+	end
+	local p = progressOf(profiles.ofPlayer(player_id), kind, true)
+	p.stats.givenUp = p.stats.givenUp + 1
+	save()
+end
+
+-- sc levels reset <name>: a player on the server (part of the name is enough) or a profile back to
+-- level 1. Returns the profile, or nil if it has no levels.
+function M.reset(name)
+	local profile = progress[name] and name or nil
+	if not profile then
+		for id in pairs(players.byId) do
+			if players.name(id):lower():find(name:lower(), 1, true) then
+				profile = profiles.ofPlayer(id)
+				break
+			end
+		end
+	end
+	if not profile or not progress[profile] then
+		return nil
+	end
+	progress[profile] = nil
+	save()
+	return profile
+end
+
+-- sc levels: every player's job levels
+function M.describe()
+	local lines = {}
+	for profile, kinds in pairs(progress) do
+		for kind, p in pairs(kinds) do
+			table.insert(
+				lines,
+				string.format("  %s %s: level %d, %d XP, %d done", profile, kind, p.level, p.xp, p.stats.done)
+			)
+		end
+	end
+	table.sort(lines)
+	if #lines == 0 then
+		return "Job levels: nobody has any yet"
+	end
+	return "Job levels:\n" .. table.concat(lines, "\n")
+end
+
+return M
