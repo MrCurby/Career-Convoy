@@ -7,8 +7,8 @@
     "version": 1.5,
     "Stages": [
       {
-        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_sign/casino_sign_face.png",
-        "emissiveMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_sign/casino_sign_face.png",
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_sign/casino_sign_54304afb.png",
+        "emissiveMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_sign/casino_sign_54304afb.png",
         "emissiveFactor": [
           1,
           1,

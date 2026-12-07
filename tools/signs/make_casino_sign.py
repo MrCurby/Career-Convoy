@@ -5,12 +5,20 @@ The sign is a flat box (WIDTH x DEPTH x HEIGHT m) with the picture on its front 
 dark frame on the other sides. buildingSigns.lua places it on the building.
 
 Writes to client/levels/west_coast_usa/art/shapes/careerConvoy/casino_sign/:
-  casino_sign_face.png     the picture: a sun and "CASINO" with marquee bulbs (glows at night)
-  casino_sign.dae          the model (Collada; base00 > start01 > casinoSign2, no collision)
+  casino_sign_<id>.png     the picture: a sun and "CASINO" with marquee bulbs (glows at night)
+  casino_sign_<id>.dae     the model (Collada; base00 > start01 > casinoSign2, no collision)
   main.materials.json      the two materials; the game loads it with the map
+  casino_sign.json         {"shape": the model's path}, read by buildingSigns.lua
+
+<id> comes from the content: a changed sign gets new file names. The game keeps converted
+models and pictures in its cache under their old names and would otherwise go on showing an
+old sign after an update. Files of an older sign are removed.
 
 Needs python3 with Pillow and the DejaVu Sans Bold font. Run: python3 tools/signs/make_casino_sign.py
 """
+import glob
+import hashlib
+import io
 import json
 import math
 import os
@@ -113,7 +121,9 @@ def make_picture():
     for layer in (draw_frame(w, h), draw_sun(w, h), draw_text(w, h)):
         img = Image.alpha_composite(img, layer)
     img = img.resize((TEX_W, TEX_H), Image.LANCZOS).convert("RGB")
-    img.save(os.path.join(OUT, "casino_sign_face.png"), optimize=True)
+    out = io.BytesIO()
+    img.save(out, format="PNG", optimize=True)
+    return out.getvalue()
 
 
 # == The model ==============================================================
@@ -244,15 +254,13 @@ def make_model():
             FRAME,
         )
     )
-    with open(os.path.join(OUT, "casino_sign.dae"), "w") as f:
-        f.write(dae)
+    return dae
 
 
 # == The materials ==========================================================
 
 
-def make_materials():
-    picture = GAME_DIR + "/casino_sign_face.png"
+def make_materials(picture):
     materials = {
         FACE: {
             "name": FACE,
@@ -288,14 +296,23 @@ def make_materials():
             ],
         },
     }
-    with open(os.path.join(OUT, "main.materials.json"), "w") as f:
-        json.dump(materials, f, indent=2)
-        f.write("\n")
+    return json.dumps(materials, indent=2) + "\n"
+
+
+def write(name, data):
+    with open(os.path.join(OUT, name), "wb" if isinstance(data, bytes) else "w") as f:
+        f.write(data)
 
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    make_picture()
-    make_model()
-    make_materials()
-    print("written to " + os.path.relpath(OUT, ROOT))
+    picture = make_picture()
+    model = make_model()
+    stem = "casino_sign_" + hashlib.sha256(picture + model.encode()).hexdigest()[:8]
+    for old in glob.glob(os.path.join(OUT, "casino_sign*")):
+        os.remove(old)
+    write(stem + ".png", picture)
+    write(stem + ".dae", model)
+    write("main.materials.json", make_materials(GAME_DIR + "/" + stem + ".png"))
+    write("casino_sign.json", json.dumps({"shape": GAME_DIR + "/" + stem + ".dae"}, indent=2) + "\n")
+    print("written to " + os.path.relpath(OUT, ROOT) + " (" + stem + ")")

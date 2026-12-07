@@ -1,7 +1,9 @@
 -- Career-Convoy :: buildingSigns: signs the mod hangs on buildings of a map
 --
 -- Each sign is a model of the mod (levels/<map>/art/shapes/careerConvoy/<sign>/, made by
--- tools/signs/), placed when the map is ready and removed when you leave the server.
+-- tools/signs/), placed when the map is ready and removed when you leave the server. Its file
+-- names change with its content, so the game's cache can't show an old sign after an update;
+-- <sign>.json there names the current model.
 -- Only the building's door and the rough direction out of it are known; the sign finds the
 -- facade itself. For every direction within FAN degrees of the rough one, RAYS parallel rays
 -- (SPREAD m to each side of the door, LIFT m up) go towards the building. Seen square, a flat
@@ -21,7 +23,7 @@ local SIGNS = {
 	west_coast_usa = {
 		{
 			name = "careerConvoyCasinoSign",
-			shape = SIGN_DIR .. "casino_sign/casino_sign.dae",
+			model = SIGN_DIR .. "casino_sign/casino_sign.json",
 			door = { x = -507.005, y = 255.681, z = 102.587 },
 			facing = 157.5,
 			shift = 0.15,
@@ -137,8 +139,13 @@ local function place(sign)
 	local shift = sign.shift or 0
 	pos = { x = pos.x - out.y * shift, y = pos.y + out.x * shift }
 	local rot = quatFromDir(vec3(out.x, out.y, 0), vec3(0, 0, 1))
+	local model = jsonReadFile(sign.model)
+	if type(model) ~= "table" or type(model.shape) ~= "string" then
+		U.log("W", "signs", sign.name .. ": no model in " .. sign.model)
+		return
+	end
 	local o = createObject("TSStatic")
-	o.shapeName = sign.shape
+	o.shapeName = model.shape
 	o:setPosRot(pos.x, pos.y, z, rot.x, rot.y, rot.z, rot.w)
 	o:registerObject(sign.name)
 	-- part of the map: the game removes it with the map
