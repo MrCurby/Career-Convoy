@@ -50,7 +50,7 @@ local function answered(kind, message, event)
 	return true
 end
 
-local function rxFunds(data)
+local function receiveFunds(data)
 	local message = util.decode(data)
 	if not message or type(message.id) ~= "string" then
 		return
@@ -67,7 +67,7 @@ local function callId(id)
 	return "pay-" .. id
 end
 
-local function rxOffer(data)
+local function receiveOffer(data)
 	local message = util.decode(data)
 	local amount = message and validAmount(message.amount)
 	if not message or type(message.id) ~= "string" or not amount then
@@ -90,7 +90,7 @@ local function rxOffer(data)
 	end
 end
 
-local function rxOfferEnd(data)
+local function receiveOfferEnd(data)
 	local message = util.decode(data)
 	local phone = util.extension("careerConvoy_phone")
 	if message and type(message.id) == "string" and phone then
@@ -98,7 +98,7 @@ local function rxOfferEnd(data)
 	end
 end
 
-local function rxDebit(data)
+local function receiveDebit(data)
 	local message = util.decode(data)
 	if not message or type(message.id) ~= "string" or answered("debit", message, "convoy_payDebitResult") then
 		return
@@ -127,7 +127,7 @@ local function rxDebit(data)
 	util.toast("info", string.format("-$%d to %s", amount, tostring(message.to)))
 end
 
-local function rxCredit(data)
+local function receiveCredit(data)
 	local message = util.decode(data)
 	if not message or type(message.id) ~= "string" or answered("credit", message, "convoy_payCreditAck") then
 		return
@@ -191,11 +191,11 @@ end
 
 function money.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("convoy_payFunds", rxFunds)
-	util.on("convoy_payOffer", rxOffer)
-	util.on("convoy_payOfferEnd", rxOfferEnd)
-	util.on("convoy_payDebit", rxDebit)
-	util.on("convoy_payCredit", rxCredit)
+	util.on("convoy_payFunds", receiveFunds)
+	util.on("convoy_payOffer", receiveOffer)
+	util.on("convoy_payOfferEnd", receiveOfferEnd)
+	util.on("convoy_payDebit", receiveDebit)
+	util.on("convoy_payCredit", receiveCredit)
 end
 
 money.onInit = function()

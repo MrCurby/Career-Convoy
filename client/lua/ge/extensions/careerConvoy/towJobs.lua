@@ -22,7 +22,7 @@
 --                breakdown: the car is wrecked (see "Crashes" below)
 --     its kind    car, suv, pickup, van, bus or truck (KINDS, from the game's "Body Style", else its
 --                 "Type"): the icon of the job in the Jobs app (iconOf)
---     job.data = {vehicle = {model, config}, kind, flatTire, heavy, crash = {kind, speed}, faults, dir};
+--     job.data = {vehicle = {model, config}, kind, flatTire, heavy, crash = {kind, speed}, faults, direction};
 --     job.title = the vehicle's body style (model, else config), else its name
 --   doing it
 --     1. the route leads to the place; within SPAWN_RANGE m the broken-down vehicle appears there
@@ -348,18 +348,18 @@ function towJobs.generate(tier)
 		if why then
 			return nil, why
 		end
-		if spot and jobs.farFromVehicles(spot.pos, FAR_FROM_VEHICLES) then
-			local pick = jobs.pickDestination(shops, spot.pos, tierSettings.destMin, tierSettings.destMax)
+		if spot and jobs.farFromVehicles(spot.position, FAR_FROM_VEHICLES) then
+			local pick = jobs.pickDestination(shops, spot.position, tierSettings.destMin, tierSettings.destMax)
 			if pick then
-				local length = jobs.roadLength(spot.pos, pick.place.pos)
+				local length = jobs.roadLength(spot.position, pick.place.position)
 				local flatTire = math.random() < tierSettings.flatTire
 				local vehicle = pickVehicle(tierSettings)
 				local crash = pickCrash(tierSettings)
 				local faults = crash and { "engine" } or pickFaults()
 				return {
 					title = bodyStyle(vehicle) or vehicle.name,
-					pos = spot.pos,
-					dest = { name = pick.place.name, pos = pick.place.pos },
+					position = spot.position,
+					destination = { name = pick.place.name, position = pick.place.position },
 					length = length,
 					pay = towJobs.payFor(length, flatTire, tier),
 					data = {
@@ -369,7 +369,7 @@ function towJobs.generate(tier)
 						heavy = vehicle.heavy == true,
 						crash = crash,
 						faults = faults,
-						dir = spot.dir,
+						direction = spot.direction,
 					},
 				}
 			end
@@ -490,7 +490,8 @@ local function spawnVehicle(activeJob)
 	end
 	local crash, speed = crashFor(activeJob)
 	local forward, up = facing(
-		type(jobData.dir) == "table" and { x = tonumber(jobData.dir.x) or 0, y = tonumber(jobData.dir.y) or 1 }
+		type(jobData.direction) == "table"
+				and { x = tonumber(jobData.direction.x) or 0, y = tonumber(jobData.direction.y) or 1 }
 			or { x = 0, y = 1 },
 		crash and crash.pitch,
 		crash and crash.roll
@@ -500,7 +501,7 @@ local function spawnVehicle(activeJob)
 	-- a crash: no safe spawn, else the game (spawn.setSafePosition) turns a car on its roof back
 	-- onto its wheels and puts it on the ground, so it doesn't fall and isn't bent
 	local options = {
-		pos = vec3(job.pos.x, job.pos.y, job.pos.z + height),
+		pos = vec3(job.position.x, job.position.y, job.position.z + height),
 		autoEnterVehicle = false,
 		cling = not crash,
 		safeSpawn = not crash,
@@ -542,7 +543,7 @@ local function settle(activeJob, vehicle, seconds)
 		return
 	end
 	activeJob.crashing = nil
-	local jobPosition = activeJob.job.pos
+	local jobPosition = activeJob.job.position
 	if not position or jobs.distance2D(position, jobPosition) > CRASH_DRIFT or position.z < jobPosition.z - 5 then
 		util.log(
 			"W",
@@ -601,7 +602,7 @@ function towJobs.step(activeJob, seconds)
 	end
 	if not vehicle then
 		local waited = clock - (activeJob.spawnedAt or -math.huge) >= SPAWN_RETRY
-		if waited and me and jobs.distance2D(me, job.pos) <= SPAWN_RANGE then
+		if waited and me and jobs.distance2D(me, job.position) <= SPAWN_RANGE then
 			spawnVehicle(activeJob)
 		end
 		return
@@ -617,10 +618,10 @@ function towJobs.step(activeJob, seconds)
 	if activeJob.phase == "toVehicle" and me and position and jobs.distance2D(me, position) <= NEAR_VEHICLE then
 		activeJob.phase = "toDestination"
 		jobs.sendToVehicle(activeJob.vehId, "careerConvoyVehicle.jobCoolDown()")
-		util.toast("info", "Route set: tow it to " .. job.dest.name, 6)
+		util.toast("info", "Route set: tow it to " .. job.destination.name, 6)
 	end
 	local inZone = position
-		and jobs.distance2D(position, job.dest.pos) <= DROP_RADIUS
+		and jobs.distance2D(position, job.destination.position) <= DROP_RADIUS
 		and jobs.speedOf(vehicle) <= DROP_SPEED
 		and be:getPlayerVehicleID(0) ~= activeJob.vehId
 	if activeJob.checkingSince then
@@ -644,17 +645,17 @@ function towJobs.status(activeJob)
 		local vehicle = activeJob.vehId and be:getObjectByID(activeJob.vehId)
 		return {
 			step = 1,
-			target = activeJob.job.dest.pos,
+			target = activeJob.job.destination.position,
 			from = vehicle and util.plainVector(vehicle:getPosition()) or nil,
 			inZone = inZone,
-			text = inZone and "In the ring – wait" or ("to " .. activeJob.job.dest.name),
-			short = inZone and "In the ring – wait" or ("Tow to " .. activeJob.job.dest.name),
+			text = inZone and "In the ring – wait" or ("to " .. activeJob.job.destination.name),
+			short = inZone and "In the ring – wait" or ("Tow to " .. activeJob.job.destination.name),
 			hint = "Damage costs pay. Park it in the ring at the shop.",
 		}
 	end
 	return {
 		step = 0,
-		target = activeJob.job.pos,
+		target = activeJob.job.position,
 		text = "to the " .. activeJob.job.title,
 		short = "Drive to the breakdown",
 		hint = "Damage costs pay. Park it in the ring at the shop.",
@@ -697,10 +698,10 @@ end
 function towJobs.draw(activeJob)
 	if activeJob.phase == "toVehicle" then
 		local vehicle = activeJob.vehId and be:getObjectByID(activeJob.vehId)
-		jobs.drawMarker(vehicle and util.plainVector(vehicle:getPosition()) or activeJob.job.pos, MARKER_COLOR)
+		jobs.drawMarker(vehicle and util.plainVector(vehicle:getPosition()) or activeJob.job.position, MARKER_COLOR)
 	elseif activeJob.phase == "toDestination" then
 		local waitLeft = (activeJob.stillFor or 0) > 0 and DROP_STILL - activeJob.stillFor or nil
-		jobs.drawDropOff(activeJob.job.dest.pos, DROP_RADIUS, activeJob.job.dest.name, waitLeft)
+		jobs.drawDropOff(activeJob.job.destination.position, DROP_RADIUS, activeJob.job.destination.name, waitLeft)
 	end
 end
 

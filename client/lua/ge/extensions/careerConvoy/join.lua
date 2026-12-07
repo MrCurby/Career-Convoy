@@ -261,7 +261,7 @@ end
 
 --== Server messages ===========================================================
 
-local function rxConfig(data)
+local function receiveConfig(data)
 	local decoded = util.decode(data)
 	if not decoded then
 		report(false, "server settings could not be read")
@@ -283,7 +283,7 @@ local function rxConfig(data)
 	end
 end
 
-local function rxConfigUpdate(data)
+local function receiveConfigUpdate(data)
 	local decoded = util.decode(data)
 	if not decoded then
 		return
@@ -357,8 +357,8 @@ end
 
 function join.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("convoy_config", rxConfig)
-	util.on("convoy_configUpdate", rxConfigUpdate)
+	util.on("convoy_config", receiveConfig)
+	util.on("convoy_configUpdate", receiveConfigUpdate)
 	util.log("I", "join", "Career-Convoy " .. util.VERSION .. " loaded")
 	-- The mod was reloaded while the map was already ready.
 	if rawget(_G, "worldReadyState") == 2 then

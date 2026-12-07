@@ -118,7 +118,7 @@ local function applyState(serverId)
 	entry.hideNametag = (state.active == false) or (state.traffic == true) or PROPS[entry.jbeam] == true
 end
 
-local function rxStates(data)
+local function receiveStates(data)
 	local list = util.decode(data)
 	if not list then
 		return
@@ -404,7 +404,7 @@ end
 
 function vehicles.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("convoy_vehicleStates", rxStates)
+	util.on("convoy_vehicleStates", receiveStates)
 end
 
 vehicles.onInit = function()

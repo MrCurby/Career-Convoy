@@ -8,7 +8,7 @@
 -- What a job is about is up to its job type on the client (jobs.lua, towJobs.lua, taxiJobs.lua
 -- there); the server only knows what every job has:
 -- job = {id, type ("tow"), tier (1.., see levels.lua), title (e.g. the vehicle),
---        pos = {x, y, z} (where it starts), dest = {name, pos = {x, y, z}}, length (m), pay (at
+--        position = {x, y, z} (where it starts), destination = {name, position = {x, y, z}}, length (m), pay (at
 --        level 1), data (the type's own fields, passed on as they are, at most DATA_MAX bytes
 --        as JSON), takenBy (player id), takenAt}
 -- Enough jobs for everyone: per job type, the open jobs are kept at server.jobsOpen for tier 1 and
@@ -22,7 +22,7 @@
 --   out  convoy_jobs         {enabled, jobs = [job, with state "open" | "taken" | "mine", takenBy
 --                        (name), minLevel, locked, pay and xp (yours)], levels = {type: level}}
 --   out  convoy_jobGenerate  {type, tier}  please make up a new job
---   in   convoy_jobOffer     {type, tier, title, pos, dest, length, pay, data}  a new job
+--   in   convoy_jobOffer     {type, tier, title, position, destination, length, pay, data}  a new job
 --   in   convoy_jobTake      {id}
 --   in   convoy_jobGiveUp    {id}
 --   in   convoy_jobDone      {id, share, tip}  done (the pay: payouts.lua)
@@ -160,8 +160,8 @@ local function jobFor(job, player_id)
 		minLevel = minLevel,
 		locked = level < minLevel,
 		title = job.title,
-		pos = job.pos,
-		dest = job.dest,
+		position = job.position,
+		destination = job.destination,
 		length = job.length,
 		pay = levels.payAt(job, level),
 		xp = math.floor(levels.xpAt(job, level) + 0.5),
@@ -278,7 +278,7 @@ jobs.consoleCommands = {
 						job.type,
 						job.tier,
 						job.title,
-						job.dest.name,
+						job.destination.name,
 						job.length / 1000,
 						job.pay,
 						job.takenBy and (" – taken by " .. players.name(job.takenBy)) or " – open"
@@ -346,12 +346,12 @@ function jobs.events.convoy_jobOffer(player_id, data)
 	if not message or not enabled() then
 		return
 	end
-	local destination = message.dest
+	local destination = message.destination
 	local kind, title, own =
 		util.checkedWord(message.type), util.checkedText(message.title, TEXT_MAX), checkedJobData(message.data)
 	local tier = tonumber(message.tier)
-	local position = checkedPosition(message.pos, true)
-	local destinationPosition = type(destination) == "table" and checkedPosition(destination.pos, true)
+	local position = checkedPosition(message.position, true)
+	local destinationPosition = type(destination) == "table" and checkedPosition(destination.position, true)
 	local length, pay = tonumber(message.length), tonumber(message.pay)
 	if
 		not (
@@ -382,8 +382,11 @@ function jobs.events.convoy_jobOffer(player_id, data)
 		tier = tier,
 		title = title,
 		data = own,
-		pos = position,
-		dest = { name = util.checkedText(destination.name, TEXT_MAX) or "Destination", pos = destinationPosition },
+		position = position,
+		destination = {
+			name = util.checkedText(destination.name, TEXT_MAX) or "Destination",
+			position = destinationPosition,
+		},
 		length = math.max(0, math.min(1e5, length)),
 		pay = math.floor(math.max(0, math.min(tonumber(config.server.jobPayMax) or 5000, pay)) + 0.5),
 	}
@@ -395,7 +398,7 @@ function jobs.events.convoy_jobOffer(player_id, data)
 			job.type,
 			job.tier,
 			job.title,
-			job.dest.name,
+			job.destination.name,
 			job.pay
 		)
 	)
@@ -487,7 +490,7 @@ function jobs.events.convoy_jobDone(player_id, data)
 		if id ~= player_id then
 			util.notify(
 				id,
-				string.format("%s brought the %s to %s", players.name(player_id), job.title, job.dest.name),
+				string.format("%s brought the %s to %s", players.name(player_id), job.title, job.destination.name),
 				"local_shipping"
 			)
 		end

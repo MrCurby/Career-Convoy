@@ -174,22 +174,22 @@ function taxiJobs.passengersOf(job)
 end
 
 -- A street as the place to go: beside a road, in town or not (inTown), between `minimum` and `maximum` m from
--- `from` in a straight line: {name, pos} or nil (none found).
+-- `from` in a straight line: {name, position} or nil (none found).
 local function streetEnd(from, inTown, minimum, maximum, places)
 	for _ = 1, STREET_TRIES do
 		local spot = jobs.randomRoadside(inTown)
-		local distance = spot and jobs.distance2D(spot.pos, from)
+		local distance = spot and jobs.distance2D(spot.position, from)
 		if distance and distance >= minimum and distance <= maximum then
 			local near, nearDistance = nil, NEAR_PLACE
 			for _, place in ipairs(places) do
-				local placeDistance = jobs.distance2D(place.pos, spot.pos)
+				local placeDistance = jobs.distance2D(place.position, spot.position)
 				if placeDistance <= nearDistance then
 					near, nearDistance = place, placeDistance
 				end
 			end
 			local name = near and ("Near " .. near.name)
-				or (jobs.inTown(spot.pos) and "Street in town" or "Country road")
-			return { name = name, pos = spot.pos }
+				or (jobs.inTown(spot.position) and "Street in town" or "Country road")
+			return { name = name, position = spot.position }
 		end
 	end
 	return nil
@@ -198,15 +198,16 @@ end
 -- A taxi job from this roadside spot to `destination`.
 local function rideOf(spot, destination, tier)
 	local tierSettings = tierOf(tier)
-	local length = jobs.roadLength(spot.pos, destination.pos)
+	local length = jobs.roadLength(spot.position, destination.position)
 	local vip = math.random() < tierSettings.vip
 	local passengers = taxiJobs.rollPassengers(tier)
-	-- spot.dir runs along the road; the road is to the left of it
-	local face = spot.dir and { x = jobs.roundTo(-spot.dir.y, 0.01), y = jobs.roundTo(spot.dir.x, 0.01) }
+	-- spot.direction runs along the road; the road is to the left of it
+	local face = spot.direction
+		and { x = jobs.roundTo(-spot.direction.y, 0.01), y = jobs.roundTo(spot.direction.x, 0.01) }
 	return {
 		title = vip and "VIP" or "Passenger",
-		pos = spot.pos,
-		dest = destination,
+		position = spot.position,
+		destination = destination,
 		length = length,
 		pay = taxiJobs.payFor(length, vip, tier, passengers),
 		data = { vip = vip, passengers = passengers, face = face },
@@ -228,7 +229,7 @@ function taxiJobs.generate(tier)
 	local toStreet = #places == 0 or math.random() < STREET_SHARE
 	local ends = {}
 	for _, place in ipairs(places) do
-		if endInTown == nil or jobs.inTown(place.pos) == endInTown then
+		if endInTown == nil or jobs.inTown(place.position) == endInTown then
 			table.insert(ends, place)
 		end
 	end
@@ -237,7 +238,7 @@ function taxiJobs.generate(tier)
 		return pick
 			and pick.distance >= tierSettings.destMin
 			and pick.distance <= tierSettings.destMax
-			and { name = pick.place.name, pos = pick.place.pos }
+			and { name = pick.place.name, position = pick.place.position }
 	end
 	local function street(from, inTown)
 		return streetEnd(from, inTown, tierSettings.destMin, tierSettings.destMax, places)
@@ -248,8 +249,8 @@ function taxiJobs.generate(tier)
 		if why then
 			return nil, why
 		end
-		if spot and jobs.farFromVehicles(spot.pos, FAR_FROM_VEHICLES) then
-			local from = spot.pos
+		if spot and jobs.farFromVehicles(spot.position, FAR_FROM_VEHICLES) then
+			local from = spot.position
 			local destination
 			if toStreet then
 				destination = street(from, endInTown)
@@ -268,7 +269,7 @@ function taxiJobs.generate(tier)
 			local nearest = not fallback
 				and jobs.pickDestination(places, from, tierSettings.destMin, tierSettings.destMax)
 			if nearest then
-				fallback = rideOf(spot, { name = nearest.place.name, pos = nearest.place.pos }, tier)
+				fallback = rideOf(spot, { name = nearest.place.name, position = nearest.place.position }, tier)
 			end
 		end
 	end
@@ -351,7 +352,7 @@ local function showFigures(activeJob)
 	if activeJob.figures or type(createObject) ~= "function" then
 		return
 	end
-	local position = util.plainVector(activeJob.job.pos)
+	local position = util.plainVector(activeJob.job.position)
 	if not position then
 		return
 	end
@@ -509,7 +510,7 @@ local function board(activeJob, id)
 	activeJob.seats, activeJob.seatCheck = nil, 0
 	seatPassengers(activeJob)
 	local who = taxiJobs.passengersOf(activeJob.job) > 1 and "Passengers" or "Passenger"
-	util.toast("info", who .. " in: drive to " .. activeJob.job.dest.name, 6)
+	util.toast("info", who .. " in: drive to " .. activeJob.job.destination.name, 6)
 end
 
 -- Speeding: faster than the road's speed limit x speedLimit.TOLERANCE. The passengers complain
@@ -575,7 +576,7 @@ function taxiJobs.step(activeJob, seconds)
 		showFigures(activeJob)
 		local position = vehicle and util.plainVector(vehicle:getPosition())
 		local near = position
-			and jobs.distance2D(position, job.pos) <= PICKUP_RADIUS
+			and jobs.distance2D(position, job.position) <= PICKUP_RADIUS
 			and jobs.speedOf(vehicle) <= STOP_SPEED
 		local seats = near and taxiJobs.seatsIn(id)
 		activeJob.tooFewSeats = near and seats and seats < taxiJobs.passengersOf(job) or false
@@ -603,7 +604,7 @@ function taxiJobs.step(activeJob, seconds)
 	local position = util.plainVector(taxi:getPosition())
 	local inZone = id == activeJob.taxiId
 		and position
-		and jobs.distance2D(position, job.dest.pos) <= DROP_RADIUS
+		and jobs.distance2D(position, job.destination.position) <= DROP_RADIUS
 		and jobs.speedOf(taxi) <= STOP_SPEED
 	activeJob.stillFor = inZone and activeJob.stillFor + seconds or 0
 	if activeJob.stillFor >= DROP_STILL then
@@ -647,13 +648,13 @@ function taxiJobs.status(activeJob)
 		end
 		return {
 			step = 1,
-			target = activeJob.job.dest.pos,
+			target = activeJob.job.destination.position,
 			from = taxiPos,
 			inZone = inZone,
 			share = 1 - penalty,
 			stars = taxiJobs.starsFor(penalty),
-			text = inZone and "In the ring – wait" or ("to " .. activeJob.job.dest.name),
-			short = inZone and "In the ring – wait" or ("Drive to " .. activeJob.job.dest.name),
+			text = inZone and "In the ring – wait" or ("to " .. activeJob.job.destination.name),
+			short = inZone and "In the ring – wait" or ("Drive to " .. activeJob.job.destination.name),
 			hint = "No bumps, no speeding.",
 		}
 	end
@@ -666,7 +667,7 @@ function taxiJobs.status(activeJob)
 	end
 	return {
 		step = 0,
-		target = activeJob.job.pos,
+		target = activeJob.job.position,
 		inZone = inZone,
 		text = inZone and "Wait – they get in" or ("to the " .. whom),
 		short = inZone and "Wait – they get in" or ("Pick up the " .. whom),
@@ -690,10 +691,10 @@ end
 
 function taxiJobs.draw(activeJob)
 	if activeJob.phase == "toPassenger" then
-		jobs.drawMarker(activeJob.job.pos, MARKER_COLOR)
+		jobs.drawMarker(activeJob.job.position, MARKER_COLOR)
 	else
 		local waitLeft = (activeJob.stillFor or 0) > 0 and DROP_STILL - activeJob.stillFor or nil
-		jobs.drawDropOff(activeJob.job.dest.pos, DROP_RADIUS, activeJob.job.dest.name, waitLeft)
+		jobs.drawDropOff(activeJob.job.destination.position, DROP_RADIUS, activeJob.job.destination.name, waitLeft)
 	end
 end
 
@@ -736,7 +737,7 @@ end
 local function rideToCall(me, seats)
 	local best, bestDistance = nil, CALL_RANGE
 	for _, job in ipairs(jobs.openJobsOf(taxiJobs.id)) do
-		local jobPosition = type(job.pos) == "table" and util.plainVector(job.pos)
+		local jobPosition = type(job.position) == "table" and util.plainVector(job.position)
 		local distance = jobPosition and jobs.distance2D(me, jobPosition)
 		if
 			distance
@@ -798,7 +799,7 @@ local function checkCalls()
 		return
 	end
 	local passengers = taxiJobs.passengersOf(job)
-	local destination = tostring(job.dest and job.dest.name or "?")
+	local destination = tostring(job.destination and job.destination.name or "?")
 	local rang = phone
 		and phone.ring({
 			id = callId(job.id),

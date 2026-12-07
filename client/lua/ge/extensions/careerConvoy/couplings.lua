@@ -29,9 +29,11 @@ local GRACE = 4 -- a coupling here that no owner reports is undone after this lo
 local NEAR = 30 -- m: both vehicles must be this close for a try
 
 local since, sinceReport = 0, 0
--- couplings seen here: key -> {a, an, b, bn, at} (server ids, node ids, when it was seen)
+-- couplings seen here: key -> {firstVehicle, firstNode, secondVehicle, secondNode, at}
+-- (server ids, node ids, when it was seen)
 local here = {}
--- couplings the other players report: pid -> {key -> {a, an, b, bn}}
+-- couplings the other players report:
+-- playerId -> {key -> {firstVehicle, firstNode, secondVehicle, secondNode}}
 local reported = {}
 -- key -> {at, side} of the last try to couple it
 local tries = {}
@@ -67,7 +69,7 @@ local function normalize(firstId, firstNode, secondId, secondNode)
 		firstId, firstNode, secondId, secondNode = secondId, secondNode, firstId, firstNode
 	end
 	return firstId .. ":" .. firstNode .. "-" .. secondId .. ":" .. secondNode,
-		{ a = firstId, an = firstNode, b = secondId, bn = secondNode }
+		{ firstVehicle = firstId, firstNode = firstNode, secondVehicle = secondId, secondNode = secondNode }
 end
 
 local function isOwnServerId(multiplayerVehicles, serverId)
@@ -78,7 +80,7 @@ end
 --- Whether the vehicle (server id) is coupled to another one here.
 function couplings.isCoupled(serverId)
 	for _, pair in pairs(here) do
-		if pair.a == serverId or pair.b == serverId then
+		if pair.firstVehicle == serverId or pair.secondVehicle == serverId then
 			return true
 		end
 	end
@@ -125,8 +127,16 @@ end
 local function reportOwn(multiplayerVehicles, all)
 	local list, keys = {}, {}
 	for key, pair in pairs(here) do
-		if isOwnServerId(multiplayerVehicles, pair.a) or isOwnServerId(multiplayerVehicles, pair.b) then
-			table.insert(list, { a = pair.a, an = pair.an, b = pair.b, bn = pair.bn })
+		if
+			isOwnServerId(multiplayerVehicles, pair.firstVehicle)
+			or isOwnServerId(multiplayerVehicles, pair.secondVehicle)
+		then
+			table.insert(list, {
+				firstVehicle = pair.firstVehicle,
+				firstNode = pair.firstNode,
+				secondVehicle = pair.secondVehicle,
+				secondNode = pair.secondNode,
+			})
 			table.insert(keys, key)
 		end
 	end
@@ -167,7 +177,8 @@ local function distance(firstVehicle, secondVehicle)
 end
 
 local function vehicles(multiplayerVehicles, pair)
-	local firstGameId, secondGameId = gameIdOf(multiplayerVehicles, pair.a), gameIdOf(multiplayerVehicles, pair.b)
+	local firstGameId, secondGameId =
+		gameIdOf(multiplayerVehicles, pair.firstVehicle), gameIdOf(multiplayerVehicles, pair.secondVehicle)
 	local firstVehicle, secondVehicle =
 		firstGameId and be:getObjectByID(firstGameId), secondGameId and be:getObjectByID(secondGameId)
 	if
@@ -195,12 +206,12 @@ local function syncOthers(multiplayerVehicles, now)
 				and (not try or now - try.at >= RETRY)
 				and distance(firstVehicle, secondVehicle) < NEAR
 			then
-				local side = try and try.side == "a" and "b" or "a"
+				local side = try and try.side == "first" and "second" or "first"
 				tries[key] = { at = now, side = side }
-				if side == "a" then
-					couple(firstVehicle, pair.an, true)
+				if side == "first" then
+					couple(firstVehicle, pair.firstNode, true)
 				else
-					couple(secondVehicle, pair.bn, true)
+					couple(secondVehicle, pair.secondNode, true)
 				end
 			end
 		end
@@ -210,8 +221,8 @@ local function syncOthers(multiplayerVehicles, now)
 		if not want[key] and now - pair.at >= GRACE then
 			local firstVehicle, secondVehicle = vehicles(multiplayerVehicles, pair)
 			if firstVehicle then
-				couple(firstVehicle, pair.an, false)
-				couple(secondVehicle, pair.bn, false)
+				couple(firstVehicle, pair.firstNode, false)
+				couple(secondVehicle, pair.secondNode, false)
 				pair.at = now -- the detach hook removes it; otherwise try again later
 			end
 		end
@@ -223,25 +234,30 @@ local function syncOthers(multiplayerVehicles, now)
 	end
 end
 
-local function rxCouplings(data)
+local function receiveCouplings(data)
 	local message = util.decode(data)
-	if not message or message.pid == nil or type(message.list) ~= "table" then
+	if not message or message.playerId == nil or type(message.list) ~= "table" then
 		return
 	end
 	local list = {}
 	for _, entry in ipairs(message.list) do
 		if
 			type(entry) == "table"
-			and type(entry.a) == "string"
-			and type(entry.b) == "string"
-			and tonumber(entry.an)
-			and tonumber(entry.bn)
+			and type(entry.firstVehicle) == "string"
+			and type(entry.secondVehicle) == "string"
+			and tonumber(entry.firstNode)
+			and tonumber(entry.secondNode)
 		then
-			local key, pair = normalize(entry.a, tonumber(entry.an), entry.b, tonumber(entry.bn))
+			local key, pair = normalize(
+				entry.firstVehicle,
+				tonumber(entry.firstNode),
+				entry.secondVehicle,
+				tonumber(entry.secondNode)
+			)
 			list[key] = pair
 		end
 	end
-	reported[tostring(message.pid)] = list
+	reported[tostring(message.playerId)] = list
 end
 
 --== Hooks =====================================================================
@@ -285,7 +301,7 @@ local function forgetVehicle(gameId)
 		return
 	end
 	for key, pair in pairs(here) do
-		if pair.a == serverId or pair.b == serverId then
+		if pair.firstVehicle == serverId or pair.secondVehicle == serverId then
 			here[key] = nil
 		end
 	end
@@ -303,7 +319,7 @@ end
 
 function couplings.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("convoy_couplings", rxCouplings)
+	util.on("convoy_couplings", receiveCouplings)
 end
 
 couplings.onInit = function()

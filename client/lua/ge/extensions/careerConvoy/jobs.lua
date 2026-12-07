@@ -17,8 +17,8 @@
 --   steps            the steps of a job in the Jobs app, e.g. {"Pick up", "Tow", "Paid"}; the last
 --                    one is reached when the pay arrives
 --   generate(tier)   makes up a job of this tier (1 easy .. 4 hard, see the server's levels.lua) on
---                    this map: {title, pos, dest = {name, pos}, length, pay, data} (pos: where it
---                    starts; pay: at level 1; data: the type's own fields, the server passes them
+--                    this map: {title, position, destination = {name, position}, length, pay, data}
+--                    (position: where it starts; pay: at level 1; data: the type's own fields, the server passes them
 --                    on), or nil and why not
 --   iconOf(job)      optional: the icon of this job in the Jobs app (an icon of icons.svg, e.g. "pickup");
 --                    nil: the type's icon
@@ -30,7 +30,7 @@
 --                    damage, for example; tip: optional, a tip on top as a share of the pay; the
 --                    server turns it into money and XP)
 --   status(activeJob)  {step (0-based index into steps), text (Jobs app), short (the job strip),
---                    target (pos: the route and the distance in the app), from (pos the distance
+--                    target (position: the route and the distance in the app), from (position the distance
 --                    is measured from; default: you), hint (optional), inZone (optional),
 --                    share (optional: the share of the pay earned so far, 0..1: the app shows the
 --                    pay as it is now), stars (optional: a rating, 1..5, shown as stars)}
@@ -332,7 +332,7 @@ local function freeSpot(roadPoint, out, side)
 	return spot
 end
 
--- Where on the roadside of this node a car can stand: {pos, dir} or nil. The right side of the
+-- Where on the roadside of this node a car can stand: {position, direction} or nil. The right side of the
 -- road first, else the left.
 local function roadside(network, name)
 	local node = network.nodes[name]
@@ -351,7 +351,7 @@ local function roadside(network, name)
 				for _, sideSign in ipairs({ 1, -1 }) do
 					local spot = freeSpot(nodePosition, { x = directionY * sideSign, y = -directionX * sideSign }, side)
 					if spot then
-						return { pos = spot, dir = { x = directionX * sideSign, y = directionY * sideSign } }
+						return { position = spot, direction = { x = directionX * sideSign, y = directionY * sideSign } }
 					end
 				end
 				return nil
@@ -361,7 +361,7 @@ local function roadside(network, name)
 	return nil
 end
 
---- A place beside a normal road at a random road node of this map: {pos, dir (along the road)}, or
+--- A place beside a normal road at a random road node of this map: {position, direction (along the road)}, or
 --- nil (that node has no free side: try again) and why. ROADSIDE m beyond the road's edge, on the
 --- side that is free: nothing stands between the road and the spot (a tunnel wall, a rock: a ray at
 --- car height) and there is ground at about the road's height (GROUND_STEP). The right side first.
@@ -396,13 +396,13 @@ function jobs.farFromVehicles(position, range)
 	return true
 end
 
---- A destination for a job starting at `from`: one of `places` ({name, pos}) between `minimum` and `maximum` m
+--- A destination for a job starting at `from`: one of `places` ({name, position}) between `minimum` and `maximum` m
 --- away in a straight line; none there (a small map): the one nearest to that range, at least
 --- DEST_NEAREST m away. {place, distance} or nil.
 function jobs.pickDestination(places, from, minimum, maximum)
 	local fitting, nearest, miss = {}, nil, math.huge
 	for _, place in ipairs(places) do
-		local distance = distance2D(place.pos, from)
+		local distance = distance2D(place.position, from)
 		if distance >= minimum and distance <= maximum then
 			table.insert(fitting, { place = place, distance = distance })
 		end
@@ -414,7 +414,7 @@ function jobs.pickDestination(places, from, minimum, maximum)
 	return #fitting > 0 and fitting[math.random(#fitting)] or nearest
 end
 
---- The map's facilities of these kinds ({"garages", ...}) as places {name, pos (the middle of their
+--- The map's facilities of these kinds ({"garages", ...}) as places {name, position (the middle of their
 --- doors)}; the first kind that has any wins. All kinds without `kinds`.
 function jobs.facilityPlaces(kinds)
 	local data = util.facilities()
@@ -438,7 +438,7 @@ function jobs.facilityPlaces(kinds)
 					name = util.translate(facility.name)
 						or (type(facility.name) == "string" and facility.name)
 						or tostring(facility.id),
-					pos = doorPosition,
+					position = doorPosition,
 				})
 			end
 		end
@@ -606,7 +606,7 @@ local function mineIn(jobList)
 	end
 end
 
-local function rxJobs(data)
+local function receiveJobs(data)
 	local message = util.decode(data)
 	if not message then
 		return
@@ -628,7 +628,7 @@ local function rxJobs(data)
 	pushApp()
 end
 
-local function rxGenerate(data)
+local function receiveGenerate(data)
 	if not enabled or not util.careerActive() then
 		return
 	end
@@ -673,7 +673,7 @@ local function branchKey(name)
 	end
 	return nil
 end
-local function rxPaid(data)
+local function receivePaid(data)
 	local message = util.decode(data)
 	local pay = message and tonumber(message.pay)
 	if not message or type(message.payout) ~= "string" or not pay or pay < 0 then
@@ -810,7 +810,7 @@ local function jobForApp(job, me)
 		icon = iconOf(job),
 		title = job.title or "?",
 		tags = tagsOf(job),
-		dest = job.dest and job.dest.name or "?",
+		destination = job.destination and job.destination.name or "?",
 		length = job.length,
 		pay = job.pay,
 		xp = tonumber(job.xp),
@@ -818,7 +818,7 @@ local function jobForApp(job, me)
 		takenBy = job.takenBy,
 		locked = job.locked == true,
 		minLevel = math.max(1, math.floor(tonumber(job.minLevel) or 1)),
-		distance = me and job.pos and routeFor(job.id, me, job.pos) or nil,
+		distance = me and job.position and routeFor(job.id, me, job.position) or nil,
 	}
 end
 
@@ -947,7 +947,7 @@ function jobs.appState()
 			icon = iconOf(job),
 			title = job.title,
 			tags = tagsOf(job),
-			dest = job.dest.name,
+			destination = job.destination.name,
 			pay = job.pay,
 			xp = tonumber(job.xp),
 			steps = steps,
@@ -1277,9 +1277,9 @@ end
 
 function jobs.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("convoy_jobs", rxJobs)
-	util.on("convoy_jobGenerate", rxGenerate)
-	util.on("convoy_jobPaid", rxPaid)
+	util.on("convoy_jobs", receiveJobs)
+	util.on("convoy_jobGenerate", receiveGenerate)
+	util.on("convoy_jobPaid", receivePaid)
 end
 
 jobs.onInit = function()

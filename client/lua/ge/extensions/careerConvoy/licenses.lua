@@ -115,7 +115,7 @@ function licenses.uiBuy(id)
 	end
 end
 
-local function rxLicenses(data)
+local function receiveLicenses(data)
 	local message = util.decode(data)
 	if not message or type(message.list) ~= "table" then
 		return
@@ -135,7 +135,7 @@ local function rxLicenses(data)
 end
 
 -- The server asks to pay for a license (like money.lua's debit).
-local function rxCharge(data)
+local function receiveCharge(data)
 	local message = util.decode(data)
 	if not message or type(message.id) ~= "string" then
 		return
@@ -230,8 +230,8 @@ end
 
 function licenses.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("convoy_licenses", rxLicenses)
-	util.on("convoy_licenseCharge", rxCharge)
+	util.on("convoy_licenses", receiveLicenses)
+	util.on("convoy_licenseCharge", receiveCharge)
 end
 
 licenses.onInit = function()

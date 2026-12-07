@@ -117,7 +117,7 @@ function fuel.verify(priceModule)
 	end
 end
 
-local function rxFuelPrices(data)
+local function receiveFuelPrices(data)
 	local message = util.decode(data)
 	if not message then
 		return
@@ -531,7 +531,7 @@ end
 
 function fuel.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("convoy_fuelPrices", rxFuelPrices)
+	util.on("convoy_fuelPrices", receiveFuelPrices)
 end
 
 fuel.onInit = function()

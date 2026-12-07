@@ -113,7 +113,7 @@ local function applySuffixes()
 end
 players.applySuffixes = applySuffixes
 
-local function rxPlayers(data)
+local function receivePlayers(data)
 	local message = util.decode(data)
 	if not message or type(message.players) ~= "table" then
 		return
@@ -278,7 +278,7 @@ end
 
 function players.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("convoy_players", rxPlayers)
+	util.on("convoy_players", receivePlayers)
 end
 
 players.onInit = function()

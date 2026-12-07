@@ -148,7 +148,7 @@ function env.updatePace()
 	return setTimeOfDay(timeOfDay, { dayLength = length, dayScale = 1, nightScale = 1 })
 end
 
-local function rxTime(data)
+local function receiveTime(data)
 	local message = util.decode(data)
 	if not message or not util.careerActive() then
 		return
@@ -371,7 +371,7 @@ end
 
 function env.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("convoy_time", rxTime)
+	util.on("convoy_time", receiveTime)
 end
 
 env.onInit = function()

@@ -144,7 +144,7 @@ function welcome.ensurePlayScreen()
 end
 
 --- Message from the server (guest notice, version mismatch, career does not start): as a dialog.
-local function rxDialog(data)
+local function receiveDialog(data)
 	local message = util.decode(data)
 	if not message or type(message.title) ~= "string" then
 		return
@@ -202,7 +202,7 @@ end
 
 function welcome.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("convoy_dialog", rxDialog)
+	util.on("convoy_dialog", receiveDialog)
 end
 
 welcome.onInit = function()

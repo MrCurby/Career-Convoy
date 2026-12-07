@@ -128,7 +128,7 @@ function traffic.applyLive(road, parked)
 	end
 end
 
-local function rxTraffic(data)
+local function receiveTraffic(data)
 	local share = util.decode(data)
 	if not share then
 		return
@@ -404,7 +404,7 @@ function traffic.onUpdate(dtReal)
 end
 
 -- The server's traffic light cycle (seconds).
-local function rxSignals(data)
+local function receiveSignals(data)
 	local seconds = tonumber(data)
 	if seconds and core_trafficSignals and type(core_trafficSignals.setTimer) == "function" then
 		pcall(core_trafficSignals.setTimer, seconds)
@@ -420,8 +420,8 @@ end
 
 function traffic.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	util.on("convoy_traffic", rxTraffic)
-	util.on("convoy_signals", rxSignals)
+	util.on("convoy_traffic", receiveTraffic)
+	util.on("convoy_signals", receiveSignals)
 end
 
 traffic.onInit = function()

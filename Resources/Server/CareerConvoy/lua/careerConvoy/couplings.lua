@@ -5,8 +5,9 @@
 -- the server passes each player's list on and keeps it for players who join later.
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   in   convoy_couplings  {list = [{a, an, b, bn}]}  couplings of the sender's vehicles
---   out  convoy_couplings  {pid, list}  a player's couplings, to everyone else (on join: all)
+--   in   convoy_couplings  {list = [{firstVehicle, firstNode, secondVehicle, secondNode}]}
+--                          couplings of the sender's vehicles
+--   out  convoy_couplings  {playerId, list}  a player's couplings, to everyone else (on join: all)
 
 local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
@@ -14,7 +15,7 @@ local vehicles = require("careerConvoy.vehicles")
 
 local couplings = {}
 
-local states = {} -- player_id -> the last convoy_couplings message (JSON, with pid) of that player
+local states = {} -- player_id -> the last convoy_couplings message (JSON, with playerId) of that player
 
 -- Every player's couplings to one player (on join).
 function couplings.sendAllTo(player_id)
@@ -29,13 +30,13 @@ end
 function couplings.leave(player_id)
 	if states[player_id] then
 		states[player_id] = nil
-		players.sendToOthers(player_id, "convoy_couplings", { pid = player_id, list = {} })
+		players.sendToOthers(player_id, "convoy_couplings", { playerId = player_id, list = {} })
 	end
 end
 
 couplings.events = {}
 
--- {list = {{a = "<pid>-<vid>", an = node, b = "<pid>-<vid>", bn = node}, ...}}: every coupling
+-- {list = {{firstVehicle = "<playerId>-<vehicleId>", firstNode = node, secondVehicle = "<playerId>-<vehicleId>", secondNode = node}, ...}}: every coupling
 -- must involve one of the sender's vehicles
 function couplings.events.convoy_couplings(player_id, data)
 	local message = util.decodeTable(data)
@@ -46,19 +47,21 @@ function couplings.events.convoy_couplings(player_id, data)
 	for _, coupling in ipairs(message.list) do
 		if
 			type(coupling) == "table"
-			and tonumber(coupling.an)
-			and tonumber(coupling.bn)
-			and (vehicles.owns(player_id, coupling.a) or vehicles.owns(player_id, coupling.b))
-			and type(coupling.a) == "string"
-			and type(coupling.b) == "string"
+			and tonumber(coupling.firstNode)
+			and tonumber(coupling.secondNode)
+			and (vehicles.owns(player_id, coupling.firstVehicle) or vehicles.owns(player_id, coupling.secondVehicle))
+			and type(coupling.firstVehicle) == "string"
+			and type(coupling.secondVehicle) == "string"
 		then
-			table.insert(
-				list,
-				{ a = coupling.a, an = tonumber(coupling.an), b = coupling.b, bn = tonumber(coupling.bn) }
-			)
+			table.insert(list, {
+				firstVehicle = coupling.firstVehicle,
+				firstNode = tonumber(coupling.firstNode),
+				secondVehicle = coupling.secondVehicle,
+				secondNode = tonumber(coupling.secondNode),
+			})
 		end
 	end
-	local out = util.encode({ pid = player_id, list = list })
+	local out = util.encode({ playerId = player_id, list = list })
 	states[player_id] = out
 	players.sendToOthers(player_id, "convoy_couplings", out)
 end

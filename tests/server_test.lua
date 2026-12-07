@@ -551,8 +551,8 @@ do
 				type = "tow",
 				tier = tier or 1,
 				title = "Gavril Grand Marshal",
-				pos = { x = 100, y = 200, z = 10 },
-				dest = { name = "Belasco Auto", pos = { x = 1100, y = 200, z = 12 } },
+				position = { x = 100, y = 200, z = 10 },
+				destination = { name = "Belasco Auto", position = { x = 1100, y = 200, z = 12 } },
 				length = 1300,
 				pay = pay or 480,
 				data = { vehicle = { model = "fullsize", config = "base" }, flatTire = true, dir = { x = 1, y = 0 } },
@@ -601,7 +601,7 @@ do
 			and list[1].state == "open"
 			and list[1].pay == 480
 			and list[1].xp == 40
-			and list[1].dest.name == "Belasco Auto"
+			and list[1].destination.name == "Belasco Auto"
 			and list[1].type == "tow"
 			and list[1].title == "Gavril Grand Marshal"
 			and list[1].data.flatTire == true
@@ -623,14 +623,14 @@ do
 	offer(0, nil, 9)
 	check(#jobsOf(1).jobs == 3, "a tier that doesn't exist is ignored")
 	onConsoleInput("convoy jobs reset")
-	convoy_jobOffer(0, json.encode({ type = "tow", title = "x", pos = { x = "a" } }))
+	convoy_jobOffer(0, json.encode({ type = "tow", title = "x", position = { x = "a" } }))
 	convoy_jobOffer(0, "broken{")
 	local valid = {
 		type = "tow",
 		tier = 1,
 		title = "x",
-		pos = { x = 1, y = 2, z = 3 },
-		dest = { pos = { x = 4, y = 5, z = 6 } },
+		position = { x = 1, y = 2, z = 3 },
+		destination = { position = { x = 4, y = 5, z = 6 } },
 		length = 1,
 		pay = 1,
 	}
@@ -653,7 +653,7 @@ do
 	)
 	convoy_jobOffer(0, without("data", nil))
 	check(
-		#jobsOf(1).jobs == 1 and jobsOf(1).jobs[1].dest.name == "Destination",
+		#jobsOf(1).jobs == 1 and jobsOf(1).jobs[1].destination.name == "Destination",
 		"a job without own fields or a destination name is fine"
 	)
 	onConsoleInput("convoy jobs reset")
@@ -802,8 +802,8 @@ do
 				type = "tow",
 				tier = tier,
 				title = "Car " .. tier,
-				pos = { x = 1, y = 2, z = 3 },
-				dest = { name = "Shop", pos = { x = 4, y = 5, z = 6 } },
+				position = { x = 1, y = 2, z = 3 },
+				destination = { name = "Shop", position = { x = 4, y = 5, z = 6 } },
 				length = 1000,
 				pay = pay or 1000,
 			})
@@ -899,8 +899,8 @@ do
 				type = "short",
 				tier = tier,
 				title = "Box",
-				pos = { x = 1, y = 2, z = 3 },
-				dest = { name = "Depot", pos = { x = 4, y = 5, z = 6 } },
+				position = { x = 1, y = 2, z = 3 },
+				destination = { name = "Depot", position = { x = 4, y = 5, z = 6 } },
 				length = 100,
 				pay = 100,
 			})
@@ -978,8 +978,8 @@ do
 				type = "taxi",
 				tier = 1,
 				title = "Passenger",
-				pos = { x = 1, y = 2, z = 3 },
-				dest = { name = "Belasco Auto", pos = { x = 4, y = 5, z = 6 } },
+				position = { x = 1, y = 2, z = 3 },
+				destination = { name = "Belasco Auto", position = { x = 4, y = 5, z = 6 } },
 				length = 1000,
 				pay = 1000,
 			})
