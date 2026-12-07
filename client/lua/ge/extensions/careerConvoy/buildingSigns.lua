@@ -31,7 +31,7 @@ local SIGNS = {
 	},
 }
 
-local LIFT = 6.65 -- m from the ground at the door to the middle of the sign
+local LIFT = 6.76 -- m from the ground at the door to the middle of the sign
 local GAP = 0.07 -- m from the facade to the middle of the sign (half its depth and a little)
 local LOOK_FROM = 8 -- m in front of the door the rays start
 local FAN = 60 -- degrees to each side of the rough direction that are tried
