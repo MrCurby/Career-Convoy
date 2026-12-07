@@ -16,9 +16,9 @@
 -- throws, the following ones don't run any more (e.g. insurance without data). So during
 -- the start every handler gets an xpcall around it.
 
-local M = {}
+local protect = {}
 
-local U -- careerConvoy_util
+local util
 
 local PROTECTION_MAX_SECONDS = 60
 local GUARD_MAX_SECONDS = 120
@@ -30,13 +30,13 @@ local guard = nil -- {since, wrapped = {[module] = {original, wrapper}}}
 
 local function remoteVehicleIds()
 	local remote = {}
-	local mp = rawget(_G, "MPVehicleGE")
-	if type(mp) ~= "table" or type(mp.getVehicles) ~= "function" then
+	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
+	if type(multiplayerVehicles) ~= "table" or type(multiplayerVehicles.getVehicles) ~= "function" then
 		return remote
 	end
-	for _, vehicle in pairs(mp.getVehicles() or {}) do
+	for _, vehicle in pairs(multiplayerVehicles.getVehicles() or {}) do
 		local id = vehicle.gameVehicleID
-		if id and id ~= -1 and not mp.isOwn(id) then
+		if id and id ~= -1 and not multiplayerVehicles.isOwn(id) then
 			remote[id] = true
 		end
 	end
@@ -74,25 +74,25 @@ local function installProtection()
 		protection.removeAll = core_vehicles.removeAll
 		core_vehicles.removeAll = function()
 			local spared = 0
-			for i = be:getObjectCount() - 1, 0, -1 do
-				local obj = be:getObject(i)
-				local id = obj and obj:getID()
+			for index = be:getObjectCount() - 1, 0, -1 do
+				local object = be:getObject(index)
+				local id = object and object:getID()
 				if id then
 					if remote[id] then
 						spared = spared + 1
 					else
-						obj:delete()
+						object:delete()
 					end
 				end
 			end
-			U.log("I", "protect", "career start: spared " .. spared .. " vehicle(s) of other players")
+			util.log("I", "protect", "career start: spared " .. spared .. " vehicle(s) of other players")
 		end
 	end
-	local n = 0
+	local count = 0
 	for _ in pairs(remote) do
-		n = n + 1
+		count = count + 1
 	end
-	U.log("D", "protect", "protection active for " .. n .. " vehicle(s) of other players")
+	util.log("D", "protect", "protection active for " .. count .. " vehicle(s) of other players")
 end
 
 local function removeProtection()
@@ -113,32 +113,32 @@ end
 local failures = {}
 
 local function wrapHandlers()
-	local ext = extensions
-	if type(ext) ~= "table" or type(ext.getLoadedExtensionsNames) ~= "function" then
+	local loadedExtensions = extensions
+	if type(loadedExtensions) ~= "table" or type(loadedExtensions.getLoadedExtensionsNames) ~= "function" then
 		return
 	end
-	for _, name in ipairs(ext.getLoadedExtensionsNames() or {}) do
-		local m = rawget(ext, name) or rawget(_G, name)
-		local original = type(m) == "table" and rawget(m, "onCareerActive")
-		if type(original) == "function" and not guard.wrapped[m] then
+	for _, name in ipairs(loadedExtensions.getLoadedExtensionsNames() or {}) do
+		local extension = rawget(loadedExtensions, name) or rawget(_G, name)
+		local original = type(extension) == "table" and rawget(extension, "onCareerActive")
+		if type(original) == "function" and not guard.wrapped[extension] then
 			local wrapper = function(...)
-				local ok, err = xpcall(original, debug.traceback, ...)
+				local ok, errorMessage = xpcall(original, debug.traceback, ...)
 				if not ok then
 					table.insert(failures, name)
-					U.log(
+					util.log(
 						"E",
 						"protect",
-						name .. ".onCareerActive failed (the other handlers still run): " .. tostring(err)
+						name .. ".onCareerActive failed (the other handlers still run): " .. tostring(errorMessage)
 					)
 				end
 			end
-			guard.wrapped[m] = { original = original, wrapper = wrapper }
-			m.onCareerActive = wrapper
+			guard.wrapped[extension] = { original = original, wrapper = wrapper }
+			extension.onCareerActive = wrapper
 		end
 	end
 	-- The hook cache has to be rebuilt, otherwise it keeps calling the old functions.
-	if type(ext.hookUpdate) == "function" then
-		ext.hookUpdate("onCareerActive")
+	if type(loadedExtensions.hookUpdate) == "function" then
+		loadedExtensions.hookUpdate("onCareerActive")
 	end
 end
 
@@ -146,9 +146,9 @@ local function unwrapHandlers()
 	if not guard then
 		return
 	end
-	for m, entry in pairs(guard.wrapped) do
-		if rawget(m, "onCareerActive") == entry.wrapper then
-			m.onCareerActive = entry.original
+	for extension, entry in pairs(guard.wrapped) do
+		if rawget(extension, "onCareerActive") == entry.wrapper then
+			extension.onCareerActive = entry.original
 		end
 	end
 	guard.wrapped = {}
@@ -163,11 +163,11 @@ local function installGuard()
 	if guard then
 		return
 	end
-	local ext = extensions
-	if type(ext) ~= "table" or type(ext.hook) ~= "function" then
+	local loadedExtensions = extensions
+	if type(loadedExtensions) ~= "table" or type(loadedExtensions.hook) ~= "function" then
 		return
 	end
-	guard = { since = os.clockhp(), wrapped = {}, originalHook = ext.hook }
+	guard = { since = os.clockhp(), wrapped = {}, originalHook = loadedExtensions.hook }
 	local current = guard
 	guard.hook = function(funcName, ...)
 		if funcName ~= "onCareerActive" or guard ~= current then
@@ -177,7 +177,7 @@ local function installGuard()
 		wrapHandlers()
 		return current.originalHook(funcName, ...)
 	end
-	ext.hook = guard.hook
+	loadedExtensions.hook = guard.hook
 end
 
 local function removeGuard()
@@ -193,8 +193,8 @@ end
 
 --== Hooks =====================================================================
 
-function M.onBeforeCareerActivate()
-	if not U.isMP() then
+function protect.onBeforeCareerActivate()
+	if not util.isMP() then
 		return
 	end
 	installProtection()
@@ -202,7 +202,7 @@ function M.onBeforeCareerActivate()
 end
 
 -- Runs itself as one of the onCareerActive handlers; the wrappers are removed afterwards.
-function M.onCareerActive(active)
+function protect.onCareerActive(active)
 	removeProtection()
 	-- Remove only in the next frame: we are in the middle of the hook loop right now.
 	if guard then
@@ -211,12 +211,12 @@ function M.onCareerActive(active)
 end
 
 --- Runs fn with the protection active. Returns (true, results...) or (false, error).
-function M.run(fn, ...)
+function protect.run(action, ...)
 	installProtection()
 	installGuard()
-	local args = U.pack(...)
-	local results = U.pack(xpcall(function()
-		return fn(U.unpack(args, 1, args.n))
+	local arguments = util.pack(...)
+	local results = util.pack(xpcall(function()
+		return action(util.unpack(arguments, 1, arguments.n))
 	end, debug.traceback))
 	-- On a level change onCareerActive only comes later; the protection then stays until
 	-- then (or until the timeout). On an error it is removed immediately.
@@ -224,42 +224,42 @@ function M.run(fn, ...)
 		removeProtection()
 		removeGuard()
 	end
-	return U.unpack(results, 1, results.n)
+	return util.unpack(results, 1, results.n)
 end
 
-function M.getFailures()
+function protect.getFailures()
 	local out = {}
-	for i, name in ipairs(failures) do
-		out[i] = name
+	for index, name in ipairs(failures) do
+		out[index] = name
 	end
 	return out
 end
 
-function M.onUpdate()
+function protect.onUpdate()
 	if guard and guard.removeNextFrame then
 		removeGuard()
 	end
-	local t = os.clockhp()
-	if protection and t - protection.since > PROTECTION_MAX_SECONDS then
-		U.log("W", "protect", "protection removed after timeout")
+	local now = os.clockhp()
+	if protection and now - protection.since > PROTECTION_MAX_SECONDS then
+		util.log("W", "protect", "protection removed after timeout")
 		removeProtection()
 	end
-	if guard and t - guard.since > GUARD_MAX_SECONDS then
+	if guard and now - guard.since > GUARD_MAX_SECONDS then
 		removeGuard()
 	end
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
+function protect.onExtensionLoaded()
+	util = extensions.careerConvoy_util
 end
 
-function M.onExtensionUnloaded()
+function protect.onExtensionUnloaded()
 	removeProtection()
 	removeGuard()
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+protect.onInit = function()
+	setExtensionUnloadMode(protect, "manual")
 end
 
-return M
+return protect

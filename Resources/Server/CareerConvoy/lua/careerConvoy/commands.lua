@@ -2,12 +2,12 @@
 --
 -- Every module brings its own commands (see main.lua); this file only passes the input on and
 -- builds the help from them.
---   console  everything starting with "sc": "sc <name> <args...>"; "sc" alone or an unknown name
+--   console  everything starting with "sc": "sc <name> <words...>"; "sc" alone or an unknown name
 --            shows the help
 --   chat     "/<name> <rest>" from a player; not shown in the chat (the handler returns 1).
 --            /schelp (or /help) shows the help. Normal chat messages stay untouched.
 -- A command is a table in the module's list:
---   consoleCommands  {name, help = {{syntax, what}, ...}, run(args) -> answer}  args: the words
+--   consoleCommands  {name, help = {{syntax, what}, ...}, run(words) -> answer}  words: the words
 --                    after the name
 --   chatCommands     {name, syntax, what, run(player_id, rest)}  rest: the text after the name
 

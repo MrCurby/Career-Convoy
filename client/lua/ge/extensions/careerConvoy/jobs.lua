@@ -23,19 +23,20 @@
 --   iconOf(job)      optional: the icon of this job in the Jobs app (an icon of icons.svg, e.g. "pickup");
 --                    nil: the type's icon
 --   tags(job)        short labels for the job in the app: {{text, kind}} (kind picks the color)
---   start(a)         the job is yours: a = {id, job}; the type keeps its own state in a
---   step(a, dt)      every CHECK_EVERY s until it is handed over; calls M.handOver(a, share, tip)
+--   start(activeJob) the job is yours: activeJob = {id, job}; the type keeps its own state in it
+--   step(activeJob, seconds)  every CHECK_EVERY s until it is handed over; calls
+--                    jobs.handOver(activeJob, share, tip)
 --                    when the job is done (share: how much of the pay was earned, 0..1 – less after
 --                    damage, for example; tip: optional, a tip on top as a share of the pay; the
 --                    server turns it into money and XP)
---   status(a)        {step (0-based index into steps), text (Jobs app), short (the job strip),
+--   status(activeJob)  {step (0-based index into steps), text (Jobs app), short (the job strip),
 --                    target (pos: the route and the distance in the app), from (pos the distance
 --                    is measured from; default: you), hint (optional), inZone (optional),
 --                    share (optional: the share of the pay earned so far, 0..1: the app shows the
 --                    pay as it is now), stars (optional: a rating, 1..5, shown as stars)}
---   stop(a)          the job ends here (paid, given up, taken away, no answer): clean up
---   draw(a)          optional, every frame: markers in the world
---   vehicleReset(a, id)  optional: a vehicle was reset (R)
+--   stop(activeJob)  the job ends here (paid, given up, taken away, no answer): clean up
+--   draw(activeJob)  optional, every frame: markers in the world
+--   vehicleReset(activeJob, id)  optional: a vehicle was reset (R)
 --   isOnDuty(), setOnDuty(on)  optional: an "On duty" switch on its page in the Jobs app (taxi:
 --                    while on duty, rides nearby call you; removing the Jobs app puts every type
 --                    off duty); openJobsOf gives it the jobs to call about
@@ -73,9 +74,9 @@
 --
 -- Messages: the server's jobs.lua and payouts.lua (sc_jobPaid).
 
-local M = {}
+local jobs = {}
 
-local U
+local util
 
 local PAID_WAIT = 15 -- s for the server's answer to sc_jobDone; then the job ends here
 local REMOVE_AFTER = 6 -- s after paying, the job ends (the type's stop())
@@ -114,26 +115,26 @@ local active = nil -- your job: {id, job, type, doneSent, doneAt, paidAt, route}
 local creditedPayouts = {}
 local clock = 0
 local sinceCheck, sincePush = 0, 0
-local routes = {} -- drive distances for the app: key -> {from, to, d}
+local routes = {} -- drive distances for the app: key -> {from, to, distance}
 local pushApp -- defined with the app below
 
 --== Helpers for the job types ====================================================
 
-function M.dist2D(a, b)
-	local dx, dy = a.x - b.x, a.y - b.y
-	return math.sqrt(dx * dx + dy * dy)
+function jobs.distance2D(from, to)
+	local offsetX, offsetY = from.x - to.x, from.y - to.y
+	return math.sqrt(offsetX * offsetX + offsetY * offsetY)
 end
-local dist2D = M.dist2D
+local distance2D = jobs.distance2D
 
-local function dist3D(a, b)
-	local dx, dy, dz = a.x - b.x, a.y - b.y, (a.z or 0) - (b.z or 0)
-	return math.sqrt(dx * dx + dy * dy + dz * dz)
+local function distance3D(from, to)
+	local offsetX, offsetY, offsetZ = from.x - to.x, from.y - to.y, (from.z or 0) - (to.z or 0)
+	return math.sqrt(offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ)
 end
 
---- The distance from a to b by road (m): the game's way between the two points
+--- The distance from `from` to `to` by road (m): the game's way between the two points
 --- (map.getPointToPointPath, which also finds where to join and leave the roads), its length
 --- (map.getPathLen) and the bits off the road at both ends. nil without a road map or a way.
-function M.driveDistance(a, b)
+function jobs.driveDistance(from, to)
 	if
 		not (
 			map
@@ -145,62 +146,63 @@ function M.driveDistance(a, b)
 	then
 		return nil
 	end
-	local ok, d = pcall(function()
-		local path = map.getPointToPointPath(vec3(a.x, a.y, a.z or 0), vec3(b.x, b.y, b.z or 0))
+	local ok, distance = pcall(function()
+		local path = map.getPointToPointPath(vec3(from.x, from.y, from.z or 0), vec3(to.x, to.y, to.z or 0))
 		if type(path) ~= "table" or #path == 0 then
 			return nil
 		end
 		local nodes = map.getMap().nodes
 		local first, last =
-			nodes[path[1]] and U.vecOf(nodes[path[1]].pos), nodes[path[#path]] and U.vecOf(nodes[path[#path]].pos)
+			nodes[path[1]] and util.plainVector(nodes[path[1]].pos),
+			nodes[path[#path]] and util.plainVector(nodes[path[#path]].pos)
 		if not (first and last) then
 			return nil
 		end
-		return dist3D(a, first) + map.getPathLen(path) + dist3D(last, b)
+		return distance3D(from, first) + map.getPathLen(path) + distance3D(last, to)
 	end)
-	return ok and tonumber(d) or nil
+	return ok and tonumber(distance) or nil
 end
 
 --- client.jobPay: the server's factor on every pay (0..10, default 1).
-function M.payFactor()
-	local c = U.config()
-	local f = c and tonumber(c.jobPay)
-	if not f or f < 0 then
+function jobs.payFactor()
+	local config = util.config()
+	local factor = config and tonumber(config.jobPay)
+	if not factor or factor < 0 then
 		return 1
 	end
-	return math.min(f, 10)
+	return math.min(factor, 10)
 end
 
-function M.roundTo(x, step)
-	return math.floor(x / step + 0.5) * step
+function jobs.roundTo(value, step)
+	return math.floor(value / step + 0.5) * step
 end
 
---- The length of a drive from a to b (m, rounded to 10): by road, else the straight line x ROAD_FACTOR.
-function M.roadLength(a, b)
-	return M.roundTo(M.driveDistance(a, b) or dist2D(a, b) * ROAD_FACTOR, 10)
+--- The length of a drive from `from` to `to` (m, rounded to 10): by road, else the straight line x ROAD_FACTOR.
+function jobs.roadLength(from, to)
+	return jobs.roundTo(jobs.driveDistance(from, to) or distance2D(from, to) * ROAD_FACTOR, 10)
 end
 
 --- The speed of a vehicle (m/s), 0 if it has none.
-function M.speedOf(veh)
-	local v = veh and type(veh.getVelocity) == "function" and U.vecOf(veh:getVelocity())
-	return v and math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z) or 0
+function jobs.speedOf(vehicle)
+	local velocity = vehicle and type(vehicle.getVelocity) == "function" and util.plainVector(vehicle:getVelocity())
+	return velocity and math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z) or 0
 end
 
 -- road nodes a place beside the road may be at: wide enough, on a normal road (cached per map)
--- The junctions in grid cell (cx, cy) of `cells` and its 8 neighbours.
-local function junctionsAround(cells, cx, cy)
+-- The junctions in grid cell (cellX, cellY) of `cells` and its 8 neighbours.
+local function junctionsAround(cells, cellX, cellY)
 	local count = 0
-	for x = cx - 1, cx + 1 do
-		local column = cells[x]
-		for y = cy - 1, cy + 1 do
-			count = count + (column and column[y] or 0)
+	for columnX = cellX - 1, cellX + 1 do
+		local column = cells[columnX]
+		for rowY = cellY - 1, cellY + 1 do
+			count = count + (column and column[rowY] or 0)
 		end
 	end
 	return count
 end
 
-local function cellOf(p)
-	return math.floor(p.x / TOWN_CELL), math.floor(p.y / TOWN_CELL)
+local function cellOf(position)
+	return math.floor(position.x / TOWN_CELL), math.floor(position.y / TOWN_CELL)
 end
 
 -- The map's road network `nodes` (map.getMap().nodes), worked out once:
@@ -215,20 +217,24 @@ local function roadsOf(nodes)
 		return roads
 	end
 	local neighbours = {}
-	local function link(a, b)
-		neighbours[a] = neighbours[a] or {}
-		neighbours[a][b] = true
+	local function link(from, to)
+		neighbours[from] = neighbours[from] or {}
+		neighbours[from][to] = true
 	end
-	for name, n in pairs(nodes) do
-		for other, l in pairs(type(n) == "table" and type(n.links) == "table" and n.links or {}) do
-			if type(l) == "table" and (tonumber(l.drivability) or 0) >= MIN_DRIVABILITY and nodes[other] then
+	for name, node in pairs(nodes) do
+		for other, linkInfo in pairs(type(node) == "table" and type(node.links) == "table" and node.links or {}) do
+			if
+				type(linkInfo) == "table"
+				and (tonumber(linkInfo.drivability) or 0) >= MIN_DRIVABILITY
+				and nodes[other]
+			then
 				link(name, other)
 				link(other, name)
 			end
 		end
 	end
-	local function byName(a, b)
-		return tostring(a) < tostring(b)
+	local function byName(first, second)
+		return tostring(first) < tostring(second)
 	end
 	local cells = {}
 	for name, set in pairs(neighbours) do
@@ -238,31 +244,31 @@ local function roadsOf(nodes)
 		end
 		table.sort(list, byName)
 		neighbours[name] = list
-		local p = U.vecOf(nodes[name].pos)
-		if p and #list >= 3 then
-			local cx, cy = cellOf(p)
-			cells[cx] = cells[cx] or {}
-			cells[cx][cy] = (cells[cx][cy] or 0) + 1
+		local position = util.plainVector(nodes[name].pos)
+		if position and #list >= 3 then
+			local cellX, cellY = cellOf(position)
+			cells[cellX] = cells[cellX] or {}
+			cells[cellX][cellY] = (cells[cellX][cellY] or 0) + 1
 		end
 	end
 	local most = 0
-	for cx, column in pairs(cells) do
-		for cy in pairs(column) do
-			most = math.max(most, junctionsAround(cells, cx, cy))
+	for cellX, column in pairs(cells) do
+		for cellY in pairs(column) do
+			most = math.max(most, junctionsAround(cells, cellX, cellY))
 		end
 	end
 	local needed = math.max(TOWN_MIN_JUNCTIONS, most * TOWN_SHARE)
 	local names, town, out = {}, {}, {}
 	for name in pairs(neighbours) do
-		local n = nodes[name]
-		if U.vecOf(n.pos) and (tonumber(n.radius) or 0) >= MIN_ROAD_RADIUS then
+		local node = nodes[name]
+		if util.plainVector(node.pos) and (tonumber(node.radius) or 0) >= MIN_ROAD_RADIUS then
 			table.insert(names, name)
 		end
 	end
 	table.sort(names, byName)
 	for _, name in ipairs(names) do
-		local cx, cy = cellOf(U.vecOf(nodes[name].pos))
-		table.insert(junctionsAround(cells, cx, cy) >= needed and town or out, name)
+		local cellX, cellY = cellOf(util.plainVector(nodes[name].pos))
+		table.insert(junctionsAround(cells, cellX, cellY) >= needed and town or out, name)
 	end
 	roads = {
 		nodes = nodes,
@@ -273,7 +279,7 @@ local function roadsOf(nodes)
 		town = town,
 		out = out,
 	}
-	U.log(
+	util.log(
 		"I",
 		"jobs",
 		string.format(
@@ -294,58 +300,58 @@ local function mapRoads()
 end
 
 --- Whether this map has a town (inTown).
-function M.hasTown()
-	local r = mapRoads()
-	return r ~= nil and #r.town > 0
+function jobs.hasTown()
+	local network = mapRoads()
+	return network ~= nil and #network.town > 0
 end
 
---- Whether p ({x, y}) is in a town of this map: road junctions are dense there (roadsOf). A map
+--- Whether `position` ({x, y}) is in a town of this map: road junctions are dense there (roadsOf). A map
 --- without a town: false everywhere.
-function M.inTown(p)
-	local r = p and mapRoads()
-	if not r then
+function jobs.inTown(position)
+	local network = position and mapRoads()
+	if not network then
 		return false
 	end
-	local cx, cy = cellOf(p)
-	return junctionsAround(r.cells, cx, cy) >= r.needed
+	local cellX, cellY = cellOf(position)
+	return junctionsAround(network.cells, cellX, cellY) >= network.needed
 end
 
--- The spot `side` m from the road point `p` towards `out` (x, y, length 1) with its ground, or nil
+-- The spot `side` m from the road point `roadPoint` towards `out` (x, y, length 1) with its ground, or nil
 -- when something stands in the way or there is no ground at about the road's height.
-local function freeSpot(p, out, side)
-	local from = vec3(p.x, p.y, p.z + RAY_HEIGHT)
-	if U.castRay(from, vec3(out.x, out.y, 0), side + SIDE_CLEAR) then
+local function freeSpot(roadPoint, out, side)
+	local from = vec3(roadPoint.x, roadPoint.y, roadPoint.z + RAY_HEIGHT)
+	if util.castRay(from, vec3(out.x, out.y, 0), side + SIDE_CLEAR) then
 		return nil
 	end
-	local pos = { x = p.x + out.x * side, y = p.y + out.y * side, z = p.z }
-	local hit = U.castRay(vec3(pos.x, pos.y, p.z + RAY_HEIGHT), vec3(0, 0, -1), RAY_HEIGHT + GROUND_STEP)
+	local spot = { x = roadPoint.x + out.x * side, y = roadPoint.y + out.y * side, z = roadPoint.z }
+	local hit = util.castRay(vec3(spot.x, spot.y, roadPoint.z + RAY_HEIGHT), vec3(0, 0, -1), RAY_HEIGHT + GROUND_STEP)
 	if not hit then
 		return nil
 	end
-	pos.z = p.z + RAY_HEIGHT - hit
-	return pos
+	spot.z = roadPoint.z + RAY_HEIGHT - hit
+	return spot
 end
 
 -- Where on the roadside of this node a car can stand: {pos, dir} or nil. The right side of the
 -- road first, else the left.
-local function roadside(r, name)
-	local n = r.nodes[name]
-	local p = n and U.vecOf(n.pos)
-	if not p then
+local function roadside(network, name)
+	local node = network.nodes[name]
+	local nodePosition = node and util.plainVector(node.pos)
+	if not nodePosition then
 		return nil
 	end
-	for _, other in ipairs(r.neighbours[name] or {}) do
-		local q = U.vecOf(r.nodes[other].pos)
-		if q then
-			local dx, dy = q.x - p.x, q.y - p.y
-			local len = math.sqrt(dx * dx + dy * dy)
-			if len > 1 then
-				dx, dy = dx / len, dy / len
-				local side = tonumber(n.radius) + ROADSIDE
-				for _, s in ipairs({ 1, -1 }) do
-					local pos = freeSpot(p, { x = dy * s, y = -dx * s }, side)
-					if pos then
-						return { pos = pos, dir = { x = dx * s, y = dy * s } }
+	for _, other in ipairs(network.neighbours[name] or {}) do
+		local otherPosition = util.plainVector(network.nodes[other].pos)
+		if otherPosition then
+			local directionX, directionY = otherPosition.x - nodePosition.x, otherPosition.y - nodePosition.y
+			local length = math.sqrt(directionX * directionX + directionY * directionY)
+			if length > 1 then
+				directionX, directionY = directionX / length, directionY / length
+				local side = tonumber(node.radius) + ROADSIDE
+				for _, sideSign in ipairs({ 1, -1 }) do
+					local spot = freeSpot(nodePosition, { x = directionY * sideSign, y = -directionX * sideSign }, side)
+					if spot then
+						return { pos = spot, dir = { x = directionX * sideSign, y = directionY * sideSign } }
 					end
 				end
 				return nil
@@ -360,47 +366,49 @@ end
 --- side that is free: nothing stands between the road and the spot (a tunnel wall, a rock: a ray at
 --- car height) and there is ground at about the road's height (GROUND_STEP). The right side first.
 --- `town`: true only in town, false only outside (inTown); nil, or none there: anywhere.
-function M.randomRoadside(town)
-	local r = mapRoads()
-	if not r then
+function jobs.randomRoadside(town)
+	local network = mapRoads()
+	if not network then
 		return nil, "no road network"
 	end
-	local names = r.names
-	if town ~= nil and #r[town and "town" or "out"] > 0 then
-		names = r[town and "town" or "out"]
+	local names = network.names
+	if town ~= nil and #network[town and "town" or "out"] > 0 then
+		names = network[town and "town" or "out"]
 	end
 	if #names == 0 then
 		return nil, "no normal roads"
 	end
-	return roadside(r, names[math.random(#names)])
+	return roadside(network, names[math.random(#names)])
 end
 
---- Whether no vehicle is within `dist` m of pos.
-function M.farFromVehicles(pos, dist)
+--- Whether no vehicle is within `range` m of `position`.
+function jobs.farFromVehicles(position, range)
 	local count = type(be.getObjectCount) == "function" and be:getObjectCount() or 0
-	for i = 0, count - 1 do
-		local veh = be:getObject(i)
-		local p = veh and type(veh.getPosition) == "function" and U.vecOf(veh:getPosition())
-		if p and dist2D(p, pos) < dist then
+	for index = 0, count - 1 do
+		local vehicle = be:getObject(index)
+		local vehiclePosition = vehicle
+			and type(vehicle.getPosition) == "function"
+			and util.plainVector(vehicle:getPosition())
+		if vehiclePosition and distance2D(vehiclePosition, position) < range then
 			return false
 		end
 	end
 	return true
 end
 
---- A destination for a job starting at `from`: one of `places` ({name, pos}) between min and max m
+--- A destination for a job starting at `from`: one of `places` ({name, pos}) between `minimum` and `maximum` m
 --- away in a straight line; none there (a small map): the one nearest to that range, at least
---- DEST_NEAREST m away. {place, d} or nil.
-function M.pickDestination(places, from, min, max)
+--- DEST_NEAREST m away. {place, distance} or nil.
+function jobs.pickDestination(places, from, minimum, maximum)
 	local fitting, nearest, miss = {}, nil, math.huge
 	for _, place in ipairs(places) do
-		local d = dist2D(place.pos, from)
-		if d >= min and d <= max then
-			table.insert(fitting, { place = place, d = d })
+		local distance = distance2D(place.pos, from)
+		if distance >= minimum and distance <= maximum then
+			table.insert(fitting, { place = place, distance = distance })
 		end
-		local off = d < min and min - d or math.max(0, d - max)
-		if d >= DEST_NEAREST and off < miss then
-			nearest, miss = { place = place, d = d }, off
+		local outOfRange = distance < minimum and minimum - distance or math.max(0, distance - maximum)
+		if distance >= DEST_NEAREST and outOfRange < miss then
+			nearest, miss = { place = place, distance = distance }, outOfRange
 		end
 	end
 	return #fitting > 0 and fitting[math.random(#fitting)] or nearest
@@ -408,8 +416,8 @@ end
 
 --- The map's facilities of these kinds ({"garages", ...}) as places {name, pos (the middle of their
 --- doors)}; the first kind that has any wins. All kinds without `kinds`.
-function M.facilityPlaces(kinds)
-	local data = U.facilities()
+function jobs.facilityPlaces(kinds)
+	local data = util.facilities()
 	if not data then
 		return {}
 	end
@@ -423,12 +431,14 @@ function M.facilityPlaces(kinds)
 	end
 	local places = {}
 	for _, kind in ipairs(order) do
-		for _, fac in pairs(type(data[kind]) == "table" and data[kind] or {}) do
-			local p = type(fac) == "table" and U.facilityDoor(fac)
-			if p then
+		for _, facility in pairs(type(data[kind]) == "table" and data[kind] or {}) do
+			local doorPosition = type(facility) == "table" and util.facilityDoor(facility)
+			if doorPosition then
 				table.insert(places, {
-					name = U.translate(fac.name) or (type(fac.name) == "string" and fac.name) or tostring(fac.id),
-					pos = p,
+					name = util.translate(facility.name)
+						or (type(facility.name) == "string" and facility.name)
+						or tostring(facility.id),
+					pos = doorPosition,
 				})
 			end
 		end
@@ -439,15 +449,15 @@ function M.facilityPlaces(kinds)
 	return places
 end
 
-function M.sendToVehicle(id, cmd)
-	local veh = id and be:getObjectByID(id)
-	if veh and type(veh.queueLuaCommand) == "function" then
-		veh:queueLuaCommand("if careerConvoyVeh then " .. cmd .. " end")
+function jobs.sendToVehicle(id, command)
+	local vehicle = id and be:getObjectByID(id)
+	if vehicle and type(vehicle.queueLuaCommand) == "function" then
+		vehicle:queueLuaCommand("if careerConvoyVeh then " .. command .. " end")
 	end
 end
 
 --- The jobs of a job type you could take now: open, not locked by your level, as the server sent them.
-function M.openJobsOf(kind)
+function jobs.openJobsOf(kind)
 	local out = {}
 	if not enabled then
 		return out
@@ -461,36 +471,36 @@ function M.openJobsOf(kind)
 end
 
 local function serverAllows()
-	local c = U.config()
-	return c ~= nil and type(c.ui) == "table" and c.ui.jobs == true
+	local config = util.config()
+	return config ~= nil and type(config.ui) == "table" and config.ui.jobs == true
 end
 
-local function navigate(pos)
-	if pos then
-		U.setRoute("jobs", pos)
+local function navigate(position)
+	if position then
+		util.setRoute("jobs", position)
 	else
-		U.clearRoute("jobs")
+		util.clearRoute("jobs")
 	end
 end
 
 --== Job types =====================================================================
 
 --- A job type registers itself (see the top of this file for what it brings).
-function M.registerType(t)
-	if type(t) ~= "table" or type(t.id) ~= "string" then
+function jobs.registerType(jobType)
+	if type(jobType) ~= "table" or type(jobType.id) ~= "string" then
 		return
 	end
-	if not types[t.id] then
-		table.insert(typeOrder, t.id)
+	if not types[jobType.id] then
+		table.insert(typeOrder, jobType.id)
 	end
-	types[t.id] = t
+	types[jobType.id] = jobType
 end
 
 -- The job type's status of your job.
-local function statusOf(a)
-	local ok, s = pcall(a.type.status, a)
-	if ok and type(s) == "table" then
-		return s
+local function statusOf(activeJob)
+	local ok, status = pcall(activeJob.type.status, activeJob)
+	if ok and type(status) == "table" then
+		return status
 	end
 	return { step = 0, text = "", short = "" }
 end
@@ -499,15 +509,15 @@ end
 
 --- Makes up a new job of a job type and tier (default 1). Returns the job (with its type and tier)
 --- or nil and why not.
-function M.generate(kind, tier)
+function jobs.generate(kind, tier)
 	tier = math.max(1, math.floor(tonumber(tier) or 1))
-	local t = types[kind]
-	if not t then
+	local jobType = types[kind]
+	if not jobType then
 		return nil, "unknown job type " .. tostring(kind)
 	end
-	local ok, job, err = pcall(t.generate, tier)
+	local ok, job, errorMessage = pcall(jobType.generate, tier)
 	if not ok or type(job) ~= "table" then
-		return nil, tostring(kind) .. ": " .. tostring(ok and err or job)
+		return nil, tostring(kind) .. ": " .. tostring(ok and errorMessage or job)
 	end
 	job.type, job.tier = kind, tier
 	return job
@@ -520,22 +530,22 @@ local function endActive()
 	if not active then
 		return
 	end
-	local a = active
+	local endedJob = active
 	active = nil
-	pcall(a.type.stop, a)
+	pcall(endedJob.type.stop, endedJob)
 	navigate(nil)
 end
 
 local function startActive(job)
-	local t = types[job.type]
-	if not t then
-		U.log("W", "jobs", "job " .. tostring(job.id) .. " has an unknown type: " .. tostring(job.type))
+	local jobType = types[job.type]
+	if not jobType then
+		util.log("W", "jobs", "job " .. tostring(job.id) .. " has an unknown type: " .. tostring(job.type))
 		return
 	end
-	active = { id = job.id, job = job, type = t }
-	local ok, err = pcall(t.start, active)
+	active = { id = job.id, job = job, type = jobType }
+	local ok, errorMessage = pcall(jobType.start, active)
 	if not ok then
-		U.log("E", "jobs", "job start failed: " .. tostring(err))
+		util.log("E", "jobs", "job start failed: " .. tostring(errorMessage))
 	end
 	active.route = statusOf(active).target
 	navigate(active.route)
@@ -544,20 +554,20 @@ end
 --- The job type: the job is done, and this share of the pay was earned (0..1), plus a tip (a share
 --- of the pay on top, default none). Sends it to the server once; the server works out your pay
 --- (with your level bonus), the tip and the XP.
-function M.handOver(a, share, tip)
-	if a ~= active or a.doneSent then
+function jobs.handOver(activeJob, share, tip)
+	if activeJob ~= active or activeJob.doneSent then
 		return
 	end
-	a.doneSent, a.doneAt = true, clock
-	U.send("sc_jobDone", {
-		id = a.id,
+	activeJob.doneSent, activeJob.doneAt = true, clock
+	util.send("sc_jobDone", {
+		id = activeJob.id,
 		share = math.max(0, math.min(1, tonumber(share) or 1)),
 		tip = math.max(0, tonumber(tip) or 0),
 	})
 end
 
 -- One check of your job (every CHECK_EVERY s).
-function M.step(dt)
+function jobs.step(seconds)
 	if not active then
 		return
 	end
@@ -569,14 +579,14 @@ function M.step(dt)
 		return
 	end
 	if active.doneSent and clock - active.doneAt >= PAID_WAIT then
-		U.log("W", "jobs", "no answer from the server to job " .. tostring(active.id) .. " – ended here")
-		U.toast("warning", "No answer from the server – job ended", 6)
+		util.log("W", "jobs", "no answer from the server to job " .. tostring(active.id) .. " – ended here")
+		util.toast("warning", "No answer from the server – job ended", 6)
 		endActive()
 		pushApp()
 		return
 	end
 	if not active.doneSent then
-		active.type.step(active, dt)
+		active.type.step(active, seconds)
 	end
 	-- the route follows the type's target
 	local target = active and not active.paidAt and statusOf(active).target
@@ -588,8 +598,8 @@ end
 
 --== Messages from the server ======================================================
 
-local function mineIn(jobs)
-	for _, job in ipairs(jobs) do
+local function mineIn(jobList)
+	for _, job in ipairs(jobList) do
 		if job.state == "mine" then
 			return job
 		end
@@ -597,14 +607,14 @@ local function mineIn(jobs)
 end
 
 local function rxJobs(data)
-	local msg = U.decode(data)
-	if not msg then
+	local message = util.decode(data)
+	if not message then
 		return
 	end
-	enabled = msg.enabled == true
-	list = type(msg.jobs) == "table" and msg.jobs or {}
-	if type(msg.levels) == "table" then
-		levels = msg.levels
+	enabled = message.enabled == true
+	list = type(message.jobs) == "table" and message.jobs or {}
+	if type(message.levels) == "table" then
+		levels = message.levels
 	end
 	local mine = mineIn(list)
 	if active and not active.doneSent and (not mine or mine.id ~= active.id) then
@@ -614,20 +624,20 @@ local function rxJobs(data)
 	if mine and not active then
 		startActive(mine)
 	end
-	M.registerApp()
+	jobs.registerApp()
 	pushApp()
 end
 
 local function rxGenerate(data)
-	if not enabled or not U.careerActive() then
+	if not enabled or not util.careerActive() then
 		return
 	end
-	local msg = U.decode(data) or {}
-	local job, why = M.generate(msg.type, msg.tier)
+	local message = util.decode(data) or {}
+	local job, why = jobs.generate(message.type, message.tier)
 	if job then
-		U.send("sc_jobOffer", job)
+		util.send("sc_jobOffer", job)
 	else
-		U.log("W", "jobs", "could not make up a job: " .. tostring(why))
+		util.log("W", "jobs", "could not make up a job: " .. tostring(why))
 	end
 end
 
@@ -645,42 +655,44 @@ local function branchKey(name)
 	if not ok or type(list) ~= "table" then
 		return nil
 	end
-	local function fits(v)
-		if type(v) ~= "string" then
+	local function fits(candidate)
+		if type(candidate) ~= "string" then
 			return false
 		end
-		local tail = v:sub(-#name - 1)
-		return v == name or tail == "/" .. name or tail == "-" .. name or tail == "_" .. name
+		local tail = candidate:sub(-#name - 1)
+		return candidate == name or tail == "/" .. name or tail == "-" .. name or tail == "_" .. name
 	end
-	for _, b in ipairs(list) do
+	for _, branch in ipairs(list) do
 		if
-			type(b) == "table"
-			and type(b.attributeKey) == "string"
-			and (fits(b.attributeKey) or fits(b.id) or fits(b.pathId))
+			type(branch) == "table"
+			and type(branch.attributeKey) == "string"
+			and (fits(branch.attributeKey) or fits(branch.id) or fits(branch.pathId))
 		then
-			return b.attributeKey
+			return branch.attributeKey
 		end
 	end
 	return nil
 end
 local function rxPaid(data)
-	local msg = U.decode(data)
-	local pay = msg and tonumber(msg.pay)
-	if not msg or type(msg.payout) ~= "string" or not pay or pay < 0 then
+	local message = util.decode(data)
+	local pay = message and tonumber(message.pay)
+	if not message or type(message.payout) ~= "string" or not pay or pay < 0 then
 		return
 	end
-	if creditedPayouts[msg.payout] then
-		U.send("sc_jobPaidAck", { payout = msg.payout })
+	if creditedPayouts[message.payout] then
+		util.send("sc_jobPaidAck", { payout = message.payout })
 		return
 	end
 	local attributes = rawget(_G, "career_modules_playerAttributes")
-	if not U.careerActive() or not attributes or type(attributes.addAttributes) ~= "function" then
+	if not util.careerActive() or not attributes or type(attributes.addAttributes) ~= "function" then
 		return
 	end
-	local mine = active ~= nil and active.id == msg.job
-	local t = types[msg.type]
-	local label = (t and (t.name .. " job") or "Job") .. ": " .. (type(msg.title) == "string" and msg.title or "?")
-	local xp = math.max(0, math.floor(tonumber(msg.xp) or 0))
+	local mine = active ~= nil and active.id == message.job
+	local jobType = types[message.type]
+	local label = (jobType and (jobType.name .. " job") or "Job")
+		.. ": "
+		.. (type(message.title) == "string" and message.title or "?")
+	local xp = math.max(0, math.floor(tonumber(message.xp) or 0))
 	local change = { money = pay }
 	local function has(key)
 		local ok, value = pcall(function()
@@ -692,31 +704,35 @@ local function rxPaid(data)
 		if has("beamXP") then
 			change.beamXP = xp
 		end
-		local key = t and branchKey(t.branch)
+		local key = jobType and branchKey(jobType.branch)
 		if key and has(key) then
 			change[key] = xp
 		end
 	end
 	if pay > 0 or xp > 0 then
-		local ok, err = pcall(attributes.addAttributes, change, { tags = { "gameplay" }, label = label })
+		local ok, errorMessage = pcall(attributes.addAttributes, change, { tags = { "gameplay" }, label = label })
 		if not ok then
-			U.log("E", "jobs", "could not credit the pay of job " .. tostring(msg.job) .. ": " .. tostring(err))
+			util.log(
+				"E",
+				"jobs",
+				"could not credit the pay of job " .. tostring(message.job) .. ": " .. tostring(errorMessage)
+			)
 			return
 		end
-		U.saveCareer("jobs")
+		util.saveCareer("jobs")
 	end
-	creditedPayouts[msg.payout] = true
-	U.send("sc_jobPaidAck", { payout = msg.payout })
-	local deduction = math.max(0, math.floor(tonumber(msg.deduction) or 0))
-	local tip = math.max(0, math.floor(tonumber(msg.tip) or 0))
+	creditedPayouts[message.payout] = true
+	util.send("sc_jobPaidAck", { payout = message.payout })
+	local deduction = math.max(0, math.floor(tonumber(message.deduction) or 0))
+	local tip = math.max(0, math.floor(tonumber(message.tip) or 0))
 	-- one total, and at most one short hint: the tip with its amount, else what was held back
 	local hint = nil
 	if tip > 0 then
-		hint = string.format("%s +$%d", t and t.bonus or "Tip", tip)
+		hint = string.format("%s +$%d", jobType and jobType.bonus or "Tip", tip)
 	elseif deduction > 0 then
-		hint = t and t.deduction or "Damage"
+		hint = jobType and jobType.deduction or "Damage"
 	end
-	U.toast(
+	util.toast(
 		"success",
 		string.format("Job done: +$%d", pay)
 			.. (xp > 0 and string.format(" · +%d XP", xp) or "")
@@ -742,32 +758,32 @@ local routesUsed = {} -- keys asked for in this app update; the others are dropp
 -- ROUTES_PER_PUSH per update – until then the last one (nil before the first).
 local function routeFor(key, from, to)
 	routesUsed[key] = true
-	local r = routes[key]
-	local fresh = r and r.to.x == to.x and r.to.y == to.y
-	if fresh and dist2D(r.from, from) < math.max(ROUTE_MOVE_MIN, r.d * ROUTE_MOVE) then
-		return r.d
+	local route = routes[key]
+	local fresh = route and route.to.x == to.x and route.to.y == to.y
+	if fresh and distance2D(route.from, from) < math.max(ROUTE_MOVE_MIN, route.distance * ROUTE_MOVE) then
+		return route.distance
 	end
 	if routesLeft <= 0 then
-		return fresh and r.d or nil
+		return fresh and route.distance or nil
 	end
 	routesLeft = routesLeft - 1
-	local d = M.driveDistance(from, to)
-	routes[key] = d and { from = from, to = to, d = d } or nil
-	return d
+	local distance = jobs.driveDistance(from, to)
+	routes[key] = distance and { from = from, to = to, distance = distance } or nil
+	return distance
 end
 
 local function iconOf(job)
-	local t = types[job.type]
+	local jobType = types[job.type]
 	local ok, icon = pcall(function()
-		return t and t.iconOf and t.iconOf(job)
+		return jobType and jobType.iconOf and jobType.iconOf(job)
 	end)
-	return ok and type(icon) == "string" and icon or (t and t.icon) or "?"
+	return ok and type(icon) == "string" and icon or (jobType and jobType.icon) or "?"
 end
 
 local function tagsOf(job)
-	local t = types[job.type]
+	local jobType = types[job.type]
 	local ok, tags = pcall(function()
-		return t and t.tags and t.tags(job)
+		return jobType and jobType.tags and jobType.tags(job)
 	end)
 	return ok and type(tags) == "table" and tags or {}
 end
@@ -775,13 +791,13 @@ end
 -- Your level in a job type for the app: {level, share (0..1 of the way to the next level), toGo
 -- (XP to the next level; nil at the top)}, or nil before the server has sent it.
 local function levelForApp(id)
-	local lv = levels[id]
-	if type(lv) ~= "table" or not tonumber(lv.level) then
+	local levelEntry = levels[id]
+	if type(levelEntry) ~= "table" or not tonumber(levelEntry.level) then
 		return nil
 	end
-	local xp, from, to = tonumber(lv.xp) or 0, tonumber(lv.from) or 0, tonumber(lv.to)
+	local xp, from, to = tonumber(levelEntry.xp) or 0, tonumber(levelEntry.from) or 0, tonumber(levelEntry.to)
 	return {
-		level = math.floor(lv.level),
+		level = math.floor(levelEntry.level),
 		share = to and to > from and math.max(0, math.min(1, (xp - from) / (to - from))) or 1,
 		toGo = to and math.max(0, math.ceil(to - xp)) or nil,
 	}
@@ -808,35 +824,35 @@ end
 
 -- A job type's jobs in groups by the level they need: the ones you can take first, the hardest at
 -- the top; the ones you can't take yet at the bottom, the nearest level first.
-local function levelGroups(jobs)
+local function levelGroups(jobList)
 	local byLevel, groups = {}, {}
-	for _, j in ipairs(jobs) do
-		local key = j.minLevel .. (j.locked and "L" or "")
+	for _, job in ipairs(jobList) do
+		local key = job.minLevel .. (job.locked and "L" or "")
 		if not byLevel[key] then
-			byLevel[key] = { minLevel = j.minLevel, locked = j.locked, open = 0, jobs = {} }
+			byLevel[key] = { minLevel = job.minLevel, locked = job.locked, open = 0, jobs = {} }
 			table.insert(groups, byLevel[key])
 		end
-		table.insert(byLevel[key].jobs, j)
-		if j.state == "open" then
+		table.insert(byLevel[key].jobs, job)
+		if job.state == "open" then
 			byLevel[key].open = byLevel[key].open + 1
 		end
 	end
-	for _, g in ipairs(groups) do
-		table.sort(g.jobs, function(a, b)
-			if (a.state == "open") ~= (b.state == "open") then
-				return a.state == "open"
+	for _, group in ipairs(groups) do
+		table.sort(group.jobs, function(first, second)
+			if (first.state == "open") ~= (second.state == "open") then
+				return first.state == "open"
 			end
-			return (a.distance or 1e12) < (b.distance or 1e12)
+			return (first.distance or 1e12) < (second.distance or 1e12)
 		end)
 	end
-	table.sort(groups, function(a, b)
-		if a.locked ~= b.locked then
-			return not a.locked
+	table.sort(groups, function(first, second)
+		if first.locked ~= second.locked then
+			return not first.locked
 		end
-		if a.locked then
-			return a.minLevel < b.minLevel
+		if first.locked then
+			return first.minLevel < second.minLevel
 		end
-		return a.minLevel > b.minLevel
+		return first.minLevel > second.minLevel
 	end)
 	return groups
 end
@@ -844,8 +860,8 @@ end
 --- State for the Jobs app: a section per job type (in the order they registered; job types this
 --- client doesn't know last) with your level in it and its jobs in groups by level (levelGroups).
 --- Your own job is not in the list, it has its own card.
-function M.appState()
-	local me = U.myPosition()
+function jobs.appState()
+	local me = util.myPosition()
 	routesLeft, routesUsed = ROUTES_PER_PUSH, {}
 	-- your job's distance first: it matters most
 	local activeStatus, activeDistance
@@ -857,15 +873,15 @@ function M.appState()
 	local byType, order = {}, {}
 	local function section(id)
 		if not byType[id] then
-			local t = types[id]
+			local jobType = types[id]
 			local duty = nil -- a job type without the switch: none in the app
-			if t and t.isOnDuty then
-				duty = t.isOnDuty() == true
+			if jobType and jobType.isOnDuty then
+				duty = jobType.isOnDuty() == true
 			end
 			byType[id] = {
 				type = id,
-				name = t and t.name or id,
-				icon = t and t.icon or "?",
+				name = jobType and jobType.name or id,
+				icon = jobType and jobType.icon or "?",
 				level = levelForApp(id),
 				duty = duty,
 				jobs = {},
@@ -885,45 +901,45 @@ function M.appState()
 		end
 	end
 	local rank = {}
-	for i, id in ipairs(typeOrder) do
-		rank[id] = i
+	for index, id in ipairs(typeOrder) do
+		rank[id] = index
 	end
-	table.sort(order, function(a, b)
-		if (rank[a] ~= nil) ~= (rank[b] ~= nil) then
-			return rank[a] ~= nil
+	table.sort(order, function(first, second)
+		if (rank[first] ~= nil) ~= (rank[second] ~= nil) then
+			return rank[first] ~= nil
 		end
-		if rank[a] then
-			return rank[a] < rank[b]
+		if rank[first] then
+			return rank[first] < rank[second]
 		end
-		return a < b
+		return first < second
 	end)
 	local sections, open = {}, 0
 	for _, id in ipairs(order) do
-		local sec = byType[id]
-		sec.groups, sec.open = levelGroups(sec.jobs), 0
-		sec.jobs = nil
-		for _, g in ipairs(sec.groups) do
-			if not g.locked then
-				sec.open = sec.open + g.open
+		local typeSection = byType[id]
+		typeSection.groups, typeSection.open = levelGroups(typeSection.jobs), 0
+		typeSection.jobs = nil
+		for _, group in ipairs(typeSection.groups) do
+			if not group.locked then
+				typeSection.open = typeSection.open + group.open
 			end
 		end
-		open = open + sec.open
-		table.insert(sections, sec)
+		open = open + typeSection.open
+		table.insert(sections, typeSection)
 	end
 	for key in pairs(routes) do
 		if not routesUsed[key] then
 			routes[key] = nil
 		end
 	end
-	local lic = U.ext("careerConvoy_licenses")
+	local licenses = util.extension("careerConvoy_licenses")
 	local state = {
 		enabled = enabled and serverAllows(),
 		sections = sections,
 		open = open,
-		licenses = lic and lic.byJobType() or {},
+		licenses = licenses and licenses.byJobType() or {},
 	}
 	if active then
-		local job, s = active.job, activeStatus
+		local job, status = active.job, activeStatus
 		local steps = active.type.steps or {}
 		state.active = {
 			id = job.id,
@@ -935,15 +951,16 @@ function M.appState()
 			pay = job.pay,
 			xp = tonumber(job.xp),
 			steps = steps,
-			step = active.paidAt and math.max(0, #steps - 1) or (s.step or 0),
+			step = active.paidAt and math.max(0, #steps - 1) or (status.step or 0),
 			phase = active.paidAt and "paid" or (active.doneSent and "checking" or "running"),
-			text = s.text,
-			short = s.short,
-			hint = s.hint,
-			inZone = s.inZone == true,
+			text = status.text,
+			short = status.short,
+			hint = status.hint,
+			inZone = status.inZone == true,
 			distance = activeDistance,
-			payNow = tonumber(s.share) and math.floor(job.pay * math.max(0, math.min(1, s.share)) + 0.5) or nil,
-			stars = tonumber(s.stars) and math.max(0, math.min(5, math.floor(s.stars))) or nil,
+			payNow = tonumber(status.share) and math.floor(job.pay * math.max(0, math.min(1, status.share)) + 0.5)
+				or nil,
+			stars = tonumber(status.stars) and math.max(0, math.min(5, math.floor(status.stars))) or nil,
 		}
 	end
 	return state
@@ -951,27 +968,27 @@ end
 
 function pushApp()
 	if guihooks and type(guihooks.trigger) == "function" then
-		guihooks.trigger("CareerConvoyJobs", M.appState())
+		guihooks.trigger("CareerConvoyJobs", jobs.appState())
 	end
 end
 
-function M.setAppOpen(on)
+function jobs.setAppOpen(on)
 	appOpen = on == true
 	pushApp()
 end
 
 -- Every job type off duty (the Jobs app was removed: nothing may call you about a job any more).
 local function offDuty()
-	for _, t in pairs(types) do
-		if t.setOnDuty and t.isOnDuty and t.isOnDuty() then
-			t.setOnDuty(false)
+	for _, jobType in pairs(types) do
+		if jobType.setOnDuty and jobType.isOnDuty and jobType.isOnDuty() then
+			jobType.setOnDuty(false)
 		end
 	end
 	pushApp()
 end
 
-function M.registerApp()
-	local phone = U.ext("careerConvoy_phone")
+function jobs.registerApp()
+	local phone = util.extension("careerConvoy_phone")
 	if not phone or type(phone.registerApp) ~= "function" then
 		return
 	end
@@ -983,10 +1000,10 @@ function M.registerApp()
 			color = "#2d6fd8",
 			order = 5,
 			onOpen = function()
-				M.setAppOpen(true)
+				jobs.setAppOpen(true)
 			end,
 			onClose = function()
-				M.setAppOpen(false)
+				jobs.setAppOpen(false)
 			end,
 			onRemove = offDuty,
 		})
@@ -997,25 +1014,25 @@ function M.registerApp()
 end
 
 -- buttons of the Jobs app
-function M.uiTake(id)
+function jobs.uiTake(id)
 	if active then
-		U.toast("warning", "Finish your job first", 4)
+		util.toast("warning", "Finish your job first", 4)
 		return
 	end
-	U.send("sc_jobTake", { id = tonumber(id) })
+	util.send("sc_jobTake", { id = tonumber(id) })
 end
 
-function M.uiGiveUp()
+function jobs.uiGiveUp()
 	if not active or active.doneSent then
 		return
 	end
-	U.send("sc_jobGiveUp", { id = active.id })
+	util.send("sc_jobGiveUp", { id = active.id })
 	endActive()
-	U.toast("info", "Job given up", 4)
+	util.toast("info", "Job given up", 4)
 	pushApp()
 end
 
-function M.uiNavigate()
+function jobs.uiNavigate()
 	if not active or active.paidAt then
 		return
 	end
@@ -1024,40 +1041,45 @@ function M.uiNavigate()
 	navigate(target)
 end
 
-function M.uiRequest()
+function jobs.uiRequest()
 	pushApp()
 end
 
 --- The "On duty" switch of a job type's page.
-function M.uiDuty(kind, on)
-	local t = types[kind]
-	if t and t.setOnDuty then
-		t.setOnDuty(on == true)
+function jobs.uiDuty(kind, on)
+	local jobType = types[kind]
+	if jobType and jobType.setOnDuty then
+		jobType.setOnDuty(on == true)
 		pushApp()
 	end
 end
 
 --- Something the app shows changed elsewhere (licenses.lua: a license bought).
-function M.refreshApp()
+function jobs.refreshApp()
 	pushApp()
 end
 
-function M.getActive()
+function jobs.getActive()
 	return active
 end
 
 --== Markers in the world (for the job types' draw) ==============================
 
---- A marker floating above p (a ball on a short pole) in a color {r, g, b}, within MARKER_RANGE of you.
-function M.drawMarker(p, color)
-	local me = U.myPosition()
-	if not (debugDrawer and ColorF and vec3) or not me or dist2D(me, p) > MARKER_RANGE then
+--- A marker floating above `position` (a ball on a short pole) in a color {r, g, b}, within MARKER_RANGE of you.
+function jobs.drawMarker(position, color)
+	local me = util.myPosition()
+	if not (debugDrawer and ColorF and vec3) or not me or distance2D(me, position) > MARKER_RANGE then
 		return
 	end
-	local c = ColorF(color[1], color[2], color[3], 0.85)
+	local markerColor = ColorF(color[1], color[2], color[3], 0.85)
 	local bob = 0.15 * math.sin(clock * 2.5)
-	debugDrawer:drawSphere(vec3(p.x, p.y, p.z + 3.2 + bob), 0.35, c)
-	debugDrawer:drawCylinder(vec3(p.x, p.y, p.z + 2.3 + bob), vec3(p.x, p.y, p.z + 2.85 + bob), 0.06, c)
+	debugDrawer:drawSphere(vec3(position.x, position.y, position.z + 3.2 + bob), 0.35, markerColor)
+	debugDrawer:drawCylinder(
+		vec3(position.x, position.y, position.z + 2.3 + bob),
+		vec3(position.x, position.y, position.z + 2.85 + bob),
+		0.06,
+		markerColor
+	)
 end
 
 -- the drop-off zone's look (drawDropOff): a column of light, bright at the ground and fading to clear
@@ -1074,74 +1096,90 @@ local ZONE_INSIDE = 0.3 -- with the camera inside: the column this strong (it wo
 -- zone stays where it is (rays only once per zone).
 local zoneEdge = nil -- {x, y, z, radius, points}
 
-local function edgePoints(d, radius)
-	local e = zoneEdge
-	if e and e.x == d.x and e.y == d.y and e.z == d.z and e.radius == radius then
-		return e.points
+local function edgePoints(center, radius)
+	local cached = zoneEdge
+	if
+		cached
+		and cached.x == center.x
+		and cached.y == center.y
+		and cached.z == center.z
+		and cached.radius == radius
+	then
+		return cached.points
 	end
 	local points = {}
-	for i = 1, ZONE_SEGMENTS do
-		local angle = (i - 1) / ZONE_SEGMENTS * 2 * math.pi
-		local x, y = d.x + math.cos(angle) * radius, d.y + math.sin(angle) * radius
-		local hit = U.castRay(vec3(x, y, d.z + ZONE_RAY), vec3(0, 0, -1), 2 * ZONE_RAY)
-		points[i] = { x = x, y = y, z = hit and d.z + ZONE_RAY - hit or d.z }
+	for index = 1, ZONE_SEGMENTS do
+		local angle = (index - 1) / ZONE_SEGMENTS * 2 * math.pi
+		local edgeX, edgeY = center.x + math.cos(angle) * radius, center.y + math.sin(angle) * radius
+		local hit = util.castRay(vec3(edgeX, edgeY, center.z + ZONE_RAY), vec3(0, 0, -1), 2 * ZONE_RAY)
+		points[index] = { x = edgeX, y = edgeY, z = hit and center.z + ZONE_RAY - hit or center.z }
 	end
-	zoneEdge = { x = d.x, y = d.y, z = d.z, radius = radius, points = points }
+	zoneEdge = { x = center.x, y = center.y, z = center.z, radius = radius, points = points }
 	return points
 end
 
 -- A ring along the zone's edge, `height` m above the ground at each point.
 local function edgeRing(points, height, thickness, color)
-	for i = 1, #points do
-		local a, b = points[i], points[i % #points + 1]
-		debugDrawer:drawCylinder(vec3(a.x, a.y, a.z + height), vec3(b.x, b.y, b.z + height), thickness, color)
+	for index = 1, #points do
+		local from, to = points[index], points[index % #points + 1]
+		debugDrawer:drawCylinder(
+			vec3(from.x, from.y, from.z + height),
+			vec3(to.x, to.y, to.z + height),
+			thickness,
+			color
+		)
 	end
 end
 
 -- How strong the column is drawn: ZONE_INSIDE with the camera well inside, full from 2 m outside.
-local function columnStrength(d, radius)
-	local ok, cam = pcall(function()
+local function columnStrength(center, radius)
+	local ok, cameraPosition = pcall(function()
 		return core_camera.getPosition()
 	end)
-	if not ok or not cam then
+	if not ok or not cameraPosition then
 		return 1
 	end
-	local t = (dist2D(cam, d) - (radius - 4)) / 6
-	return ZONE_INSIDE + (1 - ZONE_INSIDE) * math.max(0, math.min(1, t))
+	local share = (distance2D(cameraPosition, center) - (radius - 4)) / 6
+	return ZONE_INSIDE + (1 - ZONE_INSIDE) * math.max(0, math.min(1, share))
 end
 
---- The drop-off zone at d, within MARKER_RANGE of you: a column of light of `radius` m standing on the
+--- The drop-off zone at `center`, within MARKER_RANGE of you: a column of light of `radius` m standing on the
 --- ground and fading out upwards (a bright ring at its foot) with a sign, blue;
 --- green while you stand in it, the sign counting down the s still to wait (waitLeft).
-function M.drawDropOff(d, radius, name, waitLeft)
-	local me = U.myPosition()
-	if not (debugDrawer and ColorF and vec3) or not me or dist2D(me, d) > MARKER_RANGE then
+function jobs.drawDropOff(center, radius, name, waitLeft)
+	local me = util.myPosition()
+	if not (debugDrawer and ColorF and vec3) or not me or distance2D(me, center) > MARKER_RANGE then
 		return
 	end
-	local r, g, b = 0.25, 0.55, 1
+	local red, green, blue = 0.25, 0.55, 1
 	if waitLeft then
-		r, g, b = 0.3, 0.9, 0.45
+		red, green, blue = 0.3, 0.9, 0.45
 	end
-	local points = edgePoints(d, radius)
-	local low = d.z
-	for _, p in ipairs(points) do
-		low = math.min(low, p.z)
+	local points = edgePoints(center, radius)
+	local low = center.z
+	for _, point in ipairs(points) do
+		low = math.min(low, point.z)
 	end
-	local strength = columnStrength(d, radius)
+	local strength = columnStrength(center, radius)
 	-- the shells, tallest first: from below the lowest ground at the edge, so it never floats on a slope
-	local shell = ColorF(r, g, b, ZONE_SHELL_ALPHA * strength)
-	for i = ZONE_SHELLS, 1, -1 do
-		local top = d.z + ZONE_HEIGHT * i / ZONE_SHELLS
-		debugDrawer:drawCylinder(vec3(d.x, d.y, low - 0.5), vec3(d.x, d.y, top), radius, shell)
+	local shell = ColorF(red, green, blue, ZONE_SHELL_ALPHA * strength)
+	for index = ZONE_SHELLS, 1, -1 do
+		local top = center.z + ZONE_HEIGHT * index / ZONE_SHELLS
+		debugDrawer:drawCylinder(vec3(center.x, center.y, low - 0.5), vec3(center.x, center.y, top), radius, shell)
 	end
 	-- the foot: a bright line with a soft glow around it
-	edgeRing(points, 0.05, 0.08, ColorF(r, g, b, 0.95))
-	edgeRing(points, 0.05, 0.3, ColorF(r, g, b, 0.15))
-	debugDrawer:drawCylinder(vec3(d.x, d.y, d.z), vec3(d.x, d.y, d.z + 4), 0.08, ColorF(r, g, b, 0.7))
+	edgeRing(points, 0.05, 0.08, ColorF(red, green, blue, 0.95))
+	edgeRing(points, 0.05, 0.3, ColorF(red, green, blue, 0.15))
+	debugDrawer:drawCylinder(
+		vec3(center.x, center.y, center.z),
+		vec3(center.x, center.y, center.z + 4),
+		0.08,
+		ColorF(red, green, blue, 0.7)
+	)
 	local label = waitLeft and string.format("Drop-off \194\183 %d s", math.max(1, math.ceil(waitLeft)))
 		or ("Drop-off \194\183 " .. name)
 	debugDrawer:drawTextAdvanced(
-		vec3(d.x, d.y, d.z + 4.4),
+		vec3(center.x, center.y, center.z + 4.4),
 		String and String(label) or label,
 		ColorF(1, 1, 1, 1),
 		true,
@@ -1150,27 +1188,27 @@ function M.drawDropOff(d, radius, name, waitLeft)
 	)
 end
 
---== Hooks =======================================================================
+--== Hooks =====================================================================
 
-function M.onUpdate(dtReal)
-	local dt = tonumber(dtReal) or 0
-	clock = clock + dt
+function jobs.onUpdate(dtReal)
+	local seconds = tonumber(dtReal) or 0
+	clock = clock + seconds
 	if not active and not appOpen then
 		return
 	end
-	sinceCheck = sinceCheck + dt
+	sinceCheck = sinceCheck + seconds
 	if sinceCheck >= CHECK_EVERY then
-		local stepDt = sinceCheck
+		local stepSeconds = sinceCheck
 		sinceCheck = 0
-		local ok, err = pcall(M.step, stepDt)
+		local ok, errorMessage = pcall(jobs.step, stepSeconds)
 		if not ok then
-			U.log("E", "jobs", "job check failed: " .. tostring(err))
+			util.log("E", "jobs", "job check failed: " .. tostring(errorMessage))
 		end
 	end
-	sincePush = sincePush + dt
+	sincePush = sincePush + seconds
 	if sincePush >= PUSH_EVERY then
 		sincePush = 0
-		local menu = U.ext("careerConvoy_menu")
+		local menu = util.extension("careerConvoy_menu")
 		if appOpen or (menu and menu.isVisible("phone")) then
 			pcall(pushApp)
 		end
@@ -1180,7 +1218,7 @@ function M.onUpdate(dtReal)
 	end
 end
 
-function M.onVehicleResetted(id)
+function jobs.onVehicleResetted(id)
 	if active and not active.paidAt and active.type.vehicleReset then
 		pcall(active.type.vehicleReset, active, id)
 	end
@@ -1189,12 +1227,12 @@ end
 -- The career save's folder: the game names it when it loads a profile (career_saveSystem).
 local savePath = nil
 
-function M.onSetProfile(currentSavePath)
+function jobs.onSetProfile(currentSavePath)
 	savePath = type(currentSavePath) == "string" and currentSavePath or nil
 end
 
 -- The game saves the career: a copy of your levels goes with it (written like the career's own files).
-function M.onSaveCurrentProfile(currentSavePath)
+function jobs.onSaveCurrentProfile(currentSavePath)
 	if type(currentSavePath) ~= "string" or not next(levels) then
 		return
 	end
@@ -1205,14 +1243,14 @@ function M.onSaveCurrentProfile(currentSavePath)
 	if type(write) ~= "function" then
 		return
 	end
-	local ok, err = pcall(write, currentSavePath .. LEVELS_FILE, { version = 1, levels = levels }, true)
+	local ok, errorMessage = pcall(write, currentSavePath .. LEVELS_FILE, { version = 1, levels = levels }, true)
 	if not ok then
-		U.log("W", "jobs", "could not save the job levels: " .. tostring(err))
+		util.log("W", "jobs", "could not save the job levels: " .. tostring(errorMessage))
 	end
 end
 
-function M.onCareerActive(on)
-	if on and U.isMP() then
+function jobs.onCareerActive(on)
+	if on and util.isMP() then
 		-- the copy in the save, until the server's list arrives
 		local path = savePath
 		if path and not next(levels) and type(jsonReadFile) == "function" then
@@ -1221,31 +1259,31 @@ function M.onCareerActive(on)
 				levels = saved.levels
 			end
 		end
-		M.registerApp()
-		U.send("sc_jobsRequest", { types = typeOrder })
+		jobs.registerApp()
+		util.send("sc_jobsRequest", { types = typeOrder })
 	end
 end
 
-function M.onConfigChanged()
-	M.registerApp()
+function jobs.onConfigChanged()
+	jobs.registerApp()
 	pushApp()
 end
 
-function M.onBeamMPServerLeave()
+function jobs.onBeamMPServerLeave()
 	navigate(nil)
 	active, list, levels, enabled = nil, {}, {}, false
 	appOpen, routes, roads = false, {}, nil
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
-	U.on("sc_jobs", rxJobs)
-	U.on("sc_jobGenerate", rxGenerate)
-	U.on("sc_jobPaid", rxPaid)
+function jobs.onExtensionLoaded()
+	util = extensions.careerConvoy_util
+	util.on("sc_jobs", rxJobs)
+	util.on("sc_jobGenerate", rxGenerate)
+	util.on("sc_jobPaid", rxPaid)
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+jobs.onInit = function()
+	setExtensionUnloadMode(jobs, "manual")
 end
 
-return M
+return jobs

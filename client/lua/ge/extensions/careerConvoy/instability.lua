@@ -28,9 +28,9 @@
 --
 -- Messages: the server's instability.lua.
 
-local M = {}
+local instability = {}
 
-local U
+local util
 
 local CHECK_EVERY = 1 -- s between two checks of the BeamMP patch
 local LOG_DROPS_EVERY = 10 -- s: dropped placements are summed up in one log line
@@ -49,37 +49,41 @@ local function clock()
 	return os.clockhp()
 end
 
-local function finite(n)
-	return type(n) == "number" and n == n and n > -math.huge and n < math.huge
+local function finite(number)
+	return type(number) == "number" and number == number and number > -math.huge and number < math.huge
 end
 
-local function finiteVec(v)
-	v = U.vecOf(v)
-	if v and finite(v.x) and finite(v.y) and finite(v.z) then
-		return v
+local function finiteVector(vector)
+	vector = util.plainVector(vector)
+	if vector and finite(vector.x) and finite(vector.y) and finite(vector.z) then
+		return vector
 	end
 	return nil
 end
 
-local function call(veh, method)
-	if type(veh[method]) ~= "function" then
+local function call(vehicle, method)
+	if type(vehicle[method]) ~= "function" then
 		return nil
 	end
-	local ok, result = pcall(veh[method], veh)
+	local ok, result = pcall(vehicle[method], vehicle)
 	return ok and result or nil
 end
 
-local function mp()
-	local m = rawget(_G, "MPVehicleGE")
-	if type(m) == "table" and type(m.getVehicles) == "function" and type(m.isOwn) == "function" then
-		return m
+local function getMultiplayerVehicles()
+	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
+	if
+		type(multiplayerVehicles) == "table"
+		and type(multiplayerVehicles.getVehicles) == "function"
+		and type(multiplayerVehicles.isOwn) == "function"
+	then
+		return multiplayerVehicles
 	end
 	return nil
 end
 
 -- serverId, entry of a game id in BeamMP's list, or nil
-local function entryOf(m, gameId)
-	for serverId, entry in pairs(m.getVehicles() or {}) do
+local function entryOf(multiplayerVehicles, gameId)
+	for serverId, entry in pairs(multiplayerVehicles.getVehicles() or {}) do
 		if entry.gameVehicleID == gameId then
 			return serverId, entry
 		end
@@ -89,42 +93,60 @@ end
 
 --== 1. Blocking invalid sync values ============================================
 
-local function finiteQuat(q)
-	local ok, x, y, z, w = pcall(function()
-		return q.x, q.y, q.z, q.w
+local function finiteQuaternion(quaternion)
+	local ok, quaternionX, quaternionY, quaternionZ, quaternionW = pcall(function()
+		return quaternion.x, quaternion.y, quaternion.z, quaternion.w
 	end)
-	return ok and finite(x) and finite(y) and finite(z) and finite(w) and (x * x + y * y + z * z + w * w) > 0.25
+	return ok
+		and finite(quaternionX)
+		and finite(quaternionY)
+		and finite(quaternionZ)
+		and finite(quaternionW)
+		and (
+				quaternionX * quaternionX
+				+ quaternionY * quaternionY
+				+ quaternionZ * quaternionZ
+				+ quaternionW * quaternionW
+			)
+			> 0.25
 end
 
 -- true if BeamMP may set this vehicle in place with these values
-local function validPlacement(veh, data)
-	if not veh or type(data) ~= "table" then
+local function validPlacement(vehicle, data)
+	if not vehicle or type(data) ~= "table" then
 		return false
 	end
-	if not (finiteVec(data.pos) and finiteVec(data.vel) and finiteVec(data.rvel) and finiteVec(data.vehVel)) then
+	if
+		not (
+			finiteVector(data.pos)
+			and finiteVector(data.vel)
+			and finiteVector(data.rvel)
+			and finiteVector(data.vehVel)
+		)
+	then
 		return false
 	end
-	if not finiteQuat(data.rot) then
+	if not finiteQuaternion(data.rot) then
 		return false
 	end
 	-- the vehicle itself: BeamMP turns and subtracts with these
-	return finiteVec(call(veh, "getVelocity")) ~= nil
-		and finiteVec(call(veh, "getDirectionVector")) ~= nil
-		and finiteVec(call(veh, "getDirectionVectorUp")) ~= nil
+	return finiteVector(call(vehicle, "getVelocity")) ~= nil
+		and finiteVector(call(vehicle, "getDirectionVector")) ~= nil
+		and finiteVector(call(vehicle, "getDirectionVectorUp")) ~= nil
 end
 
 local function makeSetPositionRotationVelocity(original)
 	return function(gameVehicleId, positionData, ...)
-		local veh = be:getObjectByID(gameVehicleId)
-		if validPlacement(veh, positionData) then
+		local vehicle = be:getObjectByID(gameVehicleId)
+		if validPlacement(vehicle, positionData) then
 			recent[gameVehicleId] = recent[gameVehicleId] or {}
 			recent[gameVehicleId].placed = clock()
 			return original(gameVehicleId, positionData, ...)
 		end
 		drops.count = drops.count + 1
-		local m, entry = mp(), nil
-		if m then
-			entry = select(2, entryOf(m, gameVehicleId))
+		local multiplayerVehicles, entry = getMultiplayerVehicles(), nil
+		if multiplayerVehicles then
+			entry = select(2, entryOf(multiplayerVehicles, gameVehicleId))
 		end
 		drops.owners[entry and entry.ownerName or "unknown"] = true
 	end
@@ -139,7 +161,7 @@ local function logDrops(now)
 		table.insert(owners, name)
 	end
 	table.sort(owners)
-	U.log(
+	util.log(
 		"W",
 		"instability",
 		"blocked " .. drops.count .. " placement(s) with invalid values for: " .. table.concat(owners, ", ")
@@ -147,71 +169,71 @@ local function logDrops(now)
 	drops = { count = 0, since = now, owners = {} }
 end
 
-function M.ensurePatches()
-	U.replace(rawget(_G, "positionGE"), "setPositionRotationVelocity", makeSetPositionRotationVelocity)
+function instability.ensurePatches()
+	util.replace(rawget(_G, "positionGE"), "setPositionRotationVelocity", makeSetPositionRotationVelocity)
 end
 
 --== 2. What happened just before ===============================================
 
-local function positionOf(veh)
-	return U.vecOf(call(veh, "getPosition"))
+local function positionOf(vehicle)
+	return util.plainVector(call(vehicle, "getPosition"))
 end
 
-local function distance(a, b)
-	local dx, dy, dz = a.x - b.x, a.y - b.y, a.z - b.z
-	return math.sqrt(dx * dx + dy * dy + dz * dz)
+local function distance(from, to)
+	local offsetX, offsetY, offsetZ = from.x - to.x, from.y - to.y, from.z - to.z
+	return math.sqrt(offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ)
 end
 
-local function ago(t, now)
-	return t and math.floor((now - t) * 10 + 0.5) / 10 or nil
+local function ago(time, now)
+	return time and math.floor((now - time) * 10 + 0.5) / 10 or nil
 end
 
 -- "player" (one of a player's cars), "traffic", "parked" or nil (not known)
-local function kindOf(vid, veh)
-	local vehicles = U.ext("careerConvoy_vehicles")
+local function kindOf(vehicleId, vehicle)
+	local vehicles = util.extension("careerConvoy_vehicles")
 	if not vehicles then
 		return nil
 	end
-	local ok, kind = pcall(vehicles.trafficKind, vid, veh)
+	local ok, kind = pcall(vehicles.trafficKind, vehicleId, vehicle)
 	if not ok then
 		return nil
 	end
 	return kind or "player"
 end
 
-local function contextOf(m, vid, veh, serverId)
+local function contextOf(multiplayerVehicles, vehicleId, vehicle, serverId)
 	local now = clock()
-	local times = recent[vid] or {}
-	local velocity = finiteVec(call(veh, "getVelocity"))
-	local couplings = U.ext("careerConvoy_couplings")
+	local times = recent[vehicleId] or {}
+	local velocity = finiteVector(call(vehicle, "getVelocity"))
+	local couplings = util.extension("careerConvoy_couplings")
 	local coupled = nil -- nil: not known
 	if serverId and couplings and type(couplings.isCoupled) == "function" then
 		coupled = couplings.isCoupled(serverId) == true
 	end
 	local context = {
-		model = veh.JBeam,
+		model = vehicle.JBeam,
 		speed = velocity and math.floor(math.sqrt(velocity.x ^ 2 + velocity.y ^ 2 + velocity.z ^ 2) * 3.6 + 0.5) or nil,
 		spawned = ago(times.spawned, now),
 		reset = ago(times.reset, now),
 		placed = ago(times.placed, now),
 		coupled = coupled,
 	}
-	local here = positionOf(veh)
+	local here = positionOf(vehicle)
 	if not here then
 		return context
 	end
 	local best
-	for _, entry in pairs(m.getVehicles() or {}) do
+	for _, entry in pairs(multiplayerVehicles.getVehicles() or {}) do
 		local id = entry.gameVehicleID
-		local other = id and id ~= vid and id ~= -1 and not m.isOwn(id) and be:getObjectByID(id)
-		local pos = other and positionOf(other)
-		local d = pos and distance(here, pos)
-		if d and d <= NEAR_RANGE and (not best or d < best.d) then
-			best = { d = d, owner = entry.ownerName, hidden = call(other, "getActive") == false }
+		local other = id and id ~= vehicleId and id ~= -1 and not multiplayerVehicles.isOwn(id) and be:getObjectByID(id)
+		local position = other and positionOf(other)
+		local nearDistance = position and distance(here, position)
+		if nearDistance and nearDistance <= NEAR_RANGE and (not best or nearDistance < best.nearDistance) then
+			best = { nearDistance = nearDistance, owner = entry.ownerName, hidden = call(other, "getActive") == false }
 		end
 	end
 	if best then
-		context.near = math.floor(best.d * 10 + 0.5) / 10
+		context.near = math.floor(best.nearDistance * 10 + 0.5) / 10
 		context.nearOwner = best.owner
 		context.nearHidden = best.hidden
 	end
@@ -219,33 +241,33 @@ local function contextOf(m, vid, veh, serverId)
 end
 
 -- "speed 12 km/h, reset 0.4 s ago, near Borian 2.1 m (hidden)"
-local function describe(c)
+local function describe(context)
 	local parts = {}
 	local function add(text)
 		table.insert(parts, text)
 	end
-	if c.kind then
-		add(c.kind)
+	if context.kind then
+		add(context.kind)
 	end
-	if c.speed then
-		add("speed " .. c.speed .. " km/h")
+	if context.speed then
+		add("speed " .. context.speed .. " km/h")
 	end
 	for _, what in ipairs({ "spawned", "reset", "placed" }) do
-		if c[what] then
-			add(what .. " " .. c[what] .. " s ago")
+		if context[what] then
+			add(what .. " " .. context[what] .. " s ago")
 		end
 	end
-	if c.coupled then
+	if context.coupled then
 		add("coupled")
 	end
-	if c.near then
+	if context.near then
 		add(
 			"near "
-				.. tostring(c.nearOwner or "unknown")
+				.. tostring(context.nearOwner or "unknown")
 				.. " "
-				.. c.near
+				.. context.near
 				.. " m"
-				.. (c.nearHidden and " (hidden)" or "")
+				.. (context.nearHidden and " (hidden)" or "")
 		)
 	end
 	return table.concat(parts, ", ")
@@ -290,9 +312,9 @@ local function finishBurst()
 	end
 	table.sort(others)
 	if #listed > 0 then
-		U.send("sc_glitch", { mine = listed, others = others, total = total, simSpeed = simSpeed() })
+		util.send("sc_glitch", { mine = listed, others = others, total = total, simSpeed = simSpeed() })
 	end
-	U.log(
+	util.log(
 		"W",
 		"instability",
 		string.format(
@@ -306,80 +328,80 @@ local function finishBurst()
 	if not mine then
 		return
 	end
-	local msg = "Physics glitch"
+	local message = "Physics glitch"
 	if #others > 0 then
-		msg = msg .. " (also " .. names(others) .. ")"
+		message = message .. " (also " .. names(others) .. ")"
 	end
-	U.toast("warning", msg, TOAST_SECONDS)
+	util.toast("warning", message, TOAST_SECONDS)
 end
 
---== Hooks ======================================================================
+--== Hooks =====================================================================
 
-function M.onInstabilityDetected(vid)
-	if not U.isMP() then
+function instability.onInstabilityDetected(vehicleId)
+	if not util.isMP() then
 		return
 	end
-	local m = mp()
-	local veh = m and vid and be:getObjectByID(vid)
-	if not veh then
+	local multiplayerVehicles = getMultiplayerVehicles()
+	local vehicle = multiplayerVehicles and vehicleId and be:getObjectByID(vehicleId)
+	if not vehicle then
 		return
 	end
 	burst = burst or { since = clock(), hits = {} }
-	if burst.hits[vid] then
+	if burst.hits[vehicleId] then
 		return -- the game reports the same glitch more than once
 	end
-	local own = m.isOwn(vid) == true
-	local serverId, entry = entryOf(m, vid)
-	local vehicles = U.ext("careerConvoy_vehicles")
+	local own = multiplayerVehicles.isOwn(vehicleId) == true
+	local serverId, entry = entryOf(multiplayerVehicles, vehicleId)
+	local vehicles = util.extension("careerConvoy_vehicles")
 	local hit = {
 		own = own,
 		owner = not own and entry and entry.ownerName or nil,
-		playerVehicle = vid == be:getPlayerVehicleID(0)
+		playerVehicle = vehicleId == be:getPlayerVehicleID(0)
 			or (serverId ~= nil and vehicles ~= nil and vehicles.isPlayerVehicle(serverId)),
-		context = contextOf(m, vid, veh, serverId),
+		context = contextOf(multiplayerVehicles, vehicleId, vehicle, serverId),
 	}
 	if own then
-		hit.context.kind = kindOf(vid, veh)
+		hit.context.kind = kindOf(vehicleId, vehicle)
 	end
-	burst.hits[vid] = hit
-	U.log(
+	burst.hits[vehicleId] = hit
+	util.log(
 		"W",
 		"instability",
 		string.format(
 			"vehicle %d (%s, %s) blew up: %s",
-			vid,
-			tostring(veh.JBeam),
+			vehicleId,
+			tostring(vehicle.JBeam),
 			own and "yours" or ("of " .. tostring(hit.owner or "unknown")),
 			describe(hit.context)
 		)
 	)
 end
 
-local function remember(vid, what)
-	if vid then
-		recent[vid] = recent[vid] or {}
-		recent[vid][what] = clock()
+local function remember(vehicleId, what)
+	if vehicleId then
+		recent[vehicleId] = recent[vehicleId] or {}
+		recent[vehicleId][what] = clock()
 	end
 end
 
-function M.onVehicleSpawned(vid)
-	if vid then
-		recent[vid] = nil
-		remember(vid, "spawned")
+function instability.onVehicleSpawned(vehicleId)
+	if vehicleId then
+		recent[vehicleId] = nil
+		remember(vehicleId, "spawned")
 	end
 end
 
-function M.onVehicleResetted(vid)
-	remember(vid, "reset")
+function instability.onVehicleResetted(vehicleId)
+	remember(vehicleId, "reset")
 end
 
-function M.onVehicleDestroyed(vid)
-	if vid then
-		recent[vid] = nil
+function instability.onVehicleDestroyed(vehicleId)
+	if vehicleId then
+		recent[vehicleId] = nil
 	end
 end
 
-function M.onUpdate(dtReal)
+function instability.onUpdate(dtReal)
 	if burst and clock() - burst.since >= BURST then
 		finishBurst()
 	end
@@ -388,23 +410,23 @@ function M.onUpdate(dtReal)
 		return
 	end
 	sinceCheck = 0
-	if U.isMP() then
-		M.ensurePatches()
+	if util.isMP() then
+		instability.ensurePatches()
 		logDrops(clock())
 	end
 end
 
-function M.onBeamMPServerLeave()
+function instability.onBeamMPServerLeave()
 	burst, sinceCheck, recent = nil, CHECK_EVERY, {}
 	drops = { count = 0, since = 0, owners = {} }
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
+function instability.onExtensionLoaded()
+	util = extensions.careerConvoy_util
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+instability.onInit = function()
+	setExtensionUnloadMode(instability, "manual")
 end
 
-return M
+return instability

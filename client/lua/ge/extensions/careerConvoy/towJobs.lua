@@ -49,9 +49,9 @@
 --   What you see: a marker above the broken-down vehicle while you drive there, and the drop-off
 --   zone (a column of light on the ground with a sign) near the repair shop while you tow.
 
-local M = {}
+local towJobs = {}
 
-local U, J
+local util, jobs
 
 local SPAWN_RANGE = 400 -- m: the broken-down vehicle appears when you are this close
 local FAR_FROM_VEHICLES = 350 -- m: a new job is never made up closer to any vehicle
@@ -147,11 +147,11 @@ local KINDS = {
 	{ kind = "truck", words = { "truck" }, truck = true },
 }
 
-M.id = "tow"
-M.name = "Towing"
-M.icon = "tow"
-M.branch = "commercial"
-M.steps = { "Pick up", "Tow", "Paid" }
+towJobs.id = "tow"
+towJobs.name = "Towing"
+towJobs.icon = "tow"
+towJobs.branch = "commercial"
+towJobs.steps = { "Pick up", "Tow", "Paid" }
 
 local clock = 0
 local current = nil -- the towing job that is yours (jobs.lua's job state), for the
@@ -171,29 +171,29 @@ local function modelInfo(model)
 end
 
 local function modelName(model)
-	local m = modelInfo(model)
-	if m and m.model.Name then
-		return (m.model.Brand and (m.model.Brand .. " ") or "") .. m.model.Name
+	local modelData = modelInfo(model)
+	if modelData and modelData.model.Name then
+		return (modelData.model.Brand and (modelData.model.Brand .. " ") or "") .. modelData.model.Name
 	end
 	return (model:gsub("^%l", string.upper))
 end
 
 -- The body style of a vehicle ("Sedan", "Pickup", ...): its model's, else its config's; or nil.
 local function bodyStyle(vehicle)
-	local m = modelInfo(vehicle.model)
-	if not m then
+	local modelData = modelInfo(vehicle.model)
+	if not modelData then
 		return nil
 	end
-	local c = vehicle.config and type(m.configs) == "table" and m.configs[vehicle.config]
-	return type(m.model["Body Style"]) == "string" and m.model["Body Style"]
-		or (type(c) == "table" and type(c["Body Style"]) == "string" and c["Body Style"])
+	local configInfo = vehicle.config and type(modelData.configs) == "table" and modelData.configs[vehicle.config]
+	return type(modelData.model["Body Style"]) == "string" and modelData.model["Body Style"]
+		or (type(configInfo) == "table" and type(configInfo["Body Style"]) == "string" and configInfo["Body Style"])
 		or nil
 end
 
 local function kindOf(kind)
-	for _, k in ipairs(KINDS) do
-		if k.kind == kind then
-			return k
+	for _, kindEntry in ipairs(KINDS) do
+		if kindEntry.kind == kind then
+			return kindEntry
 		end
 	end
 	return nil
@@ -201,23 +201,24 @@ end
 
 --- The kind of a vehicle ("car", "pickup", ... see KINDS): from its config's info, else its model's;
 --- its body style first, else its type.
-function M.vehicleKind(model, info)
-	local function has(t)
-		return type(t) == "table" and (type(t["Body Style"]) == "string" or type(t.Type) == "string")
+function towJobs.vehicleKind(model, vehicleInfo)
+	local function has(candidate)
+		return type(candidate) == "table"
+			and (type(candidate["Body Style"]) == "string" or type(candidate.Type) == "string")
 	end
-	if not has(info) then
-		local m = modelInfo(model)
-		info = m and m.model
+	if not has(vehicleInfo) then
+		local modelData = modelInfo(model)
+		vehicleInfo = modelData and modelData.model
 	end
-	if not has(info) then
+	if not has(vehicleInfo) then
 		return "car"
 	end
 	for _, field in ipairs({ "Body Style", "Type" }) do
-		local text = tostring(info[field] or ""):lower()
-		for _, k in ipairs(KINDS) do
-			for _, w in ipairs(k.words) do
-				if text:find(w, 1, true) then
-					return k.kind
+		local text = tostring(vehicleInfo[field] or ""):lower()
+		for _, kindEntry in ipairs(KINDS) do
+			for _, word in ipairs(kindEntry.words) do
+				if text:find(word, 1, true) then
+					return kindEntry.kind
 				end
 			end
 		end
@@ -231,7 +232,7 @@ local function fromFilter()
 	if not (gen and type(gen.getRandomVehicleInfos) == "function" and type(jsonReadFile) == "function") then
 		return nil
 	end
-	local ok, info = pcall(function()
+	local ok, vehicleInfo = pcall(function()
 		local filters = jsonReadFile(FILTER_FILE)
 		local filter = type(filters) == "table" and filters[JUNKER_FILTER]
 		if not filter then
@@ -241,33 +242,39 @@ local function fromFilter()
 		local infos = gen.getRandomVehicleInfos(filter, 1, eligible)
 		return infos and infos[1]
 	end)
-	if not ok or type(info) ~= "table" or not info.model_key then
+	if not ok or type(vehicleInfo) ~= "table" or not vehicleInfo.model_key then
 		return nil
 	end
-	local name = info.Name and ((info.Brand and (info.Brand .. " ") or "") .. info.Name) or info.model_key
-	return { model = info.model_key, config = info.key, name = name, kind = M.vehicleKind(info.model_key, info) }
+	local name = vehicleInfo.Name and ((vehicleInfo.Brand and (vehicleInfo.Brand .. " ") or "") .. vehicleInfo.Name)
+		or vehicleInfo.model_key
+	return {
+		model = vehicleInfo.model_key,
+		config = vehicleInfo.key,
+		name = name,
+		kind = towJobs.vehicleKind(vehicleInfo.model_key, vehicleInfo),
+	}
 end
 
 -- The vehicle of a tier: a heavy one by its heavy share, else an old one from the delivery filter,
 -- a truck only as often as its truck share allows: {model, config, name, kind, heavy}.
-local function pickVehicle(t)
-	if math.random() < (t.heavy or 0) then
-		local h = HEAVY_MODELS[math.random(#HEAVY_MODELS)]
-		return { model = h.model, name = modelName(h.model), kind = h.kind, heavy = true }
+local function pickVehicle(tierSettings)
+	if math.random() < (tierSettings.heavy or 0) then
+		local heavyModel = HEAVY_MODELS[math.random(#HEAVY_MODELS)]
+		return { model = heavyModel.model, name = modelName(heavyModel.model), kind = heavyModel.kind, heavy = true }
 	end
-	local truckOk = math.random() < (t.trucks or 0)
+	local truckOk = math.random() < (tierSettings.trucks or 0)
 	for _ = 1, CAR_TRIES do
-		local v = fromFilter()
-		if not v then
+		local vehicle = fromFilter()
+		if not vehicle then
 			break
 		end
-		local kind = kindOf(v.kind)
+		local kind = kindOf(vehicle.kind)
 		if truckOk or not (kind and kind.truck) then
-			return v
+			return vehicle
 		end
 	end
 	local model = FALLBACK_MODELS[math.random(#FALLBACK_MODELS)]
-	return { model = model, name = modelName(model), kind = M.vehicleKind(model) }
+	return { model = model, name = modelName(model), kind = towJobs.vehicleKind(model) }
 end
 
 local function tierOf(tier)
@@ -275,28 +282,31 @@ local function tierOf(tier)
 end
 
 local function crashOf(kind)
-	for _, c in ipairs(CRASHES) do
-		if c.kind == kind then
-			return c
+	for _, crash in ipairs(CRASHES) do
+		if crash.kind == kind then
+			return crash
 		end
 	end
 	return nil
 end
 
 -- A crash for a job of this tier, or nil for a breakdown: {kind, speed (m/s when it hits the ground)}.
-local function pickCrash(t)
-	if not t.crashSpeed or math.random() >= t.crash then
+local function pickCrash(tierSettings)
+	if not tierSettings.crashSpeed or math.random() >= tierSettings.crash then
 		return nil
 	end
-	local c = CRASHES[math.random(#CRASHES)]
-	local lo, hi = t.crashSpeed[1], t.crashSpeed[2]
-	return { kind = c.kind, speed = math.floor((lo + math.random() * (hi - lo)) * c.speed * 10 + 0.5) / 10 }
+	local crash = CRASHES[math.random(#CRASHES)]
+	local slowest, fastest = tierSettings.crashSpeed[1], tierSettings.crashSpeed[2]
+	return {
+		kind = crash.kind,
+		speed = math.floor((slowest + math.random() * (fastest - slowest)) * crash.speed * 10 + 0.5) / 10,
+	}
 end
 
 local function faultOf(kind)
-	for _, f in ipairs(FAULTS) do
-		if f.kind == kind then
-			return f
+	for _, fault in ipairs(FAULTS) do
+		if fault.kind == kind then
+			return fault
 		end
 	end
 	return nil
@@ -305,9 +315,9 @@ end
 -- What is broken on a broken-down car: each fault by its chance, at least one ({"clutch", ...}).
 local function pickFaults()
 	local faults = {}
-	for _, f in ipairs(FAULTS) do
-		if math.random() < f.chance then
-			table.insert(faults, f.kind)
+	for _, fault in ipairs(FAULTS) do
+		if math.random() < fault.chance then
+			table.insert(faults, fault.kind)
 		end
 	end
 	if #faults == 0 then
@@ -317,41 +327,41 @@ local function pickFaults()
 end
 
 --- The pay for a tow of `length` m at level 1 (a flat tire and a higher tier pay more).
-function M.payFor(length, flatTire, tier)
+function towJobs.payFor(length, flatTire, tier)
 	local pay = (PAY_BASE + PAY_PER_KM * length / 1000)
 		* tierOf(tier).pay
 		* (flatTire and PAY_FLAT or 1)
-		* J.payFactor()
-	return J.roundTo(pay, 10)
+		* jobs.payFactor()
+	return jobs.roundTo(pay, 10)
 end
 
 --- Makes up a towing job of a tier on this map, or returns nil and why not.
-function M.generate(tier)
-	local t = tierOf(tier)
+function towJobs.generate(tier)
+	local tierSettings = tierOf(tier)
 	-- the repair shops: the map's garages (dealerships if there are none)
-	local shops = J.facilityPlaces({ "garages", "dealerships" })
+	local shops = jobs.facilityPlaces({ "garages", "dealerships" })
 	if #shops == 0 then
 		return nil, "no repair shops on this map"
 	end
 	for _ = 1, PLACE_TRIES do
-		local spot, why = J.randomRoadside()
+		local spot, why = jobs.randomRoadside()
 		if why then
 			return nil, why
 		end
-		if spot and J.farFromVehicles(spot.pos, FAR_FROM_VEHICLES) then
-			local pick = J.pickDestination(shops, spot.pos, t.destMin, t.destMax)
+		if spot and jobs.farFromVehicles(spot.pos, FAR_FROM_VEHICLES) then
+			local pick = jobs.pickDestination(shops, spot.pos, tierSettings.destMin, tierSettings.destMax)
 			if pick then
-				local length = J.roadLength(spot.pos, pick.place.pos)
-				local flatTire = math.random() < t.flatTire
-				local vehicle = pickVehicle(t)
-				local crash = pickCrash(t)
+				local length = jobs.roadLength(spot.pos, pick.place.pos)
+				local flatTire = math.random() < tierSettings.flatTire
+				local vehicle = pickVehicle(tierSettings)
+				local crash = pickCrash(tierSettings)
 				local faults = crash and { "engine" } or pickFaults()
 				return {
 					title = bodyStyle(vehicle) or vehicle.name,
 					pos = spot.pos,
 					dest = { name = pick.place.name, pos = pick.place.pos },
 					length = length,
-					pay = M.payFor(length, flatTire, tier),
+					pay = towJobs.payFor(length, flatTire, tier),
 					data = {
 						vehicle = { model = vehicle.model, config = vehicle.config },
 						kind = vehicle.kind,
@@ -370,32 +380,32 @@ end
 
 --- The icon of a towing job in the Jobs app: the kind of its vehicle ("car", "pickup", ...); nil for
 --- a job without one (then the job type's icon).
-function M.iconOf(job)
+function towJobs.iconOf(job)
 	local kind = type(job.data) == "table" and job.data.kind
 	return (kind == "car" or kindOf(kind)) and kind or nil
 end
 
 --- The labels of a towing job in the Jobs app.
-function M.tags(job)
-	local d = type(job.data) == "table" and job.data or {}
-	local crash = type(d.crash) == "table" and crashOf(d.crash.kind)
+function towJobs.tags(job)
+	local jobData = type(job.data) == "table" and job.data or {}
+	local crash = type(jobData.crash) == "table" and crashOf(jobData.crash.kind)
 	local tags = {}
 
 	if crash then
 		table.insert(tags, { text = crash.tag, kind = "crash" })
 	else
-		for _, f in ipairs(type(d.faults) == "table" and d.faults or {}) do
-			local fault = faultOf(f)
+		for _, faultKind in ipairs(type(jobData.faults) == "table" and jobData.faults or {}) do
+			local fault = faultOf(faultKind)
 			if fault then
 				table.insert(tags, { text = fault.tag, kind = fault.kind })
 			end
 		end
 	end
 
-	if d.flatTire == true then
+	if jobData.flatTire == true then
 		table.insert(tags, { text = "Flat tire", kind = "tire" })
 	end
-	if d.heavy == true then
+	if jobData.heavy == true then
 		table.insert(tags, { text = "Heavy", kind = "heavy" })
 	end
 	return tags
@@ -403,75 +413,85 @@ end
 
 --== Doing it ======================================================================
 
-local function data(a)
-	return type(a.job.data) == "table" and a.job.data or {}
+local function data(activeJob)
+	return type(activeJob.job.data) == "table" and activeJob.job.data or {}
 end
 
-local function removeVehicle(a)
-	local veh = a.vehId and be:getObjectByID(a.vehId)
-	if veh then
+local function removeVehicle(activeJob)
+	local vehicle = activeJob.vehId and be:getObjectByID(activeJob.vehId)
+	if vehicle then
 		pcall(function()
-			veh:delete()
+			vehicle:delete()
 		end)
 	end
 end
 
-local function breakDown(a)
-	a.brokenDown, a.sentAt = false, clock
+local function breakDown(activeJob)
+	activeJob.brokenDown, activeJob.sentAt = false, clock
 
 	local faults = {}
-	for _, kind in ipairs(type(data(a).faults) == "table" and data(a).faults or {}) do
+	for _, kind in ipairs(type(data(activeJob).faults) == "table" and data(activeJob).faults or {}) do
 		if faultOf(kind) then
 			table.insert(faults, kind .. " = true")
 		end
 	end
 
-	local cmd = string.format(
+	local command = string.format(
 		"careerConvoyVeh.jobBreakDown(%s, {%s})",
-		tostring(data(a).flatTire == true),
+		tostring(data(activeJob).flatTire == true),
 		table.concat(faults, ", ")
 	)
-	if a.phase == "toDestination" then
-		cmd = cmd .. "; careerConvoyVeh.jobCoolDown()" -- the player is there already
+	if activeJob.phase == "toDestination" then
+		command = command .. "; careerConvoyVeh.jobCoolDown()" -- the player is there already
 	end
-	J.sendToVehicle(a.vehId, cmd)
+	jobs.sendToVehicle(activeJob.vehId, command)
 end
 
 -- The way the car faces: forward along the road, tilted for a crash (pitch: nose down, roll: to
 -- the right, in degrees). Returns forward and up as {x, y, z}.
-local function facing(dir, pitch, roll)
-	local len = math.sqrt(dir.x * dir.x + dir.y * dir.y)
-	local f = len > 0.01 and { x = dir.x / len, y = dir.y / len, z = 0 } or { x = 0, y = 1, z = 0 }
-	local r = { x = f.y, y = -f.x, z = 0 } -- right of forward, with up = z
-	local p, q = math.rad(pitch or 0), math.rad(roll or 0)
-	local fwd = { x = f.x * math.cos(p), y = f.y * math.cos(p), z = -math.sin(p) }
-	local up = { x = f.x * math.sin(p), y = f.y * math.sin(p), z = math.cos(p) }
-	up = {
-		x = up.x * math.cos(q) + r.x * math.sin(q),
-		y = up.y * math.cos(q) + r.y * math.sin(q),
-		z = up.z * math.cos(q),
+local function facing(direction, pitch, roll)
+	local length = math.sqrt(direction.x * direction.x + direction.y * direction.y)
+	local flatForward = length > 0.01 and { x = direction.x / length, y = direction.y / length, z = 0 }
+		or { x = 0, y = 1, z = 0 }
+	local right = { x = flatForward.y, y = -flatForward.x, z = 0 } -- right of forward, with up = z
+	local pitchRadians, rollRadians = math.rad(pitch or 0), math.rad(roll or 0)
+	local forward = {
+		x = flatForward.x * math.cos(pitchRadians),
+		y = flatForward.y * math.cos(pitchRadians),
+		z = -math.sin(pitchRadians),
 	}
-	return fwd, up
+	local up = {
+		x = flatForward.x * math.sin(pitchRadians),
+		y = flatForward.y * math.sin(pitchRadians),
+		z = math.cos(pitchRadians),
+	}
+	up = {
+		x = up.x * math.cos(rollRadians) + right.x * math.sin(rollRadians),
+		y = up.y * math.cos(rollRadians) + right.y * math.sin(rollRadians),
+		z = up.z * math.cos(rollRadians),
+	}
+	return forward, up
 end
 
 -- The crash this vehicle falls into, or nil (a breakdown, or a crash that went wrong before).
-local function crashFor(a)
-	local c = data(a).crash
-	if a.crashFailed or type(c) ~= "table" or not crashOf(c.kind) then
+local function crashFor(activeJob)
+	local crashData = data(activeJob).crash
+	if activeJob.crashFailed or type(crashData) ~= "table" or not crashOf(crashData.kind) then
 		return nil
 	end
-	return crashOf(c.kind), math.max(1, tonumber(c.speed) or 8)
+	return crashOf(crashData.kind), math.max(1, tonumber(crashData.speed) or 8)
 end
 
-local function spawnVehicle(a)
-	local job, d = a.job, data(a)
-	local vehicle = type(d.vehicle) == "table" and d.vehicle or {}
+local function spawnVehicle(activeJob)
+	local job, jobData = activeJob.job, data(activeJob)
+	local vehicle = type(jobData.vehicle) == "table" and jobData.vehicle or {}
 	if not (core_vehicles and type(core_vehicles.spawnNewVehicle) == "function") or type(vehicle.model) ~= "string" then
 		return
 	end
-	local crash, speed = crashFor(a)
-	local fwd, up = facing(
-		type(d.dir) == "table" and { x = tonumber(d.dir.x) or 0, y = tonumber(d.dir.y) or 1 } or { x = 0, y = 1 },
+	local crash, speed = crashFor(activeJob)
+	local forward, up = facing(
+		type(jobData.dir) == "table" and { x = tonumber(jobData.dir.x) or 0, y = tonumber(jobData.dir.y) or 1 }
+			or { x = 0, y = 1 },
 		crash and crash.pitch,
 		crash and crash.roll
 	)
@@ -487,174 +507,177 @@ local function spawnVehicle(a)
 		config = vehicle.config,
 	}
 	if type(quatFromDir) == "function" then
-		options.rot = quatFromDir(vec3(fwd.x, fwd.y, fwd.z), vec3(up.x, up.y, up.z))
+		options.rot = quatFromDir(vec3(forward.x, forward.y, forward.z), vec3(up.x, up.y, up.z))
 	end
-	local ok, veh = pcall(core_vehicles.spawnNewVehicle, vehicle.model, options)
-	if not ok or not veh then
-		U.log("E", "jobs", "could not spawn the broken-down vehicle: " .. tostring(veh))
+	local ok, spawnedVehicle = pcall(core_vehicles.spawnNewVehicle, vehicle.model, options)
+	if not ok or not spawnedVehicle then
+		util.log("E", "jobs", "could not spawn the broken-down vehicle: " .. tostring(spawnedVehicle))
 		return
 	end
-	a.vehId, a.spawnedAt = veh:getID(), clock
-	U.log(
+	activeJob.vehId, activeJob.spawnedAt = spawnedVehicle:getID(), clock
+	util.log(
 		"I",
 		"jobs",
 		string.format(
 			"job %s: %s spawned (%s)%s",
 			tostring(job.id),
 			job.title,
-			tostring(a.vehId),
+			tostring(activeJob.vehId),
 			crash and string.format(", crash %s at %.1f m/s", crash.kind, speed) or ""
 		)
 	)
 	if crash then
-		a.crashing, a.stillFor = { since = clock, still = 0 }, 0
+		activeJob.crashing, activeJob.stillFor = { since = clock, still = 0 }, 0
 	else
-		breakDown(a)
+		breakDown(activeJob)
 	end
 end
 
 -- While the crashed car falls and settles: once it lies still it breaks down (the crash is not new
 -- damage against the pay). Landed too far away: removed, it comes back as a plain breakdown.
-local function settle(a, veh, dt)
-	local p = U.vecOf(veh:getPosition())
-	a.crashing.still = J.speedOf(veh) <= DROP_SPEED and a.crashing.still + dt or 0
-	if a.crashing.still < CRASH_STILL and clock - a.crashing.since < CRASH_WAIT then
+local function settle(activeJob, vehicle, seconds)
+	local position = util.plainVector(vehicle:getPosition())
+	activeJob.crashing.still = jobs.speedOf(vehicle) <= DROP_SPEED and activeJob.crashing.still + seconds or 0
+	if activeJob.crashing.still < CRASH_STILL and clock - activeJob.crashing.since < CRASH_WAIT then
 		return
 	end
-	a.crashing = nil
-	local pos = a.job.pos
-	if not p or J.dist2D(p, pos) > CRASH_DRIFT or p.z < pos.z - 5 then
-		U.log(
+	activeJob.crashing = nil
+	local jobPosition = activeJob.job.pos
+	if not position or jobs.distance2D(position, jobPosition) > CRASH_DRIFT or position.z < jobPosition.z - 5 then
+		util.log(
 			"W",
 			"jobs",
-			"job " .. tostring(a.job.id) .. ": the crashed car landed too far away – a breakdown instead"
+			"job " .. tostring(activeJob.job.id) .. ": the crashed car landed too far away – a breakdown instead"
 		)
-		removeVehicle(a)
-		a.vehId, a.crashFailed = nil, true
-		a.spawnedAt = clock - SPAWN_RETRY -- spawned again at once
+		removeVehicle(activeJob)
+		activeJob.vehId, activeJob.crashFailed = nil, true
+		activeJob.spawnedAt = clock - SPAWN_RETRY -- spawned again at once
 		return
 	end
-	breakDown(a)
+	breakDown(activeJob)
 end
 
 -- Handed over: new damage since the breakdown costs part of the pay.
-local function finish(a)
+local function finish(activeJob)
 	local penalty = 0
-	if a.damageNow and a.damageStart then
-		penalty = math.min(PENALTY_MAX, math.max(0, a.damageNow - a.damageStart) / DAMAGE_FOR_MAX * PENALTY_MAX)
+	if activeJob.damageNow and activeJob.damageStart then
+		penalty = math.min(
+			PENALTY_MAX,
+			math.max(0, activeJob.damageNow - activeJob.damageStart) / DAMAGE_FOR_MAX * PENALTY_MAX
+		)
 	end
-	U.log(
+	util.log(
 		"I",
 		"jobs",
 		string.format(
 			"job %s done: damage %s -> %s, %d %% of the pay",
-			tostring(a.job.id),
-			tostring(a.damageStart),
-			tostring(a.damageNow),
+			tostring(activeJob.job.id),
+			tostring(activeJob.damageStart),
+			tostring(activeJob.damageNow),
 			math.floor((1 - penalty) * 100 + 0.5)
 		)
 	)
-	J.handOver(a, 1 - penalty)
+	jobs.handOver(activeJob, 1 - penalty)
 end
 
-function M.start(a)
-	a.phase, a.stillFor = "toVehicle", 0
-	current = a
-	U.toast("info", "Route set: drive to the " .. a.job.title, 6)
+function towJobs.start(activeJob)
+	activeJob.phase, activeJob.stillFor = "toVehicle", 0
+	current = activeJob
+	util.toast("info", "Route set: drive to the " .. activeJob.job.title, 6)
 end
 
-function M.step(a, dt)
-	local job = a.job
-	local me = U.myPosition()
-	local veh = a.vehId and be:getObjectByID(a.vehId)
-	if a.vehId and not veh then
+function towJobs.step(activeJob, seconds)
+	local job = activeJob.job
+	local me = util.myPosition()
+	local vehicle = activeJob.vehId and be:getObjectByID(activeJob.vehId)
+	if activeJob.vehId and not vehicle then
 		-- deleted, reloaded or refused by the server: it appears again at its place
-		U.log("W", "jobs", "the vehicle of job " .. tostring(job.id) .. " is gone")
-		if clock - (a.spawnedAt or -math.huge) < 2 then
-			U.toast("warning", "Car removed – vehicle limit reached?", 6)
+		util.log("W", "jobs", "the vehicle of job " .. tostring(job.id) .. " is gone")
+		if clock - (activeJob.spawnedAt or -math.huge) < 2 then
+			util.toast("warning", "Car removed – vehicle limit reached?", 6)
 		end
-		a.vehId, a.brokenDown = nil, false
-		a.phase = "toVehicle"
+		activeJob.vehId, activeJob.brokenDown = nil, false
+		activeJob.phase = "toVehicle"
 	end
-	if not veh then
-		local waited = clock - (a.spawnedAt or -math.huge) >= SPAWN_RETRY
-		if waited and me and J.dist2D(me, job.pos) <= SPAWN_RANGE then
-			spawnVehicle(a)
+	if not vehicle then
+		local waited = clock - (activeJob.spawnedAt or -math.huge) >= SPAWN_RETRY
+		if waited and me and jobs.distance2D(me, job.pos) <= SPAWN_RANGE then
+			spawnVehicle(activeJob)
 		end
 		return
 	end
-	if a.crashing then
-		settle(a, veh, dt)
+	if activeJob.crashing then
+		settle(activeJob, vehicle, seconds)
 		return
 	end
-	if not a.brokenDown and clock - a.sentAt >= BREAKDOWN_RETRY then
-		breakDown(a)
+	if not activeJob.brokenDown and clock - activeJob.sentAt >= BREAKDOWN_RETRY then
+		breakDown(activeJob)
 	end
-	local p = U.vecOf(veh:getPosition())
-	if a.phase == "toVehicle" and me and p and J.dist2D(me, p) <= NEAR_VEHICLE then
-		a.phase = "toDestination"
-		J.sendToVehicle(a.vehId, "careerConvoyVeh.jobCoolDown()")
-		U.toast("info", "Route set: tow it to " .. job.dest.name, 6)
+	local position = util.plainVector(vehicle:getPosition())
+	if activeJob.phase == "toVehicle" and me and position and jobs.distance2D(me, position) <= NEAR_VEHICLE then
+		activeJob.phase = "toDestination"
+		jobs.sendToVehicle(activeJob.vehId, "careerConvoyVeh.jobCoolDown()")
+		util.toast("info", "Route set: tow it to " .. job.dest.name, 6)
 	end
-	local inZone = p
-		and J.dist2D(p, job.dest.pos) <= DROP_RADIUS
-		and J.speedOf(veh) <= DROP_SPEED
-		and be:getPlayerVehicleID(0) ~= a.vehId
-	if a.checkingSince then
-		if a.damageNow or clock - a.checkingSince >= DAMAGE_WAIT then
-			finish(a)
+	local inZone = position
+		and jobs.distance2D(position, job.dest.pos) <= DROP_RADIUS
+		and jobs.speedOf(vehicle) <= DROP_SPEED
+		and be:getPlayerVehicleID(0) ~= activeJob.vehId
+	if activeJob.checkingSince then
+		if activeJob.damageNow or clock - activeJob.checkingSince >= DAMAGE_WAIT then
+			finish(activeJob)
 		end
 	elseif inZone then
-		a.stillFor = a.stillFor + dt
-		if a.stillFor >= DROP_STILL then
-			a.checkingSince, a.damageNow = clock, nil
-			J.sendToVehicle(a.vehId, "careerConvoyVeh.jobReportDamage()")
+		activeJob.stillFor = activeJob.stillFor + seconds
+		if activeJob.stillFor >= DROP_STILL then
+			activeJob.checkingSince, activeJob.damageNow = clock, nil
+			jobs.sendToVehicle(activeJob.vehId, "careerConvoyVeh.jobReportDamage()")
 		end
 	else
-		a.stillFor = 0
+		activeJob.stillFor = 0
 	end
 end
 
-function M.status(a)
-	local inZone = (a.stillFor or 0) > 0
-	if a.phase == "toDestination" then
-		local veh = a.vehId and be:getObjectByID(a.vehId)
+function towJobs.status(activeJob)
+	local inZone = (activeJob.stillFor or 0) > 0
+	if activeJob.phase == "toDestination" then
+		local vehicle = activeJob.vehId and be:getObjectByID(activeJob.vehId)
 		return {
 			step = 1,
-			target = a.job.dest.pos,
-			from = veh and U.vecOf(veh:getPosition()) or nil,
+			target = activeJob.job.dest.pos,
+			from = vehicle and util.plainVector(vehicle:getPosition()) or nil,
 			inZone = inZone,
-			text = inZone and "In the ring – wait" or ("to " .. a.job.dest.name),
-			short = inZone and "In the ring – wait" or ("Tow to " .. a.job.dest.name),
+			text = inZone and "In the ring – wait" or ("to " .. activeJob.job.dest.name),
+			short = inZone and "In the ring – wait" or ("Tow to " .. activeJob.job.dest.name),
 			hint = "Damage costs pay. Park it in the ring at the shop.",
 		}
 	end
 	return {
 		step = 0,
-		target = a.job.pos,
-		text = "to the " .. a.job.title,
+		target = activeJob.job.pos,
+		text = "to the " .. activeJob.job.title,
 		short = "Drive to the breakdown",
 		hint = "Damage costs pay. Park it in the ring at the shop.",
 	}
 end
 
-function M.stop(a)
-	removeVehicle(a)
-	if current == a then
+function towJobs.stop(activeJob)
+	removeVehicle(activeJob)
+	if current == activeJob then
 		current = nil
 	end
 end
 
 -- the reset (R) repairs the broken-down vehicle: break it down again
-function M.vehicleReset(a, id)
-	if a.vehId == id then
-		breakDown(a)
+function towJobs.vehicleReset(activeJob, id)
+	if activeJob.vehId == id then
+		breakDown(activeJob)
 	end
 end
 
 --== Replies from the vehicle ======================================================
 
-function M.onJobBrokenDown(vehId, damage)
+function towJobs.onJobBrokenDown(vehId, damage)
 	if not current or current.vehId ~= vehId then
 		return
 	end
@@ -662,7 +685,7 @@ function M.onJobBrokenDown(vehId, damage)
 	current.damageStart = tonumber(damage) or 0
 end
 
-function M.onJobDamage(vehId, damage)
+function towJobs.onJobDamage(vehId, damage)
 	if not current or current.vehId ~= vehId then
 		return
 	end
@@ -671,34 +694,34 @@ end
 
 --== Drawing ======================================================================
 
-function M.draw(a)
-	if a.phase == "toVehicle" then
-		local veh = a.vehId and be:getObjectByID(a.vehId)
-		J.drawMarker(veh and U.vecOf(veh:getPosition()) or a.job.pos, MARKER_COLOR)
-	elseif a.phase == "toDestination" then
-		local waitLeft = (a.stillFor or 0) > 0 and DROP_STILL - a.stillFor or nil
-		J.drawDropOff(a.job.dest.pos, DROP_RADIUS, a.job.dest.name, waitLeft)
+function towJobs.draw(activeJob)
+	if activeJob.phase == "toVehicle" then
+		local vehicle = activeJob.vehId and be:getObjectByID(activeJob.vehId)
+		jobs.drawMarker(vehicle and util.plainVector(vehicle:getPosition()) or activeJob.job.pos, MARKER_COLOR)
+	elseif activeJob.phase == "toDestination" then
+		local waitLeft = (activeJob.stillFor or 0) > 0 and DROP_STILL - activeJob.stillFor or nil
+		jobs.drawDropOff(activeJob.job.dest.pos, DROP_RADIUS, activeJob.job.dest.name, waitLeft)
 	end
 end
 
---== Hooks =======================================================================
+--== Hooks =====================================================================
 
-function M.onUpdate(dtReal)
+function towJobs.onUpdate(dtReal)
 	clock = clock + (tonumber(dtReal) or 0)
 end
 
-function M.onBeamMPServerLeave()
+function towJobs.onBeamMPServerLeave()
 	current = nil
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
-	J = extensions.careerConvoy_jobs
-	J.registerType(M)
+function towJobs.onExtensionLoaded()
+	util = extensions.careerConvoy_util
+	jobs = extensions.careerConvoy_jobs
+	jobs.registerType(towJobs)
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+towJobs.onInit = function()
+	setExtensionUnloadMode(towJobs, "manual")
 end
 
-return M
+return towJobs

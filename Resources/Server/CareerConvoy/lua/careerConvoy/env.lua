@@ -427,8 +427,8 @@ env.consoleCommands = {
 			{ "sc time stop | start", "pause / resume the clock" },
 			{ "sc time real", "real time (zone: server.realtimeZone; sc time <HH:MM> ends it)" },
 		},
-		run = function(args)
-			return console(args[1])
+		run = function(words)
+			return console(words[1])
 		end,
 	},
 }

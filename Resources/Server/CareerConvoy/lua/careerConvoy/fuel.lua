@@ -111,8 +111,8 @@ fuel.consoleCommands = {
 	{
 		name = "fuel",
 		help = { { "sc fuel | sc fuel reset", "show fuel discounts / reset all to normal" } },
-		run = function(args)
-			if args[1] and args[1]:lower() == "reset" then
+		run = function(words)
+			if words[1] and words[1]:lower() == "reset" then
 				discounts = {}
 				save()
 				fuel.sendToPlaying()

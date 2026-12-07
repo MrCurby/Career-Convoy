@@ -118,7 +118,7 @@ the client file points there.
 | Money transfers | `money.lua` | `money.lua` | Phone: call | `sc_payFunds`, `sc_payFundsResult`, `sc_payOffer`, `sc_payAnswer`, `sc_payOfferEnd`, `sc_payDebit`, `sc_payDebitResult`, `sc_payCredit`, `sc_payCreditAck` |
 | Jobs | `jobs.lua`, `towJobs.lua`, `taxiJobs.lua` | `jobs.lua`, `levels.lua`, `payouts.lua` | Phone: Jobs | `sc_jobsRequest`, `sc_jobs`, `sc_jobGenerate`, `sc_jobOffer`, `sc_jobTake`, `sc_jobGiveUp`, `sc_jobDone`, `sc_jobPaid`, `sc_jobPaidAck` |
 | Licenses | `licenses.lua` | `licenses.lua` | Menu: license shop | `sc_licensesRequest`, `sc_licenses`, `sc_licenseBuy`, `sc_licenseCharge`, `sc_licenseChargeResult` |
-| Dialogs | `welcome.lua` | `util.lua` (`U.dialog`) | Menu: dialog | `sc_dialog` |
+| Dialogs | `welcome.lua` | `util.lua` (`util.dialog`) | Menu: dialog | `sc_dialog` |
 
 Only on the client: `protect`, `garage`, `sendRate`, `nodegrab`, `rope`, `ropeRemote`, `tow`,
 `straps`, `phone`, `speedLimit`, `buildingSigns`, `signLights`, `cleanup` (see `modScript.lua`).
@@ -129,22 +129,33 @@ Only on the server, the shared core: `util`, `config`, `profiles`, `commands`.
 BeamMP runs every `.lua` file right in the plugin folder, all in one Lua state, and finds `require("careerConvoy.<name>")` in the plugin's `lua/` folder. So `main.lua` is the only file there; it only wires up the modules in `lua/careerConvoy/`. Every module is built the same way:
 
 1. a header: what it does, then `MESSAGES` (every message it sends or receives, with its fields);
-2. its own functions (what other modules use is in `M`);
+2. its own functions (what other modules use is in the module's table);
 3. after `--== Called by main.lua ===`, the parts `main.lua` uses, all optional.
 
-The module's table is named like the module (`local fuel = {}` … `return fuel`), and the other modules use the same name (`local fuel = require("careerConvoy.fuel")`), so a name reads the same everywhere. No one-letter names, also not for loop variables or parameters.
+The module's table is named like the module (`local fuel = {}` … `return fuel`), and the other modules use the same name (`local fuel = require("careerConvoy.fuel")`), so a name reads the same everywhere. No one-letter names or short forms, also not for loop variables or parameters.
 
 | Part | What it is |
 |---|---|
 | `load()` | at start (`onInit`): read the module's file in `config/`; `config` loads first |
 | `tick()` | every second (`sc_tick`) |
 | `leave(player_id)` | the player left: forget them. `players` goes last (the others still need the name and profile), then everyone gets their new traffic share |
-| `consoleCommands` | `sc <name> ...`: `{name, help = {{syntax, what}}, run(args) -> answer}`; `commands.lua` builds `sc help` from them |
+| `consoleCommands` | `sc <name> ...`: `{name, help = {{syntax, what}}, run(words) -> answer}`; `commands.lua` builds `sc help` from them |
 | `chatCommands` | `/<name> ...`: `{name, syntax, what, run(player_id, rest)}`; `commands.lua` builds `/schelp` from them |
 | `timers` | `{event = seconds}`: the event of `events` runs that often |
 | `events` | handlers for BeamMP and client events (`sc_jobTake`, `onPlayerJoin` ...): `main.lua` makes each a global of that name and registers it |
 
 Helpers every module uses are in `util.lua` (logging, JSON, messages to one player, the files in `config/`) and `players.lua` (`sendToPlaying`, `sendToConnected`, `sendToOthers`; `readFromPlaying` reads a message only from a player whose career runs). A new module goes into `MODULES` in `main.lua`; a hot reload of `main.lua` then loads it again too.
+
+### Client extensions
+
+Every file in `client/lua/ge/extensions/careerConvoy/` is a BeamNG extension (`extensions.careerConvoy_<name>`), loaded by `modScript.lua`. Every one is built the same way:
+
+1. a header: what it does; a feature module then says where its messages are described (`-- Messages: the server's fuel.lua.`);
+2. its table, named like the file (`local fuel = {}` … `return fuel`), then the other extensions it uses under their own names (`local util, rope`), its constants and its state;
+3. its own functions, in sections (`--== The shop ===`);
+4. after `--== Hooks ===`, the game's hooks it uses (`onUpdate`, `onCareerActive`, `onBeamMPServerLeave` …; a hook that only serves one part of the file may stay with that part), then `onExtensionLoaded` (looks up `util` and the other extensions, registers its messages with `util.on`) and last `onInit` (`setExtensionUnloadMode(<name>, "manual")`).
+
+Helpers every extension uses are in `util.lua` (logging, messages to the server, toasts, `util.extension(name)` to look up another extension without loading it, replacing game functions safely). The same naming rule as on the server: no one-letter names or short forms, `tests/naming_check.py` checks it.
 
 ### What the mod fixes, and where
 
@@ -203,11 +214,11 @@ One line per problem. Each file starts with a comment that explains the details.
 
 The Jobs app knows nothing about towing or taxis: `jobs.lua` is the core, and each kind of job is a job type in a file of its own. `taxiJobs.lua` is the short example to follow, `towJobs.lua` the big one. A new job type is:
 
-1. **A file** `client/lua/ge/extensions/careerConvoy/<name>Jobs.lua`, loaded in `modScript.lua` after `jobs`. In `onExtensionLoaded` it calls `careerConvoy_jobs.registerType(M)`.
+1. **A file** `client/lua/ge/extensions/careerConvoy/<name>Jobs.lua`, loaded in `modScript.lua` after `jobs`. In `onExtensionLoaded` it calls `jobs.registerType(<name>Jobs)`.
 2. **What it brings** (the list is at the top of `jobs.lua`): `id`, `name` (its section in the Jobs app, and "<name> job" in the money history), `icon`, `steps`, optionally `branch` (the career branch whose XP it also gives), `deduction` and `bonus` (the one short hint in the pay's toast, which shows the total: `bonus` with the tip's amount when there is one, default "Tip"; else `deduction` when pay was held back, default "Damage"), and the functions `generate(tier)`, `tags`, `start`, `step`, `status`, `stop`, optionally `iconOf`, `draw`, `vehicleReset` and `isOnDuty` / `setOnDuty` (an "On duty" switch on its page; taxi: calls). Don't use the game's hook names (`onUpdate`, `onVehicleResetted`, …) for them: the game calls those on every extension.
-3. **Making one up:** `jobs.lua` has the helpers both job types use: `randomRoadside()` (a place beside a normal road, never inside a tunnel wall), `farFromVehicles(pos, m)`, `facilityPlaces(kinds)` (the map's garages, gas stations, …), `pickDestination(places, from, min, max)` and `roadLength(a, b)`; for the markers in `draw`: `drawMarker(pos, color)` and `drawDropOff(pos, radius, name, waitLeft)`.
+3. **Making one up:** `jobs.lua` has the helpers both job types use: `randomRoadside()` (a place beside a normal road, never inside a tunnel wall), `farFromVehicles(pos, m)`, `facilityPlaces(kinds)` (the map's garages, gas stations, …), `pickDestination(places, from, minimum, maximum)` and `roadLength(from, to)`; for the markers in `draw`: `drawMarker(pos, color)` and `drawDropOff(pos, radius, name, waitLeft)`.
 4. **Its own fields** go into `job.data` (at most 2 KB as JSON). The server checks only what every job has (`type`, `title`, `pos`, `dest`, `length`, `pay`) and passes `data` on.
-5. **When the job is done**, `step` calls `jobs.handOver(a, share, tip)`: how much of the pay was earned (0..1, less after damage, for example) and optionally a tip on top (a share of the pay, at most 25 %; taxi: by the passenger's stars). The server turns it into the player's pay and XP (from the share, not the tip) and pays it once. While the job runs, `status` may give `share` (the pay as it is now) and `stars` (a rating, 1..5): the Jobs app shows them live.
+5. **When the job is done**, `step` calls `jobs.handOver(activeJob, share, tip)`: how much of the pay was earned (0..1, less after damage, for example) and optionally a tip on top (a share of the pay, at most 25 %; taxi: by the passenger's stars). The server turns it into the player's pay and XP (from the share, not the tip) and pays it once. While the job runs, `status` may give `share` (the pay as it is now) and `stars` (a rating, 1..5): the Jobs app shows them live.
 6. **Tiers:** `generate(tier)` makes a job of tier 1 (easy) to 4 (hard). A harder tier should be harder to do and pay more (`pay` is the pay at level 1). Levels, unlocking, the level bonus and the XP come from the core and the server. Every job type levels on its own, by the same rules unless it needs others (see [Job levels](#job-levels)).
 7. **An icon** in the Jobs app: `icon` names an icon of `icons.svg` (see [Icons](#icons)); a new one goes there. A name that isn't there is shown as text. Optionally `iconOf(job)` gives a job an icon of its own (towing jobs: the kind of vehicle – `car`, `suv`, `pickup`, `van`, `bus`, `truck`, kept in `job.data.kind`); `nil` falls back to `icon`.
 8. **Its card** on the Jobs app's start page comes by itself as soon as Lua sends the job type. Its look (the livery colors and band) is `.scp-jobtype-<id>` in the phone's `app.css`; without one it is blue.

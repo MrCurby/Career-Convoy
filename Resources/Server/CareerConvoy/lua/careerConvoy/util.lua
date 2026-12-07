@@ -85,12 +85,12 @@ function util.checkedWord(value)
 	return value
 end
 
--- A text from a client, cut to `max` characters; nil if there is none.
-function util.checkedText(value, max)
+-- A text from a client, cut to `maxLength` characters; nil if there is none.
+function util.checkedText(value, maxLength)
 	if type(value) ~= "string" or value == "" then
 		return nil
 	end
-	return value:sub(1, max)
+	return value:sub(1, maxLength)
 end
 
 function util.clampInt(value, low, high)

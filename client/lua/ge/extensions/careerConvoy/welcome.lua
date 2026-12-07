@@ -11,9 +11,9 @@
 --
 -- Messages: the server's util.lua (sc_dialog).
 
-local M = {}
+local welcome = {}
 
-local U
+local util
 
 local DELAY = 3 -- seconds after the career has finished loading
 
@@ -21,13 +21,13 @@ local shownThisJoin = false
 local pending = nil -- dialog that is still waiting for a button press (see openDialog)
 local waitTime = 0 -- seconds since "career finished loading" while the dialog is pending
 
-M.TITLE = "Welcome to Career-Convoy"
+welcome.TITLE = "Welcome to Career-Convoy"
 
 --- Content of the welcome dialog (plain text, no HTML – the window builds the layout).
-function M.content()
+function welcome.content()
 	return {
 		kind = "welcome",
-		title = M.TITLE,
+		title = welcome.TITLE,
 		intro = "Play the BeamNG career together.",
 		items = {
 			{ head = "Your save:", text = "money, cars and progress stay yours." },
@@ -62,36 +62,36 @@ local function openDialog(dialog)
 end
 
 --- Shows the dialog. force = true: even if "Don't show again" was chosen (click on the logo).
-function M.show(force)
+function welcome.show(force)
 	if not force then
-		local cfg = U.config()
-		if not cfg or cfg.showWelcome == false or U.readState().welcomeHidden then
+		local config = util.config()
+		if not config or config.showWelcome == false or util.readState().welcomeHidden then
 			return false
 		end
 	end
-	return openDialog(M.content())
+	return openDialog(welcome.content())
 end
 
 --- Shows a dialog of another extension (e.g. the license shop).
-function M.open(dialog)
+function welcome.open(dialog)
 	return openDialog(dialog)
 end
 
 --- Whether a dialog of this kind is open right now.
-function M.isOpen(kind)
+function welcome.isOpen(kind)
 	return pending ~= nil and pending.kind == kind
 end
 
 --- From the window: a button in the dialog was pressed.
-function M.uiDialogButton(kind, action)
+function welcome.uiDialogButton(kind, action)
 	pending = nil
 	if kind == "welcome" and action == "never" then
-		M.careerConvoyWelcomeNever()
+		welcome.careerConvoyWelcomeNever()
 	end
 end
 
 --- From the window while it builds itself: send the open dialog (if any) again.
-function M.uiRequestDialog()
+function welcome.uiRequestDialog()
 	if pending and guihooks and type(guihooks.trigger) == "function" then
 		guihooks.trigger("CareerConvoyDialog", pending)
 	end
@@ -106,13 +106,13 @@ end
 local function currentRoute(router)
 	for _, name in ipairs({ "getCurrentRoute", "getCurrentRouteName", "getRoute", "getCurrentState" }) do
 		if type(router[name]) == "function" then
-			local ok, r = pcall(router[name])
+			local ok, result = pcall(router[name])
 			if ok then
-				if type(r) == "table" then
-					r = r.name or r.path or r.route
+				if type(result) == "table" then
+					result = result.name or result.path or result.route
 				end
-				if type(r) == "string" then
-					return r
+				if type(result) == "string" then
+					return result
 				end
 			end
 		end
@@ -120,51 +120,51 @@ local function currentRoute(router)
 	return nil
 end
 
-function M.ensurePlayScreen()
-	local router = U.ext("ui_router")
+function welcome.ensurePlayScreen()
+	local router = util.extension("ui_router")
 	if not router or type(router.navigate) ~= "function" then
-		U.log("W", "welcome", "ui_router not available, cannot leave the main menu")
+		util.log("W", "welcome", "ui_router not available, cannot leave the main menu")
 		return false
 	end
 	local route = currentRoute(router)
 	if route and route ~= "menu" and route ~= "menu.mainmenu" then
-		U.log("D", "welcome", "screen after career start: " .. route)
+		util.log("D", "welcome", "screen after career start: " .. route)
 		return false
 	end
-	local ok, err = pcall(router.navigate, "play")
-	U.log(
+	local ok, errorMessage = pcall(router.navigate, "play")
+	util.log(
 		ok and "I" or "E",
 		"welcome",
 		"switched to the driving screen (route was "
 			.. tostring(route or "unknown")
 			.. ")"
-			.. (ok and "" or (": " .. tostring(err)))
+			.. (ok and "" or (": " .. tostring(errorMessage)))
 	)
 	return ok
 end
 
 --- Message from the server (guest notice, version mismatch, career does not start): as a dialog.
 local function rxDialog(data)
-	local msg = U.decode(data)
-	if not msg or type(msg.title) ~= "string" then
+	local message = util.decode(data)
+	if not message or type(message.title) ~= "string" then
 		return
 	end
 	openDialog({
 		kind = "server",
-		title = msg.title,
-		intro = tostring(msg.body or ""),
+		title = message.title,
+		intro = tostring(message.body or ""),
 		items = {},
-		warning = msg.warning == true,
+		warning = message.warning == true,
 		buttons = { { label = "OK", action = "ok", primary = true } },
 	})
 end
 
 -- "Don't show again" button (reported by BeamMP via extensions.hook)
-function M.careerConvoyWelcomeNever()
-	local state = U.readState()
+function welcome.careerConvoyWelcomeNever()
+	local state = util.readState()
 	state.welcomeHidden = true
-	if U.writeState(state) then
-		U.log("I", "welcome", "welcome dialog will not be shown again")
+	if util.writeState(state) then
+		util.log("I", "welcome", "welcome dialog will not be shown again")
 	end
 end
 
@@ -173,12 +173,12 @@ end
 -- Only once the mod has reported the career as ready (all loading screens gone), then another
 -- DELAY seconds. Earlier, the dialog would appear behind the loading screen and be closed
 -- again on the switch to the driving screen (as in 0.8.0).
-function M.onUpdate(dtReal)
-	if shownThisJoin or not U.isMP() then
+function welcome.onUpdate(dtReal)
+	if shownThisJoin or not util.isMP() then
 		return
 	end
-	local join = U.ext("careerConvoy_join")
-	if not join or type(join.isReady) ~= "function" or not join.isReady() or not U.careerActive() then
+	local join = util.extension("careerConvoy_join")
+	if not join or type(join.isReady) ~= "function" or not join.isReady() or not util.careerActive() then
 		waitTime = 0
 		return
 	end
@@ -187,26 +187,26 @@ function M.onUpdate(dtReal)
 		return
 	end
 	shownThisJoin = true
-	M.ensurePlayScreen()
-	local shown = M.show(false)
-	U.log(
+	welcome.ensurePlayScreen()
+	local shown = welcome.show(false)
+	util.log(
 		"I",
 		"welcome",
 		shown and "welcome dialog shown" or "welcome dialog skipped (don't show again / switched off)"
 	)
 end
 
-function M.onBeamMPServerLeave()
+function welcome.onBeamMPServerLeave()
 	shownThisJoin, waitTime, pending = false, 0, nil
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
-	U.on("sc_dialog", rxDialog)
+function welcome.onExtensionLoaded()
+	util = extensions.careerConvoy_util
+	util.on("sc_dialog", rxDialog)
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+welcome.onInit = function()
+	setExtensionUnloadMode(welcome, "manual")
 end
 
-return M
+return welcome

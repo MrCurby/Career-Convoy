@@ -35,9 +35,9 @@
 -- Menu key (default F7, rebindable under Options → Controls → BeamMP): collapses/expands the
 -- window (guihook "CareerConvoyToggle").
 
-local M = {}
+local menu = {}
 
-local U
+local util
 
 -- Keys the menu may change (must match the MENU list in the server's settings.lua).
 local KEYS = {
@@ -57,22 +57,22 @@ local KEY = "f7"
 local keyRegistered = false
 
 --- State for the window, or nil without server settings.
-function M.settingsState()
-	local cfg = U.config()
-	if type(cfg) ~= "table" then
+function menu.settingsState()
+	local config = util.config()
+	if type(config) ~= "table" then
 		return nil
 	end
-	local ui = type(cfg.ui) == "table" and cfg.ui or {}
-	local traffic = U.ext("careerConvoy_traffic")
-	local share = type(cfg.trafficShare) == "table" and cfg.trafficShare or {}
+	local ui = type(config.ui) == "table" and config.ui or {}
+	local traffic = util.extension("careerConvoy_traffic")
+	local share = type(config.trafficShare) == "table" and config.trafficShare or {}
 	return {
 		canEdit = ui.allowPlayerSettings == true,
-		roadTraffic = cfg.roadTraffic,
-		parkedTraffic = cfg.parkedTraffic,
-		trafficAggression = cfg.trafficAggression,
-		remoteVehicleGhost = cfg.remoteVehicleGhost == true,
-		remoteUnicycleGhost = cfg.remoteUnicycleGhost == true,
-		showPlayerStatus = cfg.showPlayerStatus ~= false,
+		roadTraffic = config.roadTraffic,
+		parkedTraffic = config.parkedTraffic,
+		trafficAggression = config.trafficAggression,
+		remoteVehicleGhost = config.remoteVehicleGhost == true,
+		remoteUnicycleGhost = config.remoteUnicycleGhost == true,
+		showPlayerStatus = config.showPlayerStatus ~= false,
 		trafficSignalSync = ui.trafficSignalSync ~= false,
 		roadTrafficTotal = ui.roadTrafficTotal,
 		parkedTrafficTotal = ui.parkedTrafficTotal,
@@ -86,29 +86,29 @@ function M.settingsState()
 end
 
 --- From the window: change a setting for everyone.
-function M.uiSetSetting(key, value)
-	if not KEYS[key] or not U.isMP() then
+function menu.uiSetSetting(key, value)
+	if not KEYS[key] or not util.isMP() then
 		return
 	end
-	U.send("sc_setSetting", { key = key, value = value })
+	util.send("sc_setSetting", { key = key, value = value })
 end
 
 --== Window state ================================================================
 
 --- Everything the menu window (and the phone) shows.
-function M.state()
-	local env = U.ext("careerConvoy_env")
+function menu.state()
+	local env = util.extension("careerConvoy_env")
 	local state = env and env.timeState() or {}
-	state.connected = U.isMP() and U.careerActive()
-	state.settings = M.settingsState()
-	local players = U.ext("careerConvoy_players")
+	state.connected = util.isMP() and util.careerActive()
+	state.settings = menu.settingsState()
+	local players = util.extension("careerConvoy_players")
 	if players then
 		state.players = players.state()
 	end
 	-- fuel: the station list while the Fuel app is open (nil = no stations on this map);
 	-- false while it is closed, so the phone keeps its last list instead of an empty one
-	if M.isVisible("fuel") then
-		local fuel = U.ext("careerConvoy_fuel")
+	if menu.isVisible("fuel") then
+		local fuel = util.extension("careerConvoy_fuel")
 		if fuel then
 			local ok, overview = pcall(fuel.overview)
 			if ok then
@@ -123,7 +123,7 @@ end
 
 local function send()
 	if guihooks and type(guihooks.trigger) == "function" then
-		guihooks.trigger("CareerConvoyState", M.state())
+		guihooks.trigger("CareerConvoyState", menu.state())
 	end
 end
 
@@ -133,24 +133,24 @@ local VIEW_LEASE = 5 -- s a view counts as visible after its last report (window
 local VIEWS = { menu = true, phone = true, fuel = true }
 local views = {} -- view -> seconds since its last report (only visible views)
 
-function M.isVisible(view)
+function menu.isVisible(view)
 	return views[view] ~= nil
 end
 
-function M.anyVisible()
+function menu.anyVisible()
 	return next(views) ~= nil
 end
 
 --- Sends the state if a window shows it right now.
-function M.push()
-	if M.anyVisible() then
+function menu.push()
+	if menu.anyVisible() then
 		send()
 	end
 end
 
 --- From the windows: view ("menu", "phone", "fuel") is visible (true) or not (false).
 --- A view that becomes visible gets the state right away.
-function M.uiVisible(view, on)
+function menu.uiVisible(view, on)
 	if not VIEWS[view] then
 		return
 	end
@@ -166,32 +166,32 @@ function M.uiVisible(view, on)
 end
 
 -- Called by a window when it is (re)built, so it isn't empty until the next second.
-function M.uiRequest()
+function menu.uiRequest()
 	send()
 end
 
 -- New settings from the server (someone changed something in the menu): show them right
 -- away, not only on the next one-second tick. Called by join.lua (sc_configUpdate) and
 -- players.lua.
-function M.onSettingsChanged()
-	M.push()
+function menu.onSettingsChanged()
+	menu.push()
 end
 
 local since = 1
 
-function M.onUpdate(dtReal)
-	local dt = tonumber(dtReal) or 0
+function menu.onUpdate(dtReal)
+	local seconds = tonumber(dtReal) or 0
 	for view, age in pairs(views) do
-		age = age + dt
+		age = age + seconds
 		views[view] = age <= VIEW_LEASE and age or nil
 	end
-	since = since + dt
+	since = since + seconds
 	if since < 1 then
 		return
 	end
 	since = 0
-	if U.isMP() then
-		M.push()
+	if util.isMP() then
+		menu.push()
 	end
 end
 
@@ -202,7 +202,7 @@ local function registerKey()
 		return
 	end
 	keyRegistered = true
-	U.addKey("menu", KEY_ACTION, {
+	util.addKey("menu", KEY_ACTION, {
 		title = "Career-Convoy: show/hide menu",
 		desc = "Expands or collapses the Career-Convoy menu",
 		default = KEY,
@@ -214,23 +214,25 @@ local function registerKey()
 	})
 end
 
-function M.onCareerActive(active)
-	if active and U.isMP() and U.config() then
+--== Hooks =====================================================================
+
+function menu.onCareerActive(active)
+	if active and util.isMP() and util.config() then
 		registerKey()
 	end
 end
 
-function M.onBeamMPServerLeave()
+function menu.onBeamMPServerLeave()
 	keyRegistered = false
 	views = {}
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
+function menu.onExtensionLoaded()
+	util = extensions.careerConvoy_util
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+menu.onInit = function()
+	setExtensionUnloadMode(menu, "manual")
 end
 
-return M
+return menu

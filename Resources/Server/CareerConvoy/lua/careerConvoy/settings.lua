@@ -126,8 +126,8 @@ settings.consoleCommands = {
 	{
 		name = "set",
 		help = { { "sc set <server|client>.<name> <value>", "change a setting (live, saved)" } },
-		run = function(args)
-			return settings.set(args[1], args[2])
+		run = function(words)
+			return settings.set(words[1], words[2])
 		end,
 	},
 }

@@ -45,16 +45,16 @@
 -- winch hauls in at most), client.winchStrength (the highest force limit a player may pick, in %
 -- of the vehicle's weight), client.allowTowToRoad (on/off): the "Tow to the road" button.
 
-local M = {}
+local tow = {}
 
-local U, R, Remote
+local util, rope, ropeRemote
 
 local NEARBY_RANGE = 60 -- m: vehicles listed in the Tow app
 local APP_PUSH_EVERY = 0.2 -- s: how often the Tow app gets the state while it's open
 local STRENGTHS = { 30, 60, 100, 150 } -- strength choices in the Tow app (% of the vehicle's weight)
 local STRAP_ROPE = 3 -- m: a locked rope this short to a vehicle = the car is pulled up onto it
 
-local rope = nil -- the tow rope (rope.lua), with nudge = {f, r, u} while a button is held
+local towRope = nil -- the tow rope (rope.lua), with nudge = {forward, right, up} while a button is held
 local fine = false -- fine mode
 local strengthPick = 60 -- the player's pick
 local appOpen = false -- the Tow app is open on the phone
@@ -62,17 +62,17 @@ local sinceAppPush = 0
 local pushApp -- defined with the app below
 
 local function towToRoadAllowed()
-	local c = U.config()
-	return R.allowed() and c.allowTowToRoad == true
+	local config = util.config()
+	return rope.allowed() and config.allowTowToRoad == true
 end
 
-local function numberSetting(key, default, lo, hi)
-	local c = U.config()
-	local v = c and tonumber(c[key])
-	if not v or v <= 0 then
+local function numberSetting(key, default, low, high)
+	local config = util.config()
+	local value = config and tonumber(config[key])
+	if not value or value <= 0 then
 		return default
 	end
-	return math.max(lo, math.min(hi, v))
+	return math.max(low, math.min(high, value))
 end
 
 -- m/s the winch hauls in at most, and the force limit in % of the vehicle's weight
@@ -89,74 +89,74 @@ end
 --== The rope ======================================================================
 
 -- every frame, before the rope goes to the vehicle: the remote moves the anchor, the settings
-local function update(r, dt)
-	Remote.move(r, dt, fine and Remote.FINE or 1)
-	r.speed = winchSpeed() * (fine and Remote.FINE or 1)
-	r.strength = winchStrength()
+local function update(tiedRope, seconds)
+	ropeRemote.move(tiedRope, seconds, fine and ropeRemote.FINE or 1)
+	tiedRope.speed = winchSpeed() * (fine and ropeRemote.FINE or 1)
+	tiedRope.strength = winchStrength()
 end
 
 local drawEnd -- defined with the drawing below
 
 local function attach(id, tieCommand)
-	R.stopProbe()
-	rope = R.create(R.TOW, id, tieCommand)
-	rope.update = update
-	rope.drawEnd = drawEnd
-	rope.anchored = function(r)
-		R.message("Hooked onto the " .. r.anchorVeh.name)
+	rope.stopProbe()
+	towRope = rope.create(rope.TOW, id, tieCommand)
+	towRope.update = update
+	towRope.drawEnd = drawEnd
+	towRope.anchored = function(tiedRope)
+		rope.message("Hooked onto the " .. tiedRope.anchorVeh.name)
 		pushApp()
 	end
-	rope.gone = function(r)
-		if rope == r then
-			rope = nil
+	towRope.gone = function(tiedRope)
+		if towRope == tiedRope then
+			towRope = nil
 		end
 		pushApp()
 	end
-	rope.speed, rope.strength = winchSpeed(), winchStrength()
+	towRope.speed, towRope.strength = winchSpeed(), winchStrength()
 end
 
 --- Removes the rope; with a text, the player is told why.
-function M.release(text)
-	R.release(rope, text)
+function tow.release(text)
+	rope.release(towRope, text)
 end
 
 --- Winch: 1 haul in, 0 stop, -1 pay out.
-function M.setWinch(mode)
-	if not rope then
+function tow.setWinch(mode)
+	if not towRope then
 		return false
 	end
 	mode = tonumber(mode) or 0
-	rope.winch = mode > 0 and 1 or (mode < 0 and -1 or 0)
-	rope.since = 1
+	towRope.winch = mode > 0 and 1 or (mode < 0 and -1 or 0)
+	towRope.since = 1
 	return true
 end
 
 -- Attach where you look (the middle of the view; the cursor is on the phone).
 local function attachAtView()
-	if not R.allowed() then
-		R.message("Ropes are off on this server")
+	if not rope.allowed() then
+		rope.message("Ropes are off on this server")
 		return false
 	end
-	local cam, dir = R.cameraPos(), R.viewDir()
-	local found = cam and dir and R.vehicleOnRay(cam, dir)
-	local ok, err = R.canRope(found and found.veh, found and found.id)
+	local cameraPosition, viewDirection = rope.cameraPos(), rope.viewDir()
+	local found = cameraPosition and viewDirection and rope.vehicleOnRay(cameraPosition, viewDirection)
+	local ok, errorMessage = rope.canRope(found and found.veh, found and found.id)
 	if not ok then
-		R.message(err)
+		rope.message(errorMessage)
 		return false
 	end
 	-- the vehicle ties the rope to the node closest to the aim line and reports it (onRopeTied)
-	attach(found.id, function(rid)
+	attach(found.id, function(ropeId)
 		return string.format(
 			"careerConvoyVeh.ropeTieRay(%d, %d, %.3f, %.3f, %.3f, %.4f, %.4f, %.4f, %d, %.2f, %.1f)",
-			rid,
-			R.TOW,
-			cam.x,
-			cam.y,
-			cam.z,
-			dir.x,
-			dir.y,
-			dir.z,
-			R.MAX_DISTANCE,
+			ropeId,
+			rope.TOW,
+			cameraPosition.x,
+			cameraPosition.y,
+			cameraPosition.z,
+			viewDirection.x,
+			viewDirection.y,
+			viewDirection.z,
+			rope.MAX_DISTANCE,
 			winchSpeed(),
 			winchStrength()
 		)
@@ -174,16 +174,16 @@ end
 
 local TOW_MAX_SPEED = 2 -- m/s: the vehicle must be slower than this
 
-local function speedOf(veh)
-	if type(veh.getVelocity) ~= "function" then
+local function speedOf(vehicle)
+	if type(vehicle.getVelocity) ~= "function" then
 		return 0
 	end
-	local ok, v = pcall(veh.getVelocity, veh)
-	v = ok and R.vecOf(v)
-	if not v then
+	local ok, velocity = pcall(vehicle.getVelocity, vehicle)
+	velocity = ok and rope.plainVector(velocity)
+	if not velocity then
 		return 0
 	end
-	return math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+	return math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z)
 end
 
 -- true if the police chase this vehicle (the traffic system's pursuit data)
@@ -201,18 +201,18 @@ end
 -- The vehicle to tow: the one on the rope, otherwise the one in the middle of the view.
 -- Returns veh, id, or nil and a message.
 local function towTarget()
-	if rope then
-		local veh = be:getObjectByID(rope.veh)
-		if not veh then
+	if towRope then
+		local vehicle = be:getObjectByID(towRope.veh)
+		if not vehicle then
 			return nil, "Vehicle not found"
 		end
-		return veh, rope.veh
+		return vehicle, towRope.veh
 	end
-	local cam, dir = R.cameraPos(), R.viewDir()
-	local found = cam and dir and R.vehicleOnRay(cam, dir)
-	local ok, err = R.canRope(found and found.veh, found and found.id)
+	local cameraPosition, viewDirection = rope.cameraPos(), rope.viewDir()
+	local found = cameraPosition and viewDirection and rope.vehicleOnRay(cameraPosition, viewDirection)
+	local ok, errorMessage = rope.canRope(found and found.veh, found and found.id)
 	if not ok then
-		return nil, err
+		return nil, errorMessage
 	end
 	return found.veh, found.id
 end
@@ -227,26 +227,26 @@ end
 local FLIP_TILT = 0.5 -- the vehicle's up direction points up less than this (about 60 degrees tilted)
 
 -- true if the vehicle lies on its roof or side
-local function tilted(veh)
-	if not veh or type(veh.getDirectionVectorUp) ~= "function" then
+local function tilted(vehicle)
+	if not vehicle or type(vehicle.getDirectionVectorUp) ~= "function" then
 		return false
 	end
-	local ok, up = pcall(veh.getDirectionVectorUp, veh)
-	up = ok and R.vecOf(up)
+	local ok, up = pcall(vehicle.getDirectionVectorUp, vehicle)
+	up = ok and rope.plainVector(up)
 	return up ~= nil and up.z < FLIP_TILT
 end
 
 --- Turns the vehicle on the rope (or the one you look at) onto its wheels where it is.
 --- Returns true, or false and a message.
-function M.flipUpright()
-	if not R.allowed() then
+function tow.flipUpright()
+	if not rope.allowed() then
 		return false, "Off on this server"
 	end
-	local veh, id = towTarget()
-	if not veh then
+	local vehicle, id = towTarget()
+	if not vehicle then
 		return false, id
 	end
-	if not tilted(veh) then
+	if not tilted(vehicle) then
 		return false, "It stands on its wheels"
 	end
 	if not (spawn and type(spawn.safeTeleport) == "function") then
@@ -255,31 +255,40 @@ function M.flipUpright()
 	if inPursuit(id) then
 		return false, "Not during a police chase"
 	end
-	if speedOf(veh) > TOW_MAX_SPEED then
+	if speedOf(vehicle) > TOW_MAX_SPEED then
 		return false, "Stop the vehicle first"
 	end
-	if rope then
-		M.release()
+	if towRope then
+		tow.release()
 	end
-	local ok, err = pcall(function()
-		spawn.safeTeleport(veh, veh:getPosition(), quatFromDir(veh:getDirectionVector()), nil, nil, nil, nil, false)
+	local ok, errorMessage = pcall(function()
+		spawn.safeTeleport(
+			vehicle,
+			vehicle:getPosition(),
+			quatFromDir(vehicle:getDirectionVector()),
+			nil,
+			nil,
+			nil,
+			nil,
+			false
+		)
 	end)
 	if not ok then
-		U.log("E", "tow", "flipping upright failed: " .. tostring(err))
+		util.log("E", "tow", "flipping upright failed: " .. tostring(errorMessage))
 		return false, "Flipping failed"
 	end
-	U.log("I", "tow", "vehicle " .. tostring(id) .. " flipped upright")
+	util.log("I", "tow", "vehicle " .. tostring(id) .. " flipped upright")
 	return true
 end
 
 --- Puts the vehicle on the rope (or the one you look at) on the last road it drove on.
 --- Returns true, or false and a message.
-function M.towToRoad()
+function tow.towToRoad()
 	if not towToRoadAllowed() then
 		return false, "Off on this server"
 	end
-	local veh, id = towTarget()
-	if not veh then
+	local vehicle, id = towTarget()
+	if not vehicle then
 		return false, id
 	end
 	if not (spawn and type(spawn.teleportToLastRoad) == "function") then
@@ -288,18 +297,18 @@ function M.towToRoad()
 	if inPursuit(id) then
 		return false, "Not during a police chase"
 	end
-	if speedOf(veh) > TOW_MAX_SPEED then
+	if speedOf(vehicle) > TOW_MAX_SPEED then
 		return false, "Stop the vehicle first"
 	end
-	if rope then
-		M.release()
+	if towRope then
+		tow.release()
 	end
-	local ok, err = pcall(spawn.teleportToLastRoad, veh, { resetVehicle = false })
+	local ok, errorMessage = pcall(spawn.teleportToLastRoad, vehicle, { resetVehicle = false })
 	if not ok then
-		U.log("E", "tow", "tow to the road failed: " .. tostring(err))
+		util.log("E", "tow", "tow to the road failed: " .. tostring(errorMessage))
 		return false, "Towing to the road failed"
 	end
-	U.log("I", "tow", "vehicle " .. tostring(id) .. " towed to the road")
+	util.log("I", "tow", "vehicle " .. tostring(id) .. " towed to the road")
 	return true
 end
 
@@ -312,122 +321,136 @@ local ANCHOR_PAYING = { 0.75, 0.55, 1, 0.9 }
 
 -- The winch gauge: a ring facing the camera that fills with the winch's load, a small drum inside.
 local GAUGE_RADIUS = 0.2 -- m
-local function winchGauge(p, strain)
-	local S = R.shapes
-	local f = R.viewDir()
-	if not f then
+local function winchGauge(center, strain)
+	local shapes = rope.shapes
+	local viewDirection = rope.viewDir()
+	if not viewDirection then
 		return
 	end
 	-- the camera's right and up, so the ring faces it
-	local rx, ry = f.y, -f.x
-	local rl = math.sqrt(rx * rx + ry * ry)
-	if rl < 0.01 then
-		rx, ry, rl = 1, 0, 1
+	local rightX, rightY = viewDirection.y, -viewDirection.x
+	local rightLength = math.sqrt(rightX * rightX + rightY * rightY)
+	if rightLength < 0.01 then
+		rightX, rightY, rightLength = 1, 0, 1
 	end
-	rx, ry = rx / rl, ry / rl
-	local ux, uy, uz = ry * f.z, -rx * f.z, rx * f.y - ry * f.x -- right x forward
-	local function at(angle, rad)
-		local c, sn = math.sin(angle) * rad, math.cos(angle) * rad
-		return { x = p.x + rx * c + ux * sn, y = p.y + ry * c + uy * sn, z = p.z + uz * sn }
+	rightX, rightY = rightX / rightLength, rightY / rightLength
+	local upX, upY, upZ =
+		rightY * viewDirection.z, -rightX * viewDirection.z, rightX * viewDirection.y - rightY * viewDirection.x -- right x forward
+	local function at(angle, radius)
+		local rightAmount, upAmount = math.sin(angle) * radius, math.cos(angle) * radius
+		return {
+			x = center.x + rightX * rightAmount + upX * upAmount,
+			y = center.y + rightY * rightAmount + upY * upAmount,
+			z = center.z + upZ * upAmount,
+		}
 	end
 	local limit = strain >= 0.95
-	local blink = limit and (0.55 + 0.45 * math.sin(R.clock() * 2 * math.pi * 2.5)) or 1
-	local r, g, b = R.winchColor(strain)
+	local blink = limit and (0.55 + 0.45 * math.sin(rope.clock() * 2 * math.pi * 2.5)) or 1
+	local red, green, blue = rope.winchColor(strain)
 	if limit then
-		r, g, b = 1, 0.18, 0.12
+		red, green, blue = 1, 0.18, 0.12
 	end
 	local back = ColorF(1, 1, 1, 0.25)
-	local fill = ColorF(r, g, b, 0.95 * blink)
+	local fill = ColorF(red, green, blue, 0.95 * blink)
 	local steps, filled = 24, math.floor(24 * math.min(1, strain) + 0.5)
-	for i = 0, steps - 1 do
-		local a0, a1 = i / steps * 2 * math.pi, (i + 1) / steps * 2 * math.pi
-		S.line(at(a0, GAUGE_RADIUS), at(a1, GAUGE_RADIUS), back)
-		if i < filled then
-			S.line(at(a0, GAUGE_RADIUS * 0.92), at(a1, GAUGE_RADIUS * 0.92), fill)
-			S.line(at(a0, GAUGE_RADIUS * 1.08), at(a1, GAUGE_RADIUS * 1.08), fill)
+	for segment = 0, steps - 1 do
+		local startAngle, endAngle = segment / steps * 2 * math.pi, (segment + 1) / steps * 2 * math.pi
+		shapes.line(at(startAngle, GAUGE_RADIUS), at(endAngle, GAUGE_RADIUS), back)
+		if segment < filled then
+			shapes.line(at(startAngle, GAUGE_RADIUS * 0.92), at(endAngle, GAUGE_RADIUS * 0.92), fill)
+			shapes.line(at(startAngle, GAUGE_RADIUS * 1.08), at(endAngle, GAUGE_RADIUS * 1.08), fill)
 		end
 	end
 	-- the drum: a short barrel across the ring's middle
-	local d = 0.07
+	local drumHalfWidth = 0.07
 	if
-		not S.cylinder(
-			{ x = p.x - rx * d, y = p.y - ry * d, z = p.z },
-			{ x = p.x + rx * d, y = p.y + ry * d, z = p.z },
+		not shapes.cylinder(
+			{ x = center.x - rightX * drumHalfWidth, y = center.y - rightY * drumHalfWidth, z = center.z },
+			{ x = center.x + rightX * drumHalfWidth, y = center.y + rightY * drumHalfWidth, z = center.z },
 			0.045,
 			fill
 		)
 	then
-		S.line({ x = p.x - rx * d, y = p.y - ry * d, z = p.z }, { x = p.x + rx * d, y = p.y + ry * d, z = p.z }, fill)
+		shapes.line(
+			{ x = center.x - rightX * drumHalfWidth, y = center.y - rightY * drumHalfWidth, z = center.z },
+			{ x = center.x + rightX * drumHalfWidth, y = center.y + rightY * drumHalfWidth, z = center.z },
+			fill
+		)
 	end
 end
 
-function drawEnd(r, a, b, dt)
-	local S = R.shapes
-	local rgb = r.nudge and ANCHOR_MOVING
-		or r.winch == 1 and ANCHOR_HAULING
-		or r.winch == -1 and ANCHOR_PAYING
-		or R.ANCHOR_RESTING
-	local pulse = r.winch == 1 and not r.nudge and 1 + 0.25 * math.sin(R.clock() * 2 * math.pi * 1.5) or 1
-	if r.anchorVeh then
+function drawEnd(tiedRope, from, to, seconds)
+	local shapes = rope.shapes
+	local rgb = tiedRope.nudge and ANCHOR_MOVING
+		or tiedRope.winch == 1 and ANCHOR_HAULING
+		or tiedRope.winch == -1 and ANCHOR_PAYING
+		or rope.ANCHOR_RESTING
+	local pulse = tiedRope.winch == 1 and not tiedRope.nudge and 1 + 0.25 * math.sin(rope.clock() * 2 * math.pi * 1.5)
+		or 1
+	if tiedRope.anchorVeh then
 		-- on a vehicle: a shackle on the point, no post and no ground marker
-		S.ball(b, 0.08 * pulse, ColorF(rgb[1], rgb[2], rgb[3], rgb[4]))
+		shapes.ball(to, 0.08 * pulse, ColorF(rgb[1], rgb[2], rgb[3], rgb[4]))
 	else
-		S.pin(b, ColorF(rgb[1], rgb[2], rgb[3], rgb[4]), pulse)
-		Remote.groundMarker(b, rgb)
-		Remote.drawHookPoints(r, b)
+		shapes.pin(to, ColorF(rgb[1], rgb[2], rgb[3], rgb[4]), pulse)
+		ropeRemote.groundMarker(to, rgb)
+		ropeRemote.drawHookPoints(tiedRope, to)
 	end
 	-- the winch gauge above the anchor, while the winch hauls in
-	local gaugeAt = { x = b.x, y = b.y, z = b.z + (r.anchorVeh and 0.45 or R.PIN_HEIGHT + 0.4) }
-	if r.winch == 1 then
-		winchGauge(gaugeAt, r.strain or 0)
+	local gaugeAt = { x = to.x, y = to.y, z = to.z + (tiedRope.anchorVeh and 0.45 or rope.PIN_HEIGHT + 0.4) }
+	if tiedRope.winch == 1 then
+		winchGauge(gaugeAt, tiedRope.strain or 0)
 	end
 	if appOpen then
-		local text = r.winch == 1 and string.format("Winch %d %%", math.floor((r.strain or 0) * 100 + 0.5))
-			or (r.winch == -1 and "Paying out" or "Locked")
-		S.sign({ x = gaugeAt.x, y = gaugeAt.y, z = gaugeAt.z + 0.35 }, text)
+		local text = tiedRope.winch == 1
+				and string.format("Winch %d %%", math.floor((tiedRope.strain or 0) * 100 + 0.5))
+			or (tiedRope.winch == -1 and "Paying out" or "Locked")
+		shapes.sign({ x = gaugeAt.x, y = gaugeAt.y, z = gaugeAt.z + 0.35 }, text)
 	end
 end
 
 --== Tow app (phone) =============================================================
 
 local function straps()
-	return U.ext("careerConvoy_straps")
+	return util.extension("careerConvoy_straps")
 end
 
 -- The vehicle on the rope is pulled up onto the one the anchor is hooked on and not strapped yet.
 local function canStrapDown()
-	local s = straps()
-	return rope ~= nil
-		and rope.anchorVeh ~= nil
-		and rope.winch == 0
-		and rope.length ~= nil
-		and rope.length <= STRAP_ROPE
-		and s ~= nil
-		and not s.isStrapped(rope.veh)
+	local strapsApp = straps()
+	return towRope ~= nil
+		and towRope.anchorVeh ~= nil
+		and towRope.winch == 0
+		and towRope.length ~= nil
+		and towRope.length <= STRAP_ROPE
+		and strapsApp ~= nil
+		and not strapsApp.isStrapped(towRope.veh)
 end
 
 -- own vehicles near the camera that can take a rope, nearest first (at most 6)
 local function nearbyVehicles()
-	local cam = R.cameraPos()
-	if not cam then
+	local cameraPosition = rope.cameraPos()
+	if not cameraPosition then
 		return {}
 	end
 	local list = {}
 	local count = type(be.getObjectCount) == "function" and be:getObjectCount() or 0
-	for i = 0, count - 1 do
-		local veh = be:getObject(i)
-		if veh and type(veh.getID) == "function" and type(veh.getPosition) == "function" then
-			local id = veh:getID()
-			if R.canRope(veh, id) then
-				local d = R.distance(R.vecOf(veh:getPosition()), cam)
-				if d <= NEARBY_RANGE then
-					table.insert(list, { id = id, name = R.vehicleName(veh), distance = math.floor(d + 0.5) })
+	for index = 0, count - 1 do
+		local vehicle = be:getObject(index)
+		if vehicle and type(vehicle.getID) == "function" and type(vehicle.getPosition) == "function" then
+			local id = vehicle:getID()
+			if rope.canRope(vehicle, id) then
+				local distance = rope.distance(rope.plainVector(vehicle:getPosition()), cameraPosition)
+				if distance <= NEARBY_RANGE then
+					table.insert(
+						list,
+						{ id = id, name = rope.vehicleName(vehicle), distance = math.floor(distance + 0.5) }
+					)
 				end
 			end
 		end
 	end
-	table.sort(list, function(a, b)
-		return a.distance < b.distance
+	table.sort(list, function(first, second)
+		return first.distance < second.distance
 	end)
 	while #list > 6 do
 		table.remove(list)
@@ -436,49 +459,49 @@ local function nearbyVehicles()
 end
 
 --- State for the Tow app.
-function M.appState()
-	local max = maxStrength()
+function tow.appState()
+	local maximum = maxStrength()
 	local choices = {}
-	for _, v in ipairs(STRENGTHS) do
-		if v <= max then
-			table.insert(choices, v)
+	for _, strength in ipairs(STRENGTHS) do
+		if strength <= maximum then
+			table.insert(choices, strength)
 		end
 	end
-	if #choices == 0 or choices[#choices] < max then
-		table.insert(choices, math.floor(max + 0.5))
+	if #choices == 0 or choices[#choices] < maximum then
+		table.insert(choices, math.floor(maximum + 0.5))
 	end
-	local target = R.allowed() and towTarget() or nil
+	local target = rope.allowed() and towTarget() or nil
 	local state = {
-		allowed = R.allowed(),
-		attached = rope ~= nil,
+		allowed = rope.allowed(),
+		attached = towRope ~= nil,
 		fine = fine,
 		towToRoad = towToRoadAllowed(),
 		flip = tilted(target),
 		strength = winchStrength(),
-		maxStrength = max,
+		maxStrength = maximum,
 		strengths = choices,
 	}
-	if rope then
-		local veh = be:getObjectByID(rope.veh)
-		state.vehicle = veh and R.vehicleName(veh) or "?"
-		state.winch = rope.winch
-		state.moving = rope.nudge ~= nil
-		state.strain = rope.strain or 0
-		state.ropeLoad = rope.ropeLoad or 0
-		state.slack = rope.slack ~= false
-		state.stuck = R.stuck(rope)
-		state.length = rope.length
-		if rope.anchorVeh then
-			state.anchorVehicle = rope.anchorVeh.name
-			state.anchorHitch = rope.anchorVeh.hitch
+	if towRope then
+		local vehicle = be:getObjectByID(towRope.veh)
+		state.vehicle = vehicle and rope.vehicleName(vehicle) or "?"
+		state.winch = towRope.winch
+		state.moving = towRope.nudge ~= nil
+		state.strain = towRope.strain or 0
+		state.ropeLoad = towRope.ropeLoad or 0
+		state.slack = towRope.slack ~= false
+		state.stuck = rope.stuck(towRope)
+		state.length = towRope.length
+		if towRope.anchorVeh then
+			state.anchorVehicle = towRope.anchorVeh.name
+			state.anchorHitch = towRope.anchorVeh.hitch
 			state.strapDown = canStrapDown()
 			state.strapBusy = state.strapDown and straps().busy()
 		else
-			state.hookOn = Remote.hookOnState(rope)
+			state.hookOn = ropeRemote.hookOnState(towRope)
 		end
-		local grip = R.gripNow(rope)
-		if grip and rope.target then
-			state.distance = R.distance(grip, rope.target)
+		local grip = rope.gripNow(towRope)
+		if grip and towRope.target then
+			state.distance = rope.distance(grip, towRope.target)
 		end
 	else
 		state.nearby = nearbyVehicles()
@@ -488,16 +511,16 @@ end
 
 function pushApp()
 	if guihooks and type(guihooks.trigger) == "function" then
-		guihooks.trigger("CareerConvoyTow", M.appState())
+		guihooks.trigger("CareerConvoyTow", tow.appState())
 	end
 end
 
-function M.setAppOpen(on)
+function tow.setAppOpen(on)
 	appOpen = on == true
 	if not appOpen then
-		R.stopProbe()
-		if rope then
-			rope.nudge = nil
+		rope.stopProbe()
+		if towRope then
+			towRope.nudge = nil
 		end
 	end
 	pushApp()
@@ -505,42 +528,42 @@ end
 
 -- buttons of the Tow app
 --- Strap the vehicle on the rope onto the vehicle the anchor is hooked on.
-function M.uiStrapDown()
+function tow.uiStrapDown()
 	if not canStrapDown() then
 		return false
 	end
-	local ok, err = straps().strapOnto(rope.veh, rope.anchorVeh.id)
-	if not ok and err then
-		R.message(err)
+	local ok, errorMessage = straps().strapOnto(towRope.veh, towRope.anchorVeh.id)
+	if not ok and errorMessage then
+		rope.message(errorMessage)
 	end
 	pushApp()
 	return ok
 end
-function M.uiAttachView()
+function tow.uiAttachView()
 	local ok = attachAtView()
 	pushApp()
 	return ok
 end
-function M.uiAttachVehicle(id)
-	if not R.allowed() then
+function tow.uiAttachVehicle(id)
+	if not rope.allowed() then
 		return false
 	end
 	id = tonumber(id)
-	local veh = id and be:getObjectByID(id)
-	local ok, err = R.canRope(veh, id)
-	local cam = R.cameraPos()
-	if not ok or not cam then
-		R.message(err or "Vehicle not found")
+	local vehicle = id and be:getObjectByID(id)
+	local ok, errorMessage = rope.canRope(vehicle, id)
+	local cameraPosition = rope.cameraPos()
+	if not ok or not cameraPosition then
+		rope.message(errorMessage or "Vehicle not found")
 		return false
 	end
-	attach(id, function(rid)
+	attach(id, function(ropeId)
 		return string.format(
 			"careerConvoyVeh.ropeTieNearest(%d, %d, %.3f, %.3f, %.3f, %.2f, %.1f)",
-			rid,
-			R.TOW,
-			cam.x,
-			cam.y,
-			cam.z,
+			ropeId,
+			rope.TOW,
+			cameraPosition.x,
+			cameraPosition.y,
+			cameraPosition.z,
 			winchSpeed(),
 			winchStrength()
 		)
@@ -548,74 +571,74 @@ function M.uiAttachVehicle(id)
 	pushApp()
 	return true
 end
-function M.uiRelease()
-	M.release()
+function tow.uiRelease()
+	tow.release()
 	pushApp()
 end
 --- Hook the anchor onto the point the ring shows.
-function M.uiHookOn()
-	return Remote.hookOn(rope)
+function tow.uiHookOn()
+	return ropeRemote.hookOn(towRope)
 end
 --- The anchor comes off its vehicle and stays where it is.
-function M.uiUnhook()
-	R.unhook(rope)
+function tow.uiUnhook()
+	rope.unhook(towRope)
 	pushApp()
 end
-function M.uiFlipUpright()
-	local ok, err = M.flipUpright()
-	R.message(ok and "On its wheels" or err)
-	pushApp()
-	return ok
-end
-function M.uiTowToRoad()
-	local ok, err = M.towToRoad()
-	R.message(ok and "Back on the road" or err)
+function tow.uiFlipUpright()
+	local ok, errorMessage = tow.flipUpright()
+	rope.message(ok and "On its wheels" or errorMessage)
 	pushApp()
 	return ok
 end
-function M.uiWinch(mode)
-	M.setWinch(mode)
+function tow.uiTowToRoad()
+	local ok, errorMessage = tow.towToRoad()
+	rope.message(ok and "Back on the road" or errorMessage)
+	pushApp()
+	return ok
+end
+function tow.uiWinch(mode)
+	tow.setWinch(mode)
 	pushApp()
 end
-function M.uiFine(on)
+function tow.uiFine(on)
 	fine = on == true
 	pushApp()
 end
 --- Pull strength in % of the vehicle's weight (capped at the server's client.winchStrength).
-function M.uiStrength(v)
-	v = tonumber(v)
-	if not v then
+function tow.uiStrength(strength)
+	strength = tonumber(strength)
+	if not strength then
 		return
 	end
-	strengthPick = math.max(10, math.min(150, v))
-	if rope then
-		rope.since = 1
+	strengthPick = math.max(10, math.min(150, strength))
+	if towRope then
+		towRope.since = 1
 	end
 	pushApp()
 end
---- The remote (ropeRemote.lua, remote.html): move the anchor while a button is held (f = forward,
---- r = right, u = up; -1..1), not while it is hooked onto a vehicle; "to my view" puts it in the
+--- The remote (ropeRemote.lua, remote.html): move the anchor while a button is held (forward,
+--- right, up; -1..1), not while it is hooked onto a vehicle; "to my view" puts it in the
 --- middle of the view, at its current distance from you.
-function M.uiNudge(f, r, u)
-	Remote.nudge(rope, f, r, u)
+function tow.uiNudge(forward, right, up)
+	ropeRemote.nudge(towRope, forward, right, up)
 	pushApp()
 end
-function M.uiNudgeStop()
-	Remote.nudgeStop(rope)
+function tow.uiNudgeStop()
+	ropeRemote.nudgeStop(towRope)
 	pushApp()
 end
-function M.uiToView()
-	Remote.toView(rope)
+function tow.uiToView()
+	ropeRemote.toView(towRope)
 	pushApp()
 end
 
 -- the Tow app on the phone
 local function registerPhoneApp()
-	local phone = U.ext("careerConvoy_phone")
+	local phone = util.extension("careerConvoy_phone")
 	if not phone or type(phone.registerApp) ~= "function" then
 		return
 	end
-	if R.allowed() then
+	if rope.allowed() then
 		phone.registerApp({
 			id = "tow",
 			title = "Tow",
@@ -623,37 +646,37 @@ local function registerPhoneApp()
 			color = "#e8730c",
 			order = 10,
 			onOpen = function()
-				M.setAppOpen(true)
+				tow.setAppOpen(true)
 			end,
 			onClose = function()
-				M.setAppOpen(false)
+				tow.setAppOpen(false)
 			end,
 		})
 	else
 		phone.unregisterApp("tow")
-		M.setAppOpen(false)
+		tow.setAppOpen(false)
 	end
 end
 
-function M.onConfigChanged()
+function tow.onConfigChanged()
 	registerPhoneApp()
 end
 
-function M.isHolding()
-	return rope ~= nil
+function tow.isHolding()
+	return towRope ~= nil
 end
 
 --- The tow rope (rope.lua), or nil.
-function M.rope()
-	return rope
+function tow.rope()
+	return towRope
 end
 
 --== Hooks =====================================================================
 
-function M.onUpdate(dtReal)
+function tow.onUpdate(dtReal)
 	-- the preview of where a rope would attach, while the app is open and no rope is on
-	if appOpen and not rope and R.allowed() then
-		R.probe()
+	if appOpen and not towRope and rope.allowed() then
+		rope.probe()
 	end
 	if appOpen then
 		sinceAppPush = sinceAppPush + (tonumber(dtReal) or 0)
@@ -664,20 +687,20 @@ function M.onUpdate(dtReal)
 	end
 end
 
-function M.onCareerActive(active)
-	if active and U.isMP() then
+function tow.onCareerActive(active)
+	if active and util.isMP() then
 		registerPhoneApp()
 	end
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
-	R = extensions.careerConvoy_rope
-	Remote = extensions.careerConvoy_ropeRemote
+function tow.onExtensionLoaded()
+	util = extensions.careerConvoy_util
+	rope = extensions.careerConvoy_rope
+	ropeRemote = extensions.careerConvoy_ropeRemote
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+tow.onInit = function()
+	setExtensionUnloadMode(tow, "manual")
 end
 
-return M
+return tow

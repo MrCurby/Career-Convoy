@@ -22,42 +22,42 @@
 --   takeRoute / setRoute / clearRoute
 --                    the one route on the road; a new owner makes the old one drop theirs
 
-local M = {}
+local util = {}
 
 -- "dev" here; a release stamps its version in when packaging (tools/package.sh)
-M.VERSION = "dev"
+util.VERSION = "dev"
 
 local unpack = table.unpack or unpack
 
-function M.pack(...)
+function util.pack(...)
 	return { n = select("#", ...), ... }
 end
-M.unpack = unpack
+util.unpack = unpack
 
-function M.log(level, tag, msg)
-	log(level, "careerConvoy." .. tag, msg)
+function util.log(level, tag, message)
+	log(level, "careerConvoy." .. tag, message)
 end
 
 --- The career is running (in single player too; combine with isMP for the multiplayer career).
-function M.careerActive()
+function util.careerActive()
 	return career_career and type(career_career.isActive) == "function" and career_career.isActive() == true
 end
 
 --- Saves the running career at once (after money changed hands). Logs under `tag` if that fails.
-function M.saveCareer(tag)
+function util.saveCareer(tag)
 	local saveSystem = rawget(_G, "career_saveSystem")
 	if not saveSystem or type(saveSystem.saveCurrent) ~= "function" then
 		return false
 	end
-	local ok, err = pcall(saveSystem.saveCurrent)
+	local ok, errorMessage = pcall(saveSystem.saveCurrent)
 	if not ok then
-		M.log("E", tag, "saving failed: " .. tostring(err))
+		util.log("E", tag, "saving failed: " .. tostring(errorMessage))
 	end
 	return ok
 end
 
 -- true while we are on a BeamMP server.
-function M.isMP()
+function util.isMP()
 	local net = rawget(_G, "MPCoreNetwork")
 	if type(net) ~= "table" or type(net.isMPSession) ~= "function" then
 		return false
@@ -66,7 +66,7 @@ function M.isMP()
 	return ok and session == true
 end
 
-function M.decode(data)
+function util.decode(data)
 	if type(data) ~= "string" or data == "" or data == "null" then
 		return nil
 	end
@@ -77,7 +77,7 @@ function M.decode(data)
 	return nil
 end
 
-function M.send(event, value)
+function util.send(event, value)
 	if type(rawget(_G, "TriggerServerEvent")) ~= "function" then
 		return
 	end
@@ -86,8 +86,8 @@ end
 
 -- BeamMP keeps one handler per event and name, and without a name it takes the file that calls
 -- AddEventHandler - always this one. A second module listening to the same event would then
--- silently replace the first. So the name is the file of the module that calls M.on.
-function M.on(event, handler)
+-- silently replace the first. So the name is the file of the module that calls util.on.
+function util.on(event, handler)
 	if type(rawget(_G, "AddEventHandler")) ~= "function" then
 		return
 	end
@@ -95,12 +95,12 @@ function M.on(event, handler)
 	AddEventHandler(event, handler, caller and caller.source or "careerConvoy")
 end
 
-function M.toast(kind, msg, seconds)
+function util.toast(kind, message, seconds)
 	if guihooks and type(guihooks.trigger) == "function" then
 		guihooks.trigger("toastrMsg", {
 			type = kind,
 			title = "Career-Convoy",
-			msg = msg,
+			msg = message,
 			config = { timeOut = (seconds or 5) * 1000 },
 		})
 	end
@@ -108,51 +108,51 @@ end
 
 -- Look up an extension without loading it by accident (extensions has an __index that
 -- loads missing extensions).
-function M.ext(name)
-	local m = (type(extensions) == "table" and rawget(extensions, name)) or rawget(_G, name)
-	if type(m) == "table" then
-		return m
+function util.extension(name)
+	local extension = (type(extensions) == "table" and rawget(extensions, name)) or rawget(_G, name)
+	if type(extension) == "table" then
+		return extension
 	end
 	return nil
 end
 
 --- Client settings from the server (nil until sc_config has arrived).
-function M.config()
-	local join = M.ext("careerConvoy_join")
+function util.config()
+	local join = util.extension("careerConvoy_join")
 	return join and join.getConfig()
 end
 
 --== Position and money ===========================================================
 
 --- {x, y, z} of a vec3 or table, or nil.
-function M.vecOf(v)
-	if v == nil then
+function util.plainVector(vector)
+	if vector == nil then
 		return nil
 	end
-	local ok, x, y, z = pcall(function()
-		return v.x, v.y, v.z
+	local ok, xCoordinate, yCoordinate, zCoordinate = pcall(function()
+		return vector.x, vector.y, vector.z
 	end)
-	if not ok or not tonumber(x) then
+	if not ok or not tonumber(xCoordinate) then
 		return nil
 	end
-	return { x = tonumber(x), y = tonumber(y) or 0, z = tonumber(z) or 0 }
+	return { x = tonumber(xCoordinate), y = tonumber(yCoordinate) or 0, z = tonumber(zCoordinate) or 0 }
 end
 
 --- Where you are: your vehicle (on foot: the unicycle), or the camera. {x, y, z} or nil.
-function M.myPosition()
-	local veh = type(getPlayerVehicle) == "function" and getPlayerVehicle(0) or nil
-	if veh then
-		local ok, p = pcall(function()
-			return veh:getPosition()
+function util.myPosition()
+	local vehicle = type(getPlayerVehicle) == "function" and getPlayerVehicle(0) or nil
+	if vehicle then
+		local ok, position = pcall(function()
+			return vehicle:getPosition()
 		end)
-		if ok and p then
-			return M.vecOf(p)
+		if ok and position then
+			return util.plainVector(position)
 		end
 	end
 	if core_camera and type(core_camera.getPosition) == "function" then
-		local ok, p = pcall(core_camera.getPosition)
-		if ok and p then
-			return M.vecOf(p)
+		local ok, position = pcall(core_camera.getPosition)
+		if ok and position then
+			return util.plainVector(position)
 		end
 	end
 	return nil
@@ -160,26 +160,26 @@ end
 
 --- Whether vehicle `id` is yours: on a BeamMP server not another player's (MPVehicleGE.isOwn: you
 --- may sit in theirs to watch them); off a server, every vehicle.
-function M.isOwnVehicle(id)
-	local mp = rawget(_G, "MPVehicleGE")
-	if type(mp) ~= "table" or type(mp.isOwn) ~= "function" then
+function util.isOwnVehicle(id)
+	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
+	if type(multiplayerVehicles) ~= "table" or type(multiplayerVehicles.isOwn) ~= "function" then
 		return true
 	end
-	local ok, own = pcall(mp.isOwn, id)
+	local ok, own = pcall(multiplayerVehicles.isOwn, id)
 	return ok and own == true
 end
 
 --- A vehicle's model ("pickup"; "unicycle" for a player on foot), or nil.
-function M.modelOf(veh)
-	local model = veh.JBeam
-	if model == nil and type(veh.getJBeamFilename) == "function" then
-		model = veh:getJBeamFilename()
+function util.modelOf(vehicle)
+	local model = vehicle.JBeam
+	if model == nil and type(vehicle.getJBeamFilename) == "function" then
+		model = vehicle:getJBeamFilename()
 	end
 	return model
 end
 
 --- Your career money, or nil without a running career.
-function M.money()
+function util.money()
 	local attrs = rawget(_G, "career_modules_playerAttributes")
 	if type(attrs) ~= "table" or type(attrs.getAttribute) ~= "function" then
 		return nil
@@ -196,33 +196,33 @@ end
 local routeOwner = nil -- extension short name, e.g. "jobs"
 
 --- `owner` takes the route over; the owner before gets onRouteLost().
-function M.takeRoute(owner)
+function util.takeRoute(owner)
 	local before = routeOwner
 	routeOwner = owner
 	if before and before ~= owner then
-		local ext = M.ext("careerConvoy_" .. before)
-		if ext and type(ext.onRouteLost) == "function" then
-			ext.onRouteLost()
+		local previousExtension = util.extension("careerConvoy_" .. before)
+		if previousExtension and type(previousExtension.onRouteLost) == "function" then
+			previousExtension.onRouteLost()
 		end
 	end
 end
 
---- `owner` sets the route to pos ({x, y, z}); false if the game has no navigation.
-function M.setRoute(owner, pos)
+--- `owner` sets the route to `position` ({x, y, z}); false if the game has no navigation.
+function util.setRoute(owner, position)
 	local markers = rawget(_G, "core_groundMarkers")
 	if not markers or type(markers.setPath) ~= "function" then
 		return false
 	end
-	M.takeRoute(owner)
-	local ok, err = pcall(markers.setPath, vec3(pos.x, pos.y, pos.z))
+	util.takeRoute(owner)
+	local ok, errorMessage = pcall(markers.setPath, vec3(position.x, position.y, position.z))
 	if not ok then
-		M.log("E", owner, "setting the route failed: " .. tostring(err))
+		util.log("E", owner, "setting the route failed: " .. tostring(errorMessage))
 	end
 	return ok
 end
 
 --- Clears the route, but only if `owner` still owns it (not a route someone else set since).
-function M.clearRoute(owner)
+function util.clearRoute(owner)
 	if routeOwner ~= owner then
 		return
 	end
@@ -235,16 +235,16 @@ end
 
 --== The world =====================================================================
 
---- How far from `from` along `dir` (vec3, length 1) the first static obstacle is (objects and
+--- How far from `from` along `direction` (vec3, length 1) the first static obstacle is (objects and
 --- terrain: castRayStatic), or nil when there is none within `range` m.
-function M.castRay(from, dir, range)
+function util.castRay(from, direction, range)
 	local ok, cast = pcall(function()
 		return castRayStatic
 	end)
 	if not ok or type(cast) ~= "function" then
 		return nil
 	end
-	local hitOk, hit = pcall(cast, from, dir, range)
+	local hitOk, hit = pcall(cast, from, direction, range)
 	hit = hitOk and tonumber(hit)
 	return hit and hit >= 0 and hit < range and hit or nil
 end
@@ -252,7 +252,7 @@ end
 --== Game texts and map facilities ==============================================
 
 --- A game text key (e.g. a facility name) in the player's language, nil without a text for it.
-function M.translate(key)
+function util.translate(key)
 	if type(key) ~= "string" then
 		return nil
 	end
@@ -266,7 +266,7 @@ function M.translate(key)
 end
 
 --- The facilities of the current map ({gasStations = {...}, garages = {...}, ...}), or nil.
-function M.facilities()
+function util.facilities()
 	local facilities = rawget(_G, "freeroam_facilities")
 	if type(facilities) ~= "table" or type(facilities.getFacilities) ~= "function" then
 		return nil
@@ -284,20 +284,20 @@ end
 
 --- The middle of a facility's doors {x, y, z}, or nil (also for the map origin, which the game
 --- returns as a placeholder while it doesn't know the doors yet).
-function M.facilityDoor(facility)
+function util.facilityDoor(facility)
 	local facilities = rawget(_G, "freeroam_facilities")
 	if not facilities or type(facilities.getAverageDoorPositionForFacility) ~= "function" then
 		return nil
 	end
-	local ok, p = pcall(facilities.getAverageDoorPositionForFacility, facility)
+	local ok, doorPosition = pcall(facilities.getAverageDoorPositionForFacility, facility)
 	-- a vec3 in the game (LuaJIT cdata), a table in the tests: both have .x
-	if not ok or not p or not tonumber(p.x) then
+	if not ok or not doorPosition or not tonumber(doorPosition.x) then
 		return nil
 	end
-	if math.abs(p.x) + math.abs(p.y) + math.abs(p.z) < 1 then
+	if math.abs(doorPosition.x) + math.abs(doorPosition.y) + math.abs(doorPosition.z) < 1 then
 		return nil
 	end
-	return { x = p.x, y = p.y, z = p.z }
+	return { x = doorPosition.x, y = doorPosition.y, z = doorPosition.z }
 end
 
 --== state.json =================================================================
@@ -328,7 +328,7 @@ local function moveStateFileOnce()
 end
 
 --- The state file as a table (empty if it is missing or broken), with renamed flags migrated.
-function M.readState()
+function util.readState()
 	moveStateFileOnce()
 	local ok, state = pcall(jsonReadFile, STATE_FILE)
 	state = (ok and type(state) == "table") and state or {}
@@ -344,31 +344,31 @@ function M.readState()
 end
 
 --- Writes the state file. Returns true if it worked; logs the error otherwise.
-function M.writeState(state)
-	local ok, err = pcall(jsonWriteFile, STATE_FILE, state, true)
+function util.writeState(state)
+	local ok, errorMessage = pcall(jsonWriteFile, STATE_FILE, state, true)
 	if not ok then
-		M.log("E", "util", "could not write " .. STATE_FILE .. ": " .. tostring(err))
+		util.log("E", "util", "could not write " .. STATE_FILE .. ": " .. tostring(errorMessage))
 	end
 	return ok
 end
 
 --== Keys ========================================================================
 
---- Registers a key via BeamMP's key bindings (MPKeybindsGE.addAction). def = {title, desc,
+--- Registers a key via BeamMP's key bindings (MPKeybindsGE.addAction). binding = {title, desc,
 --- default, onDown, onUp}. Returns true if it worked; logs under `tag` otherwise.
-function M.addKey(tag, action, def)
+function util.addKey(tag, action, binding)
 	local keys = rawget(_G, "MPKeybindsGE")
 	if type(keys) ~= "table" or type(keys.addAction) ~= "function" then
-		M.log(
+		util.log(
 			"W",
 			tag,
-			"MPKeybindsGE.addAction not available – no key '" .. tostring(def.title) .. "' (BeamMP too old?)"
+			"MPKeybindsGE.addAction not available – no key '" .. tostring(binding.title) .. "' (BeamMP too old?)"
 		)
 		return false
 	end
-	local ok, err = pcall(keys.addAction, action, def)
+	local ok, errorMessage = pcall(keys.addAction, action, binding)
 	if not ok then
-		M.log("E", tag, "could not register the key '" .. tostring(def.title) .. "': " .. tostring(err))
+		util.log("E", tag, "could not register the key '" .. tostring(binding.title) .. "': " .. tostring(errorMessage))
 	end
 	return ok
 end
@@ -376,7 +376,7 @@ end
 -- Profile name from the BeamMP name. The game itself lowercases, keeps only a-z0-9 and
 -- appends a number on a collision – that would make the name differ from PC to PC.
 -- So we do it deterministically up front.
-function M.profileName(nickname, suffix)
+function util.profileName(nickname, suffix)
 	local name = string.lower(tostring(nickname or "") .. tostring(suffix or ""))
 	name = name:gsub("[^a-z0-9]", "")
 	if name == "" then
@@ -393,23 +393,23 @@ end
 
 local ours = setmetatable({}, { __mode = "k" })
 
-function M.isOurs(fn)
-	return type(fn) == "function" and ours[fn] == true
+function util.isOurs(candidate)
+	return type(candidate) == "function" and ours[candidate] == true
 end
 
--- Replaces module[fnName] with makeWrapper(original). Returns true if the function is
+-- Replaces module[functionName] with makeWrapper(original). Returns true if the function is
 -- now our wrapper (newly set or already before).
-function M.replace(module, fnName, makeWrapper)
-	if type(module) ~= "table" or type(module[fnName]) ~= "function" then
+function util.replace(module, functionName, makeWrapper)
+	if type(module) ~= "table" or type(module[functionName]) ~= "function" then
 		return false
 	end
-	if ours[module[fnName]] then
+	if ours[module[functionName]] then
 		return true
 	end
-	local wrapper = makeWrapper(module[fnName])
+	local wrapper = makeWrapper(module[functionName])
 	ours[wrapper] = true
-	module[fnName] = wrapper
+	module[functionName] = wrapper
 	return true
 end
 
-return M
+return util

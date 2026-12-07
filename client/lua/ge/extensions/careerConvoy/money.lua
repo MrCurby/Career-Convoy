@@ -10,9 +10,9 @@
 --
 -- Messages: the server's money.lua.
 
-local M = {}
+local money = {}
 
-local U
+local util
 
 local BOOKED_FILE = "/career/careerConvoyPayments.json" -- in the career save
 local BOOKED_MAX = 200 -- ids kept per save (the newest)
@@ -20,9 +20,9 @@ local BOOKED_MAX = 200 -- ids kept per save (the newest)
 local booked = { debit = {}, credit = {} } -- kind -> id -> true (booked) | false (refused)
 local order = {} -- {kind, id} in the order they came, oldest first
 
-local function validAmount(n)
-	n = tonumber(n)
-	return n and n >= 1 and n == math.floor(n) and n or nil
+local function validAmount(amount)
+	amount = tonumber(amount)
+	return amount and amount >= 1 and amount == math.floor(amount) and amount or nil
 end
 
 local function remember(kind, id, value)
@@ -38,28 +38,28 @@ end
 
 -- A debit or credit that was booked or refused before, or a check: only answered, never booked.
 -- Returns true if it was answered.
-local function answered(kind, msg, event)
-	local known = booked[kind][msg.id]
-	if known == nil and not msg.check then
+local function answered(kind, message, event)
+	local known = booked[kind][message.id]
+	if known == nil and not message.check then
 		return false
 	end
 	if known == nil then
-		remember(kind, msg.id, false)
+		remember(kind, message.id, false)
 	end
-	U.send(event, { id = msg.id, ok = known == true })
+	util.send(event, { id = message.id, ok = known == true })
 	return true
 end
 
 local function rxFunds(data)
-	local msg = U.decode(data)
-	if not msg or type(msg.id) ~= "string" then
+	local message = util.decode(data)
+	if not message or type(message.id) ~= "string" then
 		return
 	end
-	local amount = validAmount(msg.amount)
-	local current = U.money()
-	U.send("sc_payFundsResult", {
-		id = msg.id,
-		ok = amount ~= nil and U.careerActive() and current ~= nil and current >= amount,
+	local amount = validAmount(message.amount)
+	local current = util.money()
+	util.send("sc_payFundsResult", {
+		id = message.id,
+		ok = amount ~= nil and util.careerActive() and current ~= nil and current >= amount,
 	})
 end
 
@@ -68,84 +68,86 @@ local function callId(id)
 end
 
 local function rxOffer(data)
-	local msg = U.decode(data)
-	local amount = msg and validAmount(msg.amount)
-	if not msg or type(msg.id) ~= "string" or not amount then
+	local message = util.decode(data)
+	local amount = message and validAmount(message.amount)
+	if not message or type(message.id) ~= "string" or not amount then
 		return
 	end
-	local phone = U.ext("careerConvoy_phone")
+	local phone = util.extension("careerConvoy_phone")
 	local rang = phone
 		and phone.ring({
-			id = callId(msg.id),
+			id = callId(message.id),
 			title = "Payment",
-			text = string.format("%s sends $%d", tostring(msg.from), amount),
+			text = string.format("%s sends $%d", tostring(message.from), amount),
 			icon = "players",
-			seconds = msg.seconds,
+			seconds = message.seconds,
 			onAnswer = function(accepted, missed)
-				U.send("sc_payAnswer", { id = msg.id, accept = accepted == true, missed = missed == true })
+				util.send("sc_payAnswer", { id = message.id, accept = accepted == true, missed = missed == true })
 			end,
 		})
 	if not rang then
-		U.send("sc_payAnswer", { id = msg.id, accept = false, busy = true })
+		util.send("sc_payAnswer", { id = message.id, accept = false, busy = true })
 	end
 end
 
 local function rxOfferEnd(data)
-	local msg = U.decode(data)
-	local phone = U.ext("careerConvoy_phone")
-	if msg and type(msg.id) == "string" and phone then
-		phone.hangUp(callId(msg.id))
+	local message = util.decode(data)
+	local phone = util.extension("careerConvoy_phone")
+	if message and type(message.id) == "string" and phone then
+		phone.hangUp(callId(message.id))
 	end
 end
 
 local function rxDebit(data)
-	local msg = U.decode(data)
-	if not msg or type(msg.id) ~= "string" or answered("debit", msg, "sc_payDebitResult") then
+	local message = util.decode(data)
+	if not message or type(message.id) ~= "string" or answered("debit", message, "sc_payDebitResult") then
 		return
 	end
-	local amount = validAmount(msg.amount)
+	local amount = validAmount(message.amount)
 	local reason = nil
-	local current = U.money()
+	local current = util.money()
 	if not amount then
 		reason = "invalid amount"
-	elseif not U.careerActive() or not current then
+	elseif not util.careerActive() or not current then
 		reason = "career not active"
 	elseif current < amount then
 		reason = "not enough money"
 	end
 	if reason then
-		U.send("sc_payDebitResult", { id = msg.id, ok = false, reason = reason })
+		util.send("sc_payDebitResult", { id = message.id, ok = false, reason = reason })
 		return
 	end
 	career_modules_playerAttributes.addAttributes(
 		{ money = -amount },
-		{ tags = { "gameplay" }, label = "Payment to " .. tostring(msg.to) }
+		{ tags = { "gameplay" }, label = "Payment to " .. tostring(message.to) }
 	)
-	remember("debit", msg.id, true)
-	U.saveCareer("money")
-	U.send("sc_payDebitResult", { id = msg.id, ok = true })
-	U.toast("info", string.format("-$%d to %s", amount, tostring(msg.to)))
+	remember("debit", message.id, true)
+	util.saveCareer("money")
+	util.send("sc_payDebitResult", { id = message.id, ok = true })
+	util.toast("info", string.format("-$%d to %s", amount, tostring(message.to)))
 end
 
 local function rxCredit(data)
-	local msg = U.decode(data)
-	if not msg or type(msg.id) ~= "string" or answered("credit", msg, "sc_payCreditAck") then
+	local message = util.decode(data)
+	if not message or type(message.id) ~= "string" or answered("credit", message, "sc_payCreditAck") then
 		return
 	end
-	local amount = validAmount(msg.amount)
-	if not amount or not U.careerActive() then
+	local amount = validAmount(message.amount)
+	if not amount or not util.careerActive() then
 		return
 	end -- no answer -> the server asks again later
-	local label = msg.refund and "Refund" or ("Payment from " .. tostring(msg.from))
+	local label = message.refund and "Refund" or ("Payment from " .. tostring(message.from))
 	career_modules_playerAttributes.addAttributes({ money = amount }, { tags = { "gameplay" }, label = label })
-	remember("credit", msg.id, true)
-	U.saveCareer("money")
-	U.send("sc_payCreditAck", { id = msg.id, ok = true })
-	U.toast("success", string.format("+$%d – %s", amount, label))
+	remember("credit", message.id, true)
+	util.saveCareer("money")
+	util.send("sc_payCreditAck", { id = message.id, ok = true })
+	util.toast("success", string.format("+$%d – %s", amount, label))
 end
 
+--== Hooks =====================================================================
+
 -- The game loads a career save: the ids of that save.
-function M.onSetProfile(currentSavePath)
+function money.onSetProfile(currentSavePath)
 	booked, order = { debit = {}, credit = {} }, {}
 	if type(currentSavePath) ~= "string" or type(rawget(_G, "jsonReadFile")) ~= "function" then
 		return
@@ -154,15 +156,20 @@ function M.onSetProfile(currentSavePath)
 	if not ok or type(saved) ~= "table" or type(saved.ids) ~= "table" then
 		return
 	end
-	for _, e in ipairs(saved.ids) do
-		if type(e) == "table" and booked[e.kind] and type(e.id) == "string" and type(e.booked) == "boolean" then
-			remember(e.kind, e.id, e.booked)
+	for _, entry in ipairs(saved.ids) do
+		if
+			type(entry) == "table"
+			and booked[entry.kind]
+			and type(entry.id) == "string"
+			and type(entry.booked) == "boolean"
+		then
+			remember(entry.kind, entry.id, entry.booked)
 		end
 	end
 end
 
 -- The game saves the career: the ids go with the money (written like the career's own files).
-function M.onSaveCurrentProfile(currentSavePath)
+function money.onSaveCurrentProfile(currentSavePath)
 	if type(currentSavePath) ~= "string" then
 		return
 	end
@@ -173,26 +180,26 @@ function M.onSaveCurrentProfile(currentSavePath)
 		return
 	end
 	local ids = {}
-	for _, e in ipairs(order) do
-		table.insert(ids, { kind = e.kind, id = e.id, booked = booked[e.kind][e.id] })
+	for _, entry in ipairs(order) do
+		table.insert(ids, { kind = entry.kind, id = entry.id, booked = booked[entry.kind][entry.id] })
 	end
-	local ok, err = pcall(write, currentSavePath .. BOOKED_FILE, { version = 1, ids = ids }, true)
+	local ok, errorMessage = pcall(write, currentSavePath .. BOOKED_FILE, { version = 1, ids = ids }, true)
 	if not ok then
-		U.log("W", "money", "could not save the booked payments: " .. tostring(err))
+		util.log("W", "money", "could not save the booked payments: " .. tostring(errorMessage))
 	end
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
-	U.on("sc_payFunds", rxFunds)
-	U.on("sc_payOffer", rxOffer)
-	U.on("sc_payOfferEnd", rxOfferEnd)
-	U.on("sc_payDebit", rxDebit)
-	U.on("sc_payCredit", rxCredit)
+function money.onExtensionLoaded()
+	util = extensions.careerConvoy_util
+	util.on("sc_payFunds", rxFunds)
+	util.on("sc_payOffer", rxOffer)
+	util.on("sc_payOfferEnd", rxOfferEnd)
+	util.on("sc_payDebit", rxDebit)
+	util.on("sc_payCredit", rxCredit)
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+money.onInit = function()
+	setExtensionUnloadMode(money, "manual")
 end
 
-return M
+return money

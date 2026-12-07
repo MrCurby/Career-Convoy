@@ -25,8 +25,8 @@ cp "$SERVER" "$SAVED/main.lua"
 cp "$CLIENT" "$SAVED/util.lua"
 trap 'cp "$SAVED/main.lua" "$SERVER"; cp "$SAVED/util.lua" "$CLIENT"; rm -rf "$SAVED"' EXIT
 sed -i "s/^local VERSION = \".*\"/local VERSION = \"$VERSION\"/" "$SERVER"
-sed -i "s/^M.VERSION = \".*\"/M.VERSION = \"$VERSION\"/" "$CLIENT"
-if ! grep -q "^local VERSION = \"$VERSION\"" "$SERVER" || ! grep -q "^M.VERSION = \"$VERSION\"" "$CLIENT"; then
+sed -i "s/^util.VERSION = \".*\"/util.VERSION = \"$VERSION\"/" "$CLIENT"
+if ! grep -q "^local VERSION = \"$VERSION\"" "$SERVER" || ! grep -q "^util.VERSION = \"$VERSION\"" "$CLIENT"; then
 	echo "Could not stamp the version $VERSION into $SERVER and $CLIENT" >&2
 	exit 1
 fi

@@ -22,9 +22,9 @@
 -- Messages: the server's join.lua (sc_hello, sc_config, sc_careerResult) and settings.lua
 -- (sc_configUpdate: sc set client.* or the menu).
 
-local M = {}
+local join = {}
 
-local U
+local util
 
 local JOIN_TIMEOUT = 60
 local CAREER_WAIT_TIMEOUT = 30
@@ -39,16 +39,16 @@ local reported = false
 local readyOk = false -- career start reported as successful (loading screens gone)
 local currentProfile = nil
 
-function M.getConfig()
+function join.getConfig()
 	return config
 end
 
 --- true as soon as the career runs completely and the loading screens are gone.
-function M.isReady()
+function join.isReady()
 	return readyOk
 end
 
-function M.isStarted()
+function join.isStarted()
 	return started
 end
 
@@ -155,7 +155,7 @@ local function releaseCareerScreens()
 	end
 	for _, tag in ipairs(openCareerScreens()) do
 		core_gamestate.requestExitLoadingScreen(tag)
-		U.log("W", "join", "released loading screen '" .. tag .. "'")
+		util.log("W", "join", "released loading screen '" .. tag .. "'")
 	end
 	if extensions.ui_router and type(extensions.ui_router.navigate) == "function" then
 		pcall(extensions.ui_router.navigate, "play")
@@ -168,15 +168,15 @@ local function report(ok, reason)
 	end
 	reported = true
 	readyOk = ok == true
-	U.send(
+	util.send(
 		"sc_careerResult",
 		{ ok = ok, reason = reason and tostring(reason):sub(1, 200) or nil, profile = currentProfile }
 	)
 	if ok then
-		U.log("I", "join", "career running")
+		util.log("I", "join", "career running")
 	else
-		U.log("E", "join", "career start failed: " .. tostring(reason))
-		U.toast("error", "Career could not start: " .. tostring(reason), 15)
+		util.log("E", "join", "career start failed: " .. tostring(reason))
+		util.toast("error", "Career could not start: " .. tostring(reason), 15)
 	end
 end
 
@@ -198,18 +198,18 @@ local function beginStart()
 	local base = type(config.profileBase) == "string" and config.profileBase ~= "" and config.profileBase
 		or (MPConfig and MPConfig.getNickname and MPConfig.getNickname())
 		or "player"
-	local profile = U.profileName(base, config.saveSuffix)
+	local profile = util.profileName(base, config.saveSuffix)
 	currentProfile = profile
-	U.log("I", "join", "starting career with profile '" .. profile .. "'")
+	util.log("I", "join", "starting career with profile '" .. profile .. "'")
 	starting = { since = os.clockhp() }
 	started = true
 
-	local traffic = U.ext("careerConvoy_traffic")
+	local traffic = util.extension("careerConvoy_traffic")
 	if traffic then
 		traffic.arm(config)
 	end
 
-	local protect = U.ext("careerConvoy_protect")
+	local protect = util.extension("careerConvoy_protect")
 	local ok, result = protect.run(callStart, profile)
 	if not ok then
 		starting = nil
@@ -238,10 +238,10 @@ local function updateStart()
 		return
 	end
 	local open = openCareerScreens()
-	if U.careerActive() and #open == 0 then
+	if util.careerActive() and #open == 0 then
 		starting = nil
 		report(true)
-		local garage = U.ext("careerConvoy_garage")
+		local garage = util.extension("careerConvoy_garage")
 		if garage then
 			garage.ensurePatches()
 		end
@@ -250,7 +250,7 @@ local function updateStart()
 	if os.clockhp() - starting.since > JOIN_TIMEOUT then
 		starting = nil
 		releaseCareerScreens()
-		if U.careerActive() then
+		if util.careerActive() then
 			-- The career runs, only the loading screen hung (often: traffic never reports "ready").
 			report(true)
 		else
@@ -262,7 +262,7 @@ end
 --== Server messages ===========================================================
 
 local function rxConfig(data)
-	local decoded = U.decode(data)
+	local decoded = util.decode(data)
 	if not decoded then
 		report(false, "server settings could not be read")
 		return
@@ -273,8 +273,8 @@ local function rxConfig(data)
 	if started or waiting then
 		return
 	end
-	if decoded.serverVersion and decoded.serverVersion ~= U.VERSION then
-		U.log("W", "join", "server version " .. tostring(decoded.serverVersion) .. ", client " .. U.VERSION)
+	if decoded.serverVersion and decoded.serverVersion ~= util.VERSION then
+		util.log("W", "join", "server version " .. tostring(decoded.serverVersion) .. ", client " .. util.VERSION)
 	end
 	if career_career and type(career_career.createOrLoadCareerAndStart) == "function" then
 		beginStart()
@@ -284,45 +284,45 @@ local function rxConfig(data)
 end
 
 local function rxConfigUpdate(data)
-	local decoded = U.decode(data)
+	local decoded = util.decode(data)
 	if not decoded then
 		return
 	end
 	config = decoded
 	applyInputBlocks()
 	applyGameSettings()
-	local vehicles = U.ext("careerConvoy_vehicles")
+	local vehicles = util.extension("careerConvoy_vehicles")
 	if vehicles then
 		vehicles.onConfigChanged()
 	end
-	local traffic = U.ext("careerConvoy_traffic")
+	local traffic = util.extension("careerConvoy_traffic")
 	if traffic and started and type(decoded.trafficShare) == "table" then
 		traffic.applyLive(decoded.trafficShare.road, decoded.trafficShare.parked)
 	end
-	local players = U.ext("careerConvoy_players")
+	local players = util.extension("careerConvoy_players")
 	if players and players.onConfigChanged then
 		players.onConfigChanged()
 	end
-	local nodegrab = U.ext("careerConvoy_nodegrab")
+	local nodegrab = util.extension("careerConvoy_nodegrab")
 	if nodegrab and nodegrab.onConfigChanged then
 		nodegrab.onConfigChanged()
 	end
-	local phone = U.ext("careerConvoy_phone")
+	local phone = util.extension("careerConvoy_phone")
 	if phone and phone.onConfigChanged then
 		phone.onConfigChanged()
 	end
 	for _, name in ipairs({ "careerConvoy_rope", "careerConvoy_tow", "careerConvoy_straps" }) do
-		local ropes = U.ext(name)
+		local ropes = util.extension(name)
 		if ropes and ropes.onConfigChanged then
 			ropes.onConfigChanged()
 		end
 	end
-	local jobs = U.ext("careerConvoy_jobs")
+	local jobs = util.extension("careerConvoy_jobs")
 	if jobs and jobs.onConfigChanged then
 		jobs.onConfigChanged()
 	end
 	-- Update the menu immediately (for everyone who has it open right now)
-	local menu = U.ext("careerConvoy_menu")
+	local menu = util.extension("careerConvoy_menu")
 	if menu then
 		menu.onSettingsChanged()
 	end
@@ -330,49 +330,49 @@ end
 
 --== Hooks =====================================================================
 
-function M.onWorldReadyState(state)
-	if state == 2 and not helloSent and U.isMP() then
+function join.onWorldReadyState(state)
+	if state == 2 and not helloSent and util.isMP() then
 		helloSent = true
-		U.send("sc_hello", { version = U.VERSION })
-		U.log("I", "join", "map loaded, settings requested")
+		util.send("sc_hello", { version = util.VERSION })
+		util.log("I", "join", "map loaded, settings requested")
 	end
 end
 
-function M.onUpdate()
+function join.onUpdate()
 	if waiting or starting then
-		local ok, err = pcall(updateStart)
+		local ok, errorMessage = pcall(updateStart)
 		if not ok then
 			waiting, starting = nil, nil
-			report(false, err)
+			report(false, errorMessage)
 		end
 	end
 end
 
-function M.onBeamMPServerLeave()
+function join.onBeamMPServerLeave()
 	clearInputBlocks()
 	restoreGameSettings()
 	config, helloSent, started, waiting, starting, reported, currentProfile = nil, false, false, nil, nil, false, nil
 	readyOk = false
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
-	U.on("sc_config", rxConfig)
-	U.on("sc_configUpdate", rxConfigUpdate)
-	U.log("I", "join", "Career-Convoy " .. U.VERSION .. " loaded")
+function join.onExtensionLoaded()
+	util = extensions.careerConvoy_util
+	util.on("sc_config", rxConfig)
+	util.on("sc_configUpdate", rxConfigUpdate)
+	util.log("I", "join", "Career-Convoy " .. util.VERSION .. " loaded")
 	-- The mod was reloaded while the map was already ready.
 	if rawget(_G, "worldReadyState") == 2 then
-		M.onWorldReadyState(2)
+		join.onWorldReadyState(2)
 	end
 end
 
-function M.onExtensionUnloaded()
+function join.onExtensionUnloaded()
 	clearInputBlocks()
 	restoreGameSettings()
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+join.onInit = function()
+	setExtensionUnloadMode(join, "manual")
 end
 
-return M
+return join

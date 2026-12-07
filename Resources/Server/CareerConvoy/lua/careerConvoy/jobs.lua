@@ -262,8 +262,8 @@ jobs.consoleCommands = {
 	{
 		name = "jobs",
 		help = { { "sc jobs | sc jobs reset", "show jobs / drop all of them" } },
-		run = function(args)
-			if args[1] and args[1]:lower() == "reset" then
+		run = function(words)
+			if words[1] and words[1]:lower() == "reset" then
 				jobsById = {}
 				jobs.sendToPlaying()
 				return "Jobs dropped (new ones follow)"
@@ -295,11 +295,11 @@ jobs.consoleCommands = {
 	{
 		name = "levels",
 		help = { { "sc levels | sc levels reset <name>", "show job levels / back to level 1" } },
-		run = function(args)
-			if not (args[1] and args[1]:lower() == "reset") then
+		run = function(words)
+			if not (words[1] and words[1]:lower() == "reset") then
 				return levels.describe()
 			end
-			local name = table.concat(args, " ", 2)
+			local name = table.concat(words, " ", 2)
 			if name == "" then
 				return "Usage: sc levels reset <player or profile>"
 			end

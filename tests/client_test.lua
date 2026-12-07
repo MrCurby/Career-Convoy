@@ -5,7 +5,7 @@
 package.path = "./tests/?.lua;" .. package.path
 local json = require("json")
 -- the version in the code ("dev"; a release stamps its own in, see tools/package.sh)
-local VERSION = io.open("client/lua/ge/extensions/careerConvoy/util.lua"):read("*a"):match('M%.VERSION = "(.-)"')
+local VERSION = io.open("client/lua/ge/extensions/careerConvoy/util.lua"):read("*a"):match('util%.VERSION = "(.-)"')
 
 local ROOT = "client/lua/ge/extensions/"
 local clock = 0

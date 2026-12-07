@@ -9,9 +9,9 @@
 -- Positions in the layout are m on the sign's front: right and up from its middle, seen from
 -- the front.
 
-local M = {}
+local signLights = {}
 
-local U
+local util
 
 local RANGE = 150 -- m from the sign the lights are drawn
 local SHOW_EVERY = 8 -- s per bulb pattern
@@ -25,48 +25,52 @@ local BULB_OFF = { 0.32, 0.18, 0.07 }
 local clock = 0
 local broken = false -- drawing failed once: logged, not tried again
 
--- Whether bulb i (from 0) of n is lit, per pattern.
+-- Whether bulb `bulbIndex` (from 0) of `bulbCount` is lit, per pattern.
 local PATTERNS = {
 	-- chase: two on, two off, running around the sign
-	function(i)
-		return (i - math.floor(clock * CHASE_SPEED)) % 4 < 2
+	function(bulbIndex)
+		return (bulbIndex - math.floor(clock * CHASE_SPEED)) % 4 < 2
 	end,
 	-- fill up one by one, then go out one by one
-	function(i, n)
-		local k = math.floor(clock * CHASE_SPEED * 2) % (2 * n)
-		return (k < n and i < k) or (k >= n and i >= k - n)
+	function(bulbIndex, bulbCount)
+		local step = math.floor(clock * CHASE_SPEED * 2) % (2 * bulbCount)
+		return (step < bulbCount and bulbIndex < step) or (step >= bulbCount and bulbIndex >= step - bulbCount)
 	end,
 	-- all together
 	function()
 		return clock % (2 * BLINK) < BLINK
 	end,
 	-- every other one
-	function(i)
-		return (i + math.floor(clock / BLINK)) % 2 == 0
+	function(bulbIndex)
+		return (bulbIndex + math.floor(clock / BLINK)) % 2 == 0
 	end,
 }
 
-local function color(c, alpha)
-	return ColorF(c[1], c[2], c[3], alpha)
+local function color(rgb, alpha)
+	return ColorF(rgb[1], rgb[2], rgb[3], alpha)
 end
 
--- The world point `ahead` m in front of the sign's front, `u` m right and `v` m up of its middle.
-local function front(sign, u, v, ahead)
-	local o, p = sign.out, sign.pos
-	local d = sign.model.size[3] / 2 + ahead
-	return vec3(p.x - o.y * u + o.x * d, p.y + o.x * u + o.y * d, p.z + v)
+-- The world point `ahead` m in front of the sign's front, `right` m right and `up` m up of its middle.
+local function front(sign, right, up, ahead)
+	local outward, middle = sign.out, sign.pos
+	local forward = sign.model.size[3] / 2 + ahead
+	return vec3(
+		middle.x - outward.y * right + outward.x * forward,
+		middle.y + outward.x * right + outward.y * forward,
+		middle.z + up
+	)
 end
 
 local function drawBulbs(sign)
-	local bulbs, r = sign.model.bulbs, sign.model.bulbRadius
+	local bulbs, radius = sign.model.bulbs, sign.model.bulbRadius
 	local lit = PATTERNS[math.floor(clock / SHOW_EVERY) % #PATTERNS + 1]
-	for i, b in ipairs(bulbs) do
-		local p = front(sign, b[1], b[2], r * 0.3)
-		if lit(i - 1, #bulbs) then
-			debugDrawer:drawSphere(p, r * 1.35, color(BULB_ON, 1))
-			debugDrawer:drawSphere(p, r * 3, color(BULB_GLOW, 0.28))
+	for bulbIndex, bulb in ipairs(bulbs) do
+		local bulbPosition = front(sign, bulb[1], bulb[2], radius * 0.3)
+		if lit(bulbIndex - 1, #bulbs) then
+			debugDrawer:drawSphere(bulbPosition, radius * 1.35, color(BULB_ON, 1))
+			debugDrawer:drawSphere(bulbPosition, radius * 3, color(BULB_GLOW, 0.28))
 		else
-			debugDrawer:drawSphere(p, r * 1.2, color(BULB_OFF, 1))
+			debugDrawer:drawSphere(bulbPosition, radius * 1.2, color(BULB_OFF, 1))
 		end
 	end
 end
@@ -77,14 +81,14 @@ local function hasLayout(model)
 end
 
 local function draw()
-	local signs = U.ext("careerConvoy_buildingSigns")
-	local me = signs and next(signs.placed()) and U.myPosition()
+	local signs = util.extension("careerConvoy_buildingSigns")
+	local me = signs and next(signs.placed()) and util.myPosition()
 	if not me then
 		return
 	end
 	for _, sign in pairs(signs.placed()) do
-		local dx, dy, dz = me.x - sign.pos.x, me.y - sign.pos.y, me.z - sign.pos.z
-		if dx * dx + dy * dy + dz * dz <= RANGE * RANGE and hasLayout(sign.model) then
+		local offsetX, offsetY, offsetZ = me.x - sign.pos.x, me.y - sign.pos.y, me.z - sign.pos.z
+		if offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ <= RANGE * RANGE and hasLayout(sign.model) then
 			drawBulbs(sign)
 		end
 	end
@@ -92,24 +96,24 @@ end
 
 --== Hooks =====================================================================
 
-function M.onUpdate(dtReal)
+function signLights.onUpdate(dtReal)
 	clock = clock + (tonumber(dtReal) or 0)
 	if broken or not (debugDrawer and ColorF and vec3) then
 		return
 	end
-	local ok, err = pcall(draw)
+	local ok, errorMessage = pcall(draw)
 	if not ok then
 		broken = true
-		U.log("E", "signs", "drawing the sign lights failed: " .. tostring(err))
+		util.log("E", "signs", "drawing the sign lights failed: " .. tostring(errorMessage))
 	end
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
+function signLights.onExtensionLoaded()
+	util = extensions.careerConvoy_util
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+signLights.onInit = function()
+	setExtensionUnloadMode(signLights, "manual")
 end
 
-return M
+return signLights

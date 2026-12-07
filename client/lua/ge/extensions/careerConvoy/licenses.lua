@@ -13,9 +13,9 @@
 --
 -- Messages: the server's licenses.lua.
 
-local M = {}
+local licenses = {}
 
-local U
+local util
 
 -- the license office per map
 local OFFICES = {
@@ -31,59 +31,59 @@ local list = nil -- the shop from the server (sc_licenses), nil until it arrived
 local charged = {} -- purchase id -> true: a charge that arrives twice is only confirmed
 
 local function welcome()
-	return U.ext("careerConvoy_welcome")
+	return util.extension("careerConvoy_welcome")
 end
 
 --- Whether you own a license (id, e.g. "towing").
-function M.has(id)
-	for _, l in ipairs(list or {}) do
-		if l.id == id then
-			return l.owned == true
+function licenses.has(id)
+	for _, license in ipairs(list or {}) do
+		if license.id == id then
+			return license.owned == true
 		end
 	end
 	return false
 end
 
 --- The licenses jobs need, by job type: {[jobType] = {name, owned}}; empty until the server sent them.
-function M.byJobType()
+function licenses.byJobType()
 	local out = {}
-	for _, l in ipairs(list or {}) do
-		if type(l.jobType) == "string" then
-			out[l.jobType] = { name = l.name, owned = l.owned == true }
+	for _, license in ipairs(list or {}) do
+		if type(license.jobType) == "string" then
+			out[license.jobType] = { name = license.name, owned = license.owned == true }
 		end
 	end
 	return out
 end
 
 --- From the Jobs app: the route to the license office of this map.
-function M.uiRoute()
+function licenses.uiRoute()
 	local level = type(getCurrentLevelIdentifier) == "function" and getCurrentLevelIdentifier() or nil
-	local p = level and OFFICES[level]
-	if p then
-		U.setRoute("licenses", p)
+	local office = level and OFFICES[level]
+	if office then
+		util.setRoute("licenses", office)
 	end
 end
 
 --== The shop ======================================================================
 
-local function money(n)
-	local s = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return "$" .. s:gsub("^,", "")
+local function money(amount)
+	local text = tostring(math.floor(amount)):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return "$" .. text:gsub("^,", "")
 end
 
 --- The shop as a dialog of the menu window.
-function M.shopDialog()
+function licenses.shopDialog()
 	local items = {}
-	local cash = U.money()
-	for _, l in ipairs(list or {}) do
-		local item = { head = l.name }
-		if l.owned then
+	local cash = util.money()
+	for _, license in ipairs(list or {}) do
+		local item = { head = license.name }
+		if license.owned then
 			item.text, item.owned = "Owned", true
-		elseif l.buying then
+		elseif license.buying then
 			item.text = "Buying…"
 		else
-			item.text, item.buy = money(l.price), l.id
-			item.disabled = cash ~= nil and cash < l.price
+			item.text, item.buy = money(license.price), license.id
+			item.disabled = cash ~= nil and cash < license.price
 		end
 		table.insert(items, item)
 	end
@@ -97,73 +97,73 @@ function M.shopDialog()
 end
 
 local function showShop()
-	local w = welcome()
-	if w then
-		w.open(M.shopDialog())
+	local welcomeApp = welcome()
+	if welcomeApp then
+		welcomeApp.open(licenses.shopDialog())
 	end
 end
 
-function M.openShop()
-	U.send("sc_licensesRequest", {})
+function licenses.openShop()
+	util.send("sc_licensesRequest", {})
 	showShop()
 end
 
 --- From the window: "Buy" next to a license.
-function M.uiBuy(id)
+function licenses.uiBuy(id)
 	if type(id) == "string" then
-		U.send("sc_licenseBuy", { license = id })
+		util.send("sc_licenseBuy", { license = id })
 	end
 end
 
 local function rxLicenses(data)
-	local msg = U.decode(data)
-	if not msg or type(msg.list) ~= "table" then
+	local message = util.decode(data)
+	if not message or type(message.list) ~= "table" then
 		return
 	end
-	list = msg.list
-	local jobs = U.ext("careerConvoy_jobs")
+	list = message.list
+	local jobs = util.extension("careerConvoy_jobs")
 	if jobs then
 		jobs.refreshApp()
 	end
-	local w = welcome()
-	if w and w.isOpen(SHOP) then
+	local welcomeApp = welcome()
+	if welcomeApp and welcomeApp.isOpen(SHOP) then
 		showShop()
 	end
-	if type(msg.message) == "string" then
-		U.toast("warning", msg.message)
+	if type(message.message) == "string" then
+		util.toast("warning", message.message)
 	end
 end
 
 -- The server asks to pay for a license (like money.lua's debit).
 local function rxCharge(data)
-	local msg = U.decode(data)
-	if not msg or type(msg.id) ~= "string" then
+	local message = util.decode(data)
+	if not message or type(message.id) ~= "string" then
 		return
 	end
-	if charged[msg.id] then
-		U.send("sc_licenseChargeResult", { id = msg.id, ok = true })
+	if charged[message.id] then
+		util.send("sc_licenseChargeResult", { id = message.id, ok = true })
 		return
 	end
-	local price, cash = tonumber(msg.price), U.money()
+	local price, cash = tonumber(message.price), util.money()
 	local reason = nil
 	if not price or price < 0 then
 		reason = "Invalid price."
-	elseif not U.careerActive() or not cash then
+	elseif not util.careerActive() or not cash then
 		reason = "Your career is not running."
 	elseif cash < price then
 		reason = "Not enough money."
 	end
 	if reason then
-		U.send("sc_licenseChargeResult", { id = msg.id, ok = false, reason = reason })
+		util.send("sc_licenseChargeResult", { id = message.id, ok = false, reason = reason })
 		return
 	end
 	career_modules_playerAttributes.addAttributes(
 		{ money = -price },
-		{ tags = { "gameplay" }, label = tostring(msg.name or "License") }
+		{ tags = { "gameplay" }, label = tostring(message.name or "License") }
 	)
-	charged[msg.id] = true
-	U.saveCareer("licenses")
-	U.send("sc_licenseChargeResult", { id = msg.id, ok = true })
+	charged[message.id] = true
+	util.saveCareer("licenses")
+	util.send("sc_licenseChargeResult", { id = message.id, ok = true })
 end
 
 --== The marker ====================================================================
@@ -177,20 +177,20 @@ local function refreshPois()
 end
 
 -- The game collects the points of interest of a map (markers, big map, minimap).
-function M.onGetRawPoiListForLevel(level, elements)
-	local p = OFFICES[level]
-	if not p or not U.isMP() or not U.careerActive() then
+function licenses.onGetRawPoiListForLevel(level, elements)
+	local office = OFFICES[level]
+	if not office or not util.isMP() or not util.careerActive() then
 		return
 	end
-	local pos = vec3(p.x, p.y, p.z)
+	local position = vec3(office.x, office.y, office.z)
 	table.insert(elements, {
 		id = POI,
 		clusterType = "missionMarker",
 		data = { type = POI, id = POI, date = 0 },
 		markerInfo = {
-			missionMarker = { pos = pos, rot = quat(0, 0, 0, 1), icon = ICON },
+			missionMarker = { pos = position, rot = quat(0, 0, 0, 1), icon = ICON },
 			bigmapMarker = {
-				pos = pos,
+				pos = position,
 				icon = ICON,
 				cardIcon = LIST_ICON,
 				name = NAME,
@@ -202,40 +202,40 @@ function M.onGetRawPoiListForLevel(level, elements)
 end
 
 -- You stand in the marker: the game's card with a button.
-function M.onActivityAcceptGatherData(elemData, activityData)
-	for _, elem in ipairs(elemData) do
-		if elem.type == POI then
+function licenses.onActivityAcceptGatherData(elemData, activityData)
+	for _, element in ipairs(elemData) do
+		if element.type == POI then
 			table.insert(activityData, {
 				icon = ICON,
 				heading = NAME,
 				preheadings = { "Licenses" },
 				sorting = { type = POI, id = POI },
 				buttonLabel = "Buy licenses",
-				buttonFun = M.openShop,
+				buttonFun = licenses.openShop,
 			})
 		end
 	end
 end
 
---== Lifecycle =====================================================================
+--== Hooks =====================================================================
 
-function M.onCareerActive()
+function licenses.onCareerActive()
 	refreshPois()
 end
 
-function M.onBeamMPServerLeave()
+function licenses.onBeamMPServerLeave()
 	list = nil
 	refreshPois()
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
-	U.on("sc_licenses", rxLicenses)
-	U.on("sc_licenseCharge", rxCharge)
+function licenses.onExtensionLoaded()
+	util = extensions.careerConvoy_util
+	util.on("sc_licenses", rxLicenses)
+	util.on("sc_licenseCharge", rxCharge)
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+licenses.onInit = function()
+	setExtensionUnloadMode(licenses, "manual")
 end
 
-return M
+return licenses
