@@ -36,7 +36,8 @@ The maintainer puts a lot of weight on tidy code. Keep it that way with every ch
 
 - Names say exactly what a thing is, so it is clear on first read. Never one-letter names or
   short forms (no `i`, `t`, `p`, `msg`, `tmp`), also not for loop variables, parameters or
-  module tables: a server module's table is named like the module (`local fuel = {}`).
+  module tables: a module's table is named like its file (`local fuel = {}`).
+  `tests/naming_check.py` checks it in `tools/test.sh`.
 - Move code into a new file only when it adds something (a separate concern, reuse); more files
   are a cost too.
 - Names say what a thing does. When a part grows beyond its name (the menu that was called
@@ -69,7 +70,7 @@ silently or costs players something. Details: `docs/development.md` ("What gets 
 
 ## Workflow
 
-- `tools/test.sh` – syntax check, all tests, Lua formatting, language check. Run it before every commit.
+- `tools/test.sh` – syntax check, all tests, Lua formatting, language check, naming check. Run it before every commit.
 - Lua is formatted with StyLua (`stylua.toml`); run `stylua .` before committing Lua changes.
 - Each change in its own branch; never push to `main`. Every push to a branch builds a dev build
   (`CareerConvoy-<last release>-dev.<commit>.zip`, GitHub pre-release `build-<branch>`); a test

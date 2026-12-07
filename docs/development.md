@@ -43,7 +43,7 @@ stylua.toml                      Lua formatting (StyLua)
 You need `luajit`, `lua5.3`, `python3` and `zip`. On Fedora: `sudo dnf install luajit lua5.3 python3 zip`. On Debian/Ubuntu: `sudo apt install luajit lua5.3 python3 zip`.
 
 ```bash
-tools/test.sh      # syntax check, all tests, Lua formatting and the English-only language check
+tools/test.sh      # syntax check, all tests, Lua formatting the English-only language check and the naming check
 tools/build.sh     # build Resources/Client/CareerConvoy.zip from client/
 tools/package.sh 0.35.0  # tests + build + release package CareerConvoy-0.35.0.zip
 tools/package.sh --dev   # the same as a dev build, CareerConvoy-<last release>-dev.<commit>.zip

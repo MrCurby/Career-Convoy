@@ -10,12 +10,12 @@ local VERSION = io.open("client/lua/ge/extensions/careerConvoy/util.lua"):read("
 local ROOT = "client/lua/ge/extensions/"
 local clock = 0
 local failures, passed = 0, 0
-local function check(cond, msg)
-	if cond then
+local function check(condition, description)
+	if condition then
 		passed = passed + 1
 	else
 		failures = failures + 1
-		print("FAILED: " .. msg)
+		print("FAILED: " .. description)
 	end
 end
 
@@ -24,14 +24,14 @@ end
 local sentToServer, handlers, toasts, loadingScreens
 
 local function newVehicle(id, jbeam)
-	local v = { id = id, JBeam = jbeam or "pickup", deleted = false }
-	function v:getID()
+	local vehicle = { id = id, JBeam = jbeam or "pickup", deleted = false }
+	function vehicle:getID()
 		return self.id
 	end
-	function v:delete()
+	function vehicle:delete()
 		self.deleted = true
 	end
-	return v
+	return vehicle
 end
 
 local world -- {objects = {veh...}, mp = {serverId -> entry}, own = {gameId=true}}
@@ -58,8 +58,8 @@ local function resetWorld()
 	_G.TriggerServerEvent = function(event, data)
 		table.insert(sentToServer, { event = event, data = data ~= "" and json.decode(data) or {} })
 	end
-	_G.AddEventHandler = function(event, fn, name)
-		handlers[event] = fn
+	_G.AddEventHandler = function(event, handler, name)
+		handlers[event] = handler
 		_G.handlerNames[event] = name
 	end
 	_G.MPCoreNetwork = {
@@ -80,9 +80,9 @@ local function resetWorld()
 			return world.own[id] == true
 		end,
 		getServerVehicleID = function(id)
-			for sid, e in pairs(world.mp) do
-				if e.gameVehicleID == id then
-					return sid
+			for serverId, entry in pairs(world.mp) do
+				if entry.gameVehicleID == id then
+					return serverId
 				end
 			end
 		end,
@@ -91,13 +91,13 @@ local function resetWorld()
 		getObjectCount = function()
 			return #world.objects
 		end,
-		getObject = function(_, i)
-			return world.objects[i + 1]
+		getObject = function(_, index)
+			return world.objects[index + 1]
 		end,
 		getObjectByID = function(_, id)
-			for _, v in ipairs(world.objects) do
-				if v.id == id and not v.deleted then
-					return v
+			for _, vehicle in ipairs(world.objects) do
+				if vehicle.id == id and not vehicle.deleted then
+					return vehicle
 				end
 			end
 		end,
@@ -107,8 +107,8 @@ local function resetWorld()
 	}
 	-- be:getObject(i) is called with a colon
 	local rawGet = be.getObject
-	be.getObject = function(self, i)
-		return rawGet(self, i)
+	be.getObject = function(self, index)
+		return rawGet(self, index)
 	end
 	_G.core_gamestate = {
 		getLoadingStatus = function(tag)
@@ -119,22 +119,22 @@ local function resetWorld()
 		end,
 	}
 	_G.gameplay_traffic = {
-		setupTrafficHelper = function(road, opts, parked)
-			world.trafficSetup = { road, opts, parked }
+		setupTrafficHelper = function(road, options, parked)
+			world.trafficSetup = { road, options, parked }
 		end,
-		setActiveAmount = function(n)
-			world.activeRoad = n
+		setActiveAmount = function(amount)
+			world.activeRoad = amount
 		end,
 	}
 	_G.gameplay_parking = {
-		setActiveAmount = function(n)
-			world.activeParked = n
+		setActiveAmount = function(amount)
+			world.activeParked = amount
 		end,
 	}
 	_G.core_vehicles = {
 		removeAll = function()
-			for _, v in ipairs(world.objects) do
-				v:delete()
+			for _, vehicle in ipairs(world.objects) do
+				vehicle:delete()
 			end
 		end,
 	}
@@ -148,11 +148,11 @@ local function resetWorld()
 	_G.worldReadyState = 0
 	local store = { trafficSimpleVehicles = false, simplifyRemoteVehicles = false, trafficAllowMods = true }
 	_G.settings = {
-		getValue = function(k)
-			return store[k]
+		getValue = function(key)
+			return store[key]
 		end,
-		setValue = function(k, v)
-			store[k] = v
+		setValue = function(key, value)
+			store[key] = value
 		end,
 	}
 
@@ -165,54 +165,54 @@ local function resetWorld()
 	end
 	function extensions.hookUpdate() end
 	function extensions.hook(name, ...)
-		for _, extName in ipairs(order) do
-			local m = loaded[extName]
-			if type(m[name]) == "function" then
-				m[name](...)
+		for _, extensionName in ipairs(order) do
+			local extension = loaded[extensionName]
+			if type(extension[name]) == "function" then
+				extension[name](...)
 			end
 		end
 	end
 	_G.load = function(path)
 		local name = path:gsub("/", "_")
-		local m = assert(loadfile(ROOT .. path .. ".lua"))()
-		loaded[name] = m
-		extensions[name] = m
-		_G[name] = m
+		local extension = assert(loadfile(ROOT .. path .. ".lua"))()
+		loaded[name] = extension
+		extensions[name] = extension
+		_G[name] = extension
 		table.insert(order, name)
-		if m.onExtensionLoaded then
-			m.onExtensionLoaded()
+		if extension.onExtensionLoaded then
+			extension.onExtensionLoaded()
 		end
 	end
-	_G.registerExtension = function(name, m)
-		loaded[name] = m
-		extensions[name] = m
-		_G[name] = m
+	_G.registerExtension = function(name, extension)
+		loaded[name] = extension
+		extensions[name] = extension
+		_G[name] = extension
 		table.insert(order, name)
 	end
 	assert(loadfile("client/scripts/careerConvoy/modScript.lua"))()
 end
 
 local function addVehicle(gameId, serverId, own, jbeam)
-	local v = newVehicle(gameId, jbeam)
-	table.insert(world.objects, v)
-	world.mp[serverId] = { gameVehicleID = gameId, jbeam = v.JBeam }
+	local vehicle = newVehicle(gameId, jbeam)
+	table.insert(world.objects, vehicle)
+	world.mp[serverId] = { gameVehicleID = gameId, jbeam = vehicle.JBeam }
 	if own then
 		world.own[gameId] = true
 	end
-	return v
+	return vehicle
 end
 
 local function lastSent(event)
-	for i = #sentToServer, 1, -1 do
-		if sentToServer[i].event == event then
-			return sentToServer[i].data
+	for index = #sentToServer, 1, -1 do
+		if sentToServer[index].event == event then
+			return sentToServer[index].data
 		end
 	end
 end
 
 -- Career mock that behaves like career.lua (removeAll on activation).
-local function installCareer(opts)
-	opts = opts or {}
+local function installCareer(behavior)
+	behavior = behavior or {}
 	local active = false
 	_G.career_career = {
 		startingOptions = {},
@@ -221,7 +221,7 @@ local function installCareer(opts)
 		end,
 		createOrLoadCareerAndStart = function(name, folder, options)
 			world.careerArgs = { name = name, folder = folder, options = options }
-			if opts.fail then
+			if behavior.fail then
 				error("kaputt")
 			end
 			extensions.hook("onBeforeCareerActivate")
@@ -230,21 +230,21 @@ local function installCareer(opts)
 			loadingScreens.careerVehicles = true
 			gameplay_traffic.setupTrafficHelper(10, {}, 10)
 			gameplay_traffic.setActiveAmount(10) -- the career overwrites with its own values
-			if not opts.hang then
+			if not behavior.hang then
 				active = true
 				extensions.hook("onCareerActive", true)
 				loadingScreens.careerActivate = nil
-				if not opts.trafficHang then
+				if not behavior.trafficHang then
 					loadingScreens.careerVehicles = nil
 				end
 			end
 			return true
 		end,
 	}
-	local money = opts.money or 1000
+	local money = behavior.money or 1000
 	_G.career_modules_playerAttributes = {
-		getAttribute = function(k)
-			if k == "money" then
+		getAttribute = function(key)
+			if key == "money" then
 				return { value = money }
 			end
 		end,
@@ -257,9 +257,9 @@ local function installCareer(opts)
 	}
 end
 
-local function update(dt)
-	clock = clock + (dt or 0.1)
-	extensions.hook("onUpdate", dt or 0.1)
+local function update(seconds)
+	clock = clock + (seconds or 0.1)
+	extensions.hook("onUpdate", seconds or 0.1)
 end
 
 local config = {
@@ -316,12 +316,12 @@ check(theirs.deleted == true, "after the start removeAll is the original again")
 resetWorld()
 installCareer()
 extensions.hook("onWorldReadyState", 2)
-local cfgP = {}
-for k, v in pairs(config) do
-	cfgP[k] = v
+local configWithProfile = {}
+for key, value in pairs(config) do
+	configWithProfile[key] = value
 end
-cfgP.profileBase = "anna"
-handlers.sc_config(json.encode(cfgP))
+configWithProfile.profileBase = "anna"
+handlers.sc_config(json.encode(configWithProfile))
 check(
 	world.careerArgs.name == "annasrv",
 	"server profile + suffix instead of BeamMP name: " .. tostring(world.careerArgs.name)

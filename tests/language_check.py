@@ -36,22 +36,22 @@ GERMAN_WORDS = re.compile(r"\b(" + "|".join([
 
 def tracked_files():
     out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    return [f for f in out.splitlines() if f.endswith(TEXT_EXT) and f not in SKIP]
+    return [name for name in out.splitlines() if name.endswith(TEXT_EXT) and name not in SKIP]
 
 
 def main():
     hits = []
-    for f in tracked_files():
-        path = os.path.join(ROOT, f)
+    for file_name in tracked_files():
+        path = os.path.join(ROOT, file_name)
         if not os.path.exists(path):
             continue
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            for n, line in enumerate(fh, 1):
-                m = UMLAUTS.search(line) or GERMAN_WORDS.search(line)
-                if m:
-                    hits.append(f"{f}:{n}: '{m.group(0)}': {line.strip()[:100]}")
-    for h in hits:
-        print("GERMAN TEXT", h)
+        with open(path, encoding="utf-8", errors="replace") as file:
+            for line_number, line in enumerate(file, 1):
+                match = UMLAUTS.search(line) or GERMAN_WORDS.search(line)
+                if match:
+                    hits.append(f"{file_name}:{line_number}: '{match.group(0)}': {line.strip()[:100]}")
+    for hit in hits:
+        print("GERMAN TEXT", hit)
     print(f"Language check: {len(hits)} German text(s) found" if hits else "Language check: ok (English only)")
     sys.exit(1 if hits else 0)
 

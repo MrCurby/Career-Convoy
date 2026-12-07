@@ -11,15 +11,15 @@ local VERSION = io.open("Resources/Server/CareerConvoy/main.lua"):read("*a"):mat
 local configDir = os.tmpname()
 os.remove(configDir)
 os.execute("mkdir -p '" .. configDir .. "'")
-local tmp = configDir .. "/config.json"
-local tmpProfiles = configDir .. "/profiles.json"
-local tmpFuel = configDir .. "/fuelprices.json"
-local tmpPayouts = configDir .. "/payouts.json"
-local tmpTransfers = configDir .. "/transfers.json"
-local tmpProgress = configDir .. "/progress.json"
+local configFile = configDir .. "/config.json"
+local profilesFile = configDir .. "/profiles.json"
+local fuelPricesFile = configDir .. "/fuelprices.json"
+local payoutsFile = configDir .. "/payouts.json"
+local transfersFile = configDir .. "/transfers.json"
+local progressFile = configDir .. "/progress.json"
 
 local sent = {} -- {to, event, data}
-local chats = {} -- {to, msg}
+local chats = {} -- {to, text}
 local dropped = {}
 local connected = {}
 local names = {}
@@ -39,8 +39,8 @@ MP = {
 	TriggerClientEvent = function(to, event, data)
 		table.insert(sent, { to = to, event = event, data = data })
 	end,
-	SendChatMessage = function(to, msg)
-		table.insert(chats, { to = to, msg = msg })
+	SendChatMessage = function(to, text)
+		table.insert(chats, { to = to, text = text })
 	end,
 	IsPlayerConnected = function(id)
 		return connected[id] == true
@@ -54,23 +54,23 @@ MP = {
 	RegisterEvent = function() end,
 	CreateEventTimer = function() end,
 	GetPlayerIdentifiers = function(id)
-		local t = { ip = "127.0.0.1" }
+		local identifiers = { ip = "127.0.0.1" }
 		if accounts[id] then
-			t.beammp = tostring(accounts[id])
+			identifiers.beammp = tostring(accounts[id])
 		end
-		return t
+		return identifiers
 	end,
 	IsPlayerGuest = function(id)
 		return guests[id] == true
 	end,
 	-- notifications end up in the same list as chat (for lastChat)
-	SendNotification = function(to, msg, icon)
-		table.insert(chats, { to = to, msg = msg, kind = "notify" })
+	SendNotification = function(to, text, icon)
+		table.insert(chats, { to = to, text = text, kind = "notify" })
 	end,
 	ConfirmationDialog = function(to, title, body, buttons, interaction, warning)
 		assert(type(buttons) == "table" and buttons[1].label, "dialog needs buttons")
 		table.insert(dialogs, { to = to, title = title, body = body, warning = warning })
-		table.insert(chats, { to = to, msg = title .. ": " .. body, kind = "dialog" })
+		table.insert(chats, { to = to, text = title .. ": " .. body, kind = "dialog" })
 		return true, ""
 	end,
 }
@@ -90,35 +90,35 @@ require("careerConvoy.levels").RULES_BY_TYPE.short = { tierLevel = { 1, 2 }, tie
 onInit()
 
 local failures, passed = 0, 0
-local function check(cond, msg)
-	if cond then
+local function check(condition, description)
+	if condition then
 		passed = passed + 1
 	else
 		failures = failures + 1
-		print("FAILED: " .. msg)
+		print("FAILED: " .. description)
 	end
 end
 
 local function lastTo(id, event)
-	for i = #sent, 1, -1 do
-		if sent[i].to == id and sent[i].event == event then
-			return json.decode(sent[i].data)
+	for index = #sent, 1, -1 do
+		if sent[index].to == id and sent[index].event == event then
+			return json.decode(sent[index].data)
 		end
 	end
 end
 local function countTo(id, event)
-	local n = 0
-	for _, s in ipairs(sent) do
-		if s.to == id and s.event == event then
-			n = n + 1
+	local count = 0
+	for _, entry in ipairs(sent) do
+		if entry.to == id and entry.event == event then
+			count = count + 1
 		end
 	end
-	return n
+	return count
 end
 local function lastChat(id)
-	for i = #chats, 1, -1 do
-		if chats[i].to == id then
-			return chats[i].msg
+	for index = #chats, 1, -1 do
+		if chats[index].to == id then
+			return chats[index].text
 		end
 	end
 end
@@ -139,11 +139,11 @@ end
 
 --== Join and settings ==
 join(0, "Anna")
-local cfg = lastTo(0, "sc_config")
-check(cfg and cfg.trafficShare and cfg.trafficShare.road == 6, "first player gets 6 driving cars")
-check(cfg.parkedTraffic == 8 and cfg.allowConsole == false, "client settings arrive")
-check(cfg.trafficSimpleVehicles == true and cfg.simplifyRemoteVehicles == false, "simple-vehicle defaults")
-check(cfg.trafficAggression == 0.2, "AI aggression is sent")
+local config = lastTo(0, "sc_config")
+check(config and config.trafficShare and config.trafficShare.road == 6, "first player gets 6 driving cars")
+check(config.parkedTraffic == 8 and config.allowConsole == false, "client settings arrive")
+check(config.trafficSimpleVehicles == true and config.simplifyRemoteVehicles == false, "simple-vehicle defaults")
+check(config.trafficAggression == 0.2, "AI aggression is sent")
 
 join(1, "Ben")
 join(2, "Cem")
@@ -151,12 +151,12 @@ join(3, "Dana")
 
 --== Money transfer: offer, accept, booking ==
 local function readTransfers()
-	local f = io.open(tmpTransfers)
-	if not f then
+	local file = io.open(transfersFile)
+	if not file then
 		return {}
 	end
-	local text = f:read("*a")
-	f:close()
+	local text = file:read("*a")
+	file:close()
 	return json.decode(text)
 end
 local function leave(id)
@@ -208,28 +208,28 @@ sc_payFundsResult(0, json.encode({ id = lastTo(0, "sc_payFunds").id, ok = false 
 check(countTo(1, "sc_payOffer") == offersBefore, "not enough money: the phone doesn't ring")
 check(lastChat(0):find("Not enough money") ~= nil, "not enough money is reported")
 
-local o2 = payOffer(0, "Anna", "/pay Ben 100", 1)
-sc_payAnswer(1, json.encode({ id = o2.id, accept = false }))
+local declinedOffer = payOffer(0, "Anna", "/pay Ben 100", 1)
+sc_payAnswer(1, json.encode({ id = declinedOffer.id, accept = false }))
 check(lastChat(0):find("declined") ~= nil, "declined is reported")
-sc_payAnswer(1, json.encode({ id = o2.id, accept = true }))
-check(lastTo(0, "sc_payDebit").id ~= o2.id, "a declined offer can't be accepted later")
+sc_payAnswer(1, json.encode({ id = declinedOffer.id, accept = true }))
+check(lastTo(0, "sc_payDebit").id ~= declinedOffer.id, "a declined offer can't be accepted later")
 
-local o3 = payOffer(0, "Anna", "/pay Ben 100", 1)
-sc_payAnswer(1, json.encode({ id = o3.id, accept = false, busy = true }))
+local busyOffer = payOffer(0, "Anna", "/pay Ben 100", 1)
+sc_payAnswer(1, json.encode({ id = busyOffer.id, accept = false, busy = true }))
 check(lastChat(0):find("can't answer") ~= nil, "a phone that can't ring is reported")
 
-local o4 = payOffer(0, "Anna", "/pay Ben 100", 1)
+local lateOffer = payOffer(0, "Anna", "/pay Ben 100", 1)
 fakeTime = fakeTime + 36
 sc_tick()
-check(lastTo(1, "sc_payOfferEnd").id == o4.id, "the call ends after its time")
-sc_payAnswer(1, json.encode({ id = o4.id, accept = true }))
-check(lastTo(0, "sc_payDebit").id ~= o4.id, "too late to accept")
+check(lastTo(1, "sc_payOfferEnd").id == lateOffer.id, "the call ends after its time")
+sc_payAnswer(1, json.encode({ id = lateOffer.id, accept = true }))
+check(lastTo(0, "sc_payDebit").id ~= lateOffer.id, "too late to accept")
 
-local o5 = payOffer(0, "Anna", "/pay Cem 100", 2)
+local senderLeftOffer = payOffer(0, "Anna", "/pay Cem 100", 2)
 leave(0)
-check(lastTo(2, "sc_payOfferEnd").id == o5.id, "the sender leaves: the phone stops ringing")
-sc_payAnswer(2, json.encode({ id = o5.id, accept = true }))
-check(readTransfers()[o5.id] == nil, "no booking after the sender left")
+check(lastTo(2, "sc_payOfferEnd").id == senderLeftOffer.id, "the sender leaves: the phone stops ringing")
+sc_payAnswer(2, json.encode({ id = senderLeftOffer.id, accept = true }))
+check(readTransfers()[senderLeftOffer.id] == nil, "no booking after the sender left")
 join(0, "Anna")
 
 --== Invalid input ==
@@ -257,85 +257,88 @@ fakeTime = fakeTime + 11
 sc_tick() -- the open money check runs out
 
 --== The debit fails ==
-local o6 = payOffer(0, "Anna", "/pay Ben 300", 1)
-sc_payAnswer(1, json.encode({ id = o6.id, accept = true }))
-sc_payDebitResult(0, json.encode({ id = o6.id, ok = false, reason = "not enough money" }))
+local failedDebitOffer = payOffer(0, "Anna", "/pay Ben 300", 1)
+sc_payAnswer(1, json.encode({ id = failedDebitOffer.id, accept = true }))
+sc_payDebitResult(0, json.encode({ id = failedDebitOffer.id, ok = false, reason = "not enough money" }))
 check(lastChat(0):find("not enough money") ~= nil, "a failed debit is reported to the sender")
 check(lastChat(1):find("cancelled") ~= nil, "... and to the receiver")
 check(next(readTransfers()) == nil, "nothing stays open")
 
 --== The sender leaves before the debit is reported: asked when back ==
-local o7 = payOffer(0, "Anna", "/pay Ben 200", 1)
-sc_payAnswer(1, json.encode({ id = o7.id, accept = true }))
+local paidOffer = payOffer(0, "Anna", "/pay Ben 200", 1)
+sc_payAnswer(1, json.encode({ id = paidOffer.id, accept = true }))
 leave(0)
 join(0, "Anna")
 sc_tick()
 local ask = lastTo(0, "sc_payDebit")
-check(ask.id == o7.id and ask.check == true, "the sender is asked whether they paid")
-sc_payDebitResult(0, json.encode({ id = o7.id, ok = true }))
-check(lastTo(1, "sc_payCredit").id == o7.id, "had paid: the receiver gets the credit")
-sc_payCreditAck(1, json.encode({ id = o7.id, ok = true }))
+check(ask.id == paidOffer.id and ask.check == true, "the sender is asked whether they paid")
+sc_payDebitResult(0, json.encode({ id = paidOffer.id, ok = true }))
+check(lastTo(1, "sc_payCredit").id == paidOffer.id, "had paid: the receiver gets the credit")
+sc_payCreditAck(1, json.encode({ id = paidOffer.id, ok = true }))
 
-local o8 = payOffer(0, "Anna", "/pay Ben 200", 1)
-sc_payAnswer(1, json.encode({ id = o8.id, accept = true }))
+local unpaidOffer = payOffer(0, "Anna", "/pay Ben 200", 1)
+sc_payAnswer(1, json.encode({ id = unpaidOffer.id, accept = true }))
 fakeTime = fakeTime + 31
 sc_tick()
 check(lastTo(0, "sc_payDebit").check == true, "no answer: the sender is asked")
-sc_payDebitResult(0, json.encode({ id = o8.id, ok = false }))
-check(lastTo(1, "sc_payCredit").id ~= o8.id, "had not paid: no credit")
+sc_payDebitResult(0, json.encode({ id = unpaidOffer.id, ok = false }))
+check(lastTo(1, "sc_payCredit").id ~= unpaidOffer.id, "had not paid: no credit")
 check(next(readTransfers()) == nil, "had not paid: cancelled")
 
 --== The receiver leaves after the accept: refund ==
-local o9 = payOffer(0, "Anna", "/pay Cem 300", 2)
-sc_payAnswer(2, json.encode({ id = o9.id, accept = true }))
+local refundedOffer = payOffer(0, "Anna", "/pay Cem 300", 2)
+sc_payAnswer(2, json.encode({ id = refundedOffer.id, accept = true }))
 leave(2)
-sc_payDebitResult(0, json.encode({ id = o9.id, ok = true }))
+sc_payDebitResult(0, json.encode({ id = refundedOffer.id, ok = true }))
 local refund = lastTo(0, "sc_payCredit")
-check(refund and refund.id == o9.id and refund.refund == true and refund.amount == 300, "refund to the sender")
+check(
+	refund and refund.id == refundedOffer.id and refund.refund == true and refund.amount == 300,
+	"refund to the sender"
+)
 -- the sender leaves before the refund is confirmed: sent again when they are back
 leave(0)
 join(0, "Anna")
 local refundsBefore = countTo(0, "sc_payCredit")
 sc_tick()
 check(countTo(0, "sc_payCredit") == refundsBefore + 1, "the refund is sent again after a reconnect")
-sc_payCreditAck(0, json.encode({ id = o9.id, ok = true }))
+sc_payCreditAck(0, json.encode({ id = refundedOffer.id, ok = true }))
 check(next(readTransfers()) == nil, "refund confirmed: done")
 join(2, "Cem")
 
 --== The credit isn't confirmed in time: asked, never refunded on a guess ==
-local o10 = payOffer(0, "Anna", "/pay Dana 50", 3)
-sc_payAnswer(3, json.encode({ id = o10.id, accept = true }))
-sc_payDebitResult(0, json.encode({ id = o10.id, ok = true }))
+local unconfirmedOffer = payOffer(0, "Anna", "/pay Dana 50", 3)
+sc_payAnswer(3, json.encode({ id = unconfirmedOffer.id, accept = true }))
+sc_payDebitResult(0, json.encode({ id = unconfirmedOffer.id, ok = true }))
 local refundsAtTimeout = countTo(0, "sc_payCredit")
 fakeTime = fakeTime + 31
 sc_tick()
 check(lastTo(3, "sc_payCredit").check == true, "no confirmation: the receiver is asked")
 check(countTo(0, "sc_payCredit") == refundsAtTimeout, "no refund while it isn't known")
-sc_payCreditAck(3, json.encode({ id = o10.id, ok = true }))
+sc_payCreditAck(3, json.encode({ id = unconfirmedOffer.id, ok = true }))
 check(countTo(0, "sc_payCredit") == refundsAtTimeout, "a late confirmation: still no refund")
 check(next(readTransfers()) == nil, "late confirmation: done")
 
-local o11 = payOffer(0, "Anna", "/pay Dana 70", 3)
-sc_payAnswer(3, json.encode({ id = o11.id, accept = true }))
-sc_payDebitResult(0, json.encode({ id = o11.id, ok = true }))
+local receiverLeftOffer = payOffer(0, "Anna", "/pay Dana 70", 3)
+sc_payAnswer(3, json.encode({ id = receiverLeftOffer.id, accept = true }))
+sc_payDebitResult(0, json.encode({ id = receiverLeftOffer.id, ok = true }))
 leave(3)
 join(3, "Dana")
 sc_tick()
 check(lastTo(3, "sc_payCredit").check == true, "the receiver left: asked when back")
-sc_payCreditAck(3, json.encode({ id = o11.id, ok = false }))
-local r2 = lastTo(0, "sc_payCredit")
-check(r2.id == o11.id and r2.refund == true, "credit never arrived: refund")
-sc_payCreditAck(0, json.encode({ id = o11.id, ok = true }))
+sc_payCreditAck(3, json.encode({ id = receiverLeftOffer.id, ok = false }))
+local lostCreditRefund = lastTo(0, "sc_payCredit")
+check(lostCreditRefund.id == receiverLeftOffer.id and lostCreditRefund.refund == true, "credit never arrived: refund")
+sc_payCreditAck(0, json.encode({ id = receiverLeftOffer.id, ok = true }))
 
 --== A server restart keeps open transfers ==
-local o12 = payOffer(0, "Anna", "/pay Ben 80", 1)
-sc_payAnswer(1, json.encode({ id = o12.id, accept = true }))
-sc_payDebitResult(0, json.encode({ id = o12.id, ok = true }))
+local restartOffer = payOffer(0, "Anna", "/pay Ben 80", 1)
+sc_payAnswer(1, json.encode({ id = restartOffer.id, accept = true }))
+sc_payDebitResult(0, json.encode({ id = restartOffer.id, ok = true }))
 onInit() -- loads the files again
 sc_tick()
 local afterRestart = lastTo(1, "sc_payCredit")
-check(afterRestart.id == o12.id and afterRestart.check == true, "after a restart the receiver is asked")
-sc_payCreditAck(1, json.encode({ id = o12.id, ok = true }))
+check(afterRestart.id == restartOffer.id and afterRestart.check == true, "after a restart the receiver is asked")
+sc_payCreditAck(1, json.encode({ id = restartOffer.id, ok = true }))
 check(next(readTransfers()) == nil, "after a restart: done")
 
 -- Cem and Dana leave
@@ -361,8 +364,8 @@ check(
 	lastTo(0, "sc_config").profileBase == "anna" and lastTo(0, "sc_config").isGuest == false,
 	"profile from the name on the first join"
 )
-local pf = json.decode(assert(io.open(tmpProfiles)):read("*a"))
-check(pf["1000"] == "anna", "mapping account -> profile saved")
+local profiles = json.decode(assert(io.open(profilesFile)):read("*a"))
+check(profiles["1000"] == "anna", "mapping account -> profile saved")
 -- Anna renames their account and comes back: same account -> same profile
 connected[0] = false
 onPlayerDisconnect(0)
@@ -413,7 +416,7 @@ onPlayerJoin(10)
 sc_hello(10, json.encode({ version = VERSION }))
 sc_careerResult(10, json.encode({ ok = false, reason = "kaputt" }))
 check(
-	#chats > chatsBefore and chats[#chats].kind == nil and chats[#chats].msg:find("kaputt"),
+	#chats > chatsBefore and chats[#chats].kind == nil and chats[#chats].text:find("kaputt"),
 	"without a dialog API the chat is used"
 )
 MP.SendNotification, MP.ConfirmationDialog = savedNotify, savedDialog
@@ -424,13 +427,13 @@ onPlayerDisconnect(10)
 fakeTime = fakeTime + 5
 local updatesBefore = countTo(0, "sc_configUpdate")
 sc_setSetting(1, json.encode({ key = "client.roadTraffic", value = 9 }))
-local cu = lastTo(0, "sc_configUpdate")
+local update = lastTo(0, "sc_configUpdate")
 check(
-	countTo(0, "sc_configUpdate") == updatesBefore + 1 and cu.roadTraffic == 9,
+	countTo(0, "sc_configUpdate") == updatesBefore + 1 and update.roadTraffic == 9,
 	"menu: driving cars -> applies to everyone"
 )
 check(
-	type(cu.ui) == "table" and cu.ui.allowPlayerSettings == true and cu.ui.roadTrafficTotal ~= nil,
+	type(update.ui) == "table" and update.ui.allowPlayerSettings == true and update.ui.roadTrafficTotal ~= nil,
 	"menu gets server values (ui)"
 )
 check(lastChat(0):find("Driving traffic per player") ~= nil, "everyone sees who changed what")
@@ -467,16 +470,16 @@ onConsoleInput("sc set client.remoteVehicleGhost false")
 onConsoleInput("sc set server.roadTrafficTotal 20")
 
 --== Fuel prices ==
-local fp = lastTo(0, "sc_fuelPrices")
-check(fp and fp.enabled == true, "fuel prices sent at the career start")
+local fuelPrices = lastTo(0, "sc_fuelPrices")
+check(fuelPrices and fuelPrices.enabled == true, "fuel prices sent at the career start")
 sc_fuelDelivered(1, json.encode({ station = "apex", fuel = "diesel", amount = 2000, stationName = "Apex" }))
-fp = lastTo(0, "sc_fuelPrices")
+fuelPrices = lastTo(0, "sc_fuelPrices")
 check(
-	fp and math.abs(fp.factors.apex.diesel - 0.9) < 1e-9,
+	fuelPrices and math.abs(fuelPrices.factors.apex.diesel - 0.9) < 1e-9,
 	"2000 l diesel -> diesel at Apex 10 % cheaper (for everyone)"
 )
 check(lastChat(0):find("Ben delivered 2000 l of diesel to Apex") ~= nil, "everyone sees the delivery")
-check(fp.factors.apex.gasoline == nil, "gasoline stays unchanged")
+check(fuelPrices.factors.apex.gasoline == nil, "gasoline stays unchanged")
 sc_fuelDelivered(1, json.encode({ station = "apex", fuel = "diesel", amount = 50000 }))
 check(math.abs(lastTo(0, "sc_fuelPrices").factors.apex.diesel - 0.7) < 1e-9, "at most 30 % discount")
 local fpCount = countTo(0, "sc_fuelPrices")
@@ -493,7 +496,7 @@ check(
 	"1 % more expensive after 5 min (return to the normal price)"
 )
 -- saved
-local fuelFile = io.open(tmpFuel)
+local fuelFile = io.open(fuelPricesFile)
 check(fuelFile ~= nil and json.decode(fuelFile:read("*a")).apex.diesel == 29, "discounts are saved")
 if fuelFile then
 	fuelFile:close()
@@ -520,8 +523,8 @@ end
 do
 	sc_licensesRequest(1)
 	local shop = {}
-	for _, l in ipairs(lastTo(1, "sc_licenses").list) do
-		shop[l.id] = l
+	for _, license in ipairs(lastTo(1, "sc_licenses").list) do
+		shop[license.id] = license
 	end
 	check(
 		shop.towing and shop.towing.jobType == "tow" and shop.towing.price == 5000 and not shop.towing.owned,
@@ -533,8 +536,8 @@ do
 	)
 	giveLicense(1, "taxi")
 	local owned = {}
-	for _, l in ipairs(lastTo(1, "sc_licenses").list) do
-		owned[l.id] = l.owned
+	for _, license in ipairs(lastTo(1, "sc_licenses").list) do
+		owned[license.id] = license.owned
 	end
 	check(owned.taxi == true and owned.towing == false, "Ben buys the Taxi License: only that one is his")
 end
@@ -629,12 +632,12 @@ do
 		pay = 1,
 	}
 	local function without(key, value)
-		local o = {}
-		for k, v in pairs(valid) do
-			o[k] = v
+		local fields = {}
+		for field, fieldValue in pairs(valid) do
+			fields[field] = fieldValue
 		end
-		o[key] = value
-		return json.encode(o)
+		fields[key] = value
+		return json.encode(fields)
 	end
 	sc_jobOffer(0, without("type", nil))
 	sc_jobOffer(0, without("type", "no spaces"))
@@ -697,12 +700,12 @@ do
 	check(paid.xp == 40 and jobsOf(1).levels.tow.xp == 40, "a tier-1 job gives 40 XP")
 	check(lastChat(0):find("Ben brought the Gavril Grand Marshal to Belasco Auto") ~= nil, "the others hear about it")
 	local function storedPayouts()
-		local f = io.open(tmpPayouts)
-		if not f then
+		local file = io.open(payoutsFile)
+		if not file then
 			return {}
 		end
-		local stored = json.decode(f:read("*a"))
-		f:close()
+		local stored = json.decode(file:read("*a"))
+		file:close()
 		return stored
 	end
 	check(
@@ -801,18 +804,18 @@ do
 		)
 	end
 	local function findJob(id, tier)
-		for _, j in ipairs(jobsOf(id).jobs) do
-			if j.tier == tier and j.state == "open" then
-				return j
+		for _, job in ipairs(jobsOf(id).jobs) do
+			if job.tier == tier and job.state == "open" then
+				return job
 			end
 		end
 	end
 	local function finish(id, tier, share)
 		onConsoleInput("sc jobs reset")
 		offer(tier)
-		local j = findJob(id, tier)
-		sc_jobTake(id, json.encode({ id = j.id }))
-		sc_jobDone(id, json.encode({ id = j.id, share = share or 1 }))
+		local job = findJob(id, tier)
+		sc_jobTake(id, json.encode({ id = job.id }))
+		sc_jobDone(id, json.encode({ id = job.id, share = share or 1 }))
 		local paid = lastTo(id, "sc_jobPaid")
 		sc_jobPaidAck(id, json.encode({ payout = paid.payout }))
 		return paid
@@ -822,9 +825,9 @@ do
 	-- a job of a higher tier: listed, locked, can't be taken
 	onConsoleInput("sc jobs reset")
 	offer(2)
-	local j = findJob(1, 2)
-	check(j and j.locked and j.minLevel == 3, "a tier-2 job: locked for Ben (needs level 3)")
-	sc_jobTake(1, json.encode({ id = j.id }))
+	local job = findJob(1, 2)
+	check(job and job.locked and job.minLevel == 3, "a tier-2 job: locked for Ben (needs level 3)")
+	sc_jobTake(1, json.encode({ id = job.id }))
 	check(findJob(1, 2) and lastChat(1):find("Needs level 3") ~= nil, "taking it is refused, Ben hears why")
 	-- damage costs XP too: half the pay, half the XP
 	local paid = finish(1, 1, 0.5)
@@ -833,14 +836,14 @@ do
 	for _ = 1, 7 do
 		paid = finish(1, 1)
 	end
-	local lv = jobsOf(1).levels.tow
-	check(lv.level == 3 and lv.xp == 300 and lv.from == 283, "300 XP: level 3")
+	local towLevel = jobsOf(1).levels.tow
+	check(towLevel.level == 3 and towLevel.xp == 300 and towLevel.from == 283, "300 XP: level 3")
 	check(lastChat(1):find("Level 3") ~= nil, "Ben hears that new jobs are open")
 	onConsoleInput("sc jobs reset")
 	offer(2)
-	j = findJob(1, 2)
+	job = findJob(1, 2)
 	check(
-		j and not j.locked and j.pay == 1100 and findJob(0, 2).pay == 1000,
+		job and not job.locked and job.pay == 1100 and findJob(0, 2).pay == 1000,
 		"tier 2 open for Ben; he sees his pay with +10 % (level 3), the others the normal pay"
 	)
 	paid = finish(1, 2)
@@ -897,9 +900,9 @@ do
 	offerShort(3)
 	offerShort(2)
 	local short
-	for _, sj in ipairs(jobsOf(1).jobs) do
-		if sj.type == "short" then
-			short = sj
+	for _, job in ipairs(jobsOf(1).jobs) do
+		if job.type == "short" then
+			short = job
 		end
 	end
 	check(
@@ -907,9 +910,9 @@ do
 		"own rules: no tier 3, tier 2 from level 2 – and Ben starts this job type at level 1"
 	)
 	offerShort(1)
-	for _, sj in ipairs(jobsOf(1).jobs) do
-		if sj.tier == 1 then
-			short = sj
+	for _, job in ipairs(jobsOf(1).jobs) do
+		if job.tier == 1 then
+			short = job
 		end
 	end
 	sc_jobTake(1, json.encode({ id = short.id }))
@@ -937,13 +940,13 @@ do
 		sc_tick()
 		for id = 0, 1 do
 			if asks(id) > before[id + 1] then
-				local a = lastTo(id, "sc_jobGenerate")
-				if a.type == "taxi" then
+				local ask = lastTo(id, "sc_jobGenerate")
+				if ask.type == "taxi" then
 					taxiAsks = taxiAsks + 1
 					check(id == 1, "a taxi job is asked from Ben, whose client has them")
 				else
 					others = others + 1
-					offer(a.tier)
+					offer(ask.tier)
 				end
 			end
 		end
@@ -972,9 +975,9 @@ do
 			})
 		)
 		local ride
-		for _, tj in ipairs(jobsOf(1).jobs) do
-			if tj.type == "taxi" then
-				ride = tj
+		for _, job in ipairs(jobsOf(1).jobs) do
+			if job.type == "taxi" then
+				ride = job
 			end
 		end
 		sc_jobTake(1, json.encode({ id = ride.id }))
@@ -998,9 +1001,9 @@ do
 	taxiPaid = finishTaxi(1)
 	check(taxiPaid.pay == 1030, "taxi level 2: 3 % more pay (towing: 5 % per level)")
 	-- the levels survive a restart of the server
-	local f = assert(io.open(tmpProgress))
-	local stored = json.decode(f:read("*a"))
-	f:close()
+	local file = assert(io.open(progressFile))
+	local stored = json.decode(file:read("*a"))
+	file:close()
 	check(
 		stored.profiles.ben.tow.xp == jobsOf(1).levels.tow.xp
 			and #stored.profiles.ben.tow.history == 20
@@ -1010,25 +1013,25 @@ do
 end
 
 --== Config was saved and is valid JSON ==
-local saved = json.decode(assert(io.open(tmp)):read("*a"))
+local saved = json.decode(assert(io.open(configFile)):read("*a"))
 check(saved.client.roadTraffic == 3 and saved.server.paymentMax == 1000000, "config.json saved")
-os.remove(tmp)
-os.remove(tmpProfiles)
-os.remove(tmpFuel)
-os.remove(tmpPayouts)
-os.remove(tmpTransfers)
-os.remove(tmpProgress)
+os.remove(configFile)
+os.remove(profilesFile)
+os.remove(fuelPricesFile)
+os.remove(payoutsFile)
+os.remove(transfersFile)
+os.remove(progressFile)
 
 --== Saving: a failed save keeps the old file, a good one leaves no .tmp behind ==
 do
 	onConsoleInput("sc set client.parkedTraffic 5")
-	local before = assert(io.open(tmp)):read("*a")
-	check(io.open(tmp .. ".tmp") == nil, "a save leaves no .tmp behind")
-	os.execute("mkdir '" .. tmp .. ".tmp'") -- the .tmp can't be written now
+	local before = assert(io.open(configFile)):read("*a")
+	check(io.open(configFile .. ".tmp") == nil, "a save leaves no .tmp behind")
+	os.execute("mkdir '" .. configFile .. ".tmp'") -- the .tmp can't be written now
 	onConsoleInput("sc set client.parkedTraffic 6")
-	check(assert(io.open(tmp)):read("*a") == before, "a save that can't be written keeps the old file")
-	os.remove(tmp .. ".tmp")
-	os.remove(tmp)
+	check(assert(io.open(configFile)):read("*a") == before, "a save that can't be written keeps the old file")
+	os.remove(configFile .. ".tmp")
+	os.remove(configFile)
 end
 
 print(string.format("Server: %d ok, %d failed", passed, failures))

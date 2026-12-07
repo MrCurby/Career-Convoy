@@ -15,26 +15,26 @@ if [ -z "${DISCORD_WEBHOOK:-}" ]; then
 	exit 0
 fi
 
-dir=$(mktemp -d)
-trap 'rm -rf "$dir"' EXIT
+partsFolder=$(mktemp -d)
+trap 'rm -rf "$partsFolder"' EXIT
 {
 	echo "# Career-Convoy $VERSION"
 	echo "<$URL>"
 	echo
 	cat "$NOTES"
-} | awk -v dir="$dir" -v max=1900 '
-	function flush() { if (buf != "") { n++; printf "%s", buf > (dir "/" sprintf("%03d", n)); close(dir "/" sprintf("%03d", n)); buf = "" } }
+} | awk -v folder="$partsFolder" -v maximumLength=1900 '
+	function flush() { if (buffer != "") { partNumber++; printf "%s", buffer > (folder "/" sprintf("%03d", partNumber)); close(folder "/" sprintf("%03d", partNumber)); buffer = "" } }
 	{
 		line = $0 "\n"
-		while (length(line) > max) { flush(); buf = substr(line, 1, max); flush(); line = substr(line, max + 1) }
-		if (length(buf) + length(line) > max) flush()
-		buf = buf line
+		while (length(line) > maximumLength) { flush(); buffer = substr(line, 1, maximumLength); flush(); line = substr(line, maximumLength + 1) }
+		if (length(buffer) + length(line) > maximumLength) flush()
+		buffer = buffer line
 	}
 	END { flush() }'
 
-for part in "$dir"/*; do
+for part in "$partsFolder"/*; do
 	jq -n --rawfile content "$part" '{content: $content, allowed_mentions: {parse: []}}' |
 		curl -fsS -H "Content-Type: application/json" --data-binary @- "$DISCORD_WEBHOOK" >/dev/null
 	sleep 1 # stay below Discord's rate limit
 done
-echo "Discord: posted $(ls "$dir" | wc -l) message(s)."
+echo "Discord: posted $(ls "$partsFolder" | wc -l) message(s)."
