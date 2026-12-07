@@ -42,10 +42,7 @@ function M.send(player_id)
 end
 
 function M.sendToAll()
-	local data = U.encode(payload())
-	for _, id in ipairs(players.playing()) do
-		MP.TriggerClientEvent(id, "sc_fuelPrices", data)
-	end
+	players.sendToPlaying("sc_fuelPrices", payload())
 end
 
 --== Called by main.lua ========================================================
@@ -130,9 +127,8 @@ M.events = {}
 
 -- A client reports its own fuel delivery: {station, fuel, amount, stationName?}
 function M.events.sc_fuelDelivered(player_id, data)
-	local entry = players.byId[player_id]
-	local msg = U.decodeTable(data)
-	if not entry or not entry.careerActive or not msg or config.server.fuelEconomy ~= true then
+	local _, msg = players.messageWhilePlaying(player_id, data)
+	if not msg or config.server.fuelEconomy ~= true then
 		return
 	end
 	local station, fuel, amount = msg.station, msg.fuel, tonumber(msg.amount)

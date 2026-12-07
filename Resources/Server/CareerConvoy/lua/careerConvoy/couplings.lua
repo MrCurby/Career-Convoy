@@ -16,18 +16,10 @@ local M = {}
 
 local states = {} -- player_id -> the last sc_couplings message (JSON, with pid) of that player
 
-local function sendToOthers(player_id, data)
-	for id in pairs(players.byId) do
-		if id ~= player_id and MP.IsPlayerConnected(id) then
-			MP.TriggerClientEvent(id, "sc_couplings", data)
-		end
-	end
-end
-
 -- Every player's couplings to one player (on join).
 function M.sendAll(player_id)
 	for _, couplings in pairs(states) do
-		MP.TriggerClientEvent(player_id, "sc_couplings", couplings)
+		U.send(player_id, "sc_couplings", couplings)
 	end
 end
 
@@ -37,7 +29,7 @@ end
 function M.leave(player_id)
 	if states[player_id] then
 		states[player_id] = nil
-		sendToOthers(player_id, U.encode({ pid = player_id, list = {} }))
+		players.sendToConnected("sc_couplings", { pid = player_id, list = {} }, player_id)
 	end
 end
 
@@ -65,7 +57,7 @@ function M.events.sc_couplings(player_id, data)
 	end
 	local out = U.encode({ pid = player_id, list = list })
 	states[player_id] = out
-	sendToOthers(player_id, out)
+	players.sendToConnected("sc_couplings", out, player_id)
 end
 
 return M

@@ -326,9 +326,8 @@ end
 
 -- A client made up a job (after sc_jobGenerate).
 function M.events.sc_jobOffer(player_id, data)
-	local entry = players.byId[player_id]
-	local msg = U.decodeTable(data)
-	if not entry or not entry.careerActive or not msg or not enabled() then
+	local _, msg = players.messageWhilePlaying(player_id, data)
+	if not msg or not enabled() then
 		return
 	end
 	local dest = msg.dest
@@ -377,10 +376,9 @@ function M.events.sc_jobOffer(player_id, data)
 end
 
 function M.events.sc_jobTake(player_id, data)
-	local entry = players.byId[player_id]
-	local msg = U.decodeTable(data)
+	local _, msg = players.messageWhilePlaying(player_id, data)
 	local job = msg and jobs[tonumber(msg.id)]
-	if not entry or not entry.careerActive or not job or not enabled() then
+	if not job or not enabled() then
 		return
 	end
 	if job.takenBy then

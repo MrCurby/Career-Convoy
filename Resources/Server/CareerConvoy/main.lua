@@ -52,7 +52,7 @@
 -- "dev" here; a release stamps its version in when packaging (tools/package.sh)
 local VERSION = "dev"
 
--- every module of lua/careerConvoy/, in the order they load
+-- every module of lua/careerConvoy/, in the order they load: config first, the others read its settings
 local MODULES = {
 	"util",
 	"config",

@@ -32,16 +32,6 @@ function M.state(id)
 	return states[id]
 end
 
--- Sends states to everyone (except `except`, usually the sender).
-local function sendStates(changed, except)
-	local data = U.encode(changed)
-	for id in pairs(players.byId) do
-		if id ~= except and MP.IsPlayerConnected(id) then
-			MP.TriggerClientEvent(id, "sc_vehStates", data)
-		end
-	end
-end
-
 -- The whole list to one player (on join).
 function M.sendAll(player_id)
 	U.send(player_id, "sc_vehStates", states)
@@ -83,7 +73,7 @@ function M.events.sc_vehReport(player_id, data)
 		end
 	end
 	if next(changed) then
-		sendStates(changed, player_id)
+		players.sendToConnected("sc_vehStates", changed, player_id)
 	end
 end
 
@@ -97,7 +87,7 @@ end
 function M.events.onVehicleSpawn(player_id, vehicle_id, data)
 	local id = player_id .. "-" .. vehicle_id
 	states[id] = { active = true }
-	sendStates({ [id] = states[id] })
+	players.sendToConnected("sc_vehStates", { [id] = states[id] })
 end
 
 -- A newly built car is active again, for everyone.
@@ -106,7 +96,7 @@ function M.events.onVehicleEdited(player_id, vehicle_id, data)
 	local state = states[id] or {}
 	state.active = true
 	states[id] = state
-	sendStates({ [id] = state })
+	players.sendToConnected("sc_vehStates", { [id] = state })
 end
 
 function M.events.onVehicleDeleted(player_id, vehicle_id)

@@ -198,10 +198,7 @@ function M.events.sc_signalTick()
 	if not config.server.trafficSignalSync then
 		return
 	end
-	local data = tostring(U.now())
-	for _, id in ipairs(players.playing()) do
-		MP.TriggerClientEvent(id, "sc_signals", data)
-	end
+	players.sendToPlaying("sc_signals", tostring(U.now()))
 end
 
 return M

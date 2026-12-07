@@ -37,6 +37,8 @@ M.KEYS = {
 
 local state = nil -- {hour, at}
 
+--== Real time: the server clock in a time zone ================================
+
 -- Time zones for server.realtimeZone: hours from UTC in winter, and the summer time rule.
 -- Lua has no time zone database, so the rules are computed here (in UTC):
 --   eu  last Sunday of March 01:00 UTC to last Sunday of October 01:00 UTC
@@ -175,6 +177,8 @@ local function realtimeOn()
 	return config.server.realtimeSync == true
 end
 
+--== The game clock: day and night at their own speed ==========================
+
 -- {dayStart, nightStart, daySpeed, nightSpeed} or nil when time stands still.
 local function phases()
 	local dayStart = tonumber(config.server.dayStartHour) or 6
@@ -246,6 +250,8 @@ function M.rebase()
 	setHour(currentHour())
 end
 
+--== Sending the clock and changing it =========================================
+
 -- dayLength = length of a whole day in real seconds at the respective speed
 -- (that's how BeamNG calculates); depending on the time, the client uses dayLengthDay or -Night.
 local function payload()
@@ -310,10 +316,10 @@ function M.send(player_id)
 	U.send(player_id, "sc_time", payload())
 end
 
--- New time/lengths immediately to all players with a running career.
+-- The clock to all players with a running career (on changes and every 30 s).
 local function sendToAll()
-	for _, id in ipairs(players.playing()) do
-		M.send(id)
+	if config.client.syncTimeOfDay == true then
+		players.sendToPlaying("sc_time", payload())
 	end
 end
 
@@ -437,9 +443,8 @@ M.events = {}
 -- ends real time and stops the clock at the real time.
 -- At most one change per second and player; everyone gets a notification.
 function M.events.sc_timeControl(player_id, data)
-	local entry = players.byId[player_id]
-	local msg = U.decodeTable(data)
-	if not entry or not entry.careerActive or not msg then
+	local entry, msg = players.messageWhilePlaying(player_id, data)
+	if not entry then
 		return
 	end
 	if config.server.allowPlayerTimeControl ~= true then
@@ -507,14 +512,6 @@ function M.events.sc_timeControl(player_id, data)
 end
 
 -- Time sync every 30 s; in between, the day runs on by itself on every player's PC.
-function M.events.sc_timeTick()
-	if config.client.syncTimeOfDay ~= true then
-		return
-	end
-	local data = U.encode(payload())
-	for _, id in ipairs(players.playing()) do
-		MP.TriggerClientEvent(id, "sc_time", data)
-	end
-end
+M.events.sc_timeTick = sendToAll
 
 return M

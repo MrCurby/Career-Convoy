@@ -15,24 +15,24 @@ local M = {}
 -- player_id -> {name, counted (has received settings), careerActive, startFailed,
 --               account (BeamMP ID or nil), guest, profile, status, jobTypes, lastPaymentAt,
 --               lastTimeControl, lastSetting}
-local players = {}
-M.byId = players
+local byId = {}
+M.byId = byId
 
 local STATUS = { driving = true, walking = true, mission = true, loading = true }
 
 function M.isConnected(player_id)
-	return players[player_id] ~= nil and MP.IsPlayerConnected(player_id)
+	return byId[player_id] ~= nil and MP.IsPlayerConnected(player_id)
 end
 
 function M.name(player_id)
-	local entry = players[player_id]
+	local entry = byId[player_id]
 	return (entry and entry.name) or MP.GetPlayerName(player_id) or ("#" .. tostring(player_id))
 end
 
 -- Players who have already received settings, sorted by ID.
 function M.counted()
 	local ids = {}
-	for id, entry in pairs(players) do
+	for id, entry in pairs(byId) do
 		if entry.counted then
 			table.insert(ids, id)
 		end
@@ -44,13 +44,42 @@ end
 -- Players who are here and whose career runs, sorted by ID.
 function M.playing()
 	local ids = {}
-	for id, entry in pairs(players) do
+	for id, entry in pairs(byId) do
 		if entry.careerActive and MP.IsPlayerConnected(id) then
 			table.insert(ids, id)
 		end
 	end
 	table.sort(ids)
 	return ids
+end
+
+-- The message of a player whose career runs: their entry and the message as a table; nil if
+-- their career doesn't run or the message is no table.
+function M.messageWhilePlaying(player_id, data)
+	local entry = byId[player_id]
+	local msg = U.decodeTable(data)
+	if not entry or not entry.careerActive or not msg then
+		return nil
+	end
+	return entry, msg
+end
+
+-- To everyone whose career runs.
+function M.sendToPlaying(event, value)
+	local data = type(value) == "string" and value or U.encode(value)
+	for _, id in ipairs(M.playing()) do
+		MP.TriggerClientEvent(id, event, data)
+	end
+end
+
+-- To everyone who is connected, except exceptId (nil: to everyone).
+function M.sendToConnected(event, value, exceptId)
+	local data = type(value) == "string" and value or U.encode(value)
+	for id in pairs(byId) do
+		if id ~= exceptId and MP.IsPlayerConnected(id) then
+			MP.TriggerClientEvent(id, event, data)
+		end
+	end
 end
 
 -- A note to everyone whose career runs.
@@ -67,11 +96,11 @@ function M.find(query)
 		return nil, "No player name given."
 	end
 	local asId = tonumber(query)
-	if asId and players[asId] then
+	if asId and byId[asId] then
 		return asId
 	end
 	local exact, partial = nil, {}
-	for id in pairs(players) do
+	for id in pairs(byId) do
 		local name = M.name(id):lower()
 		if name == query then
 			exact = id
@@ -94,7 +123,7 @@ end
 
 function M.sendList()
 	local list = {}
-	for id, entry in pairs(players) do
+	for id, entry in pairs(byId) do
 		if entry.counted then
 			table.insert(list, {
 				id = id,
@@ -107,7 +136,7 @@ function M.sendList()
 		return a.id < b.id
 	end)
 	local data = U.encode({ players = list })
-	for id, entry in pairs(players) do
+	for id, entry in pairs(byId) do
 		if entry.counted and MP.IsPlayerConnected(id) then
 			MP.TriggerClientEvent(id, "sc_players", data)
 		end
@@ -118,7 +147,7 @@ end
 
 -- Off the list; the others get the new list.
 function M.leave(player_id)
-	players[player_id] = nil
+	byId[player_id] = nil
 	M.sendList()
 end
 
@@ -128,7 +157,7 @@ M.consoleCommands = {
 		help = { { "sc players", "players and career status" } },
 		run = function()
 			local lines = {}
-			for id, entry in pairs(players) do
+			for id, entry in pairs(byId) do
 				table.insert(lines, string.format("%d %s career=%s", id, M.name(id), tostring(entry.careerActive)))
 			end
 			return #lines > 0 and table.concat(lines, "\n") or "No players"
@@ -143,7 +172,7 @@ M.chatCommands = {
 		what = "player list",
 		run = function(player_id)
 			local parts = {}
-			for id, entry in pairs(players) do
+			for id, entry in pairs(byId) do
 				table.insert(parts, M.name(id) .. (entry.careerActive and "" or " (loading)"))
 			end
 			U.chat(player_id, "Players: " .. table.concat(parts, ", "))
@@ -154,7 +183,7 @@ M.chatCommands = {
 M.events = {}
 
 function M.events.sc_status(player_id, data)
-	local entry = players[player_id]
+	local entry = byId[player_id]
 	local msg = U.decodeTable(data)
 	if not entry or not msg or not STATUS[msg.status] then
 		return
