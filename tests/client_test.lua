@@ -385,30 +385,76 @@ local ok = pcall(extensions.hook, "onCareerActive", true)
 check(not ok, "after the start the protection is gone again (game behavior unchanged)")
 
 --== 6. Money ===================================================================
--- (sent by the server for /pay: each debit and credit applied exactly once)
-resetWorld()
-installCareer({ money = 1000 })
-extensions.hook("onWorldReadyState", 2)
-handlers.sc_config(json.encode(config))
+-- (sent by the server for /pay: each debit and credit booked exactly once, also after a restart)
+local SAVE = "saves/annasrv/autosave1"
+local saveFiles = {} -- path -> JSON text: the career save on disk
+local function startWithSave(money)
+	resetWorld()
+	_G.jsonWriteFile = function(path, data)
+		saveFiles[path] = json.encode(data)
+		return true
+	end
+	_G.jsonReadFile = function(path)
+		return saveFiles[path] and json.decode(saveFiles[path])
+	end
+	installCareer({ money = money })
+	-- like the game: saving the career calls onSaveCurrentProfile at once
+	career_saveSystem.saveCurrent = function()
+		world.saved = (world.saved or 0) + 1
+		extensions.hook("onSaveCurrentProfile", SAVE)
+	end
+	extensions.hook("onSetProfile", SAVE)
+	extensions.hook("onWorldReadyState", 2)
+	handlers.sc_config(json.encode(config))
+end
+local function money()
+	return career_modules_playerAttributes.money()
+end
+
+startWithSave(1000)
+handlers.sc_payFunds(json.encode({ id = "f1", amount = 5000 }))
+check(lastSent("sc_payFundsResult").ok == false, "funds check: not enough")
+handlers.sc_payFunds(json.encode({ id = "f2", amount = 300 }))
+check(lastSent("sc_payFundsResult").ok == true and money() == 1000, "funds check: enough, nothing debited")
+
 handlers.sc_payDebit(json.encode({ id = "a", amount = 5000, to = "Ben" }))
-check(
-	lastSent("sc_payDebitResult").ok == false and career_modules_playerAttributes.money() == 1000,
-	"not enough money -> nothing debited"
-)
+check(lastSent("sc_payDebitResult").ok == false and money() == 1000, "not enough money -> nothing debited")
 handlers.sc_payDebit(json.encode({ id = "b", amount = 300, to = "Ben" }))
-check(lastSent("sc_payDebitResult").ok == true and career_modules_playerAttributes.money() == 700, "debited")
+check(lastSent("sc_payDebitResult").ok == true and money() == 700, "debited")
 check((world.saved or 0) >= 1, "saved after debit")
 handlers.sc_payDebit(json.encode({ id = "b", amount = 300, to = "Ben" }))
-check(career_modules_playerAttributes.money() == 700, "duplicate message doesn't debit twice")
+check(money() == 700 and lastSent("sc_payDebitResult").ok == true, "duplicate message doesn't debit twice")
 handlers.sc_payCredit(json.encode({ id = "c", amount = 50, from = "Ben" }))
 handlers.sc_payCredit(json.encode({ id = "c", amount = 50, from = "Ben" }))
-check(career_modules_playerAttributes.money() == 750, "credit exactly once")
-check(lastSent("sc_payCreditAck").id == "c", "credit confirmed")
+check(money() == 750, "credit exactly once")
+check(lastSent("sc_payCreditAck").id == "c" and lastSent("sc_payCreditAck").ok == true, "credit confirmed")
 handlers.sc_payDebit(json.encode({ id = "d", amount = -100, to = "Ben" }))
-check(
-	lastSent("sc_payDebitResult").ok == false and career_modules_playerAttributes.money() == 750,
-	"negative amount rejected"
-)
+check(lastSent("sc_payDebitResult").ok == false and money() == 750, "negative amount rejected")
+
+-- a check only answers whether the id was booked, and never books it afterwards
+handlers.sc_payDebit(json.encode({ id = "b", amount = 300, to = "Ben", check = true }))
+check(lastSent("sc_payDebitResult").ok == true and money() == 750, "check: debit was booked")
+handlers.sc_payDebit(json.encode({ id = "e", amount = 100, to = "Ben", check = true }))
+check(lastSent("sc_payDebitResult").ok == false and money() == 750, "check: debit was not booked")
+handlers.sc_payDebit(json.encode({ id = "e", amount = 100, to = "Ben" }))
+check(lastSent("sc_payDebitResult").ok == false and money() == 750, "a refused debit is never booked later")
+handlers.sc_payCredit(json.encode({ id = "g", amount = 40, from = "Ben", check = true }))
+check(lastSent("sc_payCreditAck").ok == false and money() == 750, "check: credit was not booked")
+handlers.sc_payCredit(json.encode({ id = "g", amount = 40, from = "Ben" }))
+check(lastSent("sc_payCreditAck").ok == false and money() == 750, "a refused credit is never booked later")
+
+-- leaving the server and a game restart keep what was booked (it is in the career save)
+extensions.hook("onBeamMPServerLeave")
+handlers.sc_payCredit(json.encode({ id = "c", amount = 50, from = "Ben" }))
+check(money() == 750, "after leaving the server: no second credit")
+startWithSave(750)
+handlers.sc_payCredit(json.encode({ id = "c", amount = 50, from = "Ben" }))
+check(money() == 750 and lastSent("sc_payCreditAck").ok == true, "after a restart: no second credit")
+handlers.sc_payDebit(json.encode({ id = "b", amount = 300, to = "Ben", check = true }))
+check(lastSent("sc_payDebitResult").ok == true and money() == 750, "after a restart: the debit is known")
+handlers.sc_payCredit(json.encode({ id = "b", amount = 300, from = "Ben", refund = true }))
+check(money() == 1050 and lastSent("sc_payCreditAck").ok == true, "a refund is booked once")
+_G.jsonWriteFile, _G.jsonReadFile = nil, nil
 
 print(string.format("Client: %d ok, %d failed", passed, failures))
 os.exit(failures == 0 and 0 or 1)

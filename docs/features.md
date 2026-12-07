@@ -336,6 +336,8 @@ Apps:
 /pay <name> <amount>
 ```
 
-Part of the name is enough, and names may contain spaces. The money is taken from your save first and then added to the receiver's save. If the receiver leaves or doesn't confirm within 30 seconds, you get the money back. Limits are set by the server (`server.paymentMax`, `server.paymentCooldownSeconds`).
+Part of the name is enough, and names may contain spaces. The receiver's phone rings for 30 seconds: *Accept* takes the money, *Decline* or no answer cancels it. A payment only works while both of you are on the server, the phone is on and no game menu is open. If you don't have enough money, the phone doesn't ring.
+
+After *Accept* the money is taken from your save and added to the receiver's. If someone loses the connection right then, nothing is lost: the payment is finished or you get the money back once the server knows what happened, at the latest when that player is back. Limits are set by the server (`server.paymentMax`, `server.paymentCooldownSeconds`).
 
 Other chat commands: `/players` (who is here, who is still loading) and `/schelp` or `/help` (help).

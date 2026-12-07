@@ -9,7 +9,8 @@
 --   * keeps the list of which vehicles are visible/hidden or traffic, and distributes it
 --   * splits the traffic amount fairly across all players
 --   * runs the clock (time of day, day and night at different speeds) and the traffic light cycle
---   * handles money transfers between players in two steps (debit first, then credit)
+--   * handles money transfers between players: the receiver accepts on the phone, then the
+--     sender is debited and the receiver credited, each exactly once
 --   * keeps the shared list of jobs: every job goes to one player, is paid once; and
 --     every player's job levels (XP per job type), which unlock harder and better-paid jobs
 --
@@ -21,6 +22,7 @@
 --   profiles.json  BeamMP account ID -> profile name
 --   fuelprices.json station discounts from fuel deliveries (station -> fuel -> %)
 --   payouts.json   pay of finished jobs the player's client hasn't confirmed yet
+--   transfers.json money transfers between players that aren't finished yet
 --   progress.json  job levels: XP per profile and job type (see "Job levels")
 --
 -- SERVER CONSOLE COMMANDS
@@ -59,8 +61,13 @@
 --   sc_glitch           {mine = [{model, kind, speed, spawned, reset, coupled, near, nearOwner,
 --                        nearHidden}], others, total, simSpeed}  own vehicles blew up (only logged)
 --   sc_couplings        {list = [{a, an, b, bn}]}   sc_couplings {pid, list}  a player's couplings
---   sc_payDebitResult   {id, ok}      sc_payDebit / sc_payCredit   money transfer
---   sc_payCreditAck     {id}
+--   Money transfers (see "Money transfers" below):
+--   sc_payFundsResult {id, ok}        sc_payFunds    {id, amount}  is the money there?
+--   sc_payAnswer  {id, accept,        sc_payOffer    {id, amount, from, seconds}  ring the phone
+--                  missed, busy}      sc_payOfferEnd {id}  stop ringing
+--   sc_payDebitResult {id, ok,        sc_payDebit    {id, amount, to, check}
+--                      reason}
+--   sc_payCreditAck {id, ok}          sc_payCredit   {id, amount, from, refund, check}
 --   sc_timeControl      {action = "set", hour} | {action = "lengths", dayMinutes, nightMinutes}
 --                       | {action = "pause", paused = true|false} | {action = "realtime", on = true|false}
 --   sc_setSetting       {key = "client.roadTraffic", value}  (menu, allowed settings only)
@@ -244,9 +251,6 @@ local players = {}
 local vehicleStates = {}
 -- player_id -> the last sc_couplings message (JSON, with pid) of that player
 local couplingStates = {}
--- transfer id -> {from, to, fromName, toName, amount, stage, createdAt}
-local transfers = {}
-local transferSeq = 0
 -- player_id -> {road, parked} traffic share sent last
 local sharesSent = {}
 -- jobs: id -> job (see "Jobs")
@@ -1534,7 +1538,7 @@ end
 -- Players buy licenses at the license office (licenses.lua on the client). The server keeps the
 -- licenses for sale and their prices (LICENSES) and who owns which (config/licenses.json, per
 -- profile like progress.json), so a client can't make up a license or pay less.
--- Money lives in the buyer's save, so a purchase runs like /pay: the server asks the buyer's
+-- Money lives in the buyer's save, so for a purchase the server asks the buyer's
 -- client to debit the price (sc_licenseCharge); once it answers ok (sc_licenseChargeResult),
 -- the license is theirs. No answer within PURCHASE_TIMEOUT s: the purchase is dropped.
 -- A license with a jobType is needed to take jobs of that type (sc_jobTake); the Jobs app shows
@@ -2651,12 +2655,95 @@ function sc_timeControl(player_id, data)
 end
 
 --== Money transfers ===========================================================
--- 1. /pay in chat -> server checks -> sender gets sc_payDebit
--- 2. sender client checks its money, debits, answers sc_payDebitResult
--- 3. server -> receiver gets sc_payCredit and confirms with sc_payCreditAck
--- If the receiver disappears before that, the sender gets the money back.
+-- /pay <name> <amount> moves money from one player's save to another's, only while both play.
+-- 1. The offer (nothing is booked yet, so it is only kept in memory):
+--    the sender's client checks that the money is there (sc_payFunds -> sc_payFundsResult), then
+--    the receiver's phone rings for PAY_SECONDS.ring (sc_payOffer -> sc_payAnswer). Declined, missed,
+--    the phone can't ring, or one of them leaves: the offer is over (sc_payOfferEnd stops the
+--    ringing) and nothing happened.
+-- 2. The booking, after "Accept" (kept in config/transfers.json by profile, until it is done):
+--    debit   the sender's client debits and saves  (sc_payDebit -> sc_payDebitResult)
+--    credit  the receiver's client credits and saves  (sc_payCredit -> sc_payCreditAck)
+--    refund  the sender gets the money back  (sc_payCredit with refund -> sc_payCreditAck)
+--    A client books each transfer id at most once and keeps the ids in its career save. If an
+--    answer doesn't come within PAY_SECONDS.booking, the player leaves or the server restarts, the
+--    server doesn't guess: it asks that player's client whether it booked the id (check = true;
+--    a check never books), every PAY_SECONDS.resend while they play. Debit not booked: the
+--    payment is cancelled. Credit not booked, or the receiver is gone after the debit: refund.
+--    So money is only credited while both play, and only refunded when the credit surely
+--    didn't happen.
 
-local TRANSFER_TIMEOUT = 30
+local TRANSFERS_FILE = CONFIG_DIR .. "/transfers.json"
+local PAY_SECONDS = {
+	funds = 10, -- for the sender's client to say whether the money is there
+	ring = 30, -- the receiver's phone rings
+	answer = 5, -- on top of ring, for the answer to arrive
+	booking = 30, -- for a debit or credit to be answered, then the server asks (check)
+	resend = 10, -- between checks and refunds sent again
+}
+
+-- id -> {id, from, to (player ids), fromName, toName, amount, stage = "funds" | "ringing", createdAt}
+local offers = {}
+-- id -> {id, fromProfile, toProfile, fromName, toName, amount, stage = "debit" | "credit" |
+--        "refund", check (only ask whether it was booked), sentAt (nil: not sent to this player yet)}
+local transfers = {}
+local transferSeq = 0
+
+local function saveTransfers()
+	local stored = {}
+	for id, t in pairs(transfers) do
+		stored[id] = {
+			fromProfile = t.fromProfile,
+			toProfile = t.toProfile,
+			fromName = t.fromName,
+			toName = t.toName,
+			amount = t.amount,
+			stage = t.stage,
+		}
+	end
+	writeJson(TRANSFERS_FILE, stored)
+end
+
+-- After a restart nobody knows what was booked meanwhile: every open debit and credit is asked.
+local function loadTransfers()
+	local raw = readFile(TRANSFERS_FILE)
+	if not raw then
+		return
+	end
+	local ok, value = pcall(Util.JsonDecode, raw)
+	if not ok or type(value) ~= "table" then
+		local f = io.open(TRANSFERS_FILE .. ".broken", "w")
+		if f then
+			f:write(raw)
+			f:close()
+		end
+		log("transfers.json is not valid JSON – saved as transfers.json.broken, open payments are not finished")
+		return
+	end
+	transfers = {}
+	for id, t in pairs(value) do
+		local amount = type(t) == "table" and tonumber(t.amount)
+		if
+			type(id) == "string"
+			and amount
+			and amount >= 1
+			and type(t.fromProfile) == "string"
+			and type(t.toProfile) == "string"
+			and (t.stage == "debit" or t.stage == "credit" or t.stage == "refund")
+		then
+			transfers[id] = {
+				id = id,
+				fromProfile = t.fromProfile,
+				toProfile = t.toProfile,
+				fromName = tostring(t.fromName or t.fromProfile),
+				toName = tostring(t.toName or t.toProfile),
+				amount = amount,
+				stage = t.stage,
+				check = t.stage ~= "refund",
+			}
+		end
+	end
+end
 
 local function findPlayer(query)
 	query = tostring(query or ""):lower()
@@ -2689,19 +2776,71 @@ local function findPlayer(query)
 	return nil, 'No player "' .. query .. '" found.'
 end
 
-local function refund(transfer, why)
-	transfer.stage = "refunding"
-	if isConnected(transfer.from) then
-		send(transfer.from, "sc_payCredit", {
-			id = transfer.id,
-			amount = transfer.amount,
-			from = transfer.toName,
-			refund = true,
-		})
-		notify(transfer.from, "Payment to " .. transfer.toName .. " refunded: " .. why, "warning")
+-- The player who plays this profile right now (career running), or nil.
+local function playerOfProfile(profile)
+	for id, entry in pairs(players) do
+		if entry.careerActive and profileOf(id) == profile and MP.IsPlayerConnected(id) then
+			return id
+		end
+	end
+	return nil
+end
+
+local function notifyProfile(profile, msg, icon)
+	local id = playerOfProfile(profile)
+	if id then
+		notify(id, msg, icon)
+	end
+end
+
+-- The profile whose client the transfer waits for: the receiver's for the credit, else the sender's.
+local function waitsFor(t)
+	return t.stage == "credit" and t.toProfile or t.fromProfile
+end
+
+-- Sends the transfer's step to the player it waits for, if they play.
+local function sendStep(t)
+	local id = playerOfProfile(waitsFor(t))
+	if not id then
+		return
+	end
+	t.sentAt = now()
+	if t.stage == "debit" then
+		send(id, "sc_payDebit", { id = t.id, amount = t.amount, to = t.toName, check = t.check })
 	else
-		log("Refund of $" .. transfer.amount .. " to " .. transfer.fromName .. " not possible (offline)")
-		transfers[transfer.id] = nil
+		local refund = t.stage == "refund"
+		send(id, "sc_payCredit", {
+			id = t.id,
+			amount = t.amount,
+			from = refund and t.toName or t.fromName,
+			refund = refund,
+			check = t.check,
+		})
+	end
+end
+
+local function setStage(t, stage)
+	t.stage, t.check, t.sentAt = stage, false, nil
+	saveTransfers()
+	sendStep(t)
+end
+
+local function finishTransfer(t)
+	transfers[t.id] = nil
+	saveTransfers()
+end
+
+-- The offer is over without a booking; each side that is still here may get a short note.
+local function endOffer(o, toSender, toReceiver)
+	offers[o.id] = nil
+	if o.stage == "ringing" and isConnected(o.to) then
+		send(o.to, "sc_payOfferEnd", { id = o.id })
+	end
+	if toSender and isConnected(o.from) then
+		notify(o.from, toSender, "warning")
+	end
+	if toReceiver and isConnected(o.to) then
+		notify(o.to, toReceiver, "warning")
 	end
 end
 
@@ -2738,82 +2877,171 @@ local function startPayment(player_id, targetQuery, amountText)
 		notify(player_id, "Please wait a moment before the next payment.")
 		return
 	end
+	local profile = profileOf(player_id)
+	for _, o in pairs(offers) do
+		if o.from == player_id then
+			notify(player_id, "Your last payment is still in progress.")
+			return
+		end
+	end
 	for _, transfer in pairs(transfers) do
-		if transfer.from == player_id then
+		if transfer.fromProfile == profile and transfer.stage == "debit" then
 			notify(player_id, "Your last payment is still in progress.")
 			return
 		end
 	end
 	sender.lastPaymentAt = t
 	transferSeq = transferSeq + 1
-	local id = string.format("%d-%d", math.floor(t * 1000), transferSeq)
-	transfers[id] = {
+	-- unique across server restarts: the clients keep the ids they booked
+	local id = string.format("%d-%d", os.time(), transferSeq)
+	offers[id] = {
 		id = id,
 		from = player_id,
 		to = target,
-		amount = amount,
-		stage = "debit",
-		createdAt = t,
 		fromName = playerName(player_id),
 		toName = playerName(target),
+		amount = amount,
+		stage = "funds",
+		createdAt = t,
 	}
-	send(player_id, "sc_payDebit", { id = id, amount = amount, to = playerName(target) })
+	send(player_id, "sc_payFunds", { id = id, amount = amount })
 end
 
-function sc_payDebitResult(player_id, data)
+-- The sender's client: is the money there? {id, ok}
+function sc_payFundsResult(player_id, data)
 	local msg = decodeTable(data)
-	if not msg or type(msg.id) ~= "string" then
-		return
-	end
-	local transfer = transfers[msg.id]
-	if not transfer or transfer.from ~= player_id or transfer.stage ~= "debit" then
+	local o = msg and type(msg.id) == "string" and offers[msg.id]
+	if not o or o.from ~= player_id or o.stage ~= "funds" then
 		return
 	end
 	if msg.ok ~= true then
-		transfers[msg.id] = nil
-		notify(player_id, "Payment cancelled: " .. tostring(msg.reason or "not enough money"))
+		endOffer(o, "Not enough money.")
 		return
 	end
-	if not isConnected(transfer.to) then
-		refund(transfer, "Recipient is offline.")
+	if not isConnected(o.to) then
+		endOffer(o, o.toName .. " left.")
 		return
 	end
-	transfer.stage = "credit"
-	transfer.createdAt = now()
-	send(transfer.to, "sc_payCredit", { id = transfer.id, amount = transfer.amount, from = transfer.fromName })
+	o.stage, o.createdAt = "ringing", now()
+	send(o.to, "sc_payOffer", { id = o.id, amount = o.amount, from = o.fromName, seconds = PAY_SECONDS.ring })
+	notify(player_id, "Calling " .. o.toName .. "...", "phone")
 end
 
+-- The receiver answers the call: {id, accept, missed, busy (the phone couldn't ring)}
+function sc_payAnswer(player_id, data)
+	local msg = decodeTable(data)
+	local o = msg and type(msg.id) == "string" and offers[msg.id]
+	if not o or o.to ~= player_id or o.stage ~= "ringing" then
+		return
+	end
+	if msg.accept ~= true then
+		local why = msg.busy and " can't answer now." or msg.missed and " didn't answer." or " declined."
+		endOffer(o, o.toName .. why)
+		return
+	end
+	if not isConnected(o.from) then
+		endOffer(o, nil, o.fromName .. " left.")
+		return
+	end
+	offers[o.id] = nil
+	local t = {
+		id = o.id,
+		fromProfile = profileOf(o.from),
+		toProfile = profileOf(o.to),
+		fromName = o.fromName,
+		toName = o.toName,
+		amount = o.amount,
+	}
+	transfers[t.id] = t
+	setStage(t, "debit")
+end
+
+-- The sender's client debited (ok) or not: {id, ok, reason}. After a check, ok = it had debited.
+function sc_payDebitResult(player_id, data)
+	local msg = decodeTable(data)
+	local t = msg and type(msg.id) == "string" and transfers[msg.id]
+	if not t or t.stage ~= "debit" or profileOf(player_id) ~= t.fromProfile then
+		return
+	end
+	if msg.ok ~= true then
+		finishTransfer(t)
+		local reason = type(msg.reason) == "string" and (": " .. msg.reason:sub(1, 100)) or "."
+		notify(player_id, "Payment to " .. t.toName .. " cancelled" .. reason, "warning")
+		notifyProfile(t.toProfile, "Payment from " .. t.fromName .. " cancelled.", "warning")
+		return
+	end
+	if playerOfProfile(t.toProfile) then
+		setStage(t, "credit")
+	else
+		notify(player_id, t.toName .. " left. Money comes back.", "warning")
+		setStage(t, "refund")
+	end
+end
+
+-- The receiver credited, or the sender booked the refund: {id, ok}. After a check, ok = false
+-- means the credit never happened (and never will).
 function sc_payCreditAck(player_id, data)
 	local msg = decodeTable(data)
-	if not msg or type(msg.id) ~= "string" then
+	local t = msg and type(msg.id) == "string" and transfers[msg.id]
+	if not t then
 		return
 	end
-	local transfer = transfers[msg.id]
-	if not transfer then
-		return
-	end
-	if transfer.stage == "credit" and transfer.to == player_id then
-		transfers[msg.id] = nil
-		log(string.format("Payment: %s -> %s $%d", transfer.fromName, transfer.toName, transfer.amount))
-		notify(transfer.from, string.format("Sent $%d to %s.", transfer.amount, transfer.toName), "check")
-	elseif transfer.stage == "refunding" and transfer.from == player_id then
-		transfers[msg.id] = nil
+	local profile = profileOf(player_id)
+	if t.stage == "credit" and profile == t.toProfile then
+		if msg.ok == false then
+			notifyProfile(t.fromProfile, "Payment to " .. t.toName .. " failed. Money comes back.", "warning")
+			setStage(t, "refund")
+			return
+		end
+		finishTransfer(t)
+		log(string.format("Payment: %s -> %s $%d", t.fromName, t.toName, t.amount))
+		notifyProfile(t.fromProfile, string.format("Sent $%d to %s.", t.amount, t.toName), "check")
+	elseif t.stage == "refund" and profile == t.fromProfile and msg.ok ~= false then
+		finishTransfer(t)
+		log(string.format("Payment refunded: %s -> %s $%d", t.fromName, t.toName, t.amount))
 	end
 end
 
-local function checkTransfers()
+-- Every second: offers that ran out of time end; transfer steps without an answer are asked
+-- (check) or sent again, also to a player who just came back.
+local function transfersTick()
 	local t = now()
-	for id, transfer in pairs(transfers) do
-		if t - transfer.createdAt > TRANSFER_TIMEOUT then
-			if transfer.stage == "debit" then
-				-- The sender never answered: nothing was debited (or they are gone).
-				transfers[id] = nil
-			elseif transfer.stage == "credit" then
-				refund(transfer, "Recipient did not confirm.")
-				transfer.createdAt = t
-			else
-				transfers[id] = nil
+	for _, o in pairs(offers) do
+		if o.stage == "funds" and t - o.createdAt > PAY_SECONDS.funds then
+			endOffer(o, "Payment failed. Try again.")
+		elseif o.stage == "ringing" and t - o.createdAt > PAY_SECONDS.ring + PAY_SECONDS.answer then
+			endOffer(o, o.toName .. " didn't answer.")
+		end
+	end
+	for _, transfer in pairs(transfers) do
+		local waited = transfer.sentAt and t - transfer.sentAt
+		if not waited then
+			sendStep(transfer)
+		elseif transfer.stage ~= "refund" and not transfer.check then
+			if waited > PAY_SECONDS.booking then
+				transfer.check = true
+				sendStep(transfer)
 			end
+		elseif waited >= PAY_SECONDS.resend then
+			sendStep(transfer)
+		end
+	end
+end
+
+-- A player leaves: their offers end; a step that waits for them is asked again when they are back.
+local function transfersLeave(player_id)
+	for _, o in pairs(offers) do
+		if o.from == player_id then
+			endOffer(o, nil, o.fromName .. " left.")
+		elseif o.to == player_id then
+			endOffer(o, o.toName .. " left.")
+		end
+	end
+	local profile = profileOf(player_id)
+	for _, t in pairs(transfers) do
+		if waitsFor(t) == profile then
+			t.check = t.stage ~= "refund"
+			t.sentAt = nil
 		end
 	end
 end
@@ -3184,7 +3412,7 @@ function onPlayerJoin(player_id)
 	players[player_id] = { name = MP.GetPlayerName(player_id), careerActive = false }
 end
 
--- Clean up: vehicle states, open transfers (refund if needed), traffic shares.
+-- Clean up: vehicle states, money transfers, traffic shares.
 function onPlayerDisconnect(player_id)
 	local prefix = tostring(player_id) .. "-"
 	for id in pairs(vehicleStates) do
@@ -3192,17 +3420,7 @@ function onPlayerDisconnect(player_id)
 			vehicleStates[id] = nil
 		end
 	end
-	for id, transfer in pairs(transfers) do
-		if transfer.to == player_id and transfer.stage == "credit" then
-			refund(transfer, transfer.toName .. " left the server.")
-		elseif transfer.from == player_id then
-			-- Sender gone: in stage "debit" nothing has been credited yet -> discard.
-			-- In stage "credit" the credit continues normally.
-			if transfer.stage ~= "credit" then
-				transfers[id] = nil
-			end
-		end
-	end
+	transfersLeave(player_id)
 	if couplingStates[player_id] then
 		couplingStates[player_id] = nil
 		broadcastCouplings(player_id, encode({ pid = player_id, list = {} }))
@@ -3299,7 +3517,7 @@ function sc_timeTick()
 end
 
 function sc_tick()
-	checkTransfers()
+	transfersTick()
 	fuelRecoveryTick(1)
 	jobsTick()
 	payoutsTick()
@@ -3311,6 +3529,7 @@ function onInit()
 	loadProfiles()
 	loadFuel()
 	loadPayouts()
+	loadTransfers()
 	loadProgress()
 	loadLicenses()
 
@@ -3334,6 +3553,8 @@ function onInit()
 	MP.RegisterEvent("sc_setSetting", "sc_setSetting")
 	MP.RegisterEvent("sc_status", "sc_status")
 	MP.RegisterEvent("sc_fuelDelivered", "sc_fuelDelivered")
+	MP.RegisterEvent("sc_payFundsResult", "sc_payFundsResult")
+	MP.RegisterEvent("sc_payAnswer", "sc_payAnswer")
 	MP.RegisterEvent("sc_payDebitResult", "sc_payDebitResult")
 	MP.RegisterEvent("sc_payCreditAck", "sc_payCreditAck")
 	MP.RegisterEvent("sc_jobsRequest", "sc_jobsRequest")
