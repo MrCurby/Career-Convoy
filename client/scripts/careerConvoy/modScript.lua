@@ -31,6 +31,7 @@
 --   taxiJobs  the taxi jobs, a job type: a passenger at the roadside driven to a place on the map
 --   speedLimit  the speed limit of the road you drive on, as a sign (bottom right)
 --   buildingSigns  signs on buildings of a map (the casino sign on West Coast USA)
+--   signLights  lights on those signs: running, blinking bulbs around the edge
 --
 -- Also in the mod: levels/west_coast_usa/.../garage_interactions/items.level.json –
 -- larger zones at the garage computers (replaces the map file of the same name),
@@ -80,5 +81,6 @@ loadPersistent("careerConvoy/towJobs")
 loadPersistent("careerConvoy/taxiJobs")
 loadPersistent("careerConvoy/speedLimit")
 loadPersistent("careerConvoy/buildingSigns")
+loadPersistent("careerConvoy/signLights")
 loadPersistent("careerConvoy/cleanup")
 loadPersistent("careerConvoy/core")
