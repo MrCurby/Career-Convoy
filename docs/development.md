@@ -24,7 +24,9 @@ client/                          client mod (packed into Resources/Client/Career
                                    limit sign)
   ui/careerConvoy/icons.svg        every icon of the UI apps, in one file (see "Icons" below)
   ui/careerConvoy/wallpapers/      the phone's wallpapers (Settings app), one SVG each
-  levels/west_coast_usa/…          enlarged garage-computer zones (generated, see tools/zones)
+  levels/west_coast_usa/…          enlarged garage-computer zones (generated, see tools/zones) and
+                                   the models of the building signs (art/shapes/careerConvoy/,
+                                   generated, see tools/signs)
 Resources/Server/CareerConvoy/   server plugin (main.lua)
 tests/                           tests for money, saved data and server settings, the language check
 tools/                           build, test, package, release and server scripts
@@ -232,6 +234,10 @@ The icons in `docs/icons/` are only for the README and docs on GitHub.
 ### Regenerating the garage zones
 
 The mod ships a modified copy of a West Coast USA level file (`career_garage/garage_interactions/items.level.json`, only the 4 computer zones and their icons). If BeamNG changes that file in an update, regenerate it: put the new original into `tools/zones/garage_interactions.original.json`, then run `python3 tools/zones/make_garage_zones.py` and `tools/package.sh`.
+
+### Building signs
+
+`buildingSigns.lua` hangs signs on buildings when the map is ready: the casino sign on West Coast USA. Each sign only knows the building's door and the rough direction out of it (`SIGNS`); rays find the wall, and the sign hangs centered over the door, `LIFT` m above the ground. The model, its picture and its materials come from `python3 tools/signs/make_casino_sign.py` (needs Pillow); a new sign gets its own script there and an entry in `SIGNS`.
 
 ## Known limitations
 

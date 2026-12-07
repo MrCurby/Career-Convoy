@@ -30,9 +30,11 @@
 --   towJobs   the towing jobs, a job type: broken-down cars towed to a repair shop
 --   taxiJobs  the taxi jobs, a job type: a passenger at the roadside driven to a place on the map
 --   speedLimit  the speed limit of the road you drive on, as a sign (bottom right)
+--   buildingSigns  signs on buildings of a map (the casino sign on West Coast USA)
 --
 -- Also in the mod: levels/west_coast_usa/.../garage_interactions/items.level.json –
 -- larger zones at the garage computers (replaces the map file of the same name),
+-- levels/west_coast_usa/art/shapes/careerConvoy/ – the models of the building signs,
 -- and the UI apps ui/modules/apps/CareerConvoy-Menu/ (Career-Convoy menu),
 -- ui/modules/apps/CareerConvoy-Phone/ (the phone, own tab; its apps: Jobs, Tow, Straps, Fuel) and
 -- ui/modules/apps/CareerConvoy-SpeedLimit/ (the speed limit sign).
@@ -77,5 +79,6 @@ loadPersistent("careerConvoy/jobs")
 loadPersistent("careerConvoy/towJobs")
 loadPersistent("careerConvoy/taxiJobs")
 loadPersistent("careerConvoy/speedLimit")
+loadPersistent("careerConvoy/buildingSigns")
 loadPersistent("careerConvoy/cleanup")
 loadPersistent("careerConvoy/core")
