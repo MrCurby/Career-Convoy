@@ -8,7 +8,7 @@
 
 | Command | What it does |
 |---|---|
-| `/pay <name> <amount>` | Send money to another player. Part of the name is enough, and names may contain spaces. |
+| `/pay <name> <amount>` | Send money to another player. They accept it on their phone. Part of the name is enough, and names may contain spaces. |
 | `/players` | Who is on the server, and who is still loading |
 | `/schelp` or `/help` | Short help |
 
