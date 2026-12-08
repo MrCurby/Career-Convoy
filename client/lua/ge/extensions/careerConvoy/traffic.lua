@@ -128,6 +128,16 @@ function traffic.applyLive(road, parked)
 	end
 end
 
+-- The game builds the parked cars' pool only once they have spawned (gameplay/parking.lua,
+-- activate), which is after applyLive at the career start, and the new pool shows every car: the
+-- parked amount set before is ignored. So it is set again as soon as the pool exists.
+function traffic.onParkingVehiclesActivated()
+	local amounts = traffic.pending or traffic.active
+	if amounts and gameplay_parking and type(gameplay_parking.setActiveAmount) == "function" then
+		pcall(gameplay_parking.setActiveAmount, amounts.parked)
+	end
+end
+
 local function receiveTraffic(data)
 	local share = util.decode(data)
 	if not share then
