@@ -129,9 +129,8 @@ function traffic.applyLive(road, parked)
 end
 
 -- The game builds the parked cars' pool only once they have spawned (gameplay/parking.lua,
--- processVehicles), often after applyLive, and the new pool shows every car: the parked amount
--- set before is ignored. So it is set again as soon as the pool exists. The same happens when a
--- mission ends and the game rebuilds the pool.
+-- activate), which is after applyLive at the career start, and the new pool shows every car: the
+-- parked amount set before is ignored. So it is set again as soon as the pool exists.
 function traffic.onParkingVehiclesActivated()
 	local amounts = traffic.pending or traffic.active
 	if amounts and gameplay_parking and type(gameplay_parking.setActiveAmount) == "function" then
