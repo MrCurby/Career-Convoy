@@ -452,7 +452,9 @@ end
 function jobs.sendToVehicle(id, command)
 	local vehicle = id and be:getObjectByID(id)
 	if vehicle and type(vehicle.queueLuaCommand) == "function" then
-		vehicle:queueLuaCommand("if careerConvoyVehicle then " .. command .. " end")
+		-- guarded by the vehicle module the command calls (e.g. careerConvoyTowJobs)
+		local module = command:match("^([%w_]+)%.") or "careerConvoyTowJobs"
+		vehicle:queueLuaCommand("if " .. module .. " then " .. command .. " end")
 	end
 end
 

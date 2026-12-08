@@ -147,7 +147,7 @@ local function attachAtView()
 	-- the vehicle ties the rope to the node closest to the aim line and reports it (onRopeTied)
 	attach(found.id, function(ropeId)
 		return string.format(
-			"careerConvoyVehicle.ropeTieRay(%d, %d, %.3f, %.3f, %.3f, %.4f, %.4f, %.4f, %d, %.2f, %.1f)",
+			"careerConvoyRope.tieRay(%d, %d, %.3f, %.3f, %.3f, %.4f, %.4f, %.4f, %d, %.2f, %.1f)",
 			ropeId,
 			rope.TOW,
 			cameraPosition.x,
@@ -558,7 +558,7 @@ function tow.uiAttachVehicle(id)
 	end
 	attach(id, function(ropeId)
 		return string.format(
-			"careerConvoyVehicle.ropeTieNearest(%d, %d, %.3f, %.3f, %.3f, %.2f, %.1f)",
+			"careerConvoyRope.tieNearest(%d, %d, %.3f, %.3f, %.3f, %.2f, %.1f)",
 			ropeId,
 			rope.TOW,
 			cameraPosition.x,

@@ -3,7 +3,7 @@
 -- A car on a flatbed or trailer slides off in the first curve. Straps hold it down: each one runs
 -- from a point of the car to a point of the vehicle below it (rope.lua, kind STRAP). A strap has
 -- no winch: when it is hooked on, the vehicle pulls it tight a little and it keeps that length
--- (careerConvoyVehicle.lua, "Ropes"). Everything runs in the phone app "Straps":
+-- (careerConvoyRope.lua, "Ropes"). Everything runs in the phone app "Straps":
 --
 --   Strap down   look at the car: four straps at once, one at each corner. The car names four
 --                sturdy, low points at the corners of its body (strapCorners); your vehicles near
@@ -149,7 +149,7 @@ local function strapCar(cargo, carrier)
 	end
 	pending = { req = nextRequestId, cargo = cargo, carrier = carrier, at = clock, asked = {}, best = {} }
 	nextRequestId = nextRequestId + 1
-	rope.sendToVehicle(cargo, string.format("careerConvoyVehicle.strapCorners(%d)", pending.req))
+	rope.sendToVehicle(cargo, string.format("careerConvoyRope.strapCorners(%d)", pending.req))
 	return true
 end
 
@@ -190,7 +190,7 @@ local function finishStrapDown()
 		local best = finished.best[cornerIndex]
 		if best and be:getObjectByID(finished.cargo) then
 			local strap = newStrap(finished.cargo, function(ropeId)
-				return string.format("careerConvoyVehicle.ropeTieNode(%d, %d, %d)", ropeId, rope.STRAP, corner.cid)
+				return string.format("careerConvoyRope.tieNode(%d, %d, %d)", ropeId, rope.STRAP, corner.cid)
 			end)
 			strap.hookAfterTie = { vid = best.vid, cid = best.cid }
 			count = count + 1
@@ -246,7 +246,7 @@ function straps.onStrapCorners(id, requestId, list)
 			pending.asked[vehicleId] = true
 			rope.sendToVehicle(
 				vehicleId,
-				string.format("careerConvoyVehicle.hookBelow(%d, %q)", requestId, table.concat(text, ";"))
+				string.format("careerConvoyRope.hookBelow(%d, %q)", requestId, table.concat(text, ";"))
 			)
 		end
 	end
@@ -304,7 +304,7 @@ function straps.here()
 	local cameraPosition, viewDirection = rope.cameraPos(), rope.viewDir()
 	local strap = newStrap(found.id, function(ropeId)
 		return string.format(
-			"careerConvoyVehicle.ropeTieRay(%d, %d, %.3f, %.3f, %.3f, %.4f, %.4f, %.4f, %d)",
+			"careerConvoyRope.tieRay(%d, %d, %.3f, %.3f, %.3f, %.4f, %.4f, %.4f, %d)",
 			ropeId,
 			rope.STRAP,
 			cameraPosition.x,
