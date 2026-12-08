@@ -242,8 +242,8 @@ local sourcesLogged = false
 
 -- Where a gas station is: the middle of its pumps. In *.facilities.json each pump is a pair of
 -- level object names {gameplay area, point of interest/icon}; both are placed at the pump.
--- freeroam_facilities.getAverageDoorPositionForFacility is meant for facilities with doors
--- (garages, dealers); for gas stations it returned the same point for every station (issue #1:
+-- util.facilityDoor (the middle of a facility's doors) is meant for facilities with doors
+-- (garages, dealers); for gas stations the game's version of it returned the same point for every station (issue #1:
 -- every station 1.1 km away, "Go" routed to nowhere). It's only used as a fallback, and only
 -- if the point is believable: not the map origin and not shared with another station.
 local function objectPosition(name)

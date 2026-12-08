@@ -302,22 +302,25 @@ function util.facilities()
 	return data
 end
 
---- The middle of a facility's doors {x, y, z}, or nil (also for the map origin, which the game
---- returns as a placeholder while it doesn't know the doors yet).
+--- The middle of a facility's doors {x, y, z}, or nil when none of its doors is on the map.
+--- Like freeroam_facilities.getAverageDoorPositionForFacility, which logs an error for every
+--- facility without doors (and the jobs ask for all of them with every new job).
 function util.facilityDoor(facility)
-	local facilities = rawget(_G, "freeroam_facilities")
-	if not facilities or type(facilities.getAverageDoorPositionForFacility) ~= "function" then
+	if type(facility.doors) ~= "table" or not scenetree or type(scenetree.findObject) ~= "function" then
 		return nil
 	end
-	local ok, doorPosition = pcall(facilities.getAverageDoorPositionForFacility, facility)
-	-- a vec3 in the game (LuaJIT cdata), a table in the tests: both have .x
-	if not ok or not doorPosition or not tonumber(doorPosition.x) then
+	local sumX, sumY, sumZ, count = 0, 0, 0, 0
+	for _, door in ipairs(facility.doors) do
+		local object = type(door) == "table" and type(door[1]) == "string" and scenetree.findObject(door[1])
+		local position = object and util.plainVector(object:getPosition())
+		if position then
+			sumX, sumY, sumZ, count = sumX + position.x, sumY + position.y, sumZ + position.z, count + 1
+		end
+	end
+	if count == 0 then
 		return nil
 	end
-	if math.abs(doorPosition.x) + math.abs(doorPosition.y) + math.abs(doorPosition.z) < 1 then
-		return nil
-	end
-	return { x = doorPosition.x, y = doorPosition.y, z = doorPosition.z }
+	return { x = sumX / count, y = sumY / count, z = sumZ / count }
 end
 
 --== state.json =================================================================

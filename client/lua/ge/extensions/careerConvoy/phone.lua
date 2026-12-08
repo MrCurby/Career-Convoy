@@ -45,8 +45,8 @@ local phone = {}
 
 local util
 
-local ACTION = "careerConvoyPhone"
-local KEY = "f4"
+phone.KEY_ACTION = "careerConvoyPhone"
+phone.KEY = "f4"
 local RING_SECONDS = 15 -- s a call rings before it counts as missed (unless it names its own)
 
 local apps = {} -- id -> {id, title, icon, color, order, removable, onOpen, onClose, onRemove}
@@ -300,10 +300,10 @@ local function registerKey()
 		return
 	end
 	keyRegistered = true
-	util.addKey("phone", ACTION, {
+	util.addKey("phone", phone.KEY_ACTION, {
 		title = "Career-Convoy: phone",
 		desc = "Takes the phone out or puts it away",
-		default = KEY,
+		default = phone.KEY,
 		onDown = function()
 			if not enabled() then
 				return
