@@ -51,8 +51,8 @@ local sinceAppPush = 0
 local clock = 0
 local pick = nil -- adding a strap by hand: {step = 1} or {step = 2, rope}
 local tightenUntil = nil -- Tighten runs until this clock time
-local pending = nil -- Strap down: {req, cargo, at, corners = {{cid, x, y, z}}, asked = {vid = true},
---  best = {[corner] = {vid, cid, distance}}}
+local pending = nil -- Strap down: {requestId, cargo, at, corners = {{nodeId, x, y, z}}, asked = {vehicleId = true},
+--  best = {[corner] = {vehicleId, nodeId, distance}}}
 local nextRequestId = 1
 local pushApp -- defined with the app below
 
@@ -63,7 +63,7 @@ end
 local function strapCount(cargo)
 	local count = 0
 	for _, strap in ipairs(strapRopes()) do
-		if cargo == nil or strap.veh == cargo then
+		if cargo == nil or strap.vehicleId == cargo then
 			count = count + 1
 		end
 	end
@@ -78,7 +78,7 @@ local LOOSE_END = { 1, 0.78, 0.15 }
 -- loose end (adding a strap by hand) also gets the remote's ground marker and hook points.
 local function drawEnd(strap, from, to)
 	local shapes = rope.shapes
-	if not strap.anchorVeh then
+	if not strap.anchorOnVehicle then
 		shapes.ball(to, 0.05, ColorF(LOOSE_END[1], LOOSE_END[2], LOOSE_END[3], 0.95))
 		ropeRemote.groundMarker(to, LOOSE_END)
 		ropeRemote.drawHookPoints(strap, to)
@@ -147,9 +147,9 @@ local function strapCar(cargo, carrier)
 	if strapCount() + 4 > MAX_STRAPS then
 		return false, "Too many straps"
 	end
-	pending = { req = nextRequestId, cargo = cargo, carrier = carrier, at = clock, asked = {}, best = {} }
+	pending = { requestId = nextRequestId, cargo = cargo, carrier = carrier, at = clock, asked = {}, best = {} }
 	nextRequestId = nextRequestId + 1
-	rope.sendToVehicle(cargo, string.format("careerConvoyRope.strapCorners(%d)", pending.req))
+	rope.sendToVehicle(cargo, string.format("careerConvoyRope.strapCorners(%d)", pending.requestId))
 	return true
 end
 
@@ -190,9 +190,9 @@ local function finishStrapDown()
 		local best = finished.best[cornerIndex]
 		if best and be:getObjectByID(finished.cargo) then
 			local strap = newStrap(finished.cargo, function(ropeId)
-				return string.format("careerConvoyRope.tieNode(%d, %d, %d)", ropeId, rope.STRAP, corner.cid)
+				return string.format("careerConvoyRope.tieNode(%d, %d, %d)", ropeId, rope.STRAP, corner.nodeId)
 			end)
-			strap.hookAfterTie = { vid = best.vid, cid = best.cid }
+			strap.hookAfterTie = { vehicleId = best.vehicleId, nodeId = best.nodeId }
 			count = count + 1
 		end
 	end
@@ -208,14 +208,14 @@ end
 
 --- The car names its corners ("nodeId,x,y,z;..."): ask your vehicles near it for points below them.
 function straps.onStrapCorners(id, requestId, list)
-	if not pending or pending.req ~= requestId or pending.cargo ~= id then
+	if not pending or pending.requestId ~= requestId or pending.cargo ~= id then
 		return
 	end
 	local corners = {}
 	for nodeId, cornerX, cornerY, cornerZ in tostring(list or ""):gmatch("(%d+),([-%d%.]+),([-%d%.]+),([-%d%.]+)") do
 		table.insert(
 			corners,
-			{ cid = tonumber(nodeId), x = tonumber(cornerX), y = tonumber(cornerY), z = tonumber(cornerZ) }
+			{ nodeId = tonumber(nodeId), x = tonumber(cornerX), y = tonumber(cornerY), z = tonumber(cornerZ) }
 		)
 	end
 	pending.corners = corners
@@ -258,7 +258,7 @@ end
 
 --- A vehicle near the car names, per corner, its nearest point below it ("corner,nodeId,distance;...").
 function straps.onHookBelow(id, requestId, list)
-	if not pending or pending.req ~= requestId or not pending.asked[id] then
+	if not pending or pending.requestId ~= requestId or not pending.asked[id] then
 		return
 	end
 	pending.asked[id] = nil
@@ -266,7 +266,7 @@ function straps.onHookBelow(id, requestId, list)
 		cornerIndex, nodeId, distance = tonumber(cornerIndex), tonumber(nodeId), tonumber(distance)
 		local best = pending.best[cornerIndex]
 		if not best or distance < best.distance then
-			pending.best[cornerIndex] = { vid = id, cid = nodeId, distance = distance }
+			pending.best[cornerIndex] = { vehicleId = id, nodeId = nodeId, distance = distance }
 		end
 	end
 	if not next(pending.asked) then
@@ -337,7 +337,7 @@ end
 function straps.tighten()
 	local any = false
 	for _, strap in ipairs(strapRopes()) do
-		if strap.anchorVeh then
+		if strap.anchorOnVehicle then
 			strap.winch, strap.speed, strap.strength, strap.strain = 1, TIGHTEN_SPEED, TIGHTEN_STRENGTH, 0
 			any = true
 		end
@@ -380,7 +380,7 @@ end
 local function towRopeOnStrapped()
 	local tow = util.extension("careerConvoy_tow")
 	local strap = tow and tow.rope()
-	if strap and strapCount(strap.veh) > 0 then
+	if strap and strapCount(strap.vehicleId) > 0 then
 		return strap
 	end
 	return nil
@@ -402,12 +402,12 @@ function straps.appState()
 	end
 	local count = 0
 	for _, strap in ipairs(strapRopes()) do
-		if strap.anchorVeh then
+		if strap.anchorOnVehicle then
 			count = count + 1
-			local vehicle = be:getObjectByID(strap.veh)
+			local vehicle = be:getObjectByID(strap.vehicleId)
 			table.insert(state.straps, {
 				id = strap.id,
-				n = count,
+				number = count,
 				vehicle = vehicle and rope.vehicleName(vehicle) or "?",
 				load = strap.ropeLoad or 0,
 				slack = strap.slack ~= false,

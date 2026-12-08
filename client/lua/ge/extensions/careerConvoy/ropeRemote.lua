@@ -64,7 +64,7 @@ end
 --- Hold a button: move the loose end (forward, right, up; -1..1). Not while it is on a
 --- vehicle.
 function ropeRemote.nudge(tiedRope, forward, right, up)
-	if not tiedRope or tiedRope.anchorVeh then
+	if not tiedRope or tiedRope.anchorOnVehicle then
 		return
 	end
 	tiedRope.nudge = { forward = tonumber(forward) or 0, right = tonumber(right) or 0, up = tonumber(up) or 0 }
@@ -83,7 +83,7 @@ end
 --- the normal speed (fine mode), at most `reach` m from where the rope is tied (nil: anywhere).
 --- Sets tiedRope.moving and asks for the hook points while the end is loose.
 function ropeRemote.move(tiedRope, seconds, factor, reach)
-	if tiedRope.nudge and tiedRope.target and not tiedRope.anchorVeh then
+	if tiedRope.nudge and tiedRope.target and not tiedRope.anchorOnVehicle then
 		local direction, step = nudgeVector(tiedRope.nudge), NUDGE_SPEED * (factor or 1) * seconds
 		tiedRope.target = withinReach(tiedRope, {
 			x = tiedRope.target.x + direction.x * step,
@@ -92,13 +92,13 @@ function ropeRemote.move(tiedRope, seconds, factor, reach)
 		}, reach)
 	end
 	tiedRope.moving = tiedRope.nudge ~= nil
-	tiedRope.wantHookPoints = not tiedRope.anchorVeh
+	tiedRope.wantHookPoints = not tiedRope.anchorOnVehicle
 end
 
 --- The loose end to the middle of the view, at its current distance from you (at most `reach` m
 --- from where the rope is tied). Returns true if it moved.
 function ropeRemote.toView(tiedRope, reach)
-	if not tiedRope or not tiedRope.target or tiedRope.anchorVeh then
+	if not tiedRope or not tiedRope.target or tiedRope.anchorOnVehicle then
 		return false
 	end
 	local cameraPosition, viewDirection = rope.cameraPos(), rope.viewDir()
@@ -128,7 +128,7 @@ function ropeRemote.hookOn(tiedRope)
 	if not hookPoint then
 		return false
 	end
-	rope.hook(tiedRope, hookPoint.vid, hookPoint.cid)
+	rope.hook(tiedRope, hookPoint.vehicleId, hookPoint.nodeId)
 	return true
 end
 
@@ -212,8 +212,12 @@ function ropeRemote.drawHookPoints(tiedRope, looseEnd)
 	end
 	local hookPoint = rope.hookPoint(tiedRope)
 	if hookPoint then
-		shapes.hookPoint(hookPoint.pos, hookPoint.hitch)
-		shapes.dashed(looseEnd, hookPoint.pos, hookPoint.hitch and ColorF(0.4, 0.95, 0.55, 0.8) or ColorF(1, 1, 1, 0.7))
+		shapes.hookPoint(hookPoint.position, hookPoint.hitch)
+		shapes.dashed(
+			looseEnd,
+			hookPoint.position,
+			hookPoint.hitch and ColorF(0.4, 0.95, 0.55, 0.8) or ColorF(1, 1, 1, 0.7)
+		)
 	end
 end
 

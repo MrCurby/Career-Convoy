@@ -48,7 +48,7 @@
 		</div>
 		<div class="convoy-phone-row" ng-repeat="strap in straps.straps track by strap.id">
 			<span class="convoy-phone-dot" ng-class="strapDot(strap)"></span>
-			<span class="convoy-phone-row-name" ng-bind="'Strap ' + strap.n"></span>
+			<span class="convoy-phone-row-name" ng-bind="'Strap ' + strap.number"></span>
 			<span class="convoy-phone-dim-text" ng-bind="strap.vehicle"></span>
 			<button class="convoy-phone-btn convoy-phone-btn-icon convoy-phone-btn-remove" ng-click="strapsCall('uiRemove(' + strap.id + ')')"
 				title="Remove the strap"><convoy-phone-icon name="cut"></convoy-phone-icon></button>

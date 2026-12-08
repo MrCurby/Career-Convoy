@@ -41,7 +41,7 @@
 --             (a tow rope light, a strap yellow), yellow to orange when it gets high, red and
 --             trembling near breaking. A slack rope sags (a curve as long as the rope); it
 --             straightens smoothly when it is pulled taut. The rope end follows the tie node every
---             frame (veh:getNodePosition), not only when the vehicle reports
+--             frame (vehicle:getNodePosition), not only when the vehicle reports
 --             A tow rope running through the winch shows light marks that travel with it (towards
 --             the anchor when it is hauled in); their speed is the rope's own, so they stand still
 --             when the vehicle is stuck
@@ -82,7 +82,7 @@ local ANCHOR_TELEPORT = 10 -- m/s: an anchor node faster than its vehicle by thi
 local STRAP_VEL_SMOOTH = 0.15 -- s: a strap's anchor speed is smoothed over about this long
 local STRAP_PULL_SMOOTH = 0.25 -- s: a strap's pull on its anchor vehicle is smoothed over about this long
 
--- what the vehicle reports with onRopeLost(id, rid, reason), per kind
+-- what the vehicle reports with onRopeLost(id, ropeId, reason), per kind
 local LOST_MESSAGES = {
 	[rope.TOW] = {
 		[0] = "Can't attach the rope there",
@@ -106,8 +106,8 @@ local ropes = {} -- rope id -> tied rope, see rope.create
 local nextId = 1
 local clock = 0 -- s of real time, for pulsing shapes and the rope's speed
 local letGo = {} -- ropes that just came off, while they snap back or drop (see Drawing)
-local flashes = {} -- {pos, age, off}: a rope just hooked on (off: came off)
-local probe = nil -- {mode, id, x, y, z (tie) or cid, hitch (hook), age}
+local flashes = {} -- {position, age, unhooked}: a rope just hooked on (unhooked: came off)
+local probe = nil -- {mode, id, x, y, z (tie) or nodeId, hitch (hook), age}
 local probeWant = nil -- {mode, except, at}: what the open app wants to preview
 local sinceProbe = 0
 local lastMessage = nil -- {text, at}
@@ -219,7 +219,7 @@ function rope.canHold(vehicle, id, except)
 	return util.modelOf(vehicle) ~= "unicycle" and isOwnVehicle(id)
 end
 
--- The vehicle closest to the aim line: {veh, id, t (distance along the line), miss (distance
+-- The vehicle closest to the aim line: {vehicle, id, along (distance along the line), miss (distance
 -- from the line)}, or nil. accept(vehicle, id): only vehicles it says yes to. The ray cast itself
 -- doesn't report vehicles in every game version, so we search the vehicles ourselves.
 function rope.vehicleOnRay(cameraPosition, viewDirection, accept)
@@ -245,7 +245,7 @@ function rope.vehicleOnRay(cameraPosition, viewDirection, accept)
 				local miss = math.sqrt(missX * missX + missY * missY + missZ * missZ)
 				-- a vehicle counts as "pointed at" within a few meters of its center
 				if miss <= math.max(3, 0.06 * along) and (not best or miss < best.miss) then
-					best = { veh = vehicle, id = vehicle:getID(), t = along, miss = miss }
+					best = { vehicle = vehicle, id = vehicle:getID(), along = along, miss = miss }
 				end
 			end
 		end
@@ -304,25 +304,25 @@ end
 
 --== Ropes =========================================================================
 
---- A new rope of `kind` on vehicle `id`. tieCommand(rid) returns the vehicle command that ties it
+--- A new rope of `kind` on vehicle `id`. tieCommand(ropeId) returns the vehicle command that ties it
 --- (ropeTieRay / ropeTieNearest / ropeTieNode). The rope (a table) is what the apps work with:
----   id, kind, veh            the rope id, its kind, the roped vehicle
+---   id, kind, vehicleId      the rope id, its kind, the roped vehicle
 ---   grip, node               where it is tied (from onRopeTied / onRopeState), the tie node
 ---   target                   the anchor point (a loose end starts where the rope is tied);
----                            anchorVeh = {id, name, node, hitch} on a vehicle
+---                            anchorOnVehicle = {id, name, node, hitch} on a vehicle
 ---   winch, moving, speed, strength   set by the app, sent to the vehicle (a strap: only winch 1,
 ---                            Tighten)
 ---   payOutOnce               the next message pays out rope to the anchor (it jumped)
 ---   strain, slack, length, rate, ropeLoad   from the vehicle
 ---   wantHookPoints           ask the vehicles near the anchor where it would hook on
----   hookAfterTie = {vid, cid}  hook on there once it is tied (Strap down)
+---   hookAfterTie = {vehicleId, nodeId}  hook on there once it is tied (Strap down)
 --- and the app's callbacks: update(tiedRope, seconds) every frame before it is sent, drawEnd(tiedRope, from, to, seconds)
 --- for the anchor's end, anchored(tiedRope) once hooked on, gone(tiedRope) when it is removed for any reason.
 function rope.create(kind, id, tieCommand)
 	local tiedRope = {
 		id = nextId,
 		kind = kind,
-		veh = id,
+		vehicleId = id,
 		since = SEND_EVERY,
 		silent = 0,
 		strain = 0,
@@ -371,12 +371,12 @@ function rope.release(tiedRope, text)
 	if not tiedRope or ropes[tiedRope.id] ~= tiedRope then
 		return
 	end
-	sendToVehicle(tiedRope.veh, string.format("careerConvoyRope.release(%d)", tiedRope.id))
-	if tiedRope.anchorVeh then
-		sendToVehicle(tiedRope.anchorVeh.id, string.format("careerConvoyRope.anchorRelease(%d)", tiedRope.id))
+	sendToVehicle(tiedRope.vehicleId, string.format("careerConvoyRope.release(%d)", tiedRope.id))
+	if tiedRope.anchorOnVehicle then
+		sendToVehicle(tiedRope.anchorOnVehicle.id, string.format("careerConvoyRope.anchorRelease(%d)", tiedRope.id))
 	end
 	if tiedRope.hookWanted then
-		sendToVehicle(tiedRope.hookWanted.vid, string.format("careerConvoyRope.anchorRelease(%d)", tiedRope.id))
+		sendToVehicle(tiedRope.hookWanted.vehicleId, string.format("careerConvoyRope.anchorRelease(%d)", tiedRope.id))
 	end
 	startLetGo(tiedRope)
 	ropes[tiedRope.id] = nil
@@ -397,21 +397,21 @@ end
 
 --- Hooks the rope's other end onto node `nodeId` of vehicle `vehicleId`. The vehicle answers onAnchorNode.
 function rope.hook(tiedRope, vehicleId, nodeId)
-	if not tiedRope or tiedRope.anchorVeh then
+	if not tiedRope or tiedRope.anchorOnVehicle then
 		return
 	end
-	tiedRope.hookWanted = { vid = vehicleId, cid = nodeId }
+	tiedRope.hookWanted = { vehicleId = vehicleId, nodeId = nodeId }
 	sendToVehicle(vehicleId, string.format("careerConvoyRope.anchorHook(%d, %d)", tiedRope.id, nodeId))
 end
 
 --- The rope comes off its anchor vehicle; the anchor stays where it is, in the world.
 function rope.unhook(tiedRope, text)
-	if not tiedRope or not tiedRope.anchorVeh then
+	if not tiedRope or not tiedRope.anchorOnVehicle then
 		return
 	end
-	sendToVehicle(tiedRope.anchorVeh.id, string.format("careerConvoyRope.anchorRelease(%d)", tiedRope.id))
-	table.insert(flashes, { pos = tiedRope.target, age = 0, off = true })
-	tiedRope.anchorVeh, tiedRope.anchorVel = nil, nil
+	sendToVehicle(tiedRope.anchorOnVehicle.id, string.format("careerConvoyRope.anchorRelease(%d)", tiedRope.id))
+	table.insert(flashes, { position = tiedRope.target, age = 0, unhooked = true })
+	tiedRope.anchorOnVehicle, tiedRope.anchorVelocity = nil, nil
 	tiedRope.since = SEND_EVERY
 	if text then
 		message(text)
@@ -439,7 +439,7 @@ end
 -- A few times per second: ask your vehicles near the loose end where it would hook on (and where
 -- their tow hitches are, for the rings).
 local function askHookPoints(tiedRope, seconds)
-	if tiedRope.anchorVeh or not tiedRope.target then
+	if tiedRope.anchorOnVehicle or not tiedRope.target then
 		return
 	end
 	tiedRope.sinceHookAsk = (tiedRope.sinceHookAsk or HOOK_ASK_EVERY) + seconds
@@ -453,7 +453,11 @@ local function askHookPoints(tiedRope, seconds)
 		local vehicle = be:getObject(index)
 		local id = vehicle and type(vehicle.getID) == "function" and vehicle:getID()
 		local position = id and type(vehicle.getPosition) == "function" and plainVector(vehicle:getPosition())
-		if position and rope.canHold(vehicle, id, tiedRope.veh) and rope.distance(position, target) <= HOOK_SEARCH then
+		if
+			position
+			and rope.canHold(vehicle, id, tiedRope.vehicleId)
+			and rope.distance(position, target) <= HOOK_SEARCH
+		then
 			sendToVehicle(
 				id,
 				string.format(
@@ -468,7 +472,7 @@ local function askHookPoints(tiedRope, seconds)
 	end
 end
 
---- The vehicles' answers for the rope: {vid -> {targets = {cid...}, cid (or nil), hitch, at}}.
+--- The vehicles' answers for the rope: {vehicleId -> {targets = {nodeId...}, nodeId (or nil), hitch, at}}.
 function rope.hookAnswers(tiedRope)
 	local out = {}
 	for vehicleId, answer in pairs(tiedRope and tiedRope.hookPoints or {}) do
@@ -479,22 +483,22 @@ function rope.hookAnswers(tiedRope)
 	return out
 end
 
---- Where the anchor would hook on now: {vid, cid, hitch, pos, distance, name}, or nil.
+--- Where the anchor would hook on now: {vehicleId, nodeId, hitch, position, distance, name}, or nil.
 function rope.hookPoint(tiedRope)
-	if not tiedRope or tiedRope.anchorVeh or not tiedRope.target then
+	if not tiedRope or tiedRope.anchorOnVehicle or not tiedRope.target then
 		return nil
 	end
 	local best = nil
 	for vehicleId, answer in pairs(rope.hookAnswers(tiedRope)) do
-		local vehicle = answer.cid and be:getObjectByID(vehicleId)
-		local position = vehicle and nodePos(vehicle, answer.cid)
+		local vehicle = answer.nodeId and be:getObjectByID(vehicleId)
+		local position = vehicle and nodePos(vehicle, answer.nodeId)
 		local distance = position and rope.distance(position, tiedRope.target)
 		if distance and distance <= HOOK_REACH and (not best or distance < best.distance) then
 			best = {
-				vid = vehicleId,
-				cid = answer.cid,
+				vehicleId = vehicleId,
+				nodeId = answer.nodeId,
 				hitch = answer.hitch,
-				pos = position,
+				position = position,
 				distance = distance,
 				name = rope.vehicleName(vehicle),
 			}
@@ -522,11 +526,11 @@ end
 -- turning, which matters for a short strap), the vehicle's own speed when there is no last frame
 -- or the node jumped. A strap's is smoothed (see "straps" at the top).
 local function anchorVelocity(tiedRope, anchorVehicle, anchorPoint, simulationSeconds)
-	local anchor = tiedRope.anchorVeh
+	local anchor = tiedRope.anchorOnVehicle
 	local vehVel = type(anchorVehicle.getVelocity) == "function" and plainVector(anchorVehicle:getVelocity())
 		or { x = 0, y = 0, z = 0 }
-	local previous = anchor.prev
-	anchor.prev = anchorPoint
+	local previous = anchor.previousPoint
+	anchor.previousPoint = anchorPoint
 	local velocity = vehVel
 	if previous and simulationSeconds > 0 then
 		local moved = {
@@ -541,19 +545,23 @@ local function anchorVelocity(tiedRope, anchorVehicle, anchorPoint, simulationSe
 	if tiedRope.kind ~= rope.STRAP then
 		return velocity
 	end
-	anchor.vel = smooth(anchor.vel, velocity, simulationSeconds, STRAP_VEL_SMOOTH)
-	return anchor.vel
+	anchor.velocity = smooth(anchor.velocity, velocity, simulationSeconds, STRAP_VEL_SMOOTH)
+	return anchor.velocity
 end
 
 local function step(tiedRope, seconds, simulationSeconds)
-	local vehicle = be:getObjectByID(tiedRope.veh)
+	local vehicle = be:getObjectByID(tiedRope.vehicleId)
 	if not vehicle or not rope.allowed() then
 		rope.release(tiedRope)
 		return
 	end
 	tiedRope.silent = tiedRope.silent + simulationSeconds
 	if tiedRope.silent > SILENT_LIMIT then
-		util.log("W", "rope", "no word from vehicle " .. tostring(tiedRope.veh) .. " for " .. SILENT_LIMIT .. " s")
+		util.log(
+			"W",
+			"rope",
+			"no word from vehicle " .. tostring(tiedRope.vehicleId) .. " for " .. SILENT_LIMIT .. " s"
+		)
 		local texts = LOST_MESSAGES[tiedRope.kind]
 		rope.release(tiedRope, tiedRope.grip and texts.silent or texts[0])
 		return
@@ -566,12 +574,12 @@ local function step(tiedRope, seconds, simulationSeconds)
 	if tiedRope.update then
 		tiedRope.update(tiedRope, seconds)
 	end
-	if tiedRope.anchorVeh then
+	if tiedRope.anchorOnVehicle then
 		-- the anchor rides on a vehicle: its node's position now and its speed, every frame
-		local anchorVehicle = be:getObjectByID(tiedRope.anchorVeh.id)
-		local anchorPoint = anchorVehicle and nodePos(anchorVehicle, tiedRope.anchorVeh.node)
+		local anchorVehicle = be:getObjectByID(tiedRope.anchorOnVehicle.id)
+		local anchorPoint = anchorVehicle and nodePos(anchorVehicle, tiedRope.anchorOnVehicle.node)
 		if anchorPoint then
-			tiedRope.anchorVel = anchorVelocity(tiedRope, anchorVehicle, anchorPoint, simulationSeconds)
+			tiedRope.anchorVelocity = anchorVelocity(tiedRope, anchorVehicle, anchorPoint, simulationSeconds)
 			tiedRope.target = anchorPoint
 			tiedRope.since = SEND_EVERY
 		else
@@ -585,7 +593,7 @@ local function step(tiedRope, seconds, simulationSeconds)
 		askHookPoints(tiedRope, seconds)
 	end
 	-- a strap's loose end is the app's alone: the strap pulls only once it is hooked on
-	if tiedRope.kind == rope.STRAP and not tiedRope.anchorVeh then
+	if tiedRope.kind == rope.STRAP and not tiedRope.anchorOnVehicle then
 		return
 	end
 	tiedRope.since = tiedRope.since + seconds
@@ -597,9 +605,9 @@ local function step(tiedRope, seconds, simulationSeconds)
 	local target = tiedRope.target
 	local paying = tiedRope.moving or tiedRope.payOutOnce
 	tiedRope.payOutOnce = nil
-	local velocity = tiedRope.anchorVeh and tiedRope.anchorVel or { x = 0, y = 0, z = 0 }
+	local velocity = tiedRope.anchorOnVehicle and tiedRope.anchorVelocity or { x = 0, y = 0, z = 0 }
 	sendToVehicle(
-		tiedRope.veh,
+		tiedRope.vehicleId,
 		string.format(
 			"careerConvoyRope.update(%d, %.3f, %.3f, %.3f, %d, %d, %.2f, %.1f, %.3f, %.3f, %.3f, %d)",
 			tiedRope.id,
@@ -613,7 +621,7 @@ local function step(tiedRope, seconds, simulationSeconds)
 			velocity.x,
 			velocity.y,
 			velocity.z,
-			tiedRope.anchorVeh and 1 or 0
+			tiedRope.anchorOnVehicle and 1 or 0
 		)
 	)
 end
@@ -622,7 +630,7 @@ end
 
 function rope.onRopeTied(id, ropeId, tieDistance, gripX, gripY, gripZ, node)
 	local tiedRope = ropes[ropeId]
-	if not tiedRope or tiedRope.veh ~= id then
+	if not tiedRope or tiedRope.vehicleId ~= id then
 		return
 	end
 	tiedRope.grip = { x = gripX, y = gripY, z = gripZ }
@@ -633,7 +641,7 @@ function rope.onRopeTied(id, ropeId, tieDistance, gripX, gripY, gripZ, node)
 		tiedRope.target = { x = gripX, y = gripY, z = gripZ }
 	end
 	if tiedRope.hookAfterTie then
-		rope.hook(tiedRope, tiedRope.hookAfterTie.vid, tiedRope.hookAfterTie.cid)
+		rope.hook(tiedRope, tiedRope.hookAfterTie.vehicleId, tiedRope.hookAfterTie.nodeId)
 		tiedRope.hookAfterTie = nil
 	end
 	util.log("D", "rope", string.format("rope %d tied at %.1f m", ropeId, tonumber(tieDistance) or 0))
@@ -641,7 +649,7 @@ end
 
 function rope.onRopeState(id, ropeId, gripX, gripY, gripZ, strain, slack, length, ropeLoad)
 	local tiedRope = ropes[ropeId]
-	if not tiedRope or tiedRope.veh ~= id then
+	if not tiedRope or tiedRope.vehicleId ~= id then
 		return
 	end
 	tiedRope.grip = { x = gripX, y = gripY, z = gripZ }
@@ -667,7 +675,7 @@ end
 --- The vehicle took the rope off (reason: see LOST_MESSAGES).
 function rope.onRopeLost(id, ropeId, reason)
 	local tiedRope = ropes[ropeId]
-	if not tiedRope or tiedRope.veh ~= id then
+	if not tiedRope or tiedRope.vehicleId ~= id then
 		return
 	end
 	util.log("I", "rope", "vehicle " .. tostring(id) .. " lost rope " .. ropeId .. " (" .. tostring(reason) .. ")")
@@ -678,18 +686,18 @@ end
 --- strap's smoothed, see "straps" at the top).
 function rope.onRopePull(id, ropeId, pullX, pullY, pullZ)
 	local tiedRope = ropes[ropeId]
-	if not tiedRope or tiedRope.veh ~= id or not tiedRope.anchorVeh then
+	if not tiedRope or tiedRope.vehicleId ~= id or not tiedRope.anchorOnVehicle then
 		return
 	end
 	local pull = { x = tonumber(pullX) or 0, y = tonumber(pullY) or 0, z = tonumber(pullZ) or 0 }
 	if tiedRope.kind == rope.STRAP then
-		local anchor = tiedRope.anchorVeh
+		local anchor = tiedRope.anchorOnVehicle
 		anchor.pull = smooth(anchor.pull, pull, clock - (anchor.pullAt or clock), STRAP_PULL_SMOOTH)
 		anchor.pullAt = clock
 		pull = anchor.pull
 	end
 	sendToVehicle(
-		tiedRope.anchorVeh.id,
+		tiedRope.anchorOnVehicle.id,
 		string.format("careerConvoyRope.anchorPull(%d, %.1f, %.1f, %.1f)", ropeId, pull.x, pull.y, pull.z)
 	)
 end
@@ -697,7 +705,7 @@ end
 --- A vehicle near a loose end: its tow hitches ("nodeId,nodeId,...") and its hook point (`nodeId`, -1 = none).
 function rope.onAnchorNear(id, ropeId, list, nodeId, hitch)
 	local tiedRope = ropes[ropeId]
-	if not tiedRope or tiedRope.anchorVeh then
+	if not tiedRope or tiedRope.anchorOnVehicle then
 		return
 	end
 	local nodes = {}
@@ -708,7 +716,7 @@ function rope.onAnchorNear(id, ropeId, list, nodeId, hitch)
 	tiedRope.hookPoints = tiedRope.hookPoints or {}
 	tiedRope.hookPoints[id] = {
 		targets = nodes,
-		cid = nodeId and nodeId >= 0 and nodeId or nil,
+		nodeId = nodeId and nodeId >= 0 and nodeId or nil,
 		hitch = hitch == 1 or hitch == true,
 		at = clock,
 	}
@@ -721,23 +729,23 @@ function rope.onAnchorNode(id, ropeId, node, hitch)
 	local vehicle = be:getObjectByID(id)
 	if
 		not tiedRope
-		or tiedRope.anchorVeh
+		or tiedRope.anchorOnVehicle
 		or not tiedRope.hookWanted
-		or tiedRope.hookWanted.vid ~= id
-		or not rope.canHold(vehicle, id, tiedRope.veh)
+		or tiedRope.hookWanted.vehicleId ~= id
+		or not rope.canHold(vehicle, id, tiedRope.vehicleId)
 	then
 		sendToVehicle(id, string.format("careerConvoyRope.anchorRelease(%d)", ropeId))
 		return
 	end
 	tiedRope.hookWanted = nil
-	tiedRope.anchorVeh =
+	tiedRope.anchorOnVehicle =
 		{ id = id, name = rope.vehicleName(vehicle), node = tonumber(node), hitch = hitch == 1 or hitch == true }
 	tiedRope.hookPoints = nil
-	tiedRope.target = nodePos(vehicle, tiedRope.anchorVeh.node) or tiedRope.target
+	tiedRope.target = nodePos(vehicle, tiedRope.anchorOnVehicle.node) or tiedRope.target
 	tiedRope.payOutOnce = true -- a tow rope pays out to it (the hook point can be a little away)
 	tiedRope.since = SEND_EVERY
 	if tiedRope.target then
-		table.insert(flashes, { pos = tiedRope.target, age = 0 })
+		table.insert(flashes, { position = tiedRope.target, age = 0 })
 	end
 	util.log(
 		"I",
@@ -746,7 +754,7 @@ function rope.onAnchorNode(id, ropeId, node, hitch)
 			"rope %d on vehicle %s (%s)",
 			ropeId,
 			tostring(id),
-			tiedRope.anchorVeh.hitch and "tow hitch" or "body"
+			tiedRope.anchorOnVehicle.hitch and "tow hitch" or "body"
 		)
 	)
 	if tiedRope.anchored then
@@ -773,12 +781,12 @@ function rope.stopProbe()
 	probeWant, probe = nil, nil
 end
 
---- The preview now: {id, pos} or nil.
+--- The preview now: {id, position} or nil.
 function rope.probeResult()
 	if not probe then
 		return nil
 	end
-	return { id = probe.id, pos = { x = probe.x, y = probe.y, z = probe.z } }
+	return { id = probe.id, position = { x = probe.x, y = probe.y, z = probe.z } }
 end
 
 local function updateProbe(seconds)
@@ -1095,7 +1103,7 @@ local function winchMarks(from, to, sag, rgba, phase, visible)
 end
 
 -- Where the rope is tied, now: the tie node's position from the vehicle every frame
--- (veh:getNodePosition is relative to the vehicle's position), otherwise the last report. A
+-- (vehicle:getNodePosition is relative to the vehicle's position), otherwise the last report. A
 -- position far from the last report is not trusted (the vehicle reports 10 times per second).
 local NODE_TRUST = 3 -- m
 function rope.gripNow(tiedRope)
@@ -1103,7 +1111,7 @@ function rope.gripNow(tiedRope)
 	if not reported then
 		return nil
 	end
-	local position = tiedRope.node and nodePos(be:getObjectByID(tiedRope.veh), tiedRope.node)
+	local position = tiedRope.node and nodePos(be:getObjectByID(tiedRope.vehicleId), tiedRope.node)
 	if not position or rope.distance(position, reported) > NODE_TRUST then
 		return reported
 	end
@@ -1175,10 +1183,11 @@ local function drawFlash(flash, seconds)
 	if progress >= 1 then
 		return false
 	end
-	local color = flash.off and ColorF(1, 0.6, 0.15, 0.9 * (1 - progress)) or ColorF(0.4, 1, 0.55, 0.9 * (1 - progress))
-	circle(flash.pos, 0.2 + 0.7 * progress, color)
-	circle(flash.pos, 0.1 + 0.35 * progress, color)
-	ball(flash.pos, 0.12 * (1 - progress), color)
+	local color = flash.unhooked and ColorF(1, 0.6, 0.15, 0.9 * (1 - progress))
+		or ColorF(0.4, 1, 0.55, 0.9 * (1 - progress))
+	circle(flash.position, 0.2 + 0.7 * progress, color)
+	circle(flash.position, 0.1 + 0.35 * progress, color)
+	ball(flash.position, 0.12 * (1 - progress), color)
 	return true
 end
 
@@ -1226,7 +1235,7 @@ local function drawRope(tiedRope, seconds)
 		b = { x = to.x, y = to.y, z = to.z },
 		rgba = rgba,
 		sag = tiedRope.sag,
-		onVehicle = tiedRope.anchorVeh ~= nil,
+		onVehicle = tiedRope.anchorOnVehicle ~= nil,
 	}
 	if tiedRope.drawEnd then
 		tiedRope.drawEnd(tiedRope, from, to, seconds)
@@ -1239,7 +1248,7 @@ local function drawProbe()
 	if not preview then
 		return
 	end
-	ball(preview.pos, 0.12 * (1 + 0.12 * math.sin(clock * 2 * math.pi)), ColorF(0.3, 0.8, 1, 0.45))
+	ball(preview.position, 0.12 * (1 + 0.12 * math.sin(clock * 2 * math.pi)), ColorF(0.3, 0.8, 1, 0.45))
 end
 
 function rope.draw(seconds)
@@ -1298,9 +1307,9 @@ end
 
 function rope.onVehicleDestroyed(id)
 	for _, tiedRope in ipairs(rope.list()) do
-		if tiedRope.veh == id then
+		if tiedRope.vehicleId == id then
 			rope.release(tiedRope)
-		elseif tiedRope.anchorVeh and tiedRope.anchorVeh.id == id then
+		elseif tiedRope.anchorOnVehicle and tiedRope.anchorOnVehicle.id == id then
 			anchorLost(tiedRope, false)
 		end
 	end
@@ -1310,9 +1319,9 @@ end
 -- back (the vehicle's own onReset drops it too)
 function rope.onVehicleResetted(id)
 	for _, tiedRope in ipairs(rope.list()) do
-		if tiedRope.veh == id then
+		if tiedRope.vehicleId == id then
 			rope.release(tiedRope, LOST_MESSAGES[tiedRope.kind][1])
-		elseif tiedRope.anchorVeh and tiedRope.anchorVeh.id == id then
+		elseif tiedRope.anchorOnVehicle and tiedRope.anchorOnVehicle.id == id then
 			anchorLost(tiedRope, true)
 		end
 	end

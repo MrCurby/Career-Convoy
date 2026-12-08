@@ -118,15 +118,16 @@ local LOST_NO_GRIP, LOST_RESET, LOST_JUMP, LOST_TORN, LOST_SNAPPED = 0, 1, 2, 3,
 
 local REPORT_EVERY = 0.1 -- s: how often each rope's state goes back to the GE side
 
-local ropes = {} -- rid -> {kind, nodes = {{cid, m}}, velNodes = {{cid, w}}, tie (cid), ref (cid),
---  refDist, gripMass, vehMass, ax, ay, az (anchor; nil for a strap until it is
---  hooked on), placed (it jumped: pay out to it), onVehicle (the anchor is on a
---  vehicle), avx, avy, avz (the anchor's speed), pullX, pullY, pullZ (force on the
---  anchor, summed over the frame's steps), length, drum (m/s the rope runs out,
---  < 0 = in), winch, moving, speed, strength, tension (last step), peak (highest
---  since the last report), tensionF (averaged for snapping), tensionSum,
---  tensionTime (since the last frame), strain, slack, since,
---  last = {x, y, z} (tie node one frame ago)}
+-- ropeId -> {kind, nodes = {{nodeId, mass}}, velocityNodes = {{nodeId, weight}}, tie (node id),
+--  referenceNode (node id), referenceDistance, gripMass, vehicleMass, anchorX, anchorY, anchorZ
+--  (anchor; nil for a strap until it is hooked on), placed (it jumped: pay out to it), onVehicle
+--  (the anchor is on a vehicle), anchorVelocityX, anchorVelocityY, anchorVelocityZ (the anchor's
+--  speed), pullX, pullY, pullZ (force on the anchor, summed over the frame's steps), length, drum
+--  (m/s the rope runs out, < 0 = in), winch, moving, speed, strength, tension (last step), peak
+--  (highest since the last report), tensionFiltered (averaged for snapping), tensionSum,
+--  tensionTime (since the last frame), strain, slack, since, last = {x, y, z} (tie node one frame
+--  ago)}
+local ropes = {}
 local physicsStep = false -- the game calls onPhysicsStep for this vehicle
 
 -- tell the GE side something about this vehicle (module: careerConvoy_rope unless named)
@@ -222,23 +223,24 @@ local function tie(ropeId, kind, atX, atY, atZ, speed, strength)
 			vehicleMass = vehicleMass + nodeMass
 			local position = obj:getAbsNodePosition(nodeId)
 			local offsetX, offsetY, offsetZ = position.x - atX, position.y - atY, position.z - atZ
-			table.insert(
-				found,
-				{ cid = nodeId, m = nodeMass, d2 = offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ }
-			)
+			table.insert(found, {
+				nodeId = nodeId,
+				mass = nodeMass,
+				squaredDistance = offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ,
+			})
 		end
 	end
 	table.sort(found, function(first, second)
-		return first.d2 < second.d2
+		return first.squaredDistance < second.squaredDistance
 	end)
 	local nodes, gripMass = {}, 0
 	for rank, entry in ipairs(found) do
-		if rank > GRIP_MAX_NODES or (rank > GRIP_MIN_NODES and entry.d2 > GRIP_RADIUS * GRIP_RADIUS) then
+		if rank > GRIP_MAX_NODES or (rank > GRIP_MIN_NODES and entry.squaredDistance > GRIP_RADIUS * GRIP_RADIUS) then
 			break
 		end
-		if entry.m > 0 then
+		if entry.mass > 0 then
 			table.insert(nodes, entry)
-			gripMass = gripMass + entry.m
+			gripMass = gripMass + entry.mass
 		end
 	end
 	if #nodes == 0 or gripMass <= 0 or vehicleMass <= 0 then
@@ -251,23 +253,23 @@ local function tie(ropeId, kind, atX, atY, atZ, speed, strength)
 		table.insert(heavy, entry)
 	end
 	table.sort(heavy, function(first, second)
-		return first.m > second.m
+		return first.mass > second.mass
 	end)
 	local velocityNodes, velocityMass = {}, 0
 	for index = 1, math.min(VELOCITY_NODES, #heavy) do
-		velocityMass = velocityMass + heavy[index].m
+		velocityMass = velocityMass + heavy[index].mass
 	end
 	for index = 1, math.min(VELOCITY_NODES, #heavy) do
-		table.insert(velocityNodes, { cid = heavy[index].cid, w = heavy[index].m / velocityMass })
+		table.insert(velocityNodes, { nodeId = heavy[index].nodeId, weight = heavy[index].mass / velocityMass })
 	end
-	local tieNode, referenceId = nodes[1].cid, referenceNode()
+	local tieNode, referenceId = nodes[1].nodeId, referenceNode()
 	local strap = tonumber(kind) == KIND_STRAP
 	ropes[ropeId] = {
 		kind = strap and KIND_STRAP or KIND_TOW,
 		nodes = nodes,
 		velNodes = velocityNodes,
 		tie = tieNode,
-		ref = referenceId,
+		referenceNode = referenceId,
 		gripMass = gripMass,
 		vehMass = vehicleMass,
 		-- a tow rope's anchor starts at the grip; a strap has none until it is hooked on
@@ -301,8 +303,8 @@ local function tie(ropeId, kind, atX, atY, atZ, speed, strength)
 end
 careerConvoyRope.tie = tie
 
--- The node closest to a ray (camera position + direction): {cid, t, x, y, z} or nil.
--- t = distance along the ray.
+-- The node closest to a ray (camera position + direction): {nodeId, along, x, y, z} or nil.
+-- along = distance along the ray.
 local function nodeOnRay(cameraX, cameraY, cameraZ, directionX, directionY, directionZ, maxDistance)
 	local best = nil
 	for _, node in pairs(allNodes()) do
@@ -316,8 +318,9 @@ local function nodeOnRay(cameraX, cameraY, cameraZ, directionX, directionY, dire
 					relativeX - directionX * along, relativeY - directionY * along, relativeZ - directionZ * along
 				local miss = missX * missX + missY * missY + missZ * missZ
 				-- closest to the ray; among nearly equal ones the front-most (the one you see)
-				if not best or miss < best.miss - 0.01 or (miss < best.miss + 0.01 and along < best.t) then
-					best = { cid = nodeId, t = along, miss = miss, x = position.x, y = position.y, z = position.z }
+				if not best or miss < best.miss - 0.01 or (miss < best.miss + 0.01 and along < best.along) then
+					best =
+						{ nodeId = nodeId, along = along, miss = miss, x = position.x, y = position.y, z = position.z }
 				end
 			end
 		end
@@ -360,7 +363,7 @@ function careerConvoyRope.tieRay(
 		lose(ropeId, LOST_NO_GRIP)
 		return false
 	end
-	reportTied(ropeId, hit.t)
+	reportTied(ropeId, hit.along)
 	return true
 end
 
@@ -374,8 +377,8 @@ function careerConvoyRope.tieNearest(ropeId, kind, pointX, pointY, pointZ, speed
 			local position = obj:getAbsNodePosition(nodeId)
 			local offsetX, offsetY, offsetZ = position.x - pointX, position.y - pointY, position.z - pointZ
 			local squaredDistance = offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ
-			if not best or squaredDistance < best.d2 then
-				best = { d2 = squaredDistance, x = position.x, y = position.y, z = position.z }
+			if not best or squaredDistance < best.squaredDistance then
+				best = { squaredDistance = squaredDistance, x = position.x, y = position.y, z = position.z }
 			end
 		end
 	end
@@ -383,7 +386,7 @@ function careerConvoyRope.tieNearest(ropeId, kind, pointX, pointY, pointZ, speed
 		lose(ropeId, LOST_NO_GRIP)
 		return false
 	end
-	reportTied(ropeId, math.sqrt(best.d2))
+	reportTied(ropeId, math.sqrt(best.squaredDistance))
 	return true
 end
 
@@ -434,19 +437,20 @@ function careerConvoyRope.update(
 	end
 	ropeState.onVehicle = onVehicle == 1 or onVehicle == true
 	-- an anchor on a vehicle moves by itself; only a jump elsewhere means it was placed
-	if not ropeState.onVehicle and ropeState.ax then
-		local jump =
-			math.sqrt((anchorX - ropeState.ax) ^ 2 + (anchorY - ropeState.ay) ^ 2 + (anchorZ - ropeState.az) ^ 2)
+	if not ropeState.onVehicle and ropeState.anchorX then
+		local jump = math.sqrt(
+			(anchorX - ropeState.anchorX) ^ 2 + (anchorY - ropeState.anchorY) ^ 2 + (anchorZ - ropeState.anchorZ) ^ 2
+		)
 		if jump > ANCHOR_JUMP then
 			ropeState.placed = true
 		end
 	end
-	ropeState.ax, ropeState.ay, ropeState.az = anchorX, anchorY, anchorZ
+	ropeState.anchorX, ropeState.anchorY, ropeState.anchorZ = anchorX, anchorY, anchorZ
 	if ropeState.onVehicle then
-		ropeState.avx, ropeState.avy, ropeState.avz =
+		ropeState.anchorVelocityX, ropeState.anchorVelocityY, ropeState.anchorVelocityZ =
 			tonumber(anchorVelocityX) or 0, tonumber(anchorVelocityY) or 0, tonumber(anchorVelocityZ) or 0
 	else
-		ropeState.avx, ropeState.avy, ropeState.avz = 0, 0, 0
+		ropeState.anchorVelocityX, ropeState.anchorVelocityY, ropeState.anchorVelocityZ = 0, 0, 0
 	end
 	if winch == true then
 		winch = 1
@@ -469,17 +473,15 @@ function careerConvoyRope.release(ropeId)
 	ropes[ropeId] = nil
 end
 
-function careerConvoyRope.info(ropeId)
-	return ropes[ropeId]
-end
-
 -- the grip's speed (mass-weighted over its heaviest nodes)
 local function gripVelocity(ropeState)
 	local velocityX, velocityY, velocityZ = 0, 0, 0
-	for _, entry in ipairs(ropeState.velNodes) do
-		local vel = obj:getNodeVelocityVector(entry.cid)
+	for _, entry in ipairs(ropeState.velocityNodes) do
+		local nodeVelocity = obj:getNodeVelocityVector(entry.nodeId)
 		velocityX, velocityY, velocityZ =
-			velocityX + vel.x * entry.w, velocityY + vel.y * entry.w, velocityZ + vel.z * entry.w
+			velocityX + nodeVelocity.x * entry.weight,
+			velocityY + nodeVelocity.y * entry.weight,
+			velocityZ + nodeVelocity.z * entry.weight
 	end
 	return velocityX, velocityY, velocityZ
 end
@@ -487,23 +489,24 @@ end
 -- One step of a rope: the winch changes the rope's length, a taut rope pulls the grip towards
 -- the anchor. perFrame: forces for the whole frame (no physics step).
 local function ropeStep(ropeId, ropeState, seconds, perFrame)
-	if not ropeState.ax then
+	if not ropeState.anchorX then
 		return
 	end -- a strap that isn't hooked on yet
 	-- an anchor on a vehicle moves on at its speed until the next message
-	ropeState.ax, ropeState.ay, ropeState.az =
-		ropeState.ax + ropeState.avx * seconds,
-		ropeState.ay + ropeState.avy * seconds,
-		ropeState.az + ropeState.avz * seconds
+	ropeState.anchorX, ropeState.anchorY, ropeState.anchorZ =
+		ropeState.anchorX + ropeState.anchorVelocityX * seconds,
+		ropeState.anchorY + ropeState.anchorVelocityY * seconds,
+		ropeState.anchorZ + ropeState.anchorVelocityZ * seconds
 	local tieAt = obj:getAbsNodePosition(ropeState.tie)
-	local offsetX, offsetY, offsetZ = ropeState.ax - tieAt.x, ropeState.ay - tieAt.y, ropeState.az - tieAt.z
+	local offsetX, offsetY, offsetZ =
+		ropeState.anchorX - tieAt.x, ropeState.anchorY - tieAt.y, ropeState.anchorZ - tieAt.z
 	local span = math.sqrt(offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ)
 	local strap = ropeState.kind == KIND_STRAP
 	-- a strap is pulled tight once, when it is hooked on
 	if not ropeState.length then
 		ropeState.length = strap and math.max(STRAP_MIN, span - STRAP_PRELOAD) or span
 	end
-	local weight = ropeState.vehMass * GRAVITY
+	local weight = ropeState.vehicleMass * GRAVITY
 	do
 		local pull = weight * ropeState.strength / 100
 		-- the winch: the motor slows down under load and stalls at once at the pull limit (it can't
@@ -542,24 +545,24 @@ local function ropeStep(ropeId, ropeState, seconds, perFrame)
 		-- the stretch grows when the grip moves away from the anchor (or the anchor away from the
 		-- grip) and when the drum winds in
 		local stretchRate = -(
-				(velocityX - ropeState.avx) * unitX
-				+ (velocityY - ropeState.avy) * unitY
-				+ (velocityZ - ropeState.avz) * unitZ
+				(velocityX - ropeState.anchorVelocityX) * unitX
+				+ (velocityY - ropeState.anchorVelocityY) * unitY
+				+ (velocityZ - ropeState.anchorVelocityZ) * unitZ
 			) - ropeState.drum
 		local stiffness = weight
 			/ (strap and STRAP_STRETCH or math.max(ROPE_STRETCH_MIN, ROPE_STRAIN * ropeState.length))
 		stiffness = math.min(stiffness, STABLE_K * ropeState.gripMass / (seconds * seconds))
 		local damping = math.min(
-			ROPE_DAMPING * 2 * math.sqrt(stiffness * ropeState.vehMass),
+			ROPE_DAMPING * 2 * math.sqrt(stiffness * ropeState.vehicleMass),
 			STABLE_C * ropeState.gripMass / seconds
 		)
 		tension = math.max(0, stiffness * stretch + damping * stretchRate)
 		for _, entry in ipairs(ropeState.nodes) do
-			local force = tension * entry.m / ropeState.gripMass
+			local force = tension * entry.mass / ropeState.gripMass
 			if perFrame then
-				obj:applyForceVectorTime(entry.cid, vec3(unitX * force, unitY * force, unitZ * force), seconds)
+				obj:applyForceVectorTime(entry.nodeId, vec3(unitX * force, unitY * force, unitZ * force), seconds)
 			else
-				obj:applyForceVector(entry.cid, vec3(unitX * force, unitY * force, unitZ * force))
+				obj:applyForceVector(entry.nodeId, vec3(unitX * force, unitY * force, unitZ * force))
 			end
 		end
 		-- the same pull, the other way, on the anchor
@@ -572,8 +575,9 @@ local function ropeStep(ropeId, ropeState, seconds, perFrame)
 	ropeState.peak = math.max(ropeState.peak, tension)
 	ropeState.tensionSum, ropeState.tensionTime =
 		ropeState.tensionSum + tension * seconds, ropeState.tensionTime + seconds
-	ropeState.tensionF = ropeState.tensionF + (tension - ropeState.tensionF) * math.min(1, seconds / BREAK_FILTER)
-	if ropeState.tensionF > ROPE_BREAK * weight then
+	ropeState.tensionFiltered = ropeState.tensionFiltered
+		+ (tension - ropeState.tensionFiltered) * math.min(1, seconds / BREAK_FILTER)
+	if ropeState.tensionFiltered > ROPE_BREAK * weight then
 		lose(ropeId, LOST_SNAPPED)
 	end
 end
@@ -613,7 +617,7 @@ local HITCH_TAGS = { "hitch", "fifthwheel", "gooseneck" }
 local STRAP_REACH = 2.5 -- m: a strap's carrier end at most this far from its corner
 local STRAP_ABOVE = 0.2 -- m: a carrier end at most this much higher than its corner
 
-local anchors = {} -- rid -> {node, nodes = {{cid, m}}, mass, fx, fy, fz, age}
+local anchors = {} -- ropeId -> {node, nodes = {{nodeId, mass}}, mass, forceX, forceY, forceZ, age}
 
 local function isHitch(node)
 	local tag = node.couplerTag or node.tag
@@ -648,25 +652,29 @@ local function anchorAt(ropeId, nodeId, hitch)
 		if id then
 			local nodeMass = tonumber(obj:getNodeMass(id)) or 0
 			if nodeMass > 0 then
-				table.insert(found, { cid = id, m = nodeMass, d = distance(obj:getAbsNodePosition(id), center) })
+				table.insert(
+					found,
+					{ nodeId = id, mass = nodeMass, distance = distance(obj:getAbsNodePosition(id), center) }
+				)
 			end
 		end
 	end
 	table.sort(found, function(first, second)
-		return first.d < second.d
+		return first.distance < second.distance
 	end)
 	local nodes, mass = {}, 0
 	for rank, entry in ipairs(found) do
-		if rank > GRIP_MAX_NODES or (rank > GRIP_MIN_NODES and entry.d > GRIP_RADIUS) then
+		if rank > GRIP_MAX_NODES or (rank > GRIP_MIN_NODES and entry.distance > GRIP_RADIUS) then
 			break
 		end
 		table.insert(nodes, entry)
-		mass = mass + entry.m
+		mass = mass + entry.mass
 	end
 	if mass <= 0 then
 		return false
 	end
-	anchors[ropeId] = { node = nodeId, nodes = nodes, mass = mass, fx = 0, fy = 0, fz = 0, age = ANCHOR_PULL_KEEP }
+	anchors[ropeId] =
+		{ node = nodeId, nodes = nodes, mass = mass, forceX = 0, forceY = 0, forceZ = 0, age = ANCHOR_PULL_KEEP }
 	switchOnPhysicsStep("anchor")
 	reportToGE("onAnchorNode", "%d, %d, %d", ropeId, nodeId, hitch and 1 or 0)
 	return true
@@ -686,27 +694,27 @@ local function hookPointNear(point)
 				if nodeDistance <= TARGET_RANGE then
 					table.insert(targets, tostring(nodeId))
 				end
-				if nodeDistance <= HITCH_SNAP and (not bestHitch or nodeDistance < bestHitch.d) then
-					bestHitch = { cid = nodeId, d = nodeDistance }
+				if nodeDistance <= HITCH_SNAP and (not bestHitch or nodeDistance < bestHitch.distance) then
+					bestHitch = { nodeId = nodeId, distance = nodeDistance }
 				end
 			elseif nodeDistance <= NODE_SNAP then
-				if not bestAny or nodeDistance < bestAny.d then
-					bestAny = { cid = nodeId, d = nodeDistance }
+				if not bestAny or nodeDistance < bestAny.distance then
+					bestAny = { nodeId = nodeId, distance = nodeDistance }
 				end
 				if
 					(tonumber(obj:getNodeMass(nodeId)) or 0) >= minMass
-					and (not bestSturdy or nodeDistance < bestSturdy.d)
+					and (not bestSturdy or nodeDistance < bestSturdy.distance)
 				then
-					bestSturdy = { cid = nodeId, d = nodeDistance }
+					bestSturdy = { nodeId = nodeId, distance = nodeDistance }
 				end
 			end
 		end
 	end
 	if bestHitch then
-		return bestHitch.cid, true, targets
+		return bestHitch.nodeId, true, targets
 	end
 	local best = bestSturdy or bestAny
-	return best and best.cid or nil, false, targets
+	return best and best.nodeId or nil, false, targets
 end
 
 --- A rope's loose end is at endX/endY/endZ: report the tow hitches near it and where it would hook on.
@@ -730,7 +738,7 @@ function careerConvoyRope.anchorPull(ropeId, pullX, pullY, pullZ)
 	if not anchor then
 		return
 	end
-	anchor.fx, anchor.fy, anchor.fz = tonumber(pullX) or 0, tonumber(pullY) or 0, tonumber(pullZ) or 0
+	anchor.forceX, anchor.forceY, anchor.forceZ = tonumber(pullX) or 0, tonumber(pullY) or 0, tonumber(pullZ) or 0
 	anchor.age = 0
 end
 
@@ -738,20 +746,16 @@ function careerConvoyRope.anchorRelease(ropeId)
 	anchors[ropeId] = nil
 end
 
-function careerConvoyRope.anchorInfo(ropeId)
-	return anchors[ropeId]
-end
-
 local function anchorStep(seconds, perFrame)
 	for _, anchor in pairs(anchors) do
 		if anchor.age < ANCHOR_PULL_KEEP then
 			for _, entry in ipairs(anchor.nodes) do
-				local share = entry.m / anchor.mass
-				local force = vec3(anchor.fx * share, anchor.fy * share, anchor.fz * share)
+				local share = entry.mass / anchor.mass
+				local force = vec3(anchor.forceX * share, anchor.forceY * share, anchor.forceZ * share)
 				if perFrame then
-					obj:applyForceVectorTime(entry.cid, force, seconds)
+					obj:applyForceVectorTime(entry.nodeId, force, seconds)
 				else
-					obj:applyForceVector(entry.cid, force)
+					obj:applyForceVector(entry.nodeId, force)
 				end
 			end
 		end
@@ -807,8 +811,8 @@ function careerConvoyRope.strapCorners(requestId)
 					position.x - origin.x, position.y - origin.y, position.z - origin.z
 				local height = relativeX * up.x + relativeY * up.y + relativeZ * up.z
 				table.insert(points, {
-					cid = nodeId,
-					p = position,
+					nodeId = nodeId,
+					position = position,
 					f = relativeX * forward.x + relativeY * forward.y + relativeZ * forward.z,
 					l = relativeX * left.x + relativeY * left.y + relativeZ * left.z,
 					h = height,
@@ -828,7 +832,10 @@ function careerConvoyRope.strapCorners(requestId)
 				end
 			end
 			if best then
-				table.insert(list, string.format("%d,%.3f,%.3f,%.3f", best.cid, best.p.x, best.p.y, best.p.z))
+				table.insert(
+					list,
+					string.format("%d,%.3f,%.3f,%.3f", best.nodeId, best.position.x, best.position.y, best.position.z)
+				)
 			end
 		end
 	end
@@ -853,14 +860,14 @@ function careerConvoyRope.hookBelow(requestId, corners)
 				if
 					position.z <= corner.z + STRAP_ABOVE
 					and nodeDistance <= STRAP_REACH
-					and (not best or nodeDistance < best.d)
+					and (not best or nodeDistance < best.distance)
 				then
-					best = { cid = nodeId, d = nodeDistance }
+					best = { nodeId = nodeId, distance = nodeDistance }
 				end
 			end
 		end
 		if best then
-			table.insert(out, string.format("%d,%d,%.3f", cornerIndex, best.cid, best.d))
+			table.insert(out, string.format("%d,%d,%.3f", cornerIndex, best.nodeId, best.distance))
 		end
 	end
 	reportToStraps("onHookBelow", "%d, %q", tonumber(requestId) or 0, table.concat(out, ";"))
@@ -886,9 +893,10 @@ local function ropeFrame(ropeId, ropeState, seconds)
 	end
 	ropeState.last = { x = tieX, y = tieY, z = tieZ }
 	if
-		ropeState.ref
-		and ropeState.refDist
-		and math.abs(distance(tieAt, obj:getAbsNodePosition(ropeState.ref)) - ropeState.refDist) > TIE_TEAR
+		ropeState.referenceNode
+		and ropeState.referenceDistance
+		and math.abs(distance(tieAt, obj:getAbsNodePosition(ropeState.referenceNode)) - ropeState.referenceDistance)
+			> TIE_TEAR
 	then
 		lose(ropeId, LOST_TORN)
 		return
@@ -900,7 +908,7 @@ local function ropeFrame(ropeId, ropeState, seconds)
 		end
 	end
 	-- what this frame's steps pulled on average
-	local weight = ropeState.vehMass * GRAVITY
+	local weight = ropeState.vehicleMass * GRAVITY
 	local tension = ropeState.tensionTime > 0 and ropeState.tensionSum / ropeState.tensionTime or ropeState.tension
 	if ropeState.onVehicle and ropeState.tensionTime > 0 then
 		local pullTime = ropeState.tensionTime

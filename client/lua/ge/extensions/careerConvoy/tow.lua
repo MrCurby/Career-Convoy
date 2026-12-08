@@ -103,7 +103,7 @@ local function attach(id, tieCommand)
 	towRope.update = update
 	towRope.drawEnd = drawEnd
 	towRope.anchored = function(tiedRope)
-		rope.message("Hooked onto the " .. tiedRope.anchorVeh.name)
+		rope.message("Hooked onto the " .. tiedRope.anchorOnVehicle.name)
 		pushApp()
 	end
 	towRope.gone = function(tiedRope)
@@ -139,7 +139,7 @@ local function attachAtView()
 	end
 	local cameraPosition, viewDirection = rope.cameraPos(), rope.viewDir()
 	local found = cameraPosition and viewDirection and rope.vehicleOnRay(cameraPosition, viewDirection)
-	local ok, errorMessage = rope.canRope(found and found.veh, found and found.id)
+	local ok, errorMessage = rope.canRope(found and found.vehicle, found and found.id)
 	if not ok then
 		rope.message(errorMessage)
 		return false
@@ -168,7 +168,7 @@ end
 -- For a vehicle the rope can't free (e.g. wrapped around a lamp post) – the one on the rope, or
 -- without a rope the one you look at (picked like "attach where I look"): the game's own recovery
 -- "Tow to road" (core/recoveryPrompt.lua, towToRoad) puts it on the last road it drove on and keeps
--- the damage – spawn.teleportToLastRoad(veh, {resetVehicle = false}). The career charges $75 for
+-- the damage – spawn.teleportToLastRoad(vehicle, {resetVehicle = false}). The career charges $75 for
 -- it (free with roadside assistance); here it is free. Like in the game, only while the vehicle is
 -- (nearly) standing still and not in a police chase.
 
@@ -199,28 +199,28 @@ local function inPursuit(id)
 end
 
 -- The vehicle to tow: the one on the rope, otherwise the one in the middle of the view.
--- Returns veh, id, or nil and a message.
+-- Returns the vehicle and its id, or nil and a message.
 local function towTarget()
 	if towRope then
-		local vehicle = be:getObjectByID(towRope.veh)
+		local vehicle = be:getObjectByID(towRope.vehicleId)
 		if not vehicle then
 			return nil, "Vehicle not found"
 		end
-		return vehicle, towRope.veh
+		return vehicle, towRope.vehicleId
 	end
 	local cameraPosition, viewDirection = rope.cameraPos(), rope.viewDir()
 	local found = cameraPosition and viewDirection and rope.vehicleOnRay(cameraPosition, viewDirection)
-	local ok, errorMessage = rope.canRope(found and found.veh, found and found.id)
+	local ok, errorMessage = rope.canRope(found and found.vehicle, found and found.id)
 	if not ok then
 		return nil, errorMessage
 	end
-	return found.veh, found.id
+	return found.vehicle, found.id
 end
 
 --== Flip upright ==================================================================
 -- A vehicle on its roof or side (a crashed car of a towing job, a rollover): the game's own
 -- recovery "Flip upright" (core/recoveryPrompt.lua, flipUpright) turns it onto its wheels where it
--- is and keeps the damage – spawn.safeTeleport(veh, its position, upright, ..., false). The career
+-- is and keeps the damage – spawn.safeTeleport(vehicle, its position, upright, ..., false). The career
 -- charges $50 for it; here it is free, with the Tow app (client.allowRopes). The button shows only
 -- while the vehicle is tilted more than FLIP_TILT.
 
@@ -387,7 +387,7 @@ function drawEnd(tiedRope, from, to, seconds)
 		or rope.ANCHOR_RESTING
 	local pulse = tiedRope.winch == 1 and not tiedRope.nudge and 1 + 0.25 * math.sin(rope.clock() * 2 * math.pi * 1.5)
 		or 1
-	if tiedRope.anchorVeh then
+	if tiedRope.anchorOnVehicle then
 		-- on a vehicle: a shackle on the point, no post and no ground marker
 		shapes.ball(to, 0.08 * pulse, ColorF(rgb[1], rgb[2], rgb[3], rgb[4]))
 	else
@@ -396,7 +396,7 @@ function drawEnd(tiedRope, from, to, seconds)
 		ropeRemote.drawHookPoints(tiedRope, to)
 	end
 	-- the winch gauge above the anchor, while the winch hauls in
-	local gaugeAt = { x = to.x, y = to.y, z = to.z + (tiedRope.anchorVeh and 0.45 or rope.PIN_HEIGHT + 0.4) }
+	local gaugeAt = { x = to.x, y = to.y, z = to.z + (tiedRope.anchorOnVehicle and 0.45 or rope.PIN_HEIGHT + 0.4) }
 	if tiedRope.winch == 1 then
 		winchGauge(gaugeAt, tiedRope.strain or 0)
 	end
@@ -418,12 +418,12 @@ end
 local function canStrapDown()
 	local strapsApp = straps()
 	return towRope ~= nil
-		and towRope.anchorVeh ~= nil
+		and towRope.anchorOnVehicle ~= nil
 		and towRope.winch == 0
 		and towRope.length ~= nil
 		and towRope.length <= STRAP_ROPE
 		and strapsApp ~= nil
-		and not strapsApp.isStrapped(towRope.veh)
+		and not strapsApp.isStrapped(towRope.vehicleId)
 end
 
 -- own vehicles near the camera that can take a rope, nearest first (at most 6)
@@ -482,7 +482,7 @@ function tow.appState()
 		strengths = choices,
 	}
 	if towRope then
-		local vehicle = be:getObjectByID(towRope.veh)
+		local vehicle = be:getObjectByID(towRope.vehicleId)
 		state.vehicle = vehicle and rope.vehicleName(vehicle) or "?"
 		state.winch = towRope.winch
 		state.moving = towRope.nudge ~= nil
@@ -491,9 +491,9 @@ function tow.appState()
 		state.slack = towRope.slack ~= false
 		state.stuck = rope.stuck(towRope)
 		state.length = towRope.length
-		if towRope.anchorVeh then
-			state.anchorVehicle = towRope.anchorVeh.name
-			state.anchorHitch = towRope.anchorVeh.hitch
+		if towRope.anchorOnVehicle then
+			state.anchorVehicle = towRope.anchorOnVehicle.name
+			state.anchorHitch = towRope.anchorOnVehicle.hitch
 			state.strapDown = canStrapDown()
 			state.strapBusy = state.strapDown and straps().busy()
 		else
@@ -532,7 +532,7 @@ function tow.uiStrapDown()
 	if not canStrapDown() then
 		return false
 	end
-	local ok, errorMessage = straps().strapOnto(towRope.veh, towRope.anchorVeh.id)
+	local ok, errorMessage = straps().strapOnto(towRope.vehicleId, towRope.anchorOnVehicle.id)
 	if not ok and errorMessage then
 		rope.message(errorMessage)
 	end
