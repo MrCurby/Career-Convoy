@@ -126,11 +126,6 @@ function jobs.distance2D(from, to)
 end
 local distance2D = jobs.distance2D
 
-local function distance3D(from, to)
-	local offsetX, offsetY, offsetZ = from.x - to.x, from.y - to.y, (from.z or 0) - (to.z or 0)
-	return math.sqrt(offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ)
-end
-
 --- The distance from `from` to `to` by road (m): the game's way between the two points
 --- (map.getPointToPointPath, which also finds where to join and leave the roads), its length
 --- (map.getPathLen) and the bits off the road at both ends. nil without a road map or a way.
@@ -158,7 +153,7 @@ function jobs.driveDistance(from, to)
 		if not (first and last) then
 			return nil
 		end
-		return distance3D(from, first) + map.getPathLen(path) + distance3D(last, to)
+		return util.distance(from, first) + map.getPathLen(path) + util.distance(last, to)
 	end)
 	return ok and tonumber(distance) or nil
 end

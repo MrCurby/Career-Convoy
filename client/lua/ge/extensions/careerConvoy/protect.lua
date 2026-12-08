@@ -30,8 +30,8 @@ local guard = nil -- {since, wrapped = {[module] = {original, wrapper}}}
 
 local function remoteVehicleIds()
 	local remote = {}
-	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
-	if type(multiplayerVehicles) ~= "table" or type(multiplayerVehicles.getVehicles) ~= "function" then
+	local multiplayerVehicles = util.multiplayerVehicles()
+	if not multiplayerVehicles then
 		return remote
 	end
 	for _, vehicle in pairs(multiplayerVehicles.getVehicles() or {}) do
