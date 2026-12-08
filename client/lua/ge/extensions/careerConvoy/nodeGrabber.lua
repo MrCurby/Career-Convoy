@@ -15,7 +15,7 @@
 --
 -- Grabbing another vehicle from inside one: the game switches to the free camera
 -- (server/commands.lua, onNodegrabStart -> setFreeCamera()) and passes no player on to
--- core_camera.resetCamera. In 0.38 that ends in be:getPlayerVehicleID(nil), a "Fatal Lua Error".
+-- core_camera.resetCamera. In 0.40 that ends in be:getPlayerVehicleID(nil), a "Fatal Lua Error".
 -- The career never gets there (it blocks the grabber in a vehicle), so this extension, which lifts
 -- that block, gives resetCamera player 0 (you) when none is given.
 --
