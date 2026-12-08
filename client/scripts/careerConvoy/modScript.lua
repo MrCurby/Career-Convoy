@@ -48,10 +48,16 @@
 -- ui/modules/apps/CareerConvoy-SpeedLimit/ (the speed limit sign).
 -- 'manual' keeps the extensions alive across map changes – the career keeps
 -- switching levels and reloading its modules.
+-- Kept out of the game's list for a Lua reload: leaving a server, BeamMP removes this mod and
+-- reloads Lua, and the game would try to load every extension again from a mod that is gone
+-- (about 30 error lines). While the mod is there, BeamMP runs this script again on every join.
 
 local function loadPersistent(path)
 	load(path)
 	setExtensionUnloadMode(path, "manual")
+	if type(extensions.disableSerialization) == "function" then
+		extensions.disableSerialization(extensions.luaPathToExtName(path))
+	end
 end
 
 loadPersistent("careerConvoy/util")

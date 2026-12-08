@@ -1,6 +1,6 @@
 -- Career-Convoy :: the players' UI layouts
 --
--- Two jobs on join (after the career start):
+-- Three jobs on join (after the career start):
 --   A) remove Mileage leftovers (client.cleanupMileageApps)
 --   B) add the apps "Career-Convoy Menu", "Career-Convoy Phone" and "Career-Convoy Speed Limit" to the
 --      career layout ONCE each
@@ -20,6 +20,10 @@
 --   * everything else (own arrangement, other mods, BeamMP chat …) stays unchanged
 --   * before the first change every file is backed up as <file>.careerconvoy-backup
 -- Can be switched off with client.cleanupMileageApps = false.
+--
+-- C) Keys bound while the mod was called SharedCareer (sharedCareerMenu, sharedCareerPhone) are
+--    renamed once in the player's key bindings (settings/inputmaps/*.diff); a key that is only the
+--    default anyway is dropped. Otherwise the game reports "Couldn't find action" on every start.
 
 local cleanup = {}
 
@@ -402,6 +406,79 @@ local function notifyLayouts()
 	end
 end
 
+--== C) Keys from the time the mod was called SharedCareer =========================
+
+local KEYS_RENAMED_STATE = "keysRenamedToCareerConvoy"
+local INPUTMAP_DIR = "/settings/inputmaps/"
+-- old action -> the extension whose key it is now (its KEY_ACTION and default KEY)
+local KEY_RENAMES = {
+	sharedCareerMenu = "careerConvoy_menu",
+	sharedCareerPhone = "careerConvoy_phone",
+}
+
+--- Renames the old actions in one key bindings file ({bindings = {...}, removed = {...}}; the
+--- table is modified). keys: old action -> {action, default}. Returns the number of changes.
+function cleanup.renameKeysInBindings(data, keys)
+	local changed = 0
+	for _, listName in ipairs({ "bindings", "removed" }) do
+		local list = data[listName]
+		if type(list) == "table" then
+			for index = #list, 1, -1 do
+				local binding = list[index]
+				local key = type(binding) == "table" and keys[binding.action]
+				if key then
+					if listName == "bindings" and binding.control == key.default then
+						table.remove(list, index)
+					else
+						binding.action = key.action
+					end
+					changed = changed + 1
+				end
+			end
+		end
+	end
+	return changed
+end
+
+function cleanup.renameKeysOnce()
+	local state = util.readState()
+	if state[KEYS_RENAMED_STATE] then
+		return 0
+	end
+	local keys = {}
+	for oldAction, extensionName in pairs(KEY_RENAMES) do
+		local owner = util.extension(extensionName)
+		if not owner then
+			return 0 -- try again on the next join
+		end
+		keys[oldAction] = { action = owner.KEY_ACTION, default = owner.KEY }
+	end
+	local ok, files = pcall(function()
+		return FS:findFiles(INPUTMAP_DIR, "*.diff", -1, true, false)
+	end)
+	local total = 0
+	for _, path in ipairs(ok and type(files) == "table" and files or {}) do
+		local readOk, data = pcall(jsonReadFile, path)
+		local changed = readOk and type(data) == "table" and cleanup.renameKeysInBindings(data, keys) or 0
+		if changed > 0 then
+			if pcall(jsonWriteFile, path, data, true) then
+				total = total + changed
+				if core_input_bindings and type(core_input_bindings.onFileChanged) == "function" then
+					pcall(core_input_bindings.onFileChanged, "/" .. tostring(path):gsub("^/", ""))
+				end
+			else
+				util.log("E", "cleanup", "could not write " .. tostring(path))
+			end
+		end
+	end
+	state[KEYS_RENAMED_STATE] = true
+	util.writeState(state)
+	if total > 0 then
+		util.log("I", "cleanup", "renamed " .. total .. " key binding(s) from the time of SharedCareer")
+	end
+	return total
+end
+
 --- Cleans up all layout files. Returns the number of removed apps.
 function cleanup.run()
 	local total, files = 0, 0
@@ -460,6 +537,10 @@ function cleanup.onCareerActive(active)
 		util.log("E", "cleanup", "moving Career-Convoy apps failed: " .. tostring(moved))
 	elseif moved > 0 then
 		changed = true
+	end
+	local okKeys, keysError = pcall(cleanup.renameKeysOnce)
+	if not okKeys then
+		util.log("E", "cleanup", "renaming old keys failed: " .. tostring(keysError))
 	end
 	if config.addApps ~= false then
 		local ok, added = pcall(cleanup.addAppsOnce)

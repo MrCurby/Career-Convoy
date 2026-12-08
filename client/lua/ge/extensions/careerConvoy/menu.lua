@@ -52,8 +52,8 @@ local KEYS = {
 	["client.showPlayerStatus"] = true,
 }
 
-local KEY_ACTION = "careerConvoyMenu"
-local KEY = "f7"
+menu.KEY_ACTION = "careerConvoyMenu"
+menu.KEY = "f7"
 local keyRegistered = false
 
 --- State for the window, or nil without server settings.
@@ -202,10 +202,10 @@ local function registerKey()
 		return
 	end
 	keyRegistered = true
-	util.addKey("menu", KEY_ACTION, {
+	util.addKey("menu", menu.KEY_ACTION, {
 		title = "Career-Convoy: show/hide menu",
 		desc = "Expands or collapses the Career-Convoy menu",
-		default = KEY,
+		default = menu.KEY,
 		onDown = function()
 			if guihooks then
 				guihooks.trigger("CareerConvoyToggle", {})
