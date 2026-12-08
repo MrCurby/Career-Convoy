@@ -179,7 +179,7 @@ local function speedOf(vehicle)
 		return 0
 	end
 	local ok, velocity = pcall(vehicle.getVelocity, vehicle)
-	velocity = ok and rope.plainVector(velocity)
+	velocity = ok and util.plainVector(velocity)
 	if not velocity then
 		return 0
 	end
@@ -232,7 +232,7 @@ local function tilted(vehicle)
 		return false
 	end
 	local ok, up = pcall(vehicle.getDirectionVectorUp, vehicle)
-	up = ok and rope.plainVector(up)
+	up = ok and util.plainVector(up)
 	return up ~= nil and up.z < FLIP_TILT
 end
 
@@ -439,7 +439,7 @@ local function nearbyVehicles()
 		if vehicle and type(vehicle.getID) == "function" and type(vehicle.getPosition) == "function" then
 			local id = vehicle:getID()
 			if rope.canRope(vehicle, id) then
-				local distance = rope.distance(rope.plainVector(vehicle:getPosition()), cameraPosition)
+				local distance = util.distance(util.plainVector(vehicle:getPosition()), cameraPosition)
 				if distance <= NEARBY_RANGE then
 					table.insert(
 						list,
@@ -501,7 +501,7 @@ function tow.appState()
 		end
 		local grip = rope.gripNow(towRope)
 		if grip and towRope.target then
-			state.distance = rope.distance(grip, towRope.target)
+			state.distance = util.distance(grip, towRope.target)
 		end
 	else
 		state.nearby = nearbyVehicles()

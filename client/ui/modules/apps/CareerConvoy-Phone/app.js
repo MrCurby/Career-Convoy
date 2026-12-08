@@ -465,7 +465,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	};
 	// a job's tags in one line, for the list ("Engine failure · Flat tire")
 	$scope.tagLine = function (job) {
-		return (job.tags || []).map(function (tag) { return tag.text; }).join(' · ');
+		return job.tags.map(function (tag) { return tag.text; }).join(' · ');
 	};
 	// the step of your job (0-based, into its steps); the last one is "paid"
 	$scope.jobStep = function () {
@@ -524,7 +524,11 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 			var sections = Array.isArray(data.sections) ? data.sections : [];
 			sections.forEach(function (section) {
 				if (!Array.isArray(section.groups)) section.groups = [];
-				section.groups.forEach(function (group) { if (!Array.isArray(group.jobs)) group.jobs = []; });
+				section.groups.forEach(function (group) {
+					if (!Array.isArray(group.jobs)) group.jobs = [];
+					// a job without tags: its empty Lua table arrives as {}
+					group.jobs.forEach(function (job) { if (!Array.isArray(job.tags)) job.tags = []; });
+				});
 			});
 			// licenses by job type; an empty Lua table arrives as []
 			var licenses = data.licenses && typeof data.licenses === 'object' && !Array.isArray(data.licenses) ? data.licenses : {};

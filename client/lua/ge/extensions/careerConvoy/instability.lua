@@ -69,18 +69,6 @@ local function call(vehicle, method)
 	return ok and result or nil
 end
 
-local function getMultiplayerVehicles()
-	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
-	if
-		type(multiplayerVehicles) == "table"
-		and type(multiplayerVehicles.getVehicles) == "function"
-		and type(multiplayerVehicles.isOwn) == "function"
-	then
-		return multiplayerVehicles
-	end
-	return nil
-end
-
 -- serverId, entry of a game id in BeamMP's list, or nil
 local function entryOf(multiplayerVehicles, gameId)
 	for serverId, entry in pairs(multiplayerVehicles.getVehicles() or {}) do
@@ -144,7 +132,7 @@ local function makeSetPositionRotationVelocity(original)
 			return original(gameVehicleId, positionData, ...)
 		end
 		drops.count = drops.count + 1
-		local multiplayerVehicles, entry = getMultiplayerVehicles(), nil
+		local multiplayerVehicles, entry = util.multiplayerVehicles(), nil
 		if multiplayerVehicles then
 			entry = select(2, entryOf(multiplayerVehicles, gameVehicleId))
 		end
@@ -177,11 +165,6 @@ end
 
 local function positionOf(vehicle)
 	return util.plainVector(call(vehicle, "getPosition"))
-end
-
-local function distance(from, to)
-	local offsetX, offsetY, offsetZ = from.x - to.x, from.y - to.y, from.z - to.z
-	return math.sqrt(offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ)
 end
 
 local function ago(time, now)
@@ -227,7 +210,7 @@ local function contextOf(multiplayerVehicles, vehicleId, vehicle, serverId)
 		local id = entry.gameVehicleID
 		local other = id and id ~= vehicleId and id ~= -1 and not multiplayerVehicles.isOwn(id) and be:getObjectByID(id)
 		local position = other and positionOf(other)
-		local nearDistance = position and distance(here, position)
+		local nearDistance = position and util.distance(here, position)
 		if nearDistance and nearDistance <= NEAR_RANGE and (not best or nearDistance < best.nearDistance) then
 			best = { nearDistance = nearDistance, owner = entry.ownerName, hidden = call(other, "getActive") == false }
 		end
@@ -341,7 +324,7 @@ function instability.onInstabilityDetected(vehicleId)
 	if not util.isMP() then
 		return
 	end
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	local vehicle = multiplayerVehicles and vehicleId and be:getObjectByID(vehicleId)
 	if not vehicle then
 		return

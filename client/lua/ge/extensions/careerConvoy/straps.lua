@@ -83,7 +83,7 @@ local function drawEnd(strap, from, to)
 		ropeRemote.groundMarker(to, LOOSE_END)
 		ropeRemote.drawHookPoints(strap, to)
 	end
-	local distance = rope.distance(from, to)
+	local distance = util.distance(from, to)
 	if distance < 0.01 then
 		return
 	end
@@ -220,7 +220,7 @@ function straps.onStrapCorners(id, requestId, list)
 	end
 	pending.corners = corners
 	local cargo = be:getObjectByID(id)
-	local at = cargo and type(cargo.getPosition) == "function" and rope.plainVector(cargo:getPosition())
+	local at = cargo and type(cargo.getPosition) == "function" and util.plainVector(cargo:getPosition())
 	if #corners == 0 or not at then
 		pending = nil
 		rope.message("Can't strap this car")
@@ -236,12 +236,12 @@ function straps.onStrapCorners(id, requestId, list)
 		local vehicleId = vehicle and type(vehicle.getID) == "function" and vehicle:getID()
 		local position = vehicleId
 			and type(vehicle.getPosition) == "function"
-			and rope.plainVector(vehicle:getPosition())
+			and util.plainVector(vehicle:getPosition())
 		if
 			position
 			and (not pending.carrier or vehicleId == pending.carrier)
 			and rope.canHold(vehicle, vehicleId, id)
-			and rope.distance(position, at) <= CARRIER_SEARCH
+			and util.distance(position, at) <= CARRIER_SEARCH
 		then
 			pending.asked[vehicleId] = true
 			rope.sendToVehicle(

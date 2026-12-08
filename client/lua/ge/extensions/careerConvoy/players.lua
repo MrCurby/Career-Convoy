@@ -30,14 +30,6 @@ local navigating = nil -- name of the player we navigate to
 local watching = nil -- {name, ownVehicleId}
 local suffixed = {} -- name -> text that was set (for cleaning up)
 
-local function getMultiplayerVehicles()
-	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
-	if type(multiplayerVehicles) == "table" then
-		return multiplayerVehicles
-	end
-	return nil
-end
-
 local function myName()
 	local multiplayerConfig = rawget(_G, "MPConfig")
 	return multiplayerConfig and type(multiplayerConfig.getNickname) == "function" and multiplayerConfig.getNickname()
@@ -78,7 +70,7 @@ end
 --== name tags =================================================================
 
 local function setSuffix(name, text)
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	if not multiplayerVehicles or type(multiplayerVehicles.setPlayerNickSuffix) ~= "function" then
 		return
 	end
@@ -145,7 +137,7 @@ end
 --== menu actions ==============================================================
 
 function players.uiNavigate(name)
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	if
 		not multiplayerVehicles
 		or type(name) ~= "string"
@@ -159,7 +151,7 @@ function players.uiNavigate(name)
 end
 
 local function stopFollowing()
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	if navigating and multiplayerVehicles and type(multiplayerVehicles.groundmarkerFollowPlayer) == "function" then
 		pcall(multiplayerVehicles.groundmarkerFollowPlayer, nil)
 	end
@@ -189,7 +181,7 @@ local function pinTraffic(vehicleId)
 end
 
 function players.uiWatch(name)
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	if
 		not multiplayerVehicles
 		or type(name) ~= "string"
@@ -216,7 +208,7 @@ function players.uiBack()
 end
 
 function players.uiTeleport(name)
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	local config = util.config()
 	local allowed = config and type(config.ui) == "table" and config.ui.allowTeleport == true
 	if

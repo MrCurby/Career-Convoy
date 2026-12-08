@@ -53,8 +53,8 @@ local function ownCarId(vehicle)
 	if not ok or type(id) ~= "number" then
 		return nil
 	end
-	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
-	if type(multiplayerVehicles) ~= "table" or type(multiplayerVehicles.isOwn) ~= "function" then
+	local multiplayerVehicles = util.multiplayerVehicles()
+	if not multiplayerVehicles then
 		return nil
 	end
 	if not multiplayerVehicles.isOwn(id) then

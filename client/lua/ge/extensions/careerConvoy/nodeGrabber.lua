@@ -13,6 +13,12 @@
 -- Switching it off again (or leaving the server) restores the career's own rule: blocked
 -- unless walking.
 --
+-- Grabbing another vehicle from inside one: the game switches to the free camera
+-- (server/commands.lua, onNodegrabStart -> setFreeCamera()) and passes no player on to
+-- core_camera.resetCamera. In 0.38 that ends in be:getPlayerVehicleID(nil), a "Fatal Lua Error".
+-- The career never gets there (it blocks the grabber in a vehicle), so this extension, which lifts
+-- that block, gives resetCamera player 0 (you) when none is given.
+--
 -- Strength: the career's grab force is limited inside the engine (C++), not in Lua. Tested in
 -- 0.8.10: passing up to 10x the strength to be.nodeGrabber:setStrength changed nothing, and the
 -- single-player career is just as weak. So this extension only lifts the block, it can't make
@@ -68,11 +74,19 @@ local function setCareerBlock(blocked)
 	end
 end
 
+-- core_camera.resetCamera with player 0 (you) when the caller gives none (see the top)
+local function makeResetCamera(original)
+	return function(player, ...)
+		return original(player or 0, ...)
+	end
+end
+
 --- Lifts the career's block if the server allows the node grabber.
 function nodeGrabber.update()
 	if left or not util.isMP() or not allowed() or not util.careerActive() then
 		return
 	end
+	util.replace(core_camera, "resetCamera", makeResetCamera)
 	local actionFilter = filter()
 	if not actionFilter or not actionFilter.isActionBlocked(GRAB_ACTION) then
 		return
