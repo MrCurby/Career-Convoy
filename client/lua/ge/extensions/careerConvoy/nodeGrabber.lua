@@ -19,8 +19,8 @@
 -- The career never gets there (it blocks the grabber in a vehicle), so this extension, which lifts
 -- that block, gives resetCamera player 0 (you) when none is given.
 --
--- Strength: the career's grab force is limited inside the engine (C++), not in Lua. Tested in
--- 0.8.10: passing up to 10x the strength to be.nodeGrabber:setStrength changed nothing, and the
+-- Strength: the career's grab force is limited inside the engine (C++), not in Lua. Tested with
+-- Career-Convoy 0.8.10: passing up to 10x the strength to be.nodeGrabber:setStrength changed nothing, and the
 -- single-player career is just as weak. So this extension only lifts the block, it can't make
 -- the grabber stronger.
 
