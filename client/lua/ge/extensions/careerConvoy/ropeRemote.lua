@@ -49,7 +49,7 @@ local function withinReach(tiedRope, point, reach)
 	if not grip then
 		return point
 	end
-	local distance = rope.distance(grip, point)
+	local distance = util.distance(grip, point)
 	if distance <= reach then
 		return point
 	end
@@ -105,7 +105,7 @@ function ropeRemote.toView(tiedRope, reach)
 	if not cameraPosition or not viewDirection then
 		return false
 	end
-	local distance = math.max(MIN_DISTANCE, math.min(rope.MAX_DISTANCE, rope.distance(tiedRope.target, cameraPosition)))
+	local distance = math.max(MIN_DISTANCE, math.min(rope.MAX_DISTANCE, util.distance(tiedRope.target, cameraPosition)))
 	tiedRope.target = withinReach(tiedRope, {
 		x = cameraPosition.x + viewDirection.x * distance,
 		y = cameraPosition.y + viewDirection.y * distance,
@@ -204,7 +204,7 @@ function ropeRemote.drawHookPoints(tiedRope, looseEnd)
 		for _, nodeId in ipairs(answer.targets or {}) do
 			local hitchPosition = rope.nodePos(vehicle, nodeId)
 			if hitchPosition then
-				local near = math.max(0, math.min(1, 1 - (rope.distance(hitchPosition, looseEnd) - 0.7) / HITCH_NEAR))
+				local near = math.max(0, math.min(1, 1 - (util.distance(hitchPosition, looseEnd) - 0.7) / HITCH_NEAR))
 				local color = ColorF(0.3 + 0.1 * near, 0.75 + 0.2 * near, 0.45, 0.25 + 0.4 * near)
 				shapes.circle(hitchPosition, 0.22, color)
 			end

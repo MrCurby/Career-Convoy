@@ -39,18 +39,6 @@ local function clock()
 	return os.clockhp()
 end
 
-local function getMultiplayerVehicles()
-	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
-	if
-		type(multiplayerVehicles) == "table"
-		and type(multiplayerVehicles.getVehicles) == "function"
-		and type(multiplayerVehicles.isOwn) == "function"
-	then
-		return multiplayerVehicles
-	end
-	return nil
-end
-
 local function speedOf(vehicle)
 	local velocity = util.plainVector(vehicle:getVelocity())
 	if not velocity then
@@ -76,7 +64,7 @@ end
 --== Rules ======================================================================
 
 local function classify()
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	local vehicles = util.extension("careerConvoy_vehicles")
 	if not multiplayerVehicles or not vehicles then
 		rules = {}

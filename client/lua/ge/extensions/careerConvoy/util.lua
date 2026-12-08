@@ -159,11 +159,30 @@ function util.myPosition()
 	return nil
 end
 
+--- Straight-line distance between two points {x, y, z} (m); a missing z counts as 0.
+function util.distance(from, to)
+	local offsetX, offsetY, offsetZ = from.x - to.x, from.y - to.y, (from.z or 0) - (to.z or 0)
+	return math.sqrt(offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ)
+end
+
+--- BeamMP's list of vehicles (MPVehicleGE), or nil off a server or when BeamMP lacks it.
+function util.multiplayerVehicles()
+	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
+	if
+		type(multiplayerVehicles) == "table"
+		and type(multiplayerVehicles.getVehicles) == "function"
+		and type(multiplayerVehicles.isOwn) == "function"
+	then
+		return multiplayerVehicles
+	end
+	return nil
+end
+
 --- Whether vehicle `id` is yours: on a BeamMP server not another player's (MPVehicleGE.isOwn: you
 --- may sit in theirs to watch them); off a server, every vehicle.
 function util.isOwnVehicle(id)
-	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
-	if type(multiplayerVehicles) ~= "table" or type(multiplayerVehicles.isOwn) ~= "function" then
+	local multiplayerVehicles = util.multiplayerVehicles()
+	if not multiplayerVehicles then
 		return true
 	end
 	local ok, own = pcall(multiplayerVehicles.isOwn, id)

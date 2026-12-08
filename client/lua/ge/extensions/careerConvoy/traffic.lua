@@ -28,7 +28,7 @@ local traffic = {}
 
 local util
 
-local MAX = 50
+local MAX_CARS = 50 -- driving or parked cars per player at most
 local armed = nil -- {original, share}
 
 -- Pool that was spawned at the career start: {road, parked}. Live, the amount can only be
@@ -36,13 +36,16 @@ local armed = nil -- {original, share}
 -- vehicles that BeamMP would have to build on every PC at once (stutter).
 -- See client.trafficReserve.
 traffic.pool = nil
+-- The amounts to set one frame after the career start, {road, parked}; the career may set its own
+-- in between. nil when nothing waits.
+traffic.pending = nil
 
 local function clamp(value)
 	value = tonumber(value)
 	if not value or value ~= value then
 		return 0
 	end
-	return math.floor(math.max(0, math.min(MAX, value)))
+	return math.floor(math.max(0, math.min(MAX_CARS, value)))
 end
 
 --- Driving, parked and reserve cars of this player's share, or nil without a share.
@@ -101,8 +104,6 @@ function traffic.arm(config)
 		local ok, result = pcall(original, poolRoad, options, poolParked, ...)
 		if ok then
 			traffic.pool = { road = poolRoad, parked = poolParked }
-			-- The career may set the active amounts from its own settings afterwards;
-			-- one frame later we enforce the server values.
 			traffic.pending = { road = road, parked = parked }
 			return result
 		end
@@ -266,10 +267,6 @@ function traffic.applyAiCaution(now)
 	end
 end
 
-function traffic.onVehicleResetted(gameId)
-	aiApplied[gameId] = nil
-end
-
 --== Missions: traffic hidden, not deleted =====================================
 -- A mission start (gameplay/missions/missionManager.lua) stashes the traffic with
 --   gameplay_traffic.freezeState({despawnVehicles = true, exceptVehicleId = <player's car>})
@@ -382,11 +379,15 @@ local function ensureMissionPatches()
 	util.replace(gameplay_traffic, "unfreezeState", makeUnfreezeState)
 end
 
+--== Hooks =====================================================================
+
 function traffic.onVehicleSpawned(gameId)
 	aiApplied[gameId] = nil
 end
 
---== Hooks =====================================================================
+function traffic.onVehicleResetted(gameId)
+	aiApplied[gameId] = nil
+end
 
 function traffic.onUpdate(dtReal)
 	sinceAi = sinceAi + (tonumber(dtReal) or 0)

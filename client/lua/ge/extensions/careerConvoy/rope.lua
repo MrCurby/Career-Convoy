@@ -130,19 +130,11 @@ function rope.sendToVehicle(id, command)
 end
 local sendToVehicle = rope.sendToVehicle
 
-local function plainVector(vector)
-	if vector == nil then
-		return nil
-	end
-	return { x = tonumber(vector.x) or 0, y = tonumber(vector.y) or 0, z = tonumber(vector.z) or 0 }
-end
-rope.plainVector = plainVector
-
 function rope.cameraPos()
 	if core_camera and type(core_camera.getPosition) == "function" then
 		local ok, position = pcall(core_camera.getPosition)
 		if ok and position then
-			return plainVector(position)
+			return util.plainVector(position)
 		end
 	end
 	return nil
@@ -154,7 +146,7 @@ function rope.viewDir()
 		return nil
 	end
 	local ok, forward = pcall(core_camera.getForward)
-	forward = ok and plainVector(forward)
+	forward = ok and util.plainVector(forward)
 	if not forward then
 		return nil
 	end
@@ -163,11 +155,6 @@ function rope.viewDir()
 		return nil
 	end
 	return { x = forward.x / length, y = forward.y / length, z = forward.z / length }
-end
-
-function rope.distance(from, to)
-	local offsetX, offsetY, offsetZ = from.x - to.x, from.y - to.y, from.z - to.z
-	return math.sqrt(offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ)
 end
 
 -- true if this game vehicle is ours (not another player's)
@@ -233,7 +220,7 @@ function rope.vehicleOnRay(cameraPosition, viewDirection, accept)
 			and type(vehicle.getID) == "function"
 			and (not accept or accept(vehicle, vehicle:getID()))
 		then
-			local position = plainVector(vehicle:getPosition())
+			local position = util.plainVector(vehicle:getPosition())
 			local offsetX, offsetY, offsetZ =
 				position.x - cameraPosition.x, position.y - cameraPosition.y, position.z - cameraPosition.z
 			local along = offsetX * viewDirection.x + offsetY * viewDirection.y + offsetZ * viewDirection.z
@@ -266,8 +253,8 @@ function rope.nodePos(vehicle, node)
 		return nil
 	end
 	local ok, rel = pcall(vehicle.getNodePosition, vehicle, node)
-	local base = plainVector(vehicle:getPosition())
-	rel = ok and plainVector(rel)
+	local base = util.plainVector(vehicle:getPosition())
+	rel = ok and util.plainVector(rel)
 	if not (rel and base) then
 		return nil
 	end
@@ -452,11 +439,11 @@ local function askHookPoints(tiedRope, seconds)
 	for index = 0, count - 1 do
 		local vehicle = be:getObject(index)
 		local id = vehicle and type(vehicle.getID) == "function" and vehicle:getID()
-		local position = id and type(vehicle.getPosition) == "function" and plainVector(vehicle:getPosition())
+		local position = id and type(vehicle.getPosition) == "function" and util.plainVector(vehicle:getPosition())
 		if
 			position
 			and rope.canHold(vehicle, id, tiedRope.vehicleId)
-			and rope.distance(position, target) <= HOOK_SEARCH
+			and util.distance(position, target) <= HOOK_SEARCH
 		then
 			sendToVehicle(
 				id,
@@ -492,7 +479,7 @@ function rope.hookPoint(tiedRope)
 	for vehicleId, answer in pairs(rope.hookAnswers(tiedRope)) do
 		local vehicle = answer.nodeId and be:getObjectByID(vehicleId)
 		local position = vehicle and nodePos(vehicle, answer.nodeId)
-		local distance = position and rope.distance(position, tiedRope.target)
+		local distance = position and util.distance(position, tiedRope.target)
 		if distance and distance <= HOOK_REACH and (not best or distance < best.distance) then
 			best = {
 				vehicleId = vehicleId,
@@ -527,7 +514,7 @@ end
 -- or the node jumped. A strap's is smoothed (see "straps" at the top).
 local function anchorVelocity(tiedRope, anchorVehicle, anchorPoint, simulationSeconds)
 	local anchor = tiedRope.anchorOnVehicle
-	local vehVel = type(anchorVehicle.getVelocity) == "function" and plainVector(anchorVehicle:getVelocity())
+	local vehVel = type(anchorVehicle.getVelocity) == "function" and util.plainVector(anchorVehicle:getVelocity())
 		or { x = 0, y = 0, z = 0 }
 	local previous = anchor.previousPoint
 	anchor.previousPoint = anchorPoint
@@ -538,7 +525,7 @@ local function anchorVelocity(tiedRope, anchorVehicle, anchorPoint, simulationSe
 			y = (anchorPoint.y - previous.y) / simulationSeconds,
 			z = (anchorPoint.z - previous.z) / simulationSeconds,
 		}
-		if rope.distance(moved, vehVel) <= ANCHOR_TELEPORT then
+		if util.distance(moved, vehVel) <= ANCHOR_TELEPORT then
 			velocity = moved
 		end
 	end
@@ -994,7 +981,7 @@ local circle = shapes.circle
 
 -- A dashed line from a to b.
 function shapes.dashed(from, to, color)
-	local steps = math.max(1, math.floor(rope.distance(from, to) / 0.2))
+	local steps = math.max(1, math.floor(util.distance(from, to) / 0.2))
 	for index = 0, steps - 1, 2 do
 		local startShare, endShare = index / steps, math.min(1, (index + 1) / steps)
 		line({
@@ -1082,7 +1069,7 @@ local MARK_FULL_RATE = 0.15 -- m/s: from this speed on the marks are fully visib
 local RATE_RATE = 4 -- 1/s: how fast the shown rope speed follows the reported one
 local RATE_STALE = 0.4 -- s without a report: the rope counts as standing
 local function winchMarks(from, to, sag, rgba, phase, visible)
-	local span = rope.distance(from, to)
+	local span = util.distance(from, to)
 	if span < MARK_SPACING then
 		return
 	end
@@ -1112,7 +1099,7 @@ function rope.gripNow(tiedRope)
 		return nil
 	end
 	local position = tiedRope.node and nodePos(be:getObjectByID(tiedRope.vehicleId), tiedRope.node)
-	if not position or rope.distance(position, reported) > NODE_TRUST then
+	if not position or util.distance(position, reported) > NODE_TRUST then
 		return reported
 	end
 	return position
@@ -1159,7 +1146,7 @@ local function drawLetGo(fallingRope, seconds)
 	local from, to, rgba = fallingRope.a, fallingRope.b, fallingRope.rgba
 	local loose, sag
 	if fallingRope.snap then
-		local whip = math.min(WHIP_MAX, WHIP * rope.distance(from, to))
+		local whip = math.min(WHIP_MAX, WHIP * util.distance(from, to))
 		loose = ropePoint(from, to, 0, 1 - (1 - progress) ^ 3) -- fast at first, then slowing down at the anchor
 		sag = -whip * math.sin(progress * math.pi * 3) * (1 - progress)
 	else

@@ -25,7 +25,7 @@ local vehicles = {}
 
 local util
 
-local EVERY = 1
+local REPORT_EVERY = 1 -- seconds between two reports of the changes
 local since = 0
 
 -- server vehicle id -> {active, traffic}
@@ -48,14 +48,6 @@ local clearRadii = {}
 -- game id -> true once the remote car is set up (prepareRemoteVehicles)
 local prepared = {}
 local wantList = false
-
-local function getMultiplayerVehicles()
-	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
-	if type(multiplayerVehicles) == "table" and type(multiplayerVehicles.getVehicles) == "function" then
-		return multiplayerVehicles
-	end
-	return nil
-end
 
 -- props/trailers that should never have a name tag above them.
 local PROPS = {
@@ -97,7 +89,7 @@ local PROPS = {
 }
 
 local function applyState(serverId)
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	local state = states[serverId]
 	if not multiplayerVehicles or not state then
 		return
@@ -164,7 +156,7 @@ local function isTrafficCar(gameId, vehicle)
 end
 
 local function reportOwn(all)
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	if not multiplayerVehicles then
 		return
 	end
@@ -217,7 +209,7 @@ end
 --   other players' traffic/parked cars    ALWAYS collide – like our own traffic, so that
 --                                         AI cars behave the same no matter who owns them
 local function applyGhosts()
-	local multiplayerVehicles, config = getMultiplayerVehicles(), util.config()
+	local multiplayerVehicles, config = util.multiplayerVehicles(), util.config()
 	if not multiplayerVehicles or not config then
 		return
 	end
@@ -251,7 +243,7 @@ end
 -- other players' own vehicles, never on their traffic/parked cars (those only block their own
 -- spot, as the game does by default) and never on our own vehicles.
 local function keepTrafficClear()
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	if not multiplayerVehicles then
 		return
 	end
@@ -288,7 +280,7 @@ local function serverIdOf(multiplayerVehicles, gameId)
 end
 
 local function prepareRemoteVehicles()
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	if not multiplayerVehicles then
 		return
 	end
@@ -336,7 +328,7 @@ function vehicles.onVehicleDestroyed(gameId)
 end
 
 function vehicles.onVehicleActiveChanged(gameId, active)
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	if not multiplayerVehicles or not util.isMP() or not gameId then
 		return
 	end
@@ -355,7 +347,7 @@ end
 
 -- Never "get into" a remote prop/trailer.
 function vehicles.onVehicleSwitched(oldId, newId)
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	if not multiplayerVehicles or not util.isMP() then
 		return
 	end
@@ -375,7 +367,7 @@ function vehicles.onUpdate(dtReal)
 		reportNow = false
 		reportOwn(false)
 	end
-	if since < EVERY then
+	if since < REPORT_EVERY then
 		return
 	end
 	since = 0

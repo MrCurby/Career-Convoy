@@ -22,7 +22,7 @@ local couplings = {}
 
 local util
 
-local EVERY = 1 -- seconds between two checks
+local CHECK_EVERY = 1 -- seconds between two checks
 local REPORT_ALL = 10 -- own couplings are reported at least this often
 local RETRY = 2 -- seconds between two tries to couple a missing coupling
 local GRACE = 4 -- a coupling here that no owner reports is undone after this long
@@ -39,14 +39,6 @@ local reported = {}
 local tries = {}
 local sentKey = nil -- the own list sent last, as one string
 local changed = false -- a coupling of an own vehicle changed: report on the next check
-
-local function getMultiplayerVehicles()
-	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
-	if type(multiplayerVehicles) == "table" and type(multiplayerVehicles.getVehicles) == "function" then
-		return multiplayerVehicles
-	end
-	return nil
-end
 
 local function serverIdOf(multiplayerVehicles, gameId)
 	for serverId, entry in pairs(multiplayerVehicles.getVehicles()) do
@@ -90,7 +82,7 @@ end
 --== What we see here ==========================================================
 
 function couplings.onCouplerAttached(objId1, objId2, nodeId, obj2nodeId)
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	if not multiplayerVehicles or not util.isMP() then
 		return
 	end
@@ -107,7 +99,7 @@ function couplings.onCouplerAttached(objId1, objId2, nodeId, obj2nodeId)
 end
 
 function couplings.onCouplerDetached(objId1, objId2, nodeId, obj2nodeId)
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	if not multiplayerVehicles or not util.isMP() then
 		return
 	end
@@ -169,13 +161,6 @@ local function wanted()
 	return all
 end
 
-local function distance(firstVehicle, secondVehicle)
-	local firstPosition, secondPosition = firstVehicle:getPosition(), secondVehicle:getPosition()
-	local offsetX, offsetY, offsetZ =
-		firstPosition.x - secondPosition.x, firstPosition.y - secondPosition.y, firstPosition.z - secondPosition.z
-	return math.sqrt(offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ)
-end
-
 local function vehicles(multiplayerVehicles, pair)
 	local firstGameId, secondGameId =
 		gameIdOf(multiplayerVehicles, pair.firstVehicle), gameIdOf(multiplayerVehicles, pair.secondVehicle)
@@ -204,7 +189,7 @@ local function syncOthers(multiplayerVehicles, now)
 				and firstVehicle:getActive()
 				and secondVehicle:getActive()
 				and (not try or now - try.at >= RETRY)
-				and distance(firstVehicle, secondVehicle) < NEAR
+				and util.distance(firstVehicle:getPosition(), secondVehicle:getPosition()) < NEAR
 			then
 				local side = try and try.side == "first" and "second" or "first"
 				tries[key] = { at = now, side = side }
@@ -268,11 +253,11 @@ function couplings.onUpdate(dtReal)
 	end
 	dtReal = tonumber(dtReal) or 0
 	since, sinceReport = since + dtReal, sinceReport + dtReal
-	if since < EVERY then
+	if since < CHECK_EVERY then
 		return
 	end
 	since = 0
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	if not multiplayerVehicles then
 		return
 	end
@@ -295,7 +280,7 @@ end
 -- a vehicle that is gone, rebuilt or reset has no couplings any more (a reset doesn't always
 -- report the detach)
 local function forgetVehicle(gameId)
-	local multiplayerVehicles = getMultiplayerVehicles()
+	local multiplayerVehicles = util.multiplayerVehicles()
 	local serverId = multiplayerVehicles and serverIdOf(multiplayerVehicles, gameId)
 	if not serverId then
 		return
