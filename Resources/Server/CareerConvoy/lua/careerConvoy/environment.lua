@@ -1,6 +1,6 @@
 -- Career-Convoy :: the same time of day for everyone (server)
 --
--- The client side (env.lua there) also locks the environment in the pause menu; the server only
+-- The client side (environment.lua there) also locks the environment in the pause menu; the server only
 -- runs the clock.
 -- The server runs the clock: state.hour was valid at time state.at. Day and night run at their
 -- own speed (game hours per real second); the clock is computed ahead piece by piece up to the
@@ -19,14 +19,14 @@ local util = require("careerConvoy.util")
 local config = require("careerConvoy.config")
 local players = require("careerConvoy.players")
 
-local env = {}
+local environment = {}
 
 local REAL_DAY_SECONDS = 24 * 60 * 60
 local CONTROL_COOLDOWN = 1 -- s between two changes from the menu by one player
 local LENGTH_MIN, LENGTH_MAX = 1, 600
 
 -- server.* settings of the clock: pin the current time before they change (settings.lua)
-env.CLOCK_SETTINGS = {
+environment.CLOCK_SETTINGS = {
 	dayMinutes = true,
 	nightMinutes = true,
 	dayStartHour = true,
@@ -250,7 +250,7 @@ local function setHour(hour)
 end
 
 -- Before changing the speed: pin the current time, otherwise it jumps.
-function env.pinTime()
+function environment.pinTime()
 	setHour(currentHour())
 end
 
@@ -313,7 +313,7 @@ local function payload()
 	return out
 end
 
-function env.send(player_id)
+function environment.send(player_id)
 	if config.client.syncTimeOfDay ~= true then
 		return
 	end
@@ -342,7 +342,7 @@ local function setRealtime(on)
 	if realtimeOn() == on then
 		return false
 	end
-	env.pinTime()
+	environment.pinTime()
 	config.server.realtimeSync = on
 	if on then
 		config.server.timePaused = false
@@ -357,7 +357,7 @@ local function setPaused(paused)
 	if (config.server.timePaused == true) == paused then
 		return false
 	end
-	env.pinTime()
+	environment.pinTime()
 	config.server.timePaused = paused
 	config.save()
 	return true
@@ -418,7 +418,7 @@ local function console(argument)
 	)
 end
 
-env.consoleCommands = {
+environment.consoleCommands = {
 	{
 		name = "time",
 		help = {
@@ -434,9 +434,9 @@ env.consoleCommands = {
 }
 
 -- event -> every so many seconds
-env.timers = { convoy_timeTick = 30 } -- every player gets the clock again
+environment.timers = { convoy_timeTick = 30 } -- every player gets the clock again
 
-env.events = {}
+environment.events = {}
 
 -- Control from the Career-Convoy menu window (every player, if allowed):
 --   {action = "set", hour = 0..24}                               set the time for everyone
@@ -446,14 +446,14 @@ env.events = {}
 -- While real time is on, "set" and "lengths" are ignored (the window hides them); "pause"
 -- ends real time and stops the clock at the real time.
 -- At most one change per second and player; everyone gets a notification.
-function env.events.convoy_timeControl(player_id, data)
+function environment.events.convoy_timeControl(player_id, data)
 	local entry, message = players.readFromPlaying(player_id, data)
 	if not entry then
 		return
 	end
 	if config.server.allowPlayerTimeControl ~= true then
 		util.notify(player_id, "Only the server owner can change the time of day on this server.", "warning")
-		env.send(player_id)
+		environment.send(player_id)
 		return
 	end
 	local now = util.now()
@@ -466,7 +466,7 @@ function env.events.convoy_timeControl(player_id, data)
 	if message.action == "realtime" then
 		local on = message.on == true
 		if not setRealtime(on) then
-			env.send(player_id)
+			environment.send(player_id)
 			return
 		end
 		util.log(name .. (on and " turns real time on" or (" turns real time off at " .. formatHour(currentHour()))))
@@ -476,7 +476,7 @@ function env.events.convoy_timeControl(player_id, data)
 		local paused = message.paused == true
 		local wasReal = paused and setRealtime(false)
 		if not setPaused(paused) and not wasReal then
-			env.send(player_id)
+			environment.send(player_id)
 			return
 		end
 		util.log(name .. (paused and " pauses the clock at " or " resumes the clock at ") .. formatHour(currentHour()))
@@ -486,7 +486,7 @@ function env.events.convoy_timeControl(player_id, data)
 			"schedule"
 		)
 	elseif realtimeOn() then
-		env.send(player_id)
+		environment.send(player_id)
 	elseif message.action == "set" then
 		local hour = tonumber(message.hour)
 		if not hour or hour ~= hour or hour < 0 or hour > 24 then
@@ -506,7 +506,7 @@ function env.events.convoy_timeControl(player_id, data)
 		if day == config.server.dayMinutes and night == config.server.nightMinutes then
 			return
 		end
-		env.pinTime() -- pin the time, only the speed changes
+		environment.pinTime() -- pin the time, only the speed changes
 		config.server.dayMinutes, config.server.nightMinutes = day, night
 		config.save()
 		util.log(string.format("%s sets day/night to %d/%d min", name, day, night))
@@ -516,6 +516,6 @@ function env.events.convoy_timeControl(player_id, data)
 end
 
 -- Time sync every 30 s; in between, the day runs on by itself on every player's PC.
-env.events.convoy_timeTick = sendToPlaying
+environment.events.convoy_timeTick = sendToPlaying
 
-return env
+return environment

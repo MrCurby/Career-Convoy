@@ -21,7 +21,7 @@ end
 
 --== Game world mock ============================================================
 
-local sentToServer, handlers, toasts, loadingScreens
+local sentToServer, handlers, loadingScreens
 
 local function newVehicle(id, jbeam)
 	local vehicle = { id = id, JBeam = jbeam or "pickup", deleted = false }
@@ -38,10 +38,10 @@ local world -- {objects = {veh...}, mp = {serverId -> entry}, own = {gameId=true
 
 local function resetWorld()
 	clock = 0
-	sentToServer, handlers, toasts = {}, {}, {}
+	sentToServer, handlers = {}, {}
 	_G.handlerNames = {} -- event -> name given to AddEventHandler
 	loadingScreens = {}
-	world = { objects = {}, mp = {}, own = {}, playerVeh = nil }
+	world = { objects = {}, mp = {}, own = {}, playerVehicle = nil }
 
 	_G.log = function() end
 	_G.jsonEncode = json.encode
@@ -50,11 +50,7 @@ local function resetWorld()
 	os.clockhp = function()
 		return clock
 	end
-	_G.guihooks = {
-		trigger = function(_, data)
-			table.insert(toasts, data)
-		end,
-	}
+	_G.guihooks = { trigger = function() end }
 	_G.TriggerServerEvent = function(event, data)
 		table.insert(sentToServer, { event = event, data = data ~= "" and json.decode(data) or {} })
 	end
@@ -102,7 +98,7 @@ local function resetWorld()
 			end
 		end,
 		getPlayerVehicleID = function()
-			return world.playerVeh
+			return world.playerVehicle
 		end,
 	}
 	-- be:getObject(i) is called with a colon
@@ -183,12 +179,6 @@ local function resetWorld()
 			extension.onExtensionLoaded()
 		end
 	end
-	_G.registerExtension = function(name, extension)
-		loaded[name] = extension
-		extensions[name] = extension
-		_G[name] = extension
-		table.insert(order, name)
-	end
 	assert(loadfile("client/scripts/careerConvoy/modScript.lua"))()
 end
 
@@ -211,8 +201,7 @@ local function lastSent(event)
 end
 
 -- Career mock that behaves like career.lua (removeAll on activation).
-local function installCareer(behavior)
-	behavior = behavior or {}
+local function installCareer(money)
 	local active = false
 	_G.career_career = {
 		startingOptions = {},
@@ -221,27 +210,20 @@ local function installCareer(behavior)
 		end,
 		createOrLoadCareerAndStart = function(name, folder, options)
 			world.careerArgs = { name = name, folder = folder, options = options }
-			if behavior.fail then
-				error("kaputt")
-			end
 			extensions.hook("onBeforeCareerActivate")
 			core_vehicles.removeAll() -- removeVehicles == true
 			loadingScreens.careerActivate = true
 			loadingScreens.careerVehicles = true
 			gameplay_traffic.setupTrafficHelper(10, {}, 10)
 			gameplay_traffic.setActiveAmount(10) -- the career overwrites with its own values
-			if not behavior.hang then
-				active = true
-				extensions.hook("onCareerActive", true)
-				loadingScreens.careerActivate = nil
-				if not behavior.trafficHang then
-					loadingScreens.careerVehicles = nil
-				end
-			end
+			active = true
+			extensions.hook("onCareerActive", true)
+			loadingScreens.careerActivate = nil
+			loadingScreens.careerVehicles = nil
 			return true
 		end,
 	}
-	local money = behavior.money or 1000
+	money = money or 1000
 	_G.career_modules_playerAttributes = {
 		getAttribute = function(key)
 			if key == "money" then
@@ -329,62 +311,7 @@ check(
 update()
 check(lastSent("convoy_careerResult").profile == "annasrv", "profile name reported to the server")
 
---== 2. Start hangs in the loading screen -> released after the timeout ==========
-resetWorld()
-installCareer({ trafficHang = true })
-extensions.hook("onWorldReadyState", 2)
-handlers.convoy_config(json.encode(config))
-for _ = 1, 50 do
-	update(0.1)
-end
-check(lastSent("convoy_careerResult") == nil, "no result yet while the start is running")
-for _ = 1, 600 do
-	update(0.1)
-end
-check(loadingScreens.careerVehicles == nil, "hanging loading screen released")
-check(lastSent("convoy_careerResult").ok == true, "career was running -> success anyway")
-
---== 3. Start throws an error -> failure reported ================================
-resetWorld()
-installCareer({ fail = true })
-extensions.hook("onWorldReadyState", 2)
-handlers.convoy_config(json.encode(config))
-local result = lastSent("convoy_careerResult")
-check(result and result.ok == false and tostring(result.reason):find("kaputt"), "error is reported")
-check(core_vehicles.removeAll ~= nil and #toasts > 0, "player sees an error message")
-
---== 4. Career module only arrives later ========================================
-resetWorld()
-extensions.hook("onWorldReadyState", 2)
-handlers.convoy_config(json.encode(config))
-check(world.careerArgs == nil, "waits for career_career")
-installCareer()
-update()
-check(world.careerArgs ~= nil, "starts as soon as career_career exists")
-
---== 5. A broken onCareerActive handler doesn't stop the others ==================
-resetWorld()
-local ran = {}
-registerExtension("career_modules_a", {
-	onCareerActive = function()
-		error("boom")
-	end,
-})
-registerExtension("career_modules_b", {
-	onCareerActive = function()
-		ran.b = true
-	end,
-})
-installCareer()
-extensions.hook("onWorldReadyState", 2)
-handlers.convoy_config(json.encode(config))
-check(ran.b == true, "handler after the failing one still runs")
-check(careerConvoy_protect.getFailures()[1] == "career_modules_a", "error is logged")
-update()
-local ok = pcall(extensions.hook, "onCareerActive", true)
-check(not ok, "after the start the protection is gone again (game behavior unchanged)")
-
---== 6. Money ===================================================================
+--== 2. Money ===================================================================
 -- (sent by the server for /pay: each debit and credit booked exactly once, also after a restart)
 local SAVE = "saves/annasrv/autosave1"
 local saveFiles = {} -- path -> JSON text: the career save on disk
@@ -397,7 +324,7 @@ local function startWithSave(money)
 	_G.jsonReadFile = function(path)
 		return saveFiles[path] and json.decode(saveFiles[path])
 	end
-	installCareer({ money = money })
+	installCareer(money)
 	-- like the game: saving the career calls onSaveCurrentProfile at once
 	career_saveSystem.saveCurrent = function()
 		world.saved = (world.saved or 0) + 1

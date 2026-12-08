@@ -155,7 +155,7 @@ towJobs.steps = { "Pick up", "Tow", "Paid" }
 
 local clock = 0
 local current = nil -- the towing job that is yours (jobs.lua's job state), for the
--- vehicle's replies: + vehId, spawnedAt, brokenDown, sentAt,
+-- vehicle's replies: + vehicleId, spawnedAt, brokenDown, sentAt,
 -- damageStart, phase, stillFor, checkingSince, damageNow
 
 --== Making up a job =============================================================
@@ -418,7 +418,7 @@ local function data(activeJob)
 end
 
 local function removeVehicle(activeJob)
-	local vehicle = activeJob.vehId and be:getObjectByID(activeJob.vehId)
+	local vehicle = activeJob.vehicleId and be:getObjectByID(activeJob.vehicleId)
 	if vehicle then
 		pcall(function()
 			vehicle:delete()
@@ -444,7 +444,7 @@ local function breakDown(activeJob)
 	if activeJob.phase == "toDestination" then
 		command = command .. "; careerConvoyTowJobs.coolDown()" -- the player is there already
 	end
-	jobs.sendToVehicle(activeJob.vehId, command)
+	jobs.sendToVehicle(activeJob.vehicleId, command)
 end
 
 -- The way the car faces: forward along the road, tilted for a crash (pitch: nose down, roll: to
@@ -515,7 +515,7 @@ local function spawnVehicle(activeJob)
 		util.log("E", "jobs", "could not spawn the broken-down vehicle: " .. tostring(spawnedVehicle))
 		return
 	end
-	activeJob.vehId, activeJob.spawnedAt = spawnedVehicle:getID(), clock
+	activeJob.vehicleId, activeJob.spawnedAt = spawnedVehicle:getID(), clock
 	util.log(
 		"I",
 		"jobs",
@@ -523,7 +523,7 @@ local function spawnVehicle(activeJob)
 			"job %s: %s spawned (%s)%s",
 			tostring(job.id),
 			job.title,
-			tostring(activeJob.vehId),
+			tostring(activeJob.vehicleId),
 			crash and string.format(", crash %s at %.1f m/s", crash.kind, speed) or ""
 		)
 	)
@@ -551,7 +551,7 @@ local function settle(activeJob, vehicle, seconds)
 			"job " .. tostring(activeJob.job.id) .. ": the crashed car landed too far away – a breakdown instead"
 		)
 		removeVehicle(activeJob)
-		activeJob.vehId, activeJob.crashFailed = nil, true
+		activeJob.vehicleId, activeJob.crashFailed = nil, true
 		activeJob.spawnedAt = clock - SPAWN_RETRY -- spawned again at once
 		return
 	end
@@ -590,14 +590,14 @@ end
 function towJobs.step(activeJob, seconds)
 	local job = activeJob.job
 	local me = util.myPosition()
-	local vehicle = activeJob.vehId and be:getObjectByID(activeJob.vehId)
-	if activeJob.vehId and not vehicle then
+	local vehicle = activeJob.vehicleId and be:getObjectByID(activeJob.vehicleId)
+	if activeJob.vehicleId and not vehicle then
 		-- deleted, reloaded or refused by the server: it appears again at its place
 		util.log("W", "jobs", "the vehicle of job " .. tostring(job.id) .. " is gone")
 		if clock - (activeJob.spawnedAt or -math.huge) < 2 then
 			util.toast("warning", "Car removed – vehicle limit reached?", 6)
 		end
-		activeJob.vehId, activeJob.brokenDown = nil, false
+		activeJob.vehicleId, activeJob.brokenDown = nil, false
 		activeJob.phase = "toVehicle"
 	end
 	if not vehicle then
@@ -617,13 +617,13 @@ function towJobs.step(activeJob, seconds)
 	local position = util.plainVector(vehicle:getPosition())
 	if activeJob.phase == "toVehicle" and me and position and jobs.distance2D(me, position) <= NEAR_VEHICLE then
 		activeJob.phase = "toDestination"
-		jobs.sendToVehicle(activeJob.vehId, "careerConvoyTowJobs.coolDown()")
+		jobs.sendToVehicle(activeJob.vehicleId, "careerConvoyTowJobs.coolDown()")
 		util.toast("info", "Route set: tow it to " .. job.destination.name, 6)
 	end
 	local inZone = position
 		and jobs.distance2D(position, job.destination.position) <= DROP_RADIUS
 		and jobs.speedOf(vehicle) <= DROP_SPEED
-		and be:getPlayerVehicleID(0) ~= activeJob.vehId
+		and be:getPlayerVehicleID(0) ~= activeJob.vehicleId
 	if activeJob.checkingSince then
 		if activeJob.damageNow or clock - activeJob.checkingSince >= DAMAGE_WAIT then
 			finish(activeJob)
@@ -632,7 +632,7 @@ function towJobs.step(activeJob, seconds)
 		activeJob.stillFor = activeJob.stillFor + seconds
 		if activeJob.stillFor >= DROP_STILL then
 			activeJob.checkingSince, activeJob.damageNow = clock, nil
-			jobs.sendToVehicle(activeJob.vehId, "careerConvoyTowJobs.reportDamage()")
+			jobs.sendToVehicle(activeJob.vehicleId, "careerConvoyTowJobs.reportDamage()")
 		end
 	else
 		activeJob.stillFor = 0
@@ -642,7 +642,7 @@ end
 function towJobs.status(activeJob)
 	local inZone = (activeJob.stillFor or 0) > 0
 	if activeJob.phase == "toDestination" then
-		local vehicle = activeJob.vehId and be:getObjectByID(activeJob.vehId)
+		local vehicle = activeJob.vehicleId and be:getObjectByID(activeJob.vehicleId)
 		return {
 			step = 1,
 			target = activeJob.job.destination.position,
@@ -671,23 +671,23 @@ end
 
 -- the reset (R) repairs the broken-down vehicle: break it down again
 function towJobs.vehicleReset(activeJob, id)
-	if activeJob.vehId == id then
+	if activeJob.vehicleId == id then
 		breakDown(activeJob)
 	end
 end
 
 --== Replies from the vehicle ======================================================
 
-function towJobs.onJobBrokenDown(vehId, damage)
-	if not current or current.vehId ~= vehId then
+function towJobs.onJobBrokenDown(vehicleId, damage)
+	if not current or current.vehicleId ~= vehicleId then
 		return
 	end
 	current.brokenDown = true
 	current.damageStart = tonumber(damage) or 0
 end
 
-function towJobs.onJobDamage(vehId, damage)
-	if not current or current.vehId ~= vehId then
+function towJobs.onJobDamage(vehicleId, damage)
+	if not current or current.vehicleId ~= vehicleId then
 		return
 	end
 	current.damageNow = tonumber(damage) or 0
@@ -697,7 +697,7 @@ end
 
 function towJobs.draw(activeJob)
 	if activeJob.phase == "toVehicle" then
-		local vehicle = activeJob.vehId and be:getObjectByID(activeJob.vehId)
+		local vehicle = activeJob.vehicleId and be:getObjectByID(activeJob.vehicleId)
 		jobs.drawMarker(vehicle and util.plainVector(vehicle:getPosition()) or activeJob.job.position, MARKER_COLOR)
 	elseif activeJob.phase == "toDestination" then
 		local waitLeft = (activeJob.stillFor or 0) > 0 and DROP_STILL - activeJob.stillFor or nil

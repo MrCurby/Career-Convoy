@@ -194,9 +194,9 @@ local function enterMenuVehicle()
 	if type(inventory) ~= "table" or not inventoryId then
 		return
 	end
-	local vehId = inventory.getVehicleIdFromInventoryId and inventory.getVehicleIdFromInventoryId(inventoryId)
-	local vehicle = vehId and be:getObjectByID(vehId)
-	if not vehicle or vehicle.JBeam == "unicycle" or be:getPlayerVehicleID(0) == vehId then
+	local vehicleId = inventory.getVehicleIdFromInventoryId and inventory.getVehicleIdFromInventoryId(inventoryId)
+	local vehicle = vehicleId and be:getObjectByID(vehicleId)
+	if not vehicle or vehicle.JBeam == "unicycle" or be:getPlayerVehicleID(0) == vehicleId then
 		return
 	end
 	if gameplay_walk and gameplay_walk.isWalking and gameplay_walk.isWalking() then

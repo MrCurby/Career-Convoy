@@ -18,7 +18,7 @@
 -- single-player career is just as weak. So this extension only lifts the block, it can't make
 -- the grabber stronger.
 
-local nodegrab = {}
+local nodeGrabber = {}
 
 local util
 
@@ -64,12 +64,12 @@ local function setCareerBlock(blocked)
 	local ok, errorMessage = pcall(actionFilter.addAction, 0, CAREER_GROUP, blocked)
 	busy = false
 	if not ok then
-		util.log("E", "nodegrab", "could not change the input filter: " .. tostring(errorMessage))
+		util.log("E", "nodeGrabber", "could not change the input filter: " .. tostring(errorMessage))
 	end
 end
 
 --- Lifts the career's block if the server allows the node grabber.
-function nodegrab.update()
+function nodeGrabber.update()
 	if left or not util.isMP() or not allowed() or not util.careerActive() then
 		return
 	end
@@ -80,7 +80,7 @@ function nodegrab.update()
 	setCareerBlock(false)
 	if not lifted then
 		lifted = true
-		util.log("I", "nodegrab", "node grabber allowed in the career (server setting allowNodeGrabber)")
+		util.log("I", "nodeGrabber", "node grabber allowed in the career (server setting allowNodeGrabber)")
 	end
 end
 
@@ -97,42 +97,42 @@ end
 
 --== Hooks =====================================================================
 
-function nodegrab.onActionFilterUpdated()
+function nodeGrabber.onActionFilterUpdated()
 	if busy then
 		return
 	end
-	nodegrab.update()
+	nodeGrabber.update()
 end
 
 -- new settings from the server (called by join.lua)
-function nodegrab.onConfigChanged()
+function nodeGrabber.onConfigChanged()
 	if allowed() then
-		nodegrab.update()
+		nodeGrabber.update()
 	else
 		restore()
 	end
 end
 
-function nodegrab.onCareerActive(active)
+function nodeGrabber.onCareerActive(active)
 	if active then
 		left = false
-		nodegrab.update()
+		nodeGrabber.update()
 	end
 end
 
 -- Leaving: other extensions still change the input filter while they clean up (e.g. join.lua
 -- lifts its console block), which fires onActionFilterUpdated – `left` keeps us out of that.
-function nodegrab.onBeamMPServerLeave()
+function nodeGrabber.onBeamMPServerLeave()
 	left = true
 	restore()
 end
 
-function nodegrab.onExtensionLoaded()
+function nodeGrabber.onExtensionLoaded()
 	util = extensions.careerConvoy_util
 end
 
-nodegrab.onInit = function()
-	setExtensionUnloadMode(nodegrab, "manual")
+nodeGrabber.onInit = function()
+	setExtensionUnloadMode(nodeGrabber, "manual")
 end
 
-return nodegrab
+return nodeGrabber

@@ -20,9 +20,9 @@
 -- That is the game's built-in lock for scenarios.
 -- Can be switched off with client.lockEnvironment = false.
 --
--- Messages: the server's env.lua.
+-- Messages: the server's environment.lua.
 
-local env = {}
+local environment = {}
 
 local util
 
@@ -33,11 +33,11 @@ local sentHour = nil
 
 --== Time of day ===============================================================
 
-function env.toGame(hour)
+function environment.toGame(hour)
 	return ((tonumber(hour) - 12) / 24) % 1
 end
 
-function env.fromGame(gameTime)
+function environment.fromGame(gameTime)
 	return ((tonumber(gameTime) * 24) + 12) % 24
 end
 
@@ -46,7 +46,7 @@ local function hourDistance(firstHour, secondHour)
 	local difference = math.abs(firstHour - secondHour) % 24
 	return math.min(difference, 24 - difference)
 end
-env.hourDistance = hourDistance
+environment.hourDistance = hourDistance
 
 -- Speed for the current time: day and night have different day lengths (real seconds
 -- for a whole day at this speed). Older servers only send dayLength.
@@ -61,7 +61,7 @@ local function lengthFor(message, hour)
 	end
 	return tonumber(message.dayLength) or 0
 end
-env.lengthFor = lengthFor
+environment.lengthFor = lengthFor
 
 local lastMessage = nil
 
@@ -75,21 +75,21 @@ local function setTimeOfDay(timeOfDay, changes)
 	end
 	local ok, errorMessage = pcall(core_environment.setTimeOfDay, newTimeOfDay)
 	if not ok then
-		util.log("E", "env", "setting the time of day failed: " .. tostring(errorMessage))
+		util.log("E", "environment", "setting the time of day failed: " .. tostring(errorMessage))
 	end
 	return ok
 end
 
 local function getTimeOfDay()
-	local environment = core_environment
+	local gameEnvironment = core_environment
 	if
-		type(environment) ~= "table"
-		or type(environment.getTimeOfDay) ~= "function"
-		or type(environment.setTimeOfDay) ~= "function"
+		type(gameEnvironment) ~= "table"
+		or type(gameEnvironment.getTimeOfDay) ~= "function"
+		or type(gameEnvironment.setTimeOfDay) ~= "function"
 	then
 		return nil
 	end
-	local ok, timeOfDay = pcall(environment.getTimeOfDay)
+	local ok, timeOfDay = pcall(gameEnvironment.getTimeOfDay)
 	if ok and type(timeOfDay) == "table" then
 		return timeOfDay
 	end
@@ -101,7 +101,7 @@ local function syncEnabled()
 	return config ~= nil and config.syncTimeOfDay ~= false and util.isMP()
 end
 
-function env.applyTime(message)
+function environment.applyTime(message)
 	if not syncEnabled() then
 		return false
 	end
@@ -114,7 +114,7 @@ function env.applyTime(message)
 	local length = lengthFor(message, hour)
 	local play = message.play == true and length > 0
 
-	local current = tonumber(timeOfDay.time) and env.fromGame(timeOfDay.time) or nil
+	local current = tonumber(timeOfDay.time) and environment.fromGame(timeOfDay.time) or nil
 	local needsTime = current == nil or hourDistance(current, hour) > MAX_DRIFT_HOURS
 	local needsPace = (timeOfDay.play == true) ~= play or (play and tonumber(timeOfDay.dayLength) ~= length)
 	if not needsTime and not needsPace then
@@ -123,7 +123,7 @@ function env.applyTime(message)
 
 	local changes = { play = play }
 	if needsTime then
-		changes.time = env.toGame(hour)
+		changes.time = environment.toGame(hour)
 	end
 	if play then
 		changes.dayLength, changes.dayScale, changes.nightScale = length, 1, 1
@@ -133,7 +133,7 @@ end
 
 -- Every second: if day <-> night switches here, change to the other speed immediately,
 -- without touching the time.
-function env.updatePace()
+function environment.updatePace()
 	if not lastMessage or lastMessage.play ~= true or not syncEnabled() then
 		return false
 	end
@@ -141,7 +141,7 @@ function env.updatePace()
 	if not timeOfDay or timeOfDay.play ~= true or not tonumber(timeOfDay.time) then
 		return false
 	end
-	local length = lengthFor(lastMessage, env.fromGame(timeOfDay.time))
+	local length = lengthFor(lastMessage, environment.fromGame(timeOfDay.time))
 	if length <= 0 or tonumber(timeOfDay.dayLength) == length then
 		return false
 	end
@@ -153,7 +153,7 @@ local function receiveTime(data)
 	if not message or not util.careerActive() then
 		return
 	end
-	env.applyTime(message)
+	environment.applyTime(message)
 	lastMessage = message -- even if applyTime had nothing to change (for the menu window)
 	sentHour = nil -- the server's time is the current one again
 	local menu = util.extension("careerConvoy_menu")
@@ -176,7 +176,7 @@ local function lockActive()
 	local config = util.config()
 	return config ~= nil and config.lockEnvironment ~= false and util.isMP() and util.careerActive()
 end
-env.lockActive = lockActive
+environment.lockActive = lockActive
 
 local function makeRestricted(original)
 	return function(...)
@@ -214,7 +214,7 @@ local function makeReadOnlyTraffic(original)
 	end
 end
 
-function env.ensurePauseLock()
+function environment.ensurePauseLock()
 	local pause = rawget(_G, PAUSE_ENVIRONMENT)
 	if type(pause) ~= "table" then
 		return
@@ -232,9 +232,9 @@ end
 -- sends it to everyone.
 
 --- The time of day for the menu window: hour, day/night, lengths, who may change it.
-function env.timeState()
+function environment.timeState()
 	local timeOfDay = getTimeOfDay()
-	local hour = timeOfDay and tonumber(timeOfDay.time) and env.fromGame(timeOfDay.time) or nil
+	local hour = timeOfDay and tonumber(timeOfDay.time) and environment.fromGame(timeOfDay.time) or nil
 	local state = {
 		hour = hour,
 		synced = syncEnabled() and lastMessage ~= nil,
@@ -263,7 +263,7 @@ function env.timeState()
 end
 
 -- The server takes at most one time change per second and player and drops the rest without a
--- word (CONTROL_COOLDOWN in the server's env.lua). So changes are sent at least CONTROL_GAP apart (a
+-- word (CONTROL_COOLDOWN in the server's environment.lua). So changes are sent at least CONTROL_GAP apart (a
 -- little more than that second, as the network can bring two closer together): a click in
 -- between waits in the queue instead of getting lost. A newer click of the same kind replaces
 -- the waiting one (Night after Morning: only Night counts).
@@ -304,10 +304,10 @@ local function baseHour()
 			return waiting.hour
 		end
 	end
-	return sentHour or env.timeState().hour
+	return sentHour or environment.timeState().hour
 end
 
-function env.uiSetHour(hour)
+function environment.uiSetHour(hour)
 	hour = tonumber(hour)
 	if not hour then
 		return
@@ -316,26 +316,26 @@ function env.uiSetHour(hour)
 end
 
 -- Relative to the current time (e.g. +1 / -1 hour); quick clicks add up (+1 h, +1 h = +2 h).
-function env.uiShiftHour(delta)
+function environment.uiShiftHour(delta)
 	local hour = baseHour()
 	delta = tonumber(delta)
 	if not hour or not delta then
 		return
 	end
-	env.uiSetHour((hour + delta) % 24)
+	environment.uiSetHour((hour + delta) % 24)
 end
 
 -- Pause the clock (true) or let it run (false) – for everyone. Pausing also ends real time.
-function env.uiSetPaused(paused)
+function environment.uiSetPaused(paused)
 	control({ action = "pause", paused = paused == true })
 end
 
 -- Real time (true): the time follows the real clock (server.realtimeZone) – for everyone.
-function env.uiSetRealtime(on)
+function environment.uiSetRealtime(on)
 	control({ action = "realtime", on = on == true })
 end
 
-function env.uiSetLengths(dayMinutes, nightMinutes)
+function environment.uiSetLengths(dayMinutes, nightMinutes)
 	dayMinutes, nightMinutes = tonumber(dayMinutes), tonumber(nightMinutes)
 	if not dayMinutes or not nightMinutes then
 		return
@@ -347,7 +347,7 @@ end
 
 local since = 1
 
-function env.onUpdate(dtReal)
+function environment.onUpdate(dtReal)
 	sinceControl = sinceControl + (tonumber(dtReal) or 0)
 	sendNext()
 	since = since + (tonumber(dtReal) or 0)
@@ -356,26 +356,26 @@ function env.onUpdate(dtReal)
 	end
 	since = 0
 	if util.isMP() then
-		env.ensurePauseLock()
+		environment.ensurePauseLock()
 		if util.careerActive() then
-			env.updatePace()
+			environment.updatePace()
 		end
 	end
 end
 
-function env.onBeamMPServerLeave()
+function environment.onBeamMPServerLeave()
 	lastMessage = nil
 	queue = {}
 	sentHour = nil
 end
 
-function env.onExtensionLoaded()
+function environment.onExtensionLoaded()
 	util = extensions.careerConvoy_util
 	util.on("convoy_time", receiveTime)
 end
 
-env.onInit = function()
-	setExtensionUnloadMode(env, "manual")
+environment.onInit = function()
+	setExtensionUnloadMode(environment, "manual")
 end
 
-return env
+return environment

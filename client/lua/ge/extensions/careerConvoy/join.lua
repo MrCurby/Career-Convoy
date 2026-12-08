@@ -303,9 +303,9 @@ local function receiveConfigUpdate(data)
 	if players and players.onConfigChanged then
 		players.onConfigChanged()
 	end
-	local nodegrab = util.extension("careerConvoy_nodegrab")
-	if nodegrab and nodegrab.onConfigChanged then
-		nodegrab.onConfigChanged()
+	local nodeGrabber = util.extension("careerConvoy_nodeGrabber")
+	if nodeGrabber and nodeGrabber.onConfigChanged then
+		nodeGrabber.onConfigChanged()
 	end
 	local phone = util.extension("careerConvoy_phone")
 	if phone and phone.onConfigChanged then

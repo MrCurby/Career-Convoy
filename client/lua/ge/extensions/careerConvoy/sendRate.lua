@@ -166,7 +166,7 @@ local function makeSendVehiclePosRot(original)
 end
 
 function sendRate.ensurePatches()
-	util.replace(rawget(_G, "positionGE"), "sendVehiclePosRot", makeSendVehiclePosRot)
+	util.replaceInBeamMP("positionGE", "sendVehiclePosRot", makeSendVehiclePosRot, "sendRate")
 end
 
 --== Hooks =====================================================================

@@ -27,7 +27,7 @@ local list = {} -- {{id, name, status}, ...} from the server
 local sentStatus = nil
 local sinceStatus = STATUS_EVERY
 local navigating = nil -- name of the player we navigate to
-local watching = nil -- {name, ownVehId}
+local watching = nil -- {name, ownVehicleId}
 local suffixed = {} -- name -> text that was set (for cleaning up)
 
 local function getMultiplayerVehicles()
@@ -176,13 +176,13 @@ function players.onRouteLost()
 	stopFollowing()
 end
 
-local function pinTraffic(vehId)
+local function pinTraffic(vehicleId)
 	local traffic = rawget(_G, "gameplay_traffic")
 	if not traffic or type(traffic.setFocus) ~= "function" then
 		return
 	end
-	if vehId then
-		pcall(traffic.setFocus, "vehicle", { vehId = vehId, auto = false })
+	if vehicleId then
+		pcall(traffic.setFocus, "vehicle", { vehId = vehicleId, auto = false })
 	else
 		pcall(traffic.setFocus)
 	end
@@ -197,8 +197,8 @@ function players.uiWatch(name)
 	then
 		return
 	end
-	local own = watching and watching.ownVehId or be:getPlayerVehicleID(0)
-	watching = { name = name, ownVehId = own }
+	local own = watching and watching.ownVehicleId or be:getPlayerVehicleID(0)
+	watching = { name = name, ownVehicleId = own }
 	pinTraffic(own) -- your traffic stays around your car, not around the camera
 	pcall(multiplayerVehicles.focusCameraOnPlayer, name)
 end
@@ -207,7 +207,7 @@ function players.uiBack()
 	if not watching then
 		return
 	end
-	local vehicle = watching.ownVehId and be:getObjectByID(watching.ownVehId)
+	local vehicle = watching.ownVehicleId and be:getObjectByID(watching.ownVehicleId)
 	watching = nil
 	pinTraffic(nil)
 	if vehicle then

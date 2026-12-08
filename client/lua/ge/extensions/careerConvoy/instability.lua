@@ -170,7 +170,7 @@ local function logDrops(now)
 end
 
 function instability.ensurePatches()
-	util.replace(rawget(_G, "positionGE"), "setPositionRotationVelocity", makeSetPositionRotationVelocity)
+	util.replaceInBeamMP("positionGE", "setPositionRotationVelocity", makeSetPositionRotationVelocity, "instability")
 end
 
 --== 2. What happened just before ===============================================

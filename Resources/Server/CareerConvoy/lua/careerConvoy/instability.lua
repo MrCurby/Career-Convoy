@@ -102,7 +102,7 @@ function instability.events.convoy_glitch(player_id, data)
 	)
 end
 
--- data: the vehicle's new position and rotation as JSON, possibly after "<pid>-<vid>:"
+-- data: the vehicle's new position and rotation as JSON, possibly after "<playerId>-<vehicleId>:"
 function instability.events.onVehicleReset(player_id, vehicle_id, data)
 	local id = player_id .. "-" .. vehicle_id
 	local state = vehicles.state(id)

@@ -27,7 +27,7 @@
 // lua/ge/extensions/careerConvoy/menu.lua (state) – only while someone looks: the window reports
 // "menu" visible with careerConvoy_menu.uiVisible on every expand/collapse and every 2 s while
 // expanded (see menu.lua). Clicks go via bngApi.engineLua to
-// careerConvoy_env (time: uiSetHour / uiShiftHour / uiSetPaused / uiSetRealtime / uiSetLengths),
+// careerConvoy_environment (time: uiSetHour / uiShiftHour / uiSetPaused / uiSetRealtime / uiSetLengths),
 // careerConvoy_menu (settings) and careerConvoy_players (Players tab).
 //
 // Note: only var/function at the top level – the game evaluates app.js again in the same
@@ -329,9 +329,9 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 		};
 	};
 
-	// time controls: lua/ge/extensions/careerConvoy/env.lua
+	// time controls: lua/ge/extensions/careerConvoy/environment.lua
 	function timeControl(command) {
-		bngApi.engineLua('if careerConvoy_env then careerConvoy_env.' + command + ' end');
+		bngApi.engineLua('if careerConvoy_environment then careerConvoy_environment.' + command + ' end');
 	}
 
 	$scope.shift = function (delta) {

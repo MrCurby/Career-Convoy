@@ -21,7 +21,7 @@
 --   vehicles     which cars are visible, hidden or traffic, for everyone
 --   couplings    trailers stay coupled on every PC
 --   instability  physics glitches and resets in the log
---   env          the time of day (day and night at different speeds, or real time)
+--   environment  the time of day (day and night at different speeds, or real time)
 --   fuel         shared fuel prices: deliveries make fuel cheaper for everyone
 --   money        money transfers between players, booked exactly once
 --   levels       every player's job levels, which unlock harder and better-paid jobs
@@ -66,7 +66,7 @@ local MODULES = {
 	"vehicles",
 	"couplings",
 	"instability",
-	"env",
+	"environment",
 	"fuel",
 	"money",
 	"levels",

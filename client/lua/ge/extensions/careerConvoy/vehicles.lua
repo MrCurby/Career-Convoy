@@ -2,7 +2,7 @@
 --
 -- The career keeps hiding and showing your own cars (garage, dealer, missions, the hidden
 -- traffic reserve). BeamMP doesn't sync that. Therefore every client reports its own cars to
--- the server (convoy_vehicleReport {"<pid>-<vid>": {active, traffic}}), and all others call
+-- the server (convoy_vehicleReport {"<playerId>-<vehicleId>": {active, traffic}}), and all others call
 -- setActive() and hide the name tag of traffic (otherwise your name would hover above every
 -- traffic car).
 -- The report is state based, not event based: a car that is hidden before BeamMP has given it

@@ -6,9 +6,9 @@
 -- New players get the whole list on join.
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   in   convoy_vehicleReport         {["<pid>-<vid>"] = {active, traffic}}  the sender's own vehicles
+--   in   convoy_vehicleReport         {["<playerId>-<vehicleId>"] = {active, traffic}}  the sender's own vehicles
 --   in   convoy_vehicleStatesRequest  the whole list again
---   out  convoy_vehicleStates         {["<pid>-<vid>"] = {active, traffic}}  on join: all; then changes
+--   out  convoy_vehicleStates         {["<playerId>-<vehicleId>"] = {active, traffic}}  on join: all; then changes
 
 local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
@@ -27,7 +27,7 @@ function vehicles.owns(player_id, serverVehicleID)
 	return owner ~= nil and tonumber(owner) == tonumber(player_id)
 end
 
--- The state of a vehicle ("<pid>-<vid>"), or nil before it spawned.
+-- The state of a vehicle ("<playerId>-<vehicleId>"), or nil before it spawned.
 function vehicles.state(id)
 	return states[id]
 end
@@ -50,7 +50,7 @@ end
 
 vehicles.events = {}
 
--- The sender's own vehicles: {["<pid>-<vid>"] = {active = bool, traffic = bool}, ...}
+-- The sender's own vehicles: {["<playerId>-<vehicleId>"] = {active = bool, traffic = bool}, ...}
 function vehicles.events.convoy_vehicleReport(player_id, data)
 	local report = util.decodeTable(data)
 	if not report then

@@ -14,7 +14,7 @@ local util = require("careerConvoy.util")
 local config = require("careerConvoy.config")
 local players = require("careerConvoy.players")
 local traffic = require("careerConvoy.traffic")
-local env = require("careerConvoy.env")
+local environment = require("careerConvoy.environment")
 local fuel = require("careerConvoy.fuel")
 local jobs = require("careerConvoy.jobs")
 
@@ -99,8 +99,8 @@ function settings.set(path, valueText)
 	if value == nil then
 		return "Invalid value for " .. path .. " (expected " .. type(old) .. ")"
 	end
-	if section == "server" and env.CLOCK_SETTINGS[key] then
-		env.pinTime()
+	if section == "server" and environment.CLOCK_SETTINGS[key] then
+		environment.pinTime()
 	end
 	config[section][key] = value
 	config.save()

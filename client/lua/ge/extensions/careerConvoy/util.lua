@@ -8,7 +8,7 @@
 --   send / on        message to the server / handler for server messages
 --   decode           read JSON safely (broken data -> nil instead of a crash)
 --   toast            short notification in the game
---   ext              get an extension without loading it by accident
+--   extension        get an extension without loading it by accident
 --   config           client settings from the server (join.lua), nil before they arrive
 --   readState / writeState
 --                    small file settings/careerConvoy/state.json on the player's PC
@@ -16,6 +16,7 @@
 --   addKey           key binding via BeamMP (Options → Controls → BeamMP, rebindable)
 --   profileName      profile name the way the game builds it (lower case, only a-z0-9)
 --   replace / isOurs replace a game function safely without wrapping our own wrapper twice
+--   replaceInBeamMP  the same for a function of BeamMP's client Lua; warns once if it is gone
 --   translate        a game text key in the player's language (nil if there is no text for it)
 --   facilities       the map's facilities (gas stations, garages, ...) from freeroam_facilities
 --   facilityDoor     the middle of a facility's doors, or nil
@@ -410,6 +411,24 @@ function util.replace(module, functionName, makeWrapper)
 	ours[wrapper] = true
 	module[functionName] = wrapper
 	return true
+end
+
+-- BeamMP functions that were not found, so the warning is logged once per function
+local missingInBeamMP = {}
+
+-- Like util.replace, for a function of BeamMP's own client Lua (a global module such as
+-- positionGE). Those are no fixed interface: a BeamMP update can rename them. Then nothing is
+-- replaced and one warning says which feature is off.
+function util.replaceInBeamMP(moduleName, functionName, makeWrapper, feature)
+	if util.replace(rawget(_G, moduleName), functionName, makeWrapper) then
+		return true
+	end
+	local key = moduleName .. "." .. functionName
+	if util.isMP() and not missingInBeamMP[key] then
+		missingInBeamMP[key] = true
+		util.log("W", feature, "BeamMP has no " .. key .. " (changed in an update?) – " .. feature .. " is off")
+	end
+	return false
 end
 
 return util

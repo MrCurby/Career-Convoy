@@ -2,7 +2,7 @@
 --
 -- The window is ui/modules/apps/CareerConvoy-Menu/. This extension gives it its state: every
 -- second and right after a change, guihook "CareerConvoyState" with
---   time of day        env.lua (timeState; the time controls are there too)
+--   time of day        environment.lua (timeState; the time controls are there too)
 --   "Traffic", "Options" tabs   the settings below (settingsState)
 --   "Players" tab      players.lua
 --   fuel prices        fuel.lua (only while the Fuel app is open; the phone reads the same guihook)
@@ -97,8 +97,8 @@ end
 
 --- Everything the menu window (and the phone) shows.
 function menu.state()
-	local env = util.extension("careerConvoy_env")
-	local state = env and env.timeState() or {}
+	local environment = util.extension("careerConvoy_environment")
+	local state = environment and environment.timeState() or {}
 	state.connected = util.isMP() and util.careerActive()
 	state.settings = menu.settingsState()
 	local players = util.extension("careerConvoy_players")
