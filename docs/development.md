@@ -63,8 +63,7 @@ The tests rebuild the BeamNG and BeamMP APIs as mocks. `tests/client_test.lua` p
 Mocks only check our own idea of the game, so features are checked **in the game**. Tests only
 guard what breaks silently: money, saved data, server settings and their migration, and messages
 the server must check. No tests for UI, texts, drawing or features still being tried out. A test
-that fails after an intended change is changed or deleted. The pull request says what was tested
-in the game (section "Tested in the game", left out of the release notes).
+that fails after an intended change is changed or deleted.
 
 ### Lua formatting
 

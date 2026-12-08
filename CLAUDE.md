@@ -65,8 +65,6 @@ silently or costs players something. Details: `docs/development.md` ("What gets 
   around it.
 - A server bug that came back once gets a small test.
 - Still run `tools/test.sh` before every commit.
-- Testing happens in the game: the pull request says what was tested there (section "Tested in
-  the game").
 
 ## Workflow
 
@@ -83,8 +81,7 @@ silently or costs players something. Details: `docs/development.md` ("What gets 
   Discord. Servers install it with `./server.sh update`. Step by step: `docs/releasing.md`.
 - Pull request text becomes the release notes (GitHub and Discord): follow
   `.github/pull_request_template.md` – short bullet points for players and server owners, no file
-  names, commits, tests or code details. Its section "Tested in the game" is left out of the
-  release notes.
+  names, commits, tests or code details.
 - See `docs/development.md` for the layout of the code and how the mod works inside.
 
 ## Branch names
