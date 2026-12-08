@@ -5,552 +5,552 @@
    follow in the order of their files: phone.html, apps/jobs, tow, straps, fuel, settings, shared/remote. */
 
 /*== Tab ==*/
-.scPhone .scp-tab { min-height: 72px; }
-.scPhone .scp-tab-open { background: rgba(255, 102, 0, 0.55); }
+.convoy-phone-root .convoy-phone-tab { min-height: 72px; }
+.convoy-phone-root .convoy-phone-tab-open { background: rgba(255, 102, 0, 0.55); }
 
 /*== Tokens ==*/
-.scp-phone {
+.convoy-phone {
 	/* the screen, and white layers on it */
-	--scp-bg: #15171b;
-	--scp-surface: rgba(255, 255, 255, 0.06);
-	--scp-control: rgba(255, 255, 255, 0.1);
-	--scp-control-hover: rgba(255, 255, 255, 0.17);
-	--scp-line: rgba(255, 255, 255, 0.1);
-	--scp-text: #fff;
-	--scp-text-dim: rgba(255, 255, 255, 0.6);
+	--convoy-phone-bg: #15171b;
+	--convoy-phone-surface: rgba(255, 255, 255, 0.06);
+	--convoy-phone-control: rgba(255, 255, 255, 0.1);
+	--convoy-phone-control-hover: rgba(255, 255, 255, 0.17);
+	--convoy-phone-line: rgba(255, 255, 255, 0.1);
+	--convoy-phone-text: #fff;
+	--convoy-phone-text-dim: rgba(255, 255, 255, 0.6);
 	/* BeamNG orange: what you can do next, and what is chosen */
-	--scp-accent: #ff6600;
-	--scp-accent-hover: #ff7d26;
-	--scp-accent-soft: rgba(255, 102, 0, 0.16);
-	--scp-accent-line: rgba(255, 102, 0, 0.5);
-	--scp-accent-text: #ff8c42;
+	--convoy-phone-accent: #ff6600;
+	--convoy-phone-accent-hover: #ff7d26;
+	--convoy-phone-accent-soft: rgba(255, 102, 0, 0.16);
+	--convoy-phone-accent-line: rgba(255, 102, 0, 0.5);
+	--convoy-phone-accent-text: #ff8c42;
 	/* states: green good (and money), amber warning, red danger, blue XP and levels */
-	--scp-ok: #28a055;
-	--scp-ok-hover: #2fb361;
-	--scp-ok-soft: rgba(40, 160, 85, 0.2);
-	--scp-ok-line: rgba(60, 200, 110, 0.45);
-	--scp-ok-text: #7fe0a0;
-	--scp-warn: #ffb020;
-	--scp-warn-hover: #ffc04a;
-	--scp-warn-soft: rgba(255, 176, 32, 0.16);
-	--scp-warn-text: #ffc85a;
-	--scp-warn-ink: #241500;
-	--scp-danger: #e5483d;
-	--scp-danger-hover: #f05a4f;
-	--scp-danger-soft: rgba(229, 72, 61, 0.22);
-	--scp-danger-text: #ff9a90;
-	--scp-info: #4f8cff;
-	--scp-info-soft: rgba(79, 140, 255, 0.18);
-	--scp-info-text: #9cc0ff;
+	--convoy-phone-ok: #28a055;
+	--convoy-phone-ok-hover: #2fb361;
+	--convoy-phone-ok-soft: rgba(40, 160, 85, 0.2);
+	--convoy-phone-ok-line: rgba(60, 200, 110, 0.45);
+	--convoy-phone-ok-text: #7fe0a0;
+	--convoy-phone-warn: #ffb020;
+	--convoy-phone-warn-hover: #ffc04a;
+	--convoy-phone-warn-soft: rgba(255, 176, 32, 0.16);
+	--convoy-phone-warn-text: #ffc85a;
+	--convoy-phone-warn-ink: #241500;
+	--convoy-phone-danger: #e5483d;
+	--convoy-phone-danger-hover: #f05a4f;
+	--convoy-phone-danger-soft: rgba(229, 72, 61, 0.22);
+	--convoy-phone-danger-text: #ff9a90;
+	--convoy-phone-info: #4f8cff;
+	--convoy-phone-info-soft: rgba(79, 140, 255, 0.18);
+	--convoy-phone-info-text: #9cc0ff;
 	/* text sizes */
-	--scp-fs-xs: 10px;
-	--scp-fs-s: 11px;
-	--scp-fs-m: 12px;
-	--scp-fs-l: 13px;
-	--scp-fs-xl: 15px;
-	--scp-fs-xxl: 18px;
+	--convoy-phone-fs-xs: 10px;
+	--convoy-phone-fs-s: 11px;
+	--convoy-phone-fs-m: 12px;
+	--convoy-phone-fs-l: 13px;
+	--convoy-phone-fs-xl: 15px;
+	--convoy-phone-fs-xxl: 18px;
 	/* corners: small (pills), medium (buttons, rows), large (cards) */
-	--scp-r-s: 4px;
-	--scp-r-m: 8px;
-	--scp-r-l: 12px;
+	--convoy-phone-r-s: 4px;
+	--convoy-phone-r-m: 8px;
+	--convoy-phone-r-l: 12px;
 }
 
 /*== The phone ==*/
 /* The host sits directly in <body>, without a size; only the phone takes clicks. */
-.scp-host { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 100000; pointer-events: none; }
-.scp-phone {
+.convoy-phone-host { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 100000; pointer-events: none; }
+.convoy-phone {
 	position: fixed; right: 44px; bottom: 28px; width: 286px; height: 584px; box-sizing: border-box; padding: 9px;
 	border-radius: 40px; pointer-events: auto; user-select: none;
-	font-family: inherit; font-size: var(--scp-fs-m); line-height: 1.3; color: var(--scp-text);
+	font-family: inherit; font-size: var(--convoy-phone-fs-m); line-height: 1.3; color: var(--convoy-phone-text);
 	background: linear-gradient(160deg, #2a2c31, #141518);
 	box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-	animation: scp-in 0.18s ease-out;
+	animation: convoy-phone-in 0.18s ease-out;
 }
-.scp-phone *, .scp-phone *::before, .scp-phone *::after { box-sizing: border-box; }
+.convoy-phone *, .convoy-phone *::before, .convoy-phone *::after { box-sizing: border-box; }
 /* the side button, in BeamNG orange */
-.scp-phone::before {
+.convoy-phone::before {
 	content: ""; position: absolute; right: -3px; top: 132px; width: 3px; height: 44px; border-radius: 0 2px 2px 0;
-	background: var(--scp-accent);
+	background: var(--convoy-phone-accent);
 }
-@keyframes scp-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-.scp-screen {
+@keyframes convoy-phone-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.convoy-phone-screen {
 	position: relative; z-index: 0; width: 100%; height: 100%; border-radius: 31px; overflow: hidden; display: flex;
-	flex-direction: column; background: radial-gradient(110% 55% at 100% 0%, rgba(255, 102, 0, 0.2), transparent 70%), var(--scp-bg);
+	flex-direction: column; background: radial-gradient(110% 55% at 100% 0%, rgba(255, 102, 0, 0.2), transparent 70%), var(--convoy-phone-bg);
 }
 /* the wallpaper (Settings) behind the home screen: below everything on the screen (z-index -1 in the screen) */
-.scp-wallpaper {
-	position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; background-color: var(--scp-bg);
+.convoy-phone-wallpaper {
+	position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; background-color: var(--convoy-phone-bg);
 	background-size: cover; background-position: center;
 }
-.scp-notch {
+.convoy-phone-notch {
 	position: absolute; top: 8px; left: 50%; width: 84px; height: 22px; margin-left: -42px;
 	border-radius: 12px; background: #050506; z-index: 2;
 }
 
 /*== Building blocks ==*/
 /* buttons start from nothing (before everything that sets their look) */
-.scp-btn, .scp-back, .scp-app, .scp-jobstrip, .scp-row, .scp-seg button, .scp-jobtype, .scp-duty, .scp-option {
+.convoy-phone-btn, .convoy-phone-back, .convoy-phone-app, .convoy-phone-jobstrip, .convoy-phone-row, .convoy-phone-seg button, .convoy-phone-jobtype, .convoy-phone-duty, .convoy-phone-option {
 	margin: 0; border: none; background: none; color: inherit; font-family: inherit; font-size: inherit;
 	text-align: inherit; cursor: pointer;
 }
-.scp-phone button[disabled] { opacity: 0.45; cursor: default; }
-.scp-phone button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.convoy-phone button[disabled] { opacity: 0.45; cursor: default; }
+.convoy-phone button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-/* an icon (icons.svg, <scp-icon name="…">): 18 px, other sizes where it is used */
-.scp-icon { display: block; flex: none; width: 18px; height: 18px; }
+/* an icon (icons.svg, <convoy-phone-icon name="…">): 18 px, other sizes where it is used */
+.convoy-phone-icon { display: block; flex: none; width: 18px; height: 18px; }
 
 /* a column of things with the same space between them */
-.scp-stack { display: flex; flex-direction: column; gap: 8px; }
-.scp-stack > *, .scp-appbody > * { flex: none; }
+.convoy-phone-stack { display: flex; flex-direction: column; gap: 8px; }
+.convoy-phone-stack > *, .convoy-phone-appbody > * { flex: none; }
 
 /* text */
-.scp-section-title {
-	display: flex; align-items: center; gap: 5px; min-height: 22px; font-size: var(--scp-fs-s); font-weight: 700;
-	text-transform: uppercase; letter-spacing: 0.06em; color: var(--scp-text-dim);
+.convoy-phone-section-title {
+	display: flex; align-items: center; gap: 5px; min-height: 22px; font-size: var(--convoy-phone-fs-s); font-weight: 700;
+	text-transform: uppercase; letter-spacing: 0.06em; color: var(--convoy-phone-text-dim);
 }
-.scp-section-title .scp-icon { width: 14px; height: 14px; color: var(--scp-accent); }
-.scp-section-end { margin-left: auto; }
-.scp-hint { font-size: var(--scp-fs-s); line-height: 1.35; color: var(--scp-text-dim); }
-.scp-hint-warn { font-weight: 700; color: var(--scp-warn-text); }
-.scp-dim-text { flex: none; white-space: nowrap; color: var(--scp-text-dim); }
+.convoy-phone-section-title .convoy-phone-icon { width: 14px; height: 14px; color: var(--convoy-phone-accent); }
+.convoy-phone-section-end { margin-left: auto; }
+.convoy-phone-hint { font-size: var(--convoy-phone-fs-s); line-height: 1.35; color: var(--convoy-phone-text-dim); }
+.convoy-phone-hint-warn { font-weight: 700; color: var(--convoy-phone-warn-text); }
+.convoy-phone-dim-text { flex: none; white-space: nowrap; color: var(--convoy-phone-text-dim); }
 /* something you can't use yet (a locked level, a job you need a license for) */
-.scp-locked { opacity: 0.45; filter: grayscale(0.6); }
+.convoy-phone-locked { opacity: 0.45; filter: grayscale(0.6); }
 
 /* a card: a block on the screen; green (good), amber (needs something) or orange (a step you are in) */
-.scp-card { padding: 10px 12px; border-radius: var(--scp-r-l); background: var(--scp-surface); }
-.scp-card-ok { background: var(--scp-ok-soft); box-shadow: inset 0 0 0 1px var(--scp-ok-line); }
-.scp-card-warn { background: var(--scp-warn-soft); }
-.scp-card-warn .scp-item-text b { color: var(--scp-warn-text); }
-.scp-card-warn .scp-item-text b, .scp-card-warn .scp-item-text span { white-space: normal; }
-.scp-card-accent { background: var(--scp-accent-soft); box-shadow: inset 0 0 0 1px var(--scp-accent-line); }
+.convoy-phone-card { padding: 10px 12px; border-radius: var(--convoy-phone-r-l); background: var(--convoy-phone-surface); }
+.convoy-phone-card-ok { background: var(--convoy-phone-ok-soft); box-shadow: inset 0 0 0 1px var(--convoy-phone-ok-line); }
+.convoy-phone-card-warn { background: var(--convoy-phone-warn-soft); }
+.convoy-phone-card-warn .convoy-phone-item-text b { color: var(--convoy-phone-warn-text); }
+.convoy-phone-card-warn .convoy-phone-item-text b, .convoy-phone-card-warn .convoy-phone-item-text span { white-space: normal; }
+.convoy-phone-card-accent { background: var(--convoy-phone-accent-soft); box-shadow: inset 0 0 0 1px var(--convoy-phone-accent-line); }
 
 /* an item: an icon, a name with a line below it, something at the end */
-.scp-item { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.scp-item-icon {
-	flex: none; width: 32px; height: 32px; border-radius: var(--scp-r-m); display: flex; align-items: center; justify-content: center;
-	font-size: var(--scp-fs-l); font-weight: 700; background: var(--scp-control);
+.convoy-phone-item { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.convoy-phone-item-icon {
+	flex: none; width: 32px; height: 32px; border-radius: var(--convoy-phone-r-m); display: flex; align-items: center; justify-content: center;
+	font-size: var(--convoy-phone-fs-l); font-weight: 700; background: var(--convoy-phone-control);
 }
-.scp-item-icon .scp-icon { width: 20px; height: 20px; }
-.scp-item-icon-accent { color: #fff; background: var(--scp-accent); }
-.scp-item-icon-ok { color: #fff; background: var(--scp-ok); }
-.scp-item-icon-warn { border-radius: 50%; color: var(--scp-warn); background: var(--scp-warn-soft); }
-.scp-item-icon-warn .scp-icon { width: 16px; height: 16px; }
-.scp-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: var(--scp-fs-s); text-align: left; }
-.scp-item-text b, .scp-item-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scp-item-text b { font-size: var(--scp-fs-l); }
-.scp-item-text span { color: var(--scp-text-dim); }
+.convoy-phone-item-icon .convoy-phone-icon { width: 20px; height: 20px; }
+.convoy-phone-item-icon-accent { color: #fff; background: var(--convoy-phone-accent); }
+.convoy-phone-item-icon-ok { color: #fff; background: var(--convoy-phone-ok); }
+.convoy-phone-item-icon-warn { border-radius: 50%; color: var(--convoy-phone-warn); background: var(--convoy-phone-warn-soft); }
+.convoy-phone-item-icon-warn .convoy-phone-icon { width: 16px; height: 16px; }
+.convoy-phone-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: var(--convoy-phone-fs-s); text-align: left; }
+.convoy-phone-item-text b, .convoy-phone-item-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.convoy-phone-item-text b { font-size: var(--convoy-phone-fs-l); }
+.convoy-phone-item-text span { color: var(--convoy-phone-text-dim); }
 
-/* a pill: a short value or tag; tags get their tone from their kind (scp-tag-<kind>, from Lua) */
-.scp-pill {
-	display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: var(--scp-r-s);
-	font-size: var(--scp-fs-xs); font-weight: 700; line-height: 14px; white-space: nowrap; font-variant-numeric: tabular-nums;
-	color: var(--scp-text); background: var(--scp-control);
+/* a pill: a short value or tag; tags get their tone from their kind (convoy-phone-tag-<kind>, from Lua) */
+.convoy-phone-pill {
+	display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: var(--convoy-phone-r-s);
+	font-size: var(--convoy-phone-fs-xs); font-weight: 700; line-height: 14px; white-space: nowrap; font-variant-numeric: tabular-nums;
+	color: var(--convoy-phone-text); background: var(--convoy-phone-control);
 }
-.scp-pill-accent { background: var(--scp-accent); }
-.scp-pill-ok { color: var(--scp-ok-text); background: var(--scp-ok-soft); }
-.scp-pill-warn, .scp-tag-tire, .scp-tag-vip { color: var(--scp-warn-text); background: var(--scp-warn-soft); }
-.scp-tag-engine, .scp-tag-clutch, .scp-tag-gearbox, .scp-tag-radiator, .scp-tag-oilpan,
-.scp-tag-crash { color: var(--scp-danger-text); background: var(--scp-danger-soft); }
-.scp-pill-info, .scp-tag-heavy, .scp-tag-group { color: var(--scp-info-text); background: var(--scp-info-soft); }
+.convoy-phone-pill-accent { background: var(--convoy-phone-accent); }
+.convoy-phone-pill-ok { color: var(--convoy-phone-ok-text); background: var(--convoy-phone-ok-soft); }
+.convoy-phone-pill-warn, .convoy-phone-tag-tire, .convoy-phone-tag-vip { color: var(--convoy-phone-warn-text); background: var(--convoy-phone-warn-soft); }
+.convoy-phone-tag-engine, .convoy-phone-tag-clutch, .convoy-phone-tag-gearbox, .convoy-phone-tag-radiator, .convoy-phone-tag-oilpan,
+.convoy-phone-tag-crash { color: var(--convoy-phone-danger-text); background: var(--convoy-phone-danger-soft); }
+.convoy-phone-pill-info, .convoy-phone-tag-heavy, .convoy-phone-tag-group { color: var(--convoy-phone-info-text); background: var(--convoy-phone-info-soft); }
 
 /* a button: grey; orange for the main action (and a chosen one), green, amber or red where that is
-   what it does; scp-btn-remove turns red only under the mouse */
-.scp-btn {
+   what it does; convoy-phone-btn-remove turns red only under the mouse */
+.convoy-phone-btn {
 	display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px;
-	border-radius: var(--scp-r-m); font-size: var(--scp-fs-m); font-weight: 700; white-space: nowrap;
-	color: var(--scp-text); background-color: var(--scp-control);
+	border-radius: var(--convoy-phone-r-m); font-size: var(--convoy-phone-fs-m); font-weight: 700; white-space: nowrap;
+	color: var(--convoy-phone-text); background-color: var(--convoy-phone-control);
 }
-.scp-btn:not([disabled]):hover { background-color: var(--scp-control-hover); }
-.scp-btn .scp-icon { width: 16px; height: 16px; }
-.scp-btn-primary { color: #fff; background-color: var(--scp-accent); }
-.scp-btn-primary:not([disabled]):hover { background-color: var(--scp-accent-hover); }
-.scp-btn-ok { color: #fff; background-color: var(--scp-ok); }
-.scp-btn-ok:not([disabled]):hover { background-color: var(--scp-ok-hover); }
-.scp-btn-warn { color: var(--scp-warn-ink); background-color: var(--scp-warn); }
-.scp-btn-warn:not([disabled]):hover { background-color: var(--scp-warn-hover); }
-.scp-btn-danger { color: #fff; background-color: var(--scp-danger); }
-.scp-btn-danger:not([disabled]):hover, .scp-btn-remove:not([disabled]):hover { color: #fff; background-color: var(--scp-danger); }
-.scp-btn-s { min-height: 24px; padding: 0 9px; font-size: var(--scp-fs-s); }
-.scp-btn-s .scp-icon { width: 13px; height: 13px; }
-.scp-btn-l { min-height: 44px; font-size: var(--scp-fs-xl); }
-.scp-btn-block { display: flex; width: 100%; }
-.scp-btn-icon { width: 30px; min-height: 30px; padding: 0; flex: none; }
+.convoy-phone-btn:not([disabled]):hover { background-color: var(--convoy-phone-control-hover); }
+.convoy-phone-btn .convoy-phone-icon { width: 16px; height: 16px; }
+.convoy-phone-btn-primary { color: #fff; background-color: var(--convoy-phone-accent); }
+.convoy-phone-btn-primary:not([disabled]):hover { background-color: var(--convoy-phone-accent-hover); }
+.convoy-phone-btn-ok { color: #fff; background-color: var(--convoy-phone-ok); }
+.convoy-phone-btn-ok:not([disabled]):hover { background-color: var(--convoy-phone-ok-hover); }
+.convoy-phone-btn-warn { color: var(--convoy-phone-warn-ink); background-color: var(--convoy-phone-warn); }
+.convoy-phone-btn-warn:not([disabled]):hover { background-color: var(--convoy-phone-warn-hover); }
+.convoy-phone-btn-danger { color: #fff; background-color: var(--convoy-phone-danger); }
+.convoy-phone-btn-danger:not([disabled]):hover, .convoy-phone-btn-remove:not([disabled]):hover { color: #fff; background-color: var(--convoy-phone-danger); }
+.convoy-phone-btn-s { min-height: 24px; padding: 0 9px; font-size: var(--convoy-phone-fs-s); }
+.convoy-phone-btn-s .convoy-phone-icon { width: 13px; height: 13px; }
+.convoy-phone-btn-l { min-height: 44px; font-size: var(--convoy-phone-fs-xl); }
+.convoy-phone-btn-block { display: flex; width: 100%; }
+.convoy-phone-btn-icon { width: 30px; min-height: 30px; padding: 0; flex: none; }
 /* a tile: the icon above its name */
-.scp-btn-tile { flex-direction: column; gap: 4px; height: 56px; font-size: var(--scp-fs-s); }
-.scp-btn-tile .scp-icon { width: 22px; height: 22px; }
+.convoy-phone-btn-tile { flex-direction: column; gap: 4px; height: 56px; font-size: var(--convoy-phone-fs-s); }
+.convoy-phone-btn-tile .convoy-phone-icon { width: 22px; height: 22px; }
 /* a big button with an icon and two lines (Attach rope, Hook on) */
-.scp-btn.scp-item { justify-content: flex-start; min-height: 48px; padding: 8px 12px; }
-.scp-btn.scp-item .scp-item-icon { background: rgba(255, 255, 255, 0.2); }
-.scp-btn.scp-item .scp-item-text span { color: inherit; opacity: 0.85; }
+.convoy-phone-btn.convoy-phone-item { justify-content: flex-start; min-height: 48px; padding: 8px 12px; }
+.convoy-phone-btn.convoy-phone-item .convoy-phone-item-icon { background: rgba(255, 255, 255, 0.2); }
+.convoy-phone-btn.convoy-phone-item .convoy-phone-item-text span { color: inherit; opacity: 0.85; }
 /* a row of buttons side by side */
-.scp-buttons { display: flex; gap: 6px; }
+.convoy-phone-buttons { display: flex; gap: 6px; }
 /* comes in with a pop when it shows up (Flip upright, Hook on) */
-.scp-appear { animation: scp-pop 0.2s ease-out; }
-@keyframes scp-pop { from { transform: scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+.convoy-phone-appear { animation: convoy-phone-pop 0.2s ease-out; }
+@keyframes convoy-phone-pop { from { transform: scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* buttons joined in one row to pick one (shared/segment-select.html), the chosen one orange */
-.scp-seg { display: flex; align-items: center; gap: 3px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); }
-.scp-seg button {
+.convoy-phone-seg { display: flex; align-items: center; gap: 3px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); }
+.convoy-phone-seg button {
 	flex: 1; min-width: 0; min-height: 28px; padding: 0 4px; display: flex; align-items: center; justify-content: center;
-	gap: 5px; border-radius: 7px; font-size: var(--scp-fs-m); font-weight: 700;
+	gap: 5px; border-radius: 7px; font-size: var(--convoy-phone-fs-m); font-weight: 700;
 }
-.scp-seg button:hover { background: var(--scp-control); }
-.scp-seg .scp-seg-on, .scp-seg .scp-seg-on:hover { background: var(--scp-accent); }
-.scp-seg button .scp-icon { width: 15px; height: 15px; }
-.scp-seg-label { flex: none; min-width: 34px; padding: 0 3px 0 5px; font-size: var(--scp-fs-xs); font-weight: 700; color: var(--scp-text-dim); }
-.scp-seg-label ~ button { padding: 0 2px; font-size: var(--scp-fs-s); }
-.scp-seg-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.convoy-phone-seg button:hover { background: var(--convoy-phone-control); }
+.convoy-phone-seg .convoy-phone-seg-on, .convoy-phone-seg .convoy-phone-seg-on:hover { background: var(--convoy-phone-accent); }
+.convoy-phone-seg button .convoy-phone-icon { width: 15px; height: 15px; }
+.convoy-phone-seg-label { flex: none; min-width: 34px; padding: 0 3px 0 5px; font-size: var(--convoy-phone-fs-xs); font-weight: 700; color: var(--convoy-phone-text-dim); }
+.convoy-phone-seg-label ~ button { padding: 0 2px; font-size: var(--convoy-phone-fs-s); }
+.convoy-phone-seg-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* needs your attention (Strength, while the winch is stuck) */
-.scp-seg.scp-attention { box-shadow: inset 0 0 0 1.5px var(--scp-warn); }
+.convoy-phone-seg.convoy-phone-attention { box-shadow: inset 0 0 0 1.5px var(--convoy-phone-warn); }
 
 /* a row in a list (your vehicles, the straps) */
-.scp-row {
+.convoy-phone-row {
 	display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 4px 4px 4px 10px;
-	border-radius: var(--scp-r-m); text-align: left; background: var(--scp-surface);
+	border-radius: var(--convoy-phone-r-m); text-align: left; background: var(--convoy-phone-surface);
 }
-button.scp-row:hover { background: var(--scp-accent-soft); }
-.scp-row-icon {
+button.convoy-phone-row:hover { background: var(--convoy-phone-accent-soft); }
+.convoy-phone-row-icon {
 	flex: none; width: 26px; height: 26px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
-	color: var(--scp-accent-text); background: var(--scp-accent-soft);
+	color: var(--convoy-phone-accent-text); background: var(--convoy-phone-accent-soft);
 }
-.scp-row-icon .scp-icon { width: 16px; height: 16px; }
-.scp-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scp-row-go { width: 14px; height: 14px; margin-right: 6px; opacity: 0.5; }
-button.scp-row:hover .scp-row-go { opacity: 1; }
+.convoy-phone-row-icon .convoy-phone-icon { width: 16px; height: 16px; }
+.convoy-phone-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.convoy-phone-row-go { width: 14px; height: 14px; margin-right: 6px; opacity: 0.5; }
+button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 
 /* a load as a colored dot: grey slack, green, amber, red near breaking */
-.scp-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
-.scp-dot-slack { background: rgba(255, 255, 255, 0.35); }
-.scp-dot-ok { background: var(--scp-ok); }
-.scp-dot-high { background: var(--scp-warn); }
-.scp-dot-critical { background: var(--scp-danger); animation: scp-blink 0.5s ease-in-out infinite; }
-@keyframes scp-blink { 50% { opacity: 0.45; } }
+.convoy-phone-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.convoy-phone-dot-slack { background: rgba(255, 255, 255, 0.35); }
+.convoy-phone-dot-ok { background: var(--convoy-phone-ok); }
+.convoy-phone-dot-high { background: var(--convoy-phone-warn); }
+.convoy-phone-dot-critical { background: var(--convoy-phone-danger); animation: convoy-phone-blink 0.5s ease-in-out infinite; }
+@keyframes convoy-phone-blink { 50% { opacity: 0.45; } }
 
 /* an on/off switch, green while on */
-.scp-switch { flex: none; position: relative; width: 40px; height: 24px; border-radius: 12px; background: rgba(255, 255, 255, 0.25); transition: background 0.2s; }
-.scp-switch i { position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left 0.2s; }
-.scp-card-ok .scp-switch { background: var(--scp-ok); }
-.scp-card-ok .scp-switch i { left: 19px; }
+.convoy-phone-switch { flex: none; position: relative; width: 40px; height: 24px; border-radius: 12px; background: rgba(255, 255, 255, 0.25); transition: background 0.2s; }
+.convoy-phone-switch i { position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left 0.2s; }
+.convoy-phone-card-ok .convoy-phone-switch { background: var(--convoy-phone-ok); }
+.convoy-phone-card-ok .convoy-phone-switch i { left: 19px; }
 
 /* nothing to show yet: an icon, a line, a hint */
-.scp-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px 16px; text-align: center; }
-.scp-empty .scp-icon { width: 32px; height: 32px; margin-bottom: 4px; color: var(--scp-accent); }
-.scp-empty b { font-size: var(--scp-fs-xl); }
-.scp-empty span { font-size: var(--scp-fs-s); color: var(--scp-text-dim); }
+.convoy-phone-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px 16px; text-align: center; }
+.convoy-phone-empty .convoy-phone-icon { width: 32px; height: 32px; margin-bottom: 4px; color: var(--convoy-phone-accent); }
+.convoy-phone-empty b { font-size: var(--convoy-phone-fs-xl); }
+.convoy-phone-empty span { font-size: var(--convoy-phone-fs-s); color: var(--convoy-phone-text-dim); }
 
 /*== Status bar ==*/
-.scp-status {
+.convoy-phone-status {
 	flex: none; height: 38px; padding: 0 22px; display: flex; align-items: center; justify-content: space-between;
-	font-size: var(--scp-fs-l); font-weight: 700; font-variant-numeric: tabular-nums;
+	font-size: var(--convoy-phone-fs-l); font-weight: 700; font-variant-numeric: tabular-nums;
 }
-.scp-status-right { display: flex; align-items: center; gap: 8px; }
-.scp-players { display: flex; align-items: center; gap: 3px; font-size: var(--scp-fs-m); }
-.scp-players .scp-icon { width: 14px; height: 14px; }
-.scp-signal { display: flex; align-items: flex-end; gap: 2px; height: 11px; }
-.scp-signal i { display: block; width: 3px; border-radius: 1px; background: #fff; }
-.scp-signal i:nth-child(1) { height: 4px; }
-.scp-signal i:nth-child(2) { height: 6px; }
-.scp-signal i:nth-child(3) { height: 8px; }
-.scp-signal i:nth-child(4) { height: 11px; }
-.scp-signal-off i { background: rgba(255, 255, 255, 0.3); }
+.convoy-phone-status-right { display: flex; align-items: center; gap: 8px; }
+.convoy-phone-players { display: flex; align-items: center; gap: 3px; font-size: var(--convoy-phone-fs-m); }
+.convoy-phone-players .convoy-phone-icon { width: 14px; height: 14px; }
+.convoy-phone-signal { display: flex; align-items: flex-end; gap: 2px; height: 11px; }
+.convoy-phone-signal i { display: block; width: 3px; border-radius: 1px; background: #fff; }
+.convoy-phone-signal i:nth-child(1) { height: 4px; }
+.convoy-phone-signal i:nth-child(2) { height: 6px; }
+.convoy-phone-signal i:nth-child(3) { height: 8px; }
+.convoy-phone-signal i:nth-child(4) { height: 11px; }
+.convoy-phone-signal-off i { background: rgba(255, 255, 255, 0.3); }
 
 /*== Home screen ==*/
-.scp-home { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px; overflow-y: auto; }
-.scp-hero { padding: 22px 0 20px; text-align: center; }
-.scp-clock { font-size: 52px; font-weight: 300; line-height: 1; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
-.scp-day { margin-top: 8px; font-size: var(--scp-fs-l); color: var(--scp-text-dim); }
+.convoy-phone-home { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px; overflow-y: auto; }
+.convoy-phone-hero { padding: 22px 0 20px; text-align: center; }
+.convoy-phone-clock { font-size: 52px; font-weight: 300; line-height: 1; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+.convoy-phone-day { margin-top: 8px; font-size: var(--convoy-phone-fs-l); color: var(--convoy-phone-text-dim); }
 /* how much of the day / night is over: sun -> moon (by day), moon -> sun (by night) */
-.scp-phase { display: flex; align-items: center; gap: 6px; margin: 10px 34px 0; font-size: var(--scp-fs-s); color: var(--scp-text-dim); }
-.scp-phase-bar { flex: 1; height: 4px; border-radius: 2px; overflow: hidden; background: var(--scp-control); }
-.scp-phase-bar i { display: block; height: 100%; border-radius: 2px; background: var(--scp-warn); transition: width 1s linear; }
-.scp-phase-night .scp-phase-bar i { background: var(--scp-info); }
+.convoy-phone-phase { display: flex; align-items: center; gap: 6px; margin: 10px 34px 0; font-size: var(--convoy-phone-fs-s); color: var(--convoy-phone-text-dim); }
+.convoy-phone-phase-bar { flex: 1; height: 4px; border-radius: 2px; overflow: hidden; background: var(--convoy-phone-control); }
+.convoy-phone-phase-bar i { display: block; height: 100%; border-radius: 2px; background: var(--convoy-phone-warn); transition: width 1s linear; }
+.convoy-phone-phase-night .convoy-phone-phase-bar i { background: var(--convoy-phone-info); }
 
-.scp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; align-content: start; }
-.scp-app { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 0; }
-.scp-app-icon {
-	position: relative; width: 48px; height: 48px; border-radius: var(--scp-r-l); display: flex; align-items: center;
+.convoy-phone-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; align-content: start; }
+.convoy-phone-app { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 0; }
+.convoy-phone-app-icon {
+	position: relative; width: 48px; height: 48px; border-radius: var(--convoy-phone-r-l); display: flex; align-items: center;
 	justify-content: center; font-size: 20px; font-weight: 700; color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
-.scp-app-icon .scp-icon { width: 30px; height: 30px; }
-.scp-app:hover .scp-app-icon { filter: brightness(1.12); }
+.convoy-phone-app-icon .convoy-phone-icon { width: 30px; height: 30px; }
+.convoy-phone-app:hover .convoy-phone-app-icon { filter: brightness(1.12); }
 /* the icon themes (Settings): BeamNG orange, each app's own color (set by app.js), graphite, glass */
-.scp-app-icon-beamng { background: var(--scp-accent); }
-.scp-app-icon-colors { background: #6e7581; }
-.scp-app-icon-dark { color: var(--scp-accent); background: #2a2d33; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 2px 8px rgba(0, 0, 0, 0.35); }
-.scp-app-icon-glass {
+.convoy-phone-app-icon-beamng { background: var(--convoy-phone-accent); }
+.convoy-phone-app-icon-colors { background: #6e7581; }
+.convoy-phone-app-icon-dark { color: var(--convoy-phone-accent); background: #2a2d33; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 2px 8px rgba(0, 0, 0, 0.35); }
+.convoy-phone-app-icon-glass {
 	background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 2px 8px rgba(0, 0, 0, 0.25);
 	backdrop-filter: blur(10px);
 }
 /* the clock and the names stay readable on every wallpaper */
-.scp-hero, .scp-app-title { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55); }
-.scp-app-title { max-width: 60px; font-size: var(--scp-fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scp-home .scp-empty { margin: auto 6px 34px; }
+.convoy-phone-hero, .convoy-phone-app-title { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55); }
+.convoy-phone-app-title { max-width: 60px; font-size: var(--convoy-phone-fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.convoy-phone-home .convoy-phone-empty { margin: auto 6px 34px; }
 
 /*== An open app ==*/
-.scp-appview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.convoy-phone-appview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* the app bar, with an orange line below it like the windows of BeamNG */
-.scp-appbar {
+.convoy-phone-appbar {
 	flex: none; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 2px 12px 6px 8px;
-	border-bottom: 2px solid var(--scp-accent);
+	border-bottom: 2px solid var(--convoy-phone-accent);
 }
-.scp-back { display: flex; align-items: center; gap: 1px; padding: 2px 4px 2px 0; font-size: var(--scp-fs-l); color: var(--scp-accent-text); }
-.scp-back .scp-icon { width: 16px; height: 16px; }
-.scp-back:hover { color: var(--scp-accent-hover); }
-.scp-appbar-title { min-width: 0; font-size: var(--scp-fs-xl); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.convoy-phone-back { display: flex; align-items: center; gap: 1px; padding: 2px 4px 2px 0; font-size: var(--convoy-phone-fs-l); color: var(--convoy-phone-accent-text); }
+.convoy-phone-back .convoy-phone-icon { width: 16px; height: 16px; }
+.convoy-phone-back:hover { color: var(--convoy-phone-accent-hover); }
+.convoy-phone-appbar-title { min-width: 0; font-size: var(--convoy-phone-fs-xl); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* your job, as a strip above the Tow and Straps apps */
-.scp-jobstrip {
-	flex: none; display: flex; align-items: center; gap: 8px; margin: 8px 12px 0; padding: 6px 10px; border-radius: var(--scp-r-m);
-	font-size: var(--scp-fs-m); background: var(--scp-surface); box-shadow: inset 3px 0 0 var(--scp-accent);
+.convoy-phone-jobstrip {
+	flex: none; display: flex; align-items: center; gap: 8px; margin: 8px 12px 0; padding: 6px 10px; border-radius: var(--convoy-phone-r-m);
+	font-size: var(--convoy-phone-fs-m); background: var(--convoy-phone-surface); box-shadow: inset 3px 0 0 var(--convoy-phone-accent);
 }
-.scp-jobstrip:hover { background: var(--scp-control); }
-.scp-jobstrip-text { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.convoy-phone-jobstrip:hover { background: var(--convoy-phone-control); }
+.convoy-phone-jobstrip-text { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* the slot an app's screen (apps/<name>.html) is loaded into: passes the height on, so the app's
-   .scp-appbody gets the rest of the phone and scrolls (min-height: 0) */
-.scp-appscreen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.scp-appbody { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; overflow-y: auto; }
+   .convoy-phone-appbody gets the rest of the phone and scrolls (min-height: 0) */
+.convoy-phone-appscreen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.convoy-phone-appbody { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; overflow-y: auto; }
 /* an app without a screen of its own: its icon, large */
-.scp-appbody-center { align-items: center; justify-content: center; }
-.scp-app-icon-big { width: 72px; height: 72px; border-radius: 18px; font-size: 30px; }
-.scp-app-icon-big .scp-icon { width: 44px; height: 44px; }
+.convoy-phone-appbody-center { align-items: center; justify-content: center; }
+.convoy-phone-app-icon-big { width: 72px; height: 72px; border-radius: 18px; font-size: 30px; }
+.convoy-phone-app-icon-big .convoy-phone-icon { width: 44px; height: 44px; }
 
 /*== Home bar ==*/
-.scp-homebar { flex: none; height: 26px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.scp-homebar i { display: block; width: 110px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.75); }
-.scp-homebar:hover i { background: #fff; }
+.convoy-phone-homebar { flex: none; height: 26px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.convoy-phone-homebar i { display: block; width: 110px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.75); }
+.convoy-phone-homebar:hover i { background: #fff; }
 
 /*== An incoming call: over the whole screen, the icon pulsing, the bar running down while it rings ==*/
-.scp-call {
+.convoy-phone-call {
 	position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 20; display: flex; flex-direction: column;
 	align-items: center; justify-content: center; gap: 6px; padding: 24px; text-align: center;
-	background: radial-gradient(120% 60% at 50% 0%, rgba(255, 102, 0, 0.28), transparent 70%), var(--scp-bg);
-	animation: scp-from-right 0.18s ease-out;
+	background: radial-gradient(120% 60% at 50% 0%, rgba(255, 102, 0, 0.28), transparent 70%), var(--convoy-phone-bg);
+	animation: convoy-phone-from-right 0.18s ease-out;
 }
-.scp-call-icon {
+.convoy-phone-call-icon {
 	width: 76px; height: 76px; margin-bottom: 10px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-	color: #fff; background: var(--scp-accent); animation: scp-call-pulse 1.2s ease-out infinite;
+	color: #fff; background: var(--convoy-phone-accent); animation: convoy-phone-call-pulse 1.2s ease-out infinite;
 }
-.scp-call-icon .scp-icon { width: 44px; height: 44px; }
-@keyframes scp-call-pulse { from { box-shadow: 0 0 0 0 rgba(255, 102, 0, 0.6); } to { box-shadow: 0 0 0 22px rgba(255, 102, 0, 0); } }
-.scp-call-title { font-size: 22px; font-weight: 700; }
-.scp-call-text { font-size: var(--scp-fs-xl); font-weight: 700; }
-.scp-call-timer { width: 70%; height: 4px; margin: 14px 0 22px; border-radius: 2px; overflow: hidden; background: var(--scp-control); }
-.scp-call-timer-bar { display: block; height: 100%; background: #fff; animation: scp-call-timer linear forwards; }
-@keyframes scp-call-timer { from { width: 100%; } to { width: 0; } }
-.scp-call-buttons { display: flex; gap: 14px; width: 100%; }
-.scp-call-buttons .scp-btn { flex: 1; }
+.convoy-phone-call-icon .convoy-phone-icon { width: 44px; height: 44px; }
+@keyframes convoy-phone-call-pulse { from { box-shadow: 0 0 0 0 rgba(255, 102, 0, 0.6); } to { box-shadow: 0 0 0 22px rgba(255, 102, 0, 0); } }
+.convoy-phone-call-title { font-size: 22px; font-weight: 700; }
+.convoy-phone-call-text { font-size: var(--convoy-phone-fs-xl); font-weight: 700; }
+.convoy-phone-call-timer { width: 70%; height: 4px; margin: 14px 0 22px; border-radius: 2px; overflow: hidden; background: var(--convoy-phone-control); }
+.convoy-phone-call-timer-bar { display: block; height: 100%; background: #fff; animation: convoy-phone-call-timer linear forwards; }
+@keyframes convoy-phone-call-timer { from { width: 100%; } to { width: 0; } }
+.convoy-phone-call-buttons { display: flex; gap: 14px; width: 100%; }
+.convoy-phone-call-buttons .convoy-phone-btn { flex: 1; }
 
 /*== Jobs app (apps/jobs.html) ==*/
 /* start page: a card per job type, painted in its vehicle's livery (towing: amber with hazard
    chevrons, taxi: yellow with checkers; a new job type: blue). Its icon is drawn large behind the text. */
-.scp-jobtypes { animation: scp-from-left 0.18s ease-out; }
-.scp-jobtype {
+.convoy-phone-jobtypes { animation: convoy-phone-from-left 0.18s ease-out; }
+.convoy-phone-jobtype {
 	--livery: #3f6fe0; --livery-deep: #2b4fb8; --ink: #fff; --band: none;
 	position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; min-height: 92px;
-	padding: 14px 12px 18px 14px; border-radius: var(--scp-r-l); text-align: left; color: var(--ink);
+	padding: 14px 12px 18px 14px; border-radius: var(--convoy-phone-r-l); text-align: left; color: var(--ink);
 	background: linear-gradient(135deg, var(--livery) 0%, var(--livery-deep) 100%);
 	box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 /* the livery band along the bottom edge */
-.scp-jobtype::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: var(--band); }
-.scp-jobtype:hover { filter: brightness(1.08); }
-.scp-jobtype:active { transform: scale(0.98); }
-.scp-jobtype-tow {
+.convoy-phone-jobtype::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: var(--band); }
+.convoy-phone-jobtype:hover { filter: brightness(1.08); }
+.convoy-phone-jobtype:active { transform: scale(0.98); }
+.convoy-phone-jobtype-tow {
 	--livery: #ffb020; --livery-deep: #e8730c; --ink: #241503;
 	--band: repeating-linear-gradient(-45deg, #241503 0 8px, #ffb020 8px 16px);
 }
-.scp-jobtype-taxi {
+.convoy-phone-jobtype-taxi {
 	--livery: #ffd21f; --livery-deep: #f0b400; --ink: #221a00;
 	--band: repeating-conic-gradient(#221a00 0 25%, #ffd21f 0 50%) 0 0 / 8px 8px;
 }
 /* the icon, large and faint, cut off by the card's right edge */
-.scp-jobtype-art {
+.convoy-phone-jobtype-art {
 	position: absolute; right: -14px; top: 50%; width: 112px; height: 112px; transform: translateY(-50%) rotate(-8deg);
 	opacity: 0.16; pointer-events: none;
 }
-.scp-jobtype-icon {
-	position: relative; flex: none; width: 50px; height: 50px; border-radius: var(--scp-r-l); display: flex; align-items: center;
+.convoy-phone-jobtype-icon {
+	position: relative; flex: none; width: 50px; height: 50px; border-radius: var(--convoy-phone-r-l); display: flex; align-items: center;
 	justify-content: center; font-size: 22px; font-weight: 700; color: var(--livery); background: var(--ink);
 }
-.scp-jobtype-icon .scp-icon { width: 32px; height: 32px; }
-.scp-jobtype-body { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.scp-jobtype-name { font-size: 20px; font-weight: 700; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scp-jobtype-pills { display: flex; flex-wrap: wrap; gap: 5px; }
-.scp-jobtype-pill {
-	display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: var(--scp-r-s);
-	font-size: var(--scp-fs-s); font-weight: 700; background: rgba(0, 0, 0, 0.16);
+.convoy-phone-jobtype-icon .convoy-phone-icon { width: 32px; height: 32px; }
+.convoy-phone-jobtype-body { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.convoy-phone-jobtype-name { font-size: 20px; font-weight: 700; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.convoy-phone-jobtype-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+.convoy-phone-jobtype-pill {
+	display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: var(--convoy-phone-r-s);
+	font-size: var(--convoy-phone-fs-s); font-weight: 700; background: rgba(0, 0, 0, 0.16);
 }
-.scp-jobtype-pill .scp-icon { width: 12px; height: 12px; }
-.scp-jobtype-pill-lock { color: var(--livery); background: var(--ink); }
-.scp-jobtype-pill-duty { color: #fff; background: var(--scp-ok); }
-.scp-jobtype-go { position: relative; width: 22px; height: 22px; opacity: 0.7; }
+.convoy-phone-jobtype-pill .convoy-phone-icon { width: 12px; height: 12px; }
+.convoy-phone-jobtype-pill-lock { color: var(--livery); background: var(--ink); }
+.convoy-phone-jobtype-pill-duty { color: #fff; background: var(--convoy-phone-ok); }
+.convoy-phone-jobtype-go { position: relative; width: 22px; height: 22px; opacity: 0.7; }
 /* your job is of this type: a white ring, its first pill white */
-.scp-jobtype-mine { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35), inset 0 0 0 3px #fff; }
-.scp-jobtype-mine .scp-jobtype-pill:first-child { color: var(--scp-bg); background: #fff; }
+.convoy-phone-jobtype-mine { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35), inset 0 0 0 3px #fff; }
+.convoy-phone-jobtype-mine .convoy-phone-jobtype-pill:first-child { color: var(--convoy-phone-bg); background: #fff; }
 /* the page of a job type slides in from the right; back to the start page, it slides in from the left */
-.scp-jobpage { animation: scp-from-right 0.18s ease-out; }
-@keyframes scp-from-right { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
-@keyframes scp-from-left { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+.convoy-phone-jobpage { animation: convoy-phone-from-right 0.18s ease-out; }
+@keyframes convoy-phone-from-right { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes convoy-phone-from-left { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
 
 /* the "On duty" switch of a job type (taxi: rides nearby call you), green while on */
-.scp-duty { width: 100%; }
-.scp-duty.scp-card-ok .scp-item-text b { color: var(--scp-ok-text); }
+.convoy-phone-duty { width: 100%; }
+.convoy-phone-duty.convoy-phone-card-ok .convoy-phone-item-text b { color: var(--convoy-phone-ok-text); }
 
 /* your job: an orange line on top, like a BeamNG window */
-.scp-myjob { position: relative; overflow: hidden; padding-top: 12px; background: rgba(255, 255, 255, 0.09); }
-.scp-myjob::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--scp-accent); }
-.scp-myjob-top { display: flex; align-items: flex-start; justify-content: space-between; }
-.scp-reward { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
-.scp-pay { padding: 3px 7px; font-size: var(--scp-fs-l); }
+.convoy-phone-myjob { position: relative; overflow: hidden; padding-top: 12px; background: rgba(255, 255, 255, 0.09); }
+.convoy-phone-myjob::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--convoy-phone-accent); }
+.convoy-phone-myjob-top { display: flex; align-items: flex-start; justify-content: space-between; }
+.convoy-phone-reward { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.convoy-phone-pay { padding: 3px 7px; font-size: var(--convoy-phone-fs-l); }
 /* the pay before it dropped (damage, a rough ride), struck through before the pay as it is now */
-.scp-pay-was { font-size: var(--scp-fs-s); opacity: 0.6; }
-.scp-myjob-title { margin-top: 2px; font-size: var(--scp-fs-xxl); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.convoy-phone-pay-was { font-size: var(--convoy-phone-fs-s); opacity: 0.6; }
+.convoy-phone-myjob-title { margin-top: 2px; font-size: var(--convoy-phone-fs-xxl); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* the rating so far: five stars, the ones earned in gold */
-.scp-stars { display: flex; gap: 2px; margin-top: 4px; }
-.scp-stars .scp-icon { width: 16px; height: 16px; color: rgba(255, 255, 255, 0.25); transition: color 0.3s; }
-.scp-stars .scp-star-on { color: var(--scp-warn); }
-.scp-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.convoy-phone-stars { display: flex; gap: 2px; margin-top: 4px; }
+.convoy-phone-stars .convoy-phone-icon { width: 16px; height: 16px; color: rgba(255, 255, 255, 0.25); transition: color 0.3s; }
+.convoy-phone-stars .convoy-phone-star-on { color: var(--convoy-phone-warn); }
+.convoy-phone-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 /* the steps of the job: done ones white, the one you are at orange */
-.scp-steps { display: flex; margin: 12px 0 2px; }
-.scp-step { flex: 1; position: relative; text-align: center; font-size: var(--scp-fs-xs); color: var(--scp-text-dim); }
-.scp-step i {
+.convoy-phone-steps { display: flex; margin: 12px 0 2px; }
+.convoy-phone-step { flex: 1; position: relative; text-align: center; font-size: var(--convoy-phone-fs-xs); color: var(--convoy-phone-text-dim); }
+.convoy-phone-step i {
 	position: relative; z-index: 1; display: block; width: 11px; height: 11px; margin: 0 auto 4px; border-radius: 50%;
-	border: 2px solid rgba(255, 255, 255, 0.5); background: var(--scp-bg);
+	border: 2px solid rgba(255, 255, 255, 0.5); background: var(--convoy-phone-bg);
 }
-.scp-step::before { content: ""; position: absolute; top: 5px; left: -50%; width: 100%; height: 2px; background: rgba(255, 255, 255, 0.2); }
-.scp-step:first-child::before { display: none; }
-.scp-step-done, .scp-step-now { color: var(--scp-text); }
-.scp-step-done i { border-color: #fff; background: #fff; }
-.scp-step-done::before, .scp-step-now::before { background: #fff; }
-.scp-step-now i { border-color: var(--scp-accent); background: var(--scp-accent); box-shadow: 0 0 0 4px var(--scp-accent-soft); }
-.scp-step-now span { font-weight: 700; }
-.scp-myjob-now { display: flex; align-items: baseline; gap: 7px; min-width: 0; margin-top: 10px; }
-.scp-myjob-dist { flex: none; font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; }
-.scp-myjob-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scp-myjob-buttons { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 10px; }
+.convoy-phone-step::before { content: ""; position: absolute; top: 5px; left: -50%; width: 100%; height: 2px; background: rgba(255, 255, 255, 0.2); }
+.convoy-phone-step:first-child::before { display: none; }
+.convoy-phone-step-done, .convoy-phone-step-now { color: var(--convoy-phone-text); }
+.convoy-phone-step-done i { border-color: #fff; background: #fff; }
+.convoy-phone-step-done::before, .convoy-phone-step-now::before { background: #fff; }
+.convoy-phone-step-now i { border-color: var(--convoy-phone-accent); background: var(--convoy-phone-accent); box-shadow: 0 0 0 4px var(--convoy-phone-accent-soft); }
+.convoy-phone-step-now span { font-weight: 700; }
+.convoy-phone-myjob-now { display: flex; align-items: baseline; gap: 7px; min-width: 0; margin-top: 10px; }
+.convoy-phone-myjob-dist { flex: none; font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.convoy-phone-myjob-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.convoy-phone-myjob-buttons { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 10px; }
 
 /* the jobs of a job type: your level in it (a ring that fills up to the next level), the jobs by level */
-.scp-level-ring { flex: none; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-.scp-level-ring span {
+.convoy-phone-level-ring { flex: none; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.convoy-phone-level-ring span {
 	width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-	font-size: var(--scp-fs-l); font-weight: 700; background: var(--scp-bg);
+	font-size: var(--convoy-phone-fs-l); font-weight: 700; background: var(--convoy-phone-bg);
 }
-.scp-jobsection-nolicense .scp-job { opacity: 0.45; filter: grayscale(0.6); }
-.scp-job { padding: 10px 11px; }
-.scp-job-taken { opacity: 0.55; }
-.scp-job .scp-btn { margin-top: 8px; }
-.scp-job-status { margin-top: 6px; font-size: var(--scp-fs-s); font-weight: 700; text-align: center; color: var(--scp-text-dim); }
+.convoy-phone-jobsection-nolicense .convoy-phone-job { opacity: 0.45; filter: grayscale(0.6); }
+.convoy-phone-job { padding: 10px 11px; }
+.convoy-phone-job-taken { opacity: 0.55; }
+.convoy-phone-job .convoy-phone-btn { margin-top: 8px; }
+.convoy-phone-job-status { margin-top: 6px; font-size: var(--convoy-phone-fs-s); font-weight: 700; text-align: center; color: var(--convoy-phone-text-dim); }
 /* the way: from where you are to the vehicle, then from there to where it goes */
-.scp-route { margin: 8px 0 0 4px; font-size: var(--scp-fs-s); }
-.scp-route-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.scp-route-row .scp-icon { width: 13px; height: 13px; }
-.scp-route-from { color: var(--scp-accent-text); }
-.scp-route-to { color: var(--scp-info-text); }
-.scp-route-line { width: 0; height: 9px; margin: 1px 0 1px 6px; border-left: 2px dotted rgba(255, 255, 255, 0.3); }
-.scp-route-dest { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.convoy-phone-route { margin: 8px 0 0 4px; font-size: var(--convoy-phone-fs-s); }
+.convoy-phone-route-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.convoy-phone-route-row .convoy-phone-icon { width: 13px; height: 13px; }
+.convoy-phone-route-from { color: var(--convoy-phone-accent-text); }
+.convoy-phone-route-to { color: var(--convoy-phone-info-text); }
+.convoy-phone-route-line { width: 0; height: 9px; margin: 1px 0 1px 6px; border-left: 2px dotted rgba(255, 255, 255, 0.3); }
+.convoy-phone-route-dest { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /*== Tow app (apps/tow.html) ==*/
-.scp-attach { min-height: 60px; }
-.scp-attach .scp-item-icon { width: 40px; height: 40px; border-radius: 50%; }
-.scp-attach .scp-item-icon .scp-icon { width: 26px; height: 26px; }
-.scp-attach .scp-item-text b { font-size: var(--scp-fs-xl); }
+.convoy-phone-attach { min-height: 60px; }
+.convoy-phone-attach .convoy-phone-item-icon { width: 40px; height: 40px; border-radius: 50%; }
+.convoy-phone-attach .convoy-phone-item-icon .convoy-phone-icon { width: 26px; height: 26px; }
+.convoy-phone-attach .convoy-phone-item-text b { font-size: var(--convoy-phone-fs-xl); }
 /* "To the road": in the yellow of a road sign, a hazard-striped button */
-.scp-btn-road { color: var(--scp-warn); }
-.scp-btn-block.scp-btn-road {
+.convoy-phone-btn-road { color: var(--convoy-phone-warn); }
+.convoy-phone-btn-block.convoy-phone-btn-road {
 	background-image: repeating-linear-gradient(-45deg, rgba(255, 176, 32, 0.16) 0 6px, rgba(0, 0, 0, 0.25) 6px 12px);
 }
-.scp-tow-head { display: flex; align-items: center; gap: 6px; }
-.scp-tow-name { flex: 1; min-width: 0; font-size: var(--scp-fs-xl); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.convoy-phone-tow-head { display: flex; align-items: center; gap: 6px; }
+.convoy-phone-tow-name { flex: 1; min-width: 0; font-size: var(--convoy-phone-fs-xl); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* the rope at a glance: its color and the pill below it by its load */
-.scp-ropeview { --rope: #e2d6bd; display: flex; align-items: center; gap: 4px; padding: 2px 8px; }
-.scp-rope-slack { --rope: rgba(255, 255, 255, 0.45); }
-.scp-rope-high { --rope: var(--scp-warn); }
-.scp-rope-critical { --rope: var(--scp-danger); }
-.scp-ropeend {
+.convoy-phone-ropeview { --rope: #e2d6bd; display: flex; align-items: center; gap: 4px; padding: 2px 8px; }
+.convoy-phone-rope-slack { --rope: rgba(255, 255, 255, 0.45); }
+.convoy-phone-rope-high { --rope: var(--convoy-phone-warn); }
+.convoy-phone-rope-critical { --rope: var(--convoy-phone-danger); }
+.convoy-phone-ropeend {
 	flex: none; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-	background: var(--scp-control);
+	background: var(--convoy-phone-control);
 }
-.scp-ropeend-car { color: var(--scp-accent-text); background: var(--scp-accent-soft); }
-.scp-ropeend-hooked { background: var(--scp-ok); }
-.scp-ropeline { position: relative; flex: 1; height: 48px; }
-.scp-ropeline svg { position: absolute; left: 0; top: 4px; width: 100%; height: 26px; overflow: visible; }
-.scp-rope-path { fill: none; stroke: var(--rope); stroke-width: 3; stroke-linecap: round; }
-.scp-rope-marks { fill: none; stroke: rgba(255, 255, 255, 0.9); stroke-width: 3; stroke-dasharray: 2 9; animation: scp-rope-out 0.6s linear infinite; }
-.scp-rope-marks.scp-rope-in { animation-name: scp-rope-in; }
-@keyframes scp-rope-in { to { stroke-dashoffset: -11; } }
-@keyframes scp-rope-out { to { stroke-dashoffset: 11; } }
-.scp-rope-len, .scp-rope-state { position: absolute; left: 50%; transform: translateX(-50%); }
-.scp-rope-len { top: 0; background: #2a2c31; }
-.scp-rope-state { bottom: 1px; }
-.scp-rope-slack .scp-rope-state { color: var(--scp-text-dim); }
-.scp-rope-high .scp-rope-state { color: var(--scp-warn-text); background: var(--scp-warn-soft); }
-.scp-rope-critical .scp-rope-state { color: #fff; background: var(--scp-danger); animation: scp-blink 0.5s ease-in-out infinite; }
+.convoy-phone-ropeend-car { color: var(--convoy-phone-accent-text); background: var(--convoy-phone-accent-soft); }
+.convoy-phone-ropeend-hooked { background: var(--convoy-phone-ok); }
+.convoy-phone-ropeline { position: relative; flex: 1; height: 48px; }
+.convoy-phone-ropeline svg { position: absolute; left: 0; top: 4px; width: 100%; height: 26px; overflow: visible; }
+.convoy-phone-rope-path { fill: none; stroke: var(--rope); stroke-width: 3; stroke-linecap: round; }
+.convoy-phone-rope-marks { fill: none; stroke: rgba(255, 255, 255, 0.9); stroke-width: 3; stroke-dasharray: 2 9; animation: convoy-phone-rope-out 0.6s linear infinite; }
+.convoy-phone-rope-marks.convoy-phone-rope-in { animation-name: convoy-phone-rope-in; }
+@keyframes convoy-phone-rope-in { to { stroke-dashoffset: -11; } }
+@keyframes convoy-phone-rope-out { to { stroke-dashoffset: 11; } }
+.convoy-phone-rope-len, .convoy-phone-rope-state { position: absolute; left: 50%; transform: translateX(-50%); }
+.convoy-phone-rope-len { top: 0; background: #2a2c31; }
+.convoy-phone-rope-state { bottom: 1px; }
+.convoy-phone-rope-slack .convoy-phone-rope-state { color: var(--convoy-phone-text-dim); }
+.convoy-phone-rope-high .convoy-phone-rope-state { color: var(--convoy-phone-warn-text); background: var(--convoy-phone-warn-soft); }
+.convoy-phone-rope-critical .convoy-phone-rope-state { color: #fff; background: var(--convoy-phone-danger); animation: convoy-phone-blink 0.5s ease-in-out infinite; }
 
 /* a panel: the Winch, the Anchor; a title row, then its controls */
-.scp-panel { display: flex; flex-direction: column; gap: 8px; padding: 8px 9px 9px; }
-.scp-panel-head { display: flex; align-items: center; gap: 8px; }
-.scp-panel-info { margin-left: auto; font-size: var(--scp-fs-s); font-weight: 700; color: var(--scp-text-dim); font-variant-numeric: tabular-nums; }
-.scp-panel-end { margin-left: auto; }
-.scp-panel-info + .scp-panel-end { margin-left: 0; }
-.scp-panel .scp-card { padding: 8px 10px; }
+.convoy-phone-panel { display: flex; flex-direction: column; gap: 8px; padding: 8px 9px 9px; }
+.convoy-phone-panel-head { display: flex; align-items: center; gap: 8px; }
+.convoy-phone-panel-info { margin-left: auto; font-size: var(--convoy-phone-fs-s); font-weight: 700; color: var(--convoy-phone-text-dim); font-variant-numeric: tabular-nums; }
+.convoy-phone-panel-end { margin-left: auto; }
+.convoy-phone-panel-info + .convoy-phone-panel-end { margin-left: 0; }
+.convoy-phone-panel .convoy-phone-card { padding: 8px 10px; }
 
 /* Winch: its load as segments, three buttons, the strength */
-.scp-segs { flex: 1; display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; }
-.scp-segs i { display: block; height: 6px; border-radius: 2px; background: var(--scp-control); }
-.scp-meter-text { flex: none; min-width: 66px; text-align: right; font-size: var(--scp-fs-s); font-weight: 700; color: var(--scp-text-dim); }
-.scp-meter-limit { color: var(--scp-danger-text); animation: scp-blink 0.8s ease-in-out infinite; }
-.scp-winch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.convoy-phone-segs { flex: 1; display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; }
+.convoy-phone-segs i { display: block; height: 6px; border-radius: 2px; background: var(--convoy-phone-control); }
+.convoy-phone-meter-text { flex: none; min-width: 66px; text-align: right; font-size: var(--convoy-phone-fs-s); font-weight: 700; color: var(--convoy-phone-text-dim); }
+.convoy-phone-meter-limit { color: var(--convoy-phone-danger-text); animation: convoy-phone-blink 0.8s ease-in-out infinite; }
+.convoy-phone-winch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 
 /*== Straps app (apps/straps.html) ==*/
-.scp-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.convoy-phone-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 /* "Tighten" pulses while the straps are pulled tight */
-.scp-tightening { animation: scp-tightening 0.8s ease-in-out infinite alternate; }
-.scp-phone .scp-tightening[disabled] { opacity: 0.7; }
-@keyframes scp-tightening { from { filter: brightness(0.85); } to { filter: brightness(1.15); } }
+.convoy-phone-tightening { animation: convoy-phone-tightening 0.8s ease-in-out infinite alternate; }
+.convoy-phone .convoy-phone-tightening[disabled] { opacity: 0.7; }
+@keyframes convoy-phone-tightening { from { filter: brightness(0.85); } to { filter: brightness(1.15); } }
 
 /*== Fuel app (apps/fuel.html) ==*/
-.scp-station { padding: 8px 10px; }
-.scp-station-top { display: flex; justify-content: space-between; gap: 6px; font-size: var(--scp-fs-l); }
-.scp-station-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scp-station-bottom { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.scp-price { display: inline-flex; align-items: baseline; gap: 2px; white-space: nowrap; color: var(--scp-text-dim); }
-.scp-price-main { font-weight: 700; color: var(--scp-text); }
-.scp-price-off { color: var(--scp-ok-text); }
-.scp-price-small { font-size: var(--scp-fs-xs); font-weight: 400; }
-.scp-station-go { margin-left: auto; }
+.convoy-phone-station { padding: 8px 10px; }
+.convoy-phone-station-top { display: flex; justify-content: space-between; gap: 6px; font-size: var(--convoy-phone-fs-l); }
+.convoy-phone-station-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.convoy-phone-station-bottom { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.convoy-phone-price { display: inline-flex; align-items: baseline; gap: 2px; white-space: nowrap; color: var(--convoy-phone-text-dim); }
+.convoy-phone-price-main { font-weight: 700; color: var(--convoy-phone-text); }
+.convoy-phone-price-off { color: var(--convoy-phone-ok-text); }
+.convoy-phone-price-small { font-size: var(--convoy-phone-fs-xs); font-weight: 400; }
+.convoy-phone-station-go { margin-left: auto; }
 
 /*== Settings app (apps/settings.html) ==*/
 /* an option to pick: the chosen one with an orange ring */
-.scp-option { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: var(--scp-fs-s); color: var(--scp-text-dim); }
-.scp-option-on { font-weight: 700; color: var(--scp-text); }
-.scp-wallpapers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; }
-.scp-wallpaper-thumb {
-	display: block; width: 100%; height: 118px; border-radius: var(--scp-r-m); background-color: var(--scp-bg);
-	background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px var(--scp-line);
+.convoy-phone-option { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: var(--convoy-phone-fs-s); color: var(--convoy-phone-text-dim); }
+.convoy-phone-option-on { font-weight: 700; color: var(--convoy-phone-text); }
+.convoy-phone-wallpapers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; }
+.convoy-phone-wallpaper-thumb {
+	display: block; width: 100%; height: 118px; border-radius: var(--convoy-phone-r-m); background-color: var(--convoy-phone-bg);
+	background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px var(--convoy-phone-line);
 }
-.scp-option:hover .scp-wallpaper-thumb { filter: brightness(1.15); }
-.scp-option-on .scp-wallpaper-thumb { box-shadow: 0 0 0 2px var(--scp-accent); }
-.scp-themes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.scp-themes .scp-option { gap: 8px; padding: 12px 8px 10px; }
-.scp-themes .scp-option:hover { background: var(--scp-control); }
-.scp-themes .scp-option-on, .scp-themes .scp-option-on:hover { background: var(--scp-accent-soft); box-shadow: inset 0 0 0 2px var(--scp-accent); }
-.scp-theme-icons { display: flex; gap: 6px; }
-.scp-app-icon-mini { width: 30px; height: 30px; border-radius: var(--scp-r-m); font-size: var(--scp-fs-l); }
-.scp-app-icon-mini .scp-icon { width: 18px; height: 18px; }
+.convoy-phone-option:hover .convoy-phone-wallpaper-thumb { filter: brightness(1.15); }
+.convoy-phone-option-on .convoy-phone-wallpaper-thumb { box-shadow: 0 0 0 2px var(--convoy-phone-accent); }
+.convoy-phone-themes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.convoy-phone-themes .convoy-phone-option { gap: 8px; padding: 12px 8px 10px; }
+.convoy-phone-themes .convoy-phone-option:hover { background: var(--convoy-phone-control); }
+.convoy-phone-themes .convoy-phone-option-on, .convoy-phone-themes .convoy-phone-option-on:hover { background: var(--convoy-phone-accent-soft); box-shadow: inset 0 0 0 2px var(--convoy-phone-accent); }
+.convoy-phone-theme-icons { display: flex; gap: 6px; }
+.convoy-phone-app-icon-mini { width: 30px; height: 30px; border-radius: var(--convoy-phone-r-m); font-size: var(--convoy-phone-fs-l); }
+.convoy-phone-app-icon-mini .convoy-phone-icon { width: 18px; height: 18px; }
 
 /*== Apps app (apps/apps.html): a removed app is greyed out ==*/
-.scp-app-off .scp-app-icon, .scp-app-off .scp-row-name { opacity: 0.45; }
+.convoy-phone-app-off .convoy-phone-app-icon, .convoy-phone-app-off .convoy-phone-row-name { opacity: 0.45; }
 
 /*== Remote for a rope's loose end (shared/remote.html) ==*/
-.scp-remote { display: flex; align-items: center; justify-content: center; gap: 16px; }
-.scp-pad { display: grid; grid-template-columns: 40px 40px 40px; grid-template-rows: 33px 33px 33px; gap: 4px; }
-.scp-pad-key { min-height: 0; padding: 0; }
-.scp-btn.scp-pad-key:active { background: var(--scp-accent); }
-.scp-pad-center { color: var(--scp-accent-text); background: var(--scp-accent-soft); }
-.scp-lift { display: flex; flex-direction: column; gap: 5px; }
-.scp-lift .scp-pad-key { width: 56px; height: 50px; flex-direction: column; gap: 2px; font-size: var(--scp-fs-xs); }
+.convoy-phone-remote { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.convoy-phone-pad { display: grid; grid-template-columns: 40px 40px 40px; grid-template-rows: 33px 33px 33px; gap: 4px; }
+.convoy-phone-pad-key { min-height: 0; padding: 0; }
+.convoy-phone-btn.convoy-phone-pad-key:active { background: var(--convoy-phone-accent); }
+.convoy-phone-pad-center { color: var(--convoy-phone-accent-text); background: var(--convoy-phone-accent-soft); }
+.convoy-phone-lift { display: flex; flex-direction: column; gap: 5px; }
+.convoy-phone-lift .convoy-phone-pad-key { width: 56px; height: 50px; flex-direction: column; gap: 2px; font-size: var(--convoy-phone-fs-xs); }
 
 /*== Less motion, if the system asks for it (the call's bar still runs down: it shows the time left) ==*/
 @media (prefers-reduced-motion: reduce) {
-	.scp-phone, .scp-phone *:not(.scp-call-timer-bar) { animation: none !important; transition: none !important; }
+	.convoy-phone, .convoy-phone *:not(.convoy-phone-call-timer-bar) { animation: none !important; transition: none !important; }
 }

@@ -29,9 +29,9 @@
 -- Career modules are reloaded on every start, so every second we check whether the
 -- wrappers still sit on the current table.
 
-local M = {}
+local garage = {}
 
-local U
+local util
 
 local CAREER_UNICYCLE = "vehicles/unicycle/without_mesh.pc"
 local MP_UNICYCLE = "vehicles/unicycle/beammp_default.pc"
@@ -43,34 +43,34 @@ local rebuilding = false
 
 --== 1. Garage rebuild ==========================================================
 
-local function ownCarId(veh)
-	if veh == nil then
+local function ownCarId(vehicle)
+	if vehicle == nil then
 		return nil
 	end
 	local ok, id = pcall(function()
-		return veh:getID()
+		return vehicle:getID()
 	end)
 	if not ok or type(id) ~= "number" then
 		return nil
 	end
-	local mp = rawget(_G, "MPVehicleGE")
-	if type(mp) ~= "table" or type(mp.isOwn) ~= "function" then
+	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
+	if type(multiplayerVehicles) ~= "table" or type(multiplayerVehicles.isOwn) ~= "function" then
 		return nil
 	end
-	if not mp.isOwn(id) then
+	if not multiplayerVehicles.isOwn(id) then
 		return nil
 	end
 	return id
 end
 
 -- Inventory ID if the vehicle is a car from our own career garage.
-local function inventoryIdOf(veh)
+local function inventoryIdOf(vehicle)
 	local inventory = career_modules_inventory
 	if type(inventory) ~= "table" or type(inventory.getInventoryIdFromVehicleId) ~= "function" then
 		return nil
 	end
 	local ok, id = pcall(function()
-		return inventory.getInventoryIdFromVehicleId(veh:getID())
+		return inventory.getInventoryIdFromVehicleId(vehicle:getID())
 	end)
 	if ok then
 		return id
@@ -79,67 +79,67 @@ local function inventoryIdOf(veh)
 end
 
 local function makeReplaceVehicle(original)
-	return function(modelName, opt, otherVeh, ...)
+	return function(modelName, options, otherVehicle, ...)
 		-- We may sit in the chain several times (BeamMP wraps us, we wrap BeamMP).
 		-- Only the outermost level does something.
-		if rebuilding or not U.isMP() then
-			return original(modelName, opt, otherVeh, ...)
+		if rebuilding or not util.isMP() then
+			return original(modelName, options, otherVehicle, ...)
 		end
-		local id = ownCarId(otherVeh)
+		local id = ownCarId(otherVehicle)
 		if not id then
-			if otherVeh ~= nil and inventoryIdOf(otherVeh) ~= nil then
+			if otherVehicle ~= nil and inventoryIdOf(otherVehicle) ~= nil then
 				-- A car BeamMP doesn't know as ours: don't touch it, otherwise a copy appears
 				-- that the garage doesn't know.
-				U.log("W", "garage", "refused to rebuild a vehicle that is not ours")
-				U.toast("warning", "This car is not linked to you on the server and was not changed.", 8)
+				util.log("W", "garage", "refused to rebuild a vehicle that is not ours")
+				util.toast("warning", "This car is not linked to you on the server and was not changed.", 8)
 				return nil
 			end
-			return original(modelName, opt, otherVeh, ...)
+			return original(modelName, options, otherVehicle, ...)
 		end
 		local previous = rawget(_G, "getPlayerVehicle")
 		local real = previous or getPlayerVehicle
 		rawset(_G, "getPlayerVehicle", function(player, ...)
 			if player == 0 then
-				return otherVeh
+				return otherVehicle
 			end
 			return real(player, ...)
 		end)
 		rebuilding = true
-		local results = U.pack(xpcall(original, debug.traceback, modelName, opt, otherVeh, ...))
+		local results = util.pack(xpcall(original, debug.traceback, modelName, options, otherVehicle, ...))
 		rebuilding = false
 		rawset(_G, "getPlayerVehicle", previous)
 		if not results[1] then
-			U.log("E", "garage", "rebuild of vehicle " .. id .. " failed: " .. tostring(results[2]))
+			util.log("E", "garage", "rebuild of vehicle " .. id .. " failed: " .. tostring(results[2]))
 			error(results[2], 0)
 		end
-		return U.unpack(results, 2, results.n)
+		return util.unpack(results, 2, results.n)
 	end
 end
 
 --== 2. Visible player on foot =================================================
 
 local function makeSpawnNewVehicle(original)
-	return function(modelName, opt, ...)
+	return function(modelName, options, ...)
 		if
-			U.isMP()
+			util.isMP()
 			and modelName == "unicycle"
-			and type(opt) == "table"
-			and opt.config == CAREER_UNICYCLE
+			and type(options) == "table"
+			and options.config == CAREER_UNICYCLE
 			and FS:fileExists(MP_UNICYCLE)
 		then
-			opt = deepcopy(opt)
-			opt.config = MP_UNICYCLE
+			options = deepcopy(options)
+			options.config = MP_UNICYCLE
 		end
-		return original(modelName, opt, ...)
+		return original(modelName, options, ...)
 	end
 end
 
 --== 3. Computer range ==========================================================
 
-local function withWideTether(fn, ...)
+local function withWideTether(action, ...)
 	local tether = career_modules_tether
 	if type(tether) ~= "table" then
-		return fn(...)
+		return action(...)
 	end
 	local door, sphere = tether.startDoorTether, tether.startSphereTether
 	local function widen(start)
@@ -154,12 +154,12 @@ local function withWideTether(fn, ...)
 		end
 	end
 	tether.startDoorTether, tether.startSphereTether = widen(door), widen(sphere)
-	local results = U.pack(pcall(fn, ...))
+	local results = util.pack(pcall(action, ...))
 	tether.startDoorTether, tether.startSphereTether = door, sphere
 	if not results[1] then
 		error(results[2], 0)
 	end
-	return U.unpack(results, 2, results.n)
+	return util.unpack(results, 2, results.n)
 end
 
 -- The car for which a button was last pressed at the computer.
@@ -168,7 +168,7 @@ local clickedInventoryId = nil
 local function makeOpenMenu(original)
 	return function(...)
 		clickedInventoryId = nil
-		if not U.isMP() then
+		if not util.isMP() then
 			return original(...)
 		end
 		return withWideTether(original, ...)
@@ -185,7 +185,7 @@ end
 -- Tuning, parts and painting work with the vehicle you are sitting in. At the computer
 -- you are on foot, so we put the player into the clicked car.
 local function enterMenuVehicle()
-	if not U.isMP() then
+	if not util.isMP() then
 		return
 	end
 	local inventory = career_modules_inventory
@@ -194,21 +194,21 @@ local function enterMenuVehicle()
 	if type(inventory) ~= "table" or not inventoryId then
 		return
 	end
-	local vehId = inventory.getVehicleIdFromInventoryId and inventory.getVehicleIdFromInventoryId(inventoryId)
-	local veh = vehId and be:getObjectByID(vehId)
-	if not veh or veh.JBeam == "unicycle" or be:getPlayerVehicleID(0) == vehId then
+	local vehicleId = inventory.getVehicleIdFromInventoryId and inventory.getVehicleIdFromInventoryId(inventoryId)
+	local vehicle = vehicleId and be:getObjectByID(vehicleId)
+	if not vehicle or vehicle.JBeam == "unicycle" or be:getPlayerVehicleID(0) == vehicleId then
 		return
 	end
 	if gameplay_walk and gameplay_walk.isWalking and gameplay_walk.isWalking() then
-		gameplay_walk.getInVehicle(veh)
+		gameplay_walk.getInVehicle(vehicle)
 	else
-		be:enterVehicle(0, veh)
+		be:enterVehicle(0, vehicle)
 	end
 end
 
-M.onCareerTuningStarted = enterMenuVehicle
-M.onPartShoppingStarted = enterMenuVehicle
-M.onVehiclePaintingUiOpened = enterMenuVehicle
+garage.onCareerTuningStarted = enterMenuVehicle
+garage.onPartShoppingStarted = enterMenuVehicle
+garage.onVehiclePaintingUiOpened = enterMenuVehicle
 
 --== Keeping wrappers up to date ===============================================
 
@@ -226,29 +226,29 @@ M.onVehiclePaintingUiOpened = enterMenuVehicle
 local MIN_HEIGHT = 2.5
 
 local function accessRange()
-	local config = U.config()
-	local r = config and tonumber(config.computerAccessRange)
-	if not r or r <= 0 or not U.isMP() then
+	local config = util.config()
+	local range = config and tonumber(config.computerAccessRange)
+	if not range or range <= 0 or not util.isMP() then
 		return 0
 	end
-	return math.min(r, 30)
+	return math.min(range, 30)
 end
 
-local function vlen(v)
-	return math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+local function vectorLength(vector)
+	return math.sqrt(vector.x * vector.x + vector.y * vector.y + vector.z * vector.z)
 end
 
-local function atLeast(v, minLen)
-	local len = vlen(v)
-	if len <= 0 or len >= minLen then
-		return v
+local function atLeast(vector, minimumLength)
+	local length = vectorLength(vector)
+	if length <= 0 or length >= minimumLength then
+		return vector
 	end
-	local f = minLen / len
-	return vec3(v.x * f, v.y * f, v.z * f)
+	local factor = minimumLength / length
+	return vec3(vector.x * factor, vector.y * factor, vector.z * factor)
 end
 
-local function sameSpot(a, b)
-	return math.abs(a.x - b.x) + math.abs(a.y - b.y) + math.abs(a.z - b.z) < 0.05
+local function sameSpot(first, second)
+	return math.abs(first.x - second.x) + math.abs(first.y - second.y) + math.abs(first.z - second.z) < 0.05
 end
 
 local function isComputerArea(name)
@@ -269,23 +269,25 @@ local function widenMarker(self)
 		local name = type(ntuple) == "table" and ntuple[1]
 		if isComputerArea(name) then
 			local area = scenetree.findObject(name)
-			local pos = area and area:getPosition()
+			local areaPosition = area and area:getPosition()
 			for _, door in ipairs(self.doors) do
-				if pos and door.areaPos and sameSpot(door.areaPos, pos) then
+				if areaPosition and door.areaPos and sameSpot(door.areaPos, areaPosition) then
 					door.scOriginal = door.scOriginal or { x = door.xVec, y = door.yVec, z = door.zVec }
-					local o = door.scOriginal
+					local originalSize = door.scOriginal
 					if range > 0 then
 						door.xVec, door.yVec, door.zVec =
-							atLeast(o.x, range), atLeast(o.y, range), atLeast(o.z, MIN_HEIGHT)
+							atLeast(originalSize.x, range),
+							atLeast(originalSize.y, range),
+							atLeast(originalSize.z, MIN_HEIGHT)
 					else
-						door.xVec, door.yVec, door.zVec = o.x, o.y, o.z
+						door.xVec, door.yVec, door.zVec = originalSize.x, originalSize.y, originalSize.z
 					end
 				end
 			end
 		end
 	end
 end
-M.widenMarker = widenMarker
+garage.widenMarker = widenMarker
 
 local markerClass, markerKey, markerModule = nil, nil, nil
 
@@ -319,15 +321,15 @@ local function ensureMarkerPatch()
 	end -- the game hasn't loaded the markers yet; next second
 	if class ~= markerClass then
 		markerClass = class
-		U.log("I", "garage", "computer range: walkingMarker found")
+		util.log("I", "garage", "computer range: walkingMarker found")
 	end
-	for name, fn in pairs(class) do
-		if type(fn) == "function" and name ~= "init" and name ~= "__index" and not U.isOurs(fn) then
-			U.replace(class, name, function(original)
+	for name, method in pairs(class) do
+		if type(method) == "function" and name ~= "init" and name ~= "__index" and not util.isOurs(method) then
+			util.replace(class, name, function(original)
 				return function(self, ...)
-					local ok, err = pcall(widenMarker, self)
+					local ok, errorMessage = pcall(widenMarker, self)
 					if not ok then
-						U.log("E", "garage", "computer range: " .. tostring(err))
+						util.log("E", "garage", "computer range: " .. tostring(errorMessage))
 					end
 					return original(self, ...)
 				end
@@ -335,40 +337,42 @@ local function ensureMarkerPatch()
 		end
 	end
 end
-M.ensureMarkerPatch = ensureMarkerPatch
+garage.ensureMarkerPatch = ensureMarkerPatch
 
 local function ensurePatches()
-	U.replace(core_vehicles, "replaceVehicle", makeReplaceVehicle)
-	U.replace(core_vehicles, "spawnNewVehicle", makeSpawnNewVehicle)
-	U.replace(career_modules_computer, "openMenu", makeOpenMenu)
-	U.replace(career_modules_computer, "computerButtonCallback", makeButtonCallback)
+	util.replace(core_vehicles, "replaceVehicle", makeReplaceVehicle)
+	util.replace(core_vehicles, "spawnNewVehicle", makeSpawnNewVehicle)
+	util.replace(career_modules_computer, "openMenu", makeOpenMenu)
+	util.replace(career_modules_computer, "computerButtonCallback", makeButtonCallback)
 	ensureMarkerPatch()
 end
-M.ensurePatches = ensurePatches
+garage.ensurePatches = ensurePatches
 
-function M.onUpdate(dtReal)
+--== Hooks =====================================================================
+
+function garage.onUpdate(dtReal)
 	sinceCheck = sinceCheck + (tonumber(dtReal) or 0)
 	if sinceCheck < CHECK_EVERY then
 		return
 	end
 	sinceCheck = 0
-	if U.isMP() then
+	if util.isMP() then
 		ensurePatches()
 	end
 end
 
-function M.onCareerActive()
-	if U.isMP() then
+function garage.onCareerActive()
+	if util.isMP() then
 		ensurePatches()
 	end
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
+function garage.onExtensionLoaded()
+	util = extensions.careerConvoy_util
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+garage.onInit = function()
+	setExtensionUnloadMode(garage, "manual")
 end
 
-return M
+return garage

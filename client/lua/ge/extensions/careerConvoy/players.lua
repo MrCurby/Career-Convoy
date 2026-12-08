@@ -10,14 +10,14 @@
 --             server allows it (server.allowTeleport, off by default)
 --
 -- Status on name tags (client.showPlayerStatus): every client reports its status every 2 s
--- (sc_status: driving / walking / mission / loading); the server sends the list to everyone
--- (sc_players), and here e.g. "[Mission]" is put after the other players' names.
+-- (convoy_status: driving / walking / mission / loading); the server sends the list to everyone
+-- (convoy_players), and here e.g. "[Mission]" is put after the other players' names.
 --
 -- Messages: the server's players.lua.
 
-local M = {}
+local players = {}
 
-local U
+local util
 
 local STATUS_EVERY = 2
 local SUFFIX_SOURCE = "careerConvoy"
@@ -27,26 +27,27 @@ local list = {} -- {{id, name, status}, ...} from the server
 local sentStatus = nil
 local sinceStatus = STATUS_EVERY
 local navigating = nil -- name of the player we navigate to
-local watching = nil -- {name, ownVehId}
+local watching = nil -- {name, ownVehicleId}
 local suffixed = {} -- name -> text that was set (for cleaning up)
 
-local function mp()
-	local m = rawget(_G, "MPVehicleGE")
-	if type(m) == "table" then
-		return m
+local function getMultiplayerVehicles()
+	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
+	if type(multiplayerVehicles) == "table" then
+		return multiplayerVehicles
 	end
 	return nil
 end
 
 local function myName()
-	local cfg = rawget(_G, "MPConfig")
-	return cfg and type(cfg.getNickname) == "function" and cfg.getNickname() or nil
+	local multiplayerConfig = rawget(_G, "MPConfig")
+	return multiplayerConfig and type(multiplayerConfig.getNickname) == "function" and multiplayerConfig.getNickname()
+		or nil
 end
 
 --== own status ================================================================
 
-function M.currentStatus()
-	if not U.careerActive() then
+function players.currentStatus()
+	if not util.careerActive() then
 		return "loading"
 	end
 	local missions = rawget(_G, "gameplay_missions_missionManager")
@@ -67,22 +68,22 @@ function M.currentStatus()
 end
 
 local function sendStatus(force)
-	local status = M.currentStatus()
+	local status = players.currentStatus()
 	if status ~= sentStatus or force then
 		sentStatus = status
-		U.send("sc_status", { status = status })
+		util.send("convoy_status", { status = status })
 	end
 end
 
 --== name tags =================================================================
 
 local function setSuffix(name, text)
-	local m = mp()
-	if not m or type(m.setPlayerNickSuffix) ~= "function" then
+	local multiplayerVehicles = getMultiplayerVehicles()
+	if not multiplayerVehicles or type(multiplayerVehicles.setPlayerNickSuffix) ~= "function" then
 		return
 	end
 	-- Empty text instead of nil: with nil BeamMP would show "careerConvoy" as the text.
-	pcall(m.setPlayerNickSuffix, name, SUFFIX_SOURCE, text or "")
+	pcall(multiplayerVehicles.setPlayerNickSuffix, name, SUFFIX_SOURCE, text or "")
 	if text and text ~= "" then
 		suffixed[name] = text
 	else
@@ -91,16 +92,16 @@ local function setSuffix(name, text)
 end
 
 local function applySuffixes()
-	local cfg = U.config()
-	local show = cfg and cfg.showPlayerStatus ~= false
+	local config = util.config()
+	local show = config and config.showPlayerStatus ~= false
 	local me = myName()
 	local seen = {}
-	for _, p in ipairs(list) do
-		if p.name ~= me then
-			seen[p.name] = true
-			local text = show and SUFFIX_TEXT[p.status] or ""
-			if (suffixed[p.name] or "") ~= text then
-				setSuffix(p.name, text)
+	for _, player in ipairs(list) do
+		if player.name ~= me then
+			seen[player.name] = true
+			local text = show and SUFFIX_TEXT[player.status] or ""
+			if (suffixed[player.name] or "") ~= text then
+				setSuffix(player.name, text)
 			end
 		end
 	end
@@ -110,32 +111,32 @@ local function applySuffixes()
 		end
 	end
 end
-M.applySuffixes = applySuffixes
+players.applySuffixes = applySuffixes
 
-local function rxPlayers(data)
-	local msg = U.decode(data)
-	if not msg or type(msg.players) ~= "table" then
+local function receivePlayers(data)
+	local message = util.decode(data)
+	if not message or type(message.players) ~= "table" then
 		return
 	end
 	list = {}
-	for _, p in ipairs(msg.players) do
-		if type(p) == "table" and type(p.name) == "string" then
-			table.insert(list, { id = p.id, name = p.name, status = p.status })
+	for _, player in ipairs(message.players) do
+		if type(player) == "table" and type(player.name) == "string" then
+			table.insert(list, { id = player.id, name = player.name, status = player.status })
 		end
 	end
 	if navigating then
 		local still = false
-		for _, p in ipairs(list) do
-			if p.name == navigating then
+		for _, player in ipairs(list) do
+			if player.name == navigating then
 				still = true
 			end
 		end
 		if not still then
-			M.uiStopNavigate()
+			players.uiStopNavigate()
 		end
 	end
 	applySuffixes()
-	local menu = U.ext("careerConvoy_menu")
+	local menu = util.extension("careerConvoy_menu")
 	if menu then
 		menu.onSettingsChanged()
 	end
@@ -143,99 +144,112 @@ end
 
 --== menu actions ==============================================================
 
-function M.uiNavigate(name)
-	local m = mp()
-	if not m or type(name) ~= "string" or type(m.groundmarkerFollowPlayer) ~= "function" then
+function players.uiNavigate(name)
+	local multiplayerVehicles = getMultiplayerVehicles()
+	if
+		not multiplayerVehicles
+		or type(name) ~= "string"
+		or type(multiplayerVehicles.groundmarkerFollowPlayer) ~= "function"
+	then
 		return
 	end
-	U.takeRoute("players")
-	pcall(m.groundmarkerFollowPlayer, name)
+	util.takeRoute("players")
+	pcall(multiplayerVehicles.groundmarkerFollowPlayer, name)
 	navigating = name
 end
 
 local function stopFollowing()
-	local m = mp()
-	if navigating and m and type(m.groundmarkerFollowPlayer) == "function" then
-		pcall(m.groundmarkerFollowPlayer, nil)
+	local multiplayerVehicles = getMultiplayerVehicles()
+	if navigating and multiplayerVehicles and type(multiplayerVehicles.groundmarkerFollowPlayer) == "function" then
+		pcall(multiplayerVehicles.groundmarkerFollowPlayer, nil)
 	end
 	navigating = nil
 end
 
-function M.uiStopNavigate()
+function players.uiStopNavigate()
 	stopFollowing()
-	U.clearRoute("players")
+	util.clearRoute("players")
 end
 
 -- A job or a gas station got the route: stop following the player, or BeamMP puts it back.
-function M.onRouteLost()
+function players.onRouteLost()
 	stopFollowing()
 end
 
-local function pinTraffic(vehId)
+local function pinTraffic(vehicleId)
 	local traffic = rawget(_G, "gameplay_traffic")
 	if not traffic or type(traffic.setFocus) ~= "function" then
 		return
 	end
-	if vehId then
-		pcall(traffic.setFocus, "vehicle", { vehId = vehId, auto = false })
+	if vehicleId then
+		pcall(traffic.setFocus, "vehicle", { vehId = vehicleId, auto = false })
 	else
 		pcall(traffic.setFocus)
 	end
 end
 
-function M.uiWatch(name)
-	local m = mp()
-	if not m or type(name) ~= "string" or type(m.focusCameraOnPlayer) ~= "function" then
+function players.uiWatch(name)
+	local multiplayerVehicles = getMultiplayerVehicles()
+	if
+		not multiplayerVehicles
+		or type(name) ~= "string"
+		or type(multiplayerVehicles.focusCameraOnPlayer) ~= "function"
+	then
 		return
 	end
-	local own = watching and watching.ownVehId or be:getPlayerVehicleID(0)
-	watching = { name = name, ownVehId = own }
+	local own = watching and watching.ownVehicleId or be:getPlayerVehicleID(0)
+	watching = { name = name, ownVehicleId = own }
 	pinTraffic(own) -- your traffic stays around your car, not around the camera
-	pcall(m.focusCameraOnPlayer, name)
+	pcall(multiplayerVehicles.focusCameraOnPlayer, name)
 end
 
-function M.uiBack()
+function players.uiBack()
 	if not watching then
 		return
 	end
-	local veh = watching.ownVehId and be:getObjectByID(watching.ownVehId)
+	local vehicle = watching.ownVehicleId and be:getObjectByID(watching.ownVehicleId)
 	watching = nil
 	pinTraffic(nil)
-	if veh then
-		be:enterVehicle(0, veh)
+	if vehicle then
+		be:enterVehicle(0, vehicle)
 	end
 end
 
-function M.uiTeleport(name)
-	local m = mp()
-	local cfg = U.config()
-	local allowed = cfg and type(cfg.ui) == "table" and cfg.ui.allowTeleport == true
-	if not allowed or not m or type(name) ~= "string" or type(m.teleportVehToPlayer) ~= "function" then
+function players.uiTeleport(name)
+	local multiplayerVehicles = getMultiplayerVehicles()
+	local config = util.config()
+	local allowed = config and type(config.ui) == "table" and config.ui.allowTeleport == true
+	if
+		not allowed
+		or not multiplayerVehicles
+		or type(name) ~= "string"
+		or type(multiplayerVehicles.teleportVehToPlayer) ~= "function"
+	then
 		return
 	end
-	pcall(m.teleportVehToPlayer, name)
+	pcall(multiplayerVehicles.teleportVehToPlayer, name)
 end
 
 --- State for the Players tab.
-function M.state()
-	local cfg = U.config()
+function players.state()
+	local config = util.config()
 	local me = myName()
 	local out = {}
-	for _, p in ipairs(list) do
-		table.insert(out, { name = p.name, status = p.status, me = p.name == me })
+	for _, player in ipairs(list) do
+		table.insert(out, { name = player.name, status = player.status, me = player.name == me })
 	end
 	return {
 		list = out,
 		navigating = navigating,
 		watching = watching and watching.name or nil,
-		canTeleport = cfg and type(cfg.ui) == "table" and cfg.ui.allowTeleport == true or false,
+		canTeleport = config and type(config.ui) == "table" and config.ui.allowTeleport == true or false,
 	}
 end
 
 --== Hooks =====================================================================
 
-function M.onUpdate(dtReal)
-	if not U.isMP() or not U.config() then
+function players.onUpdate(dtReal)
+	if not util.isMP() or not util.config() then
 		return
 	end
 	sinceStatus = sinceStatus + (tonumber(dtReal) or 0)
@@ -246,29 +260,29 @@ function M.onUpdate(dtReal)
 	sendStatus(false)
 end
 
-function M.onCareerActive(active)
-	if not active or not U.isMP() or not U.config() then
+function players.onCareerActive(active)
+	if not active or not util.isMP() or not util.config() then
 		return
 	end
 	sendStatus(true)
 end
 
-function M.onConfigChanged()
+function players.onConfigChanged()
 	applySuffixes()
 end
 
-function M.onBeamMPServerLeave()
+function players.onBeamMPServerLeave()
 	list, sentStatus, navigating, watching, suffixed = {}, nil, nil, nil, {}
 	sinceStatus = STATUS_EVERY
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
-	U.on("sc_players", rxPlayers)
+function players.onExtensionLoaded()
+	util = extensions.careerConvoy_util
+	util.on("convoy_players", receivePlayers)
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+players.onInit = function()
+	setExtensionUnloadMode(players, "manual")
 end
 
-return M
+return players

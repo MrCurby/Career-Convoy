@@ -18,9 +18,9 @@
 -- single-player career is just as weak. So this extension only lifts the block, it can't make
 -- the grabber stronger.
 
-local M = {}
+local nodeGrabber = {}
 
-local U
+local util
 
 local CAREER_GROUP = "careerNodeGrabberActions"
 local GRAB_ACTION = "nodegrabberGrab"
@@ -30,15 +30,19 @@ local lifted = false -- we lifted the career's block at least once
 local left = false -- left the server: stay out until the next career start
 
 local function filter()
-	local f = extensions.core_input_actionFilter
-	if type(f) == "table" and type(f.addAction) == "function" and type(f.isActionBlocked) == "function" then
-		return f
+	local actionFilter = extensions.core_input_actionFilter
+	if
+		type(actionFilter) == "table"
+		and type(actionFilter.addAction) == "function"
+		and type(actionFilter.isActionBlocked) == "function"
+	then
+		return actionFilter
 	end
 	return nil
 end
 
 local function allowed()
-	local config = U and U.config()
+	local config = util and util.config()
 	return config ~= nil and config.allowNodeGrabber == true
 end
 
@@ -52,31 +56,31 @@ local function careerWouldBlock()
 end
 
 local function setCareerBlock(blocked)
-	local f = filter()
-	if not f then
+	local actionFilter = filter()
+	if not actionFilter then
 		return
 	end
 	busy = true
-	local ok, err = pcall(f.addAction, 0, CAREER_GROUP, blocked)
+	local ok, errorMessage = pcall(actionFilter.addAction, 0, CAREER_GROUP, blocked)
 	busy = false
 	if not ok then
-		U.log("E", "nodegrab", "could not change the input filter: " .. tostring(err))
+		util.log("E", "nodeGrabber", "could not change the input filter: " .. tostring(errorMessage))
 	end
 end
 
 --- Lifts the career's block if the server allows the node grabber.
-function M.update()
-	if left or not U.isMP() or not allowed() or not U.careerActive() then
+function nodeGrabber.update()
+	if left or not util.isMP() or not allowed() or not util.careerActive() then
 		return
 	end
-	local f = filter()
-	if not f or not f.isActionBlocked(GRAB_ACTION) then
+	local actionFilter = filter()
+	if not actionFilter or not actionFilter.isActionBlocked(GRAB_ACTION) then
 		return
 	end
 	setCareerBlock(false)
 	if not lifted then
 		lifted = true
-		U.log("I", "nodegrab", "node grabber allowed in the career (server setting allowNodeGrabber)")
+		util.log("I", "nodeGrabber", "node grabber allowed in the career (server setting allowNodeGrabber)")
 	end
 end
 
@@ -86,49 +90,49 @@ local function restore()
 		return
 	end
 	lifted = false
-	if U.careerActive() and careerWouldBlock() then
+	if util.careerActive() and careerWouldBlock() then
 		setCareerBlock(true)
 	end
 end
 
 --== Hooks =====================================================================
 
-function M.onActionFilterUpdated()
+function nodeGrabber.onActionFilterUpdated()
 	if busy then
 		return
 	end
-	M.update()
+	nodeGrabber.update()
 end
 
 -- new settings from the server (called by join.lua)
-function M.onConfigChanged()
+function nodeGrabber.onConfigChanged()
 	if allowed() then
-		M.update()
+		nodeGrabber.update()
 	else
 		restore()
 	end
 end
 
-function M.onCareerActive(active)
+function nodeGrabber.onCareerActive(active)
 	if active then
 		left = false
-		M.update()
+		nodeGrabber.update()
 	end
 end
 
 -- Leaving: other extensions still change the input filter while they clean up (e.g. join.lua
 -- lifts its console block), which fires onActionFilterUpdated – `left` keeps us out of that.
-function M.onBeamMPServerLeave()
+function nodeGrabber.onBeamMPServerLeave()
 	left = true
 	restore()
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
+function nodeGrabber.onExtensionLoaded()
+	util = extensions.careerConvoy_util
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+nodeGrabber.onInit = function()
+	setExtensionUnloadMode(nodeGrabber, "manual")
 end
 
-return M
+return nodeGrabber

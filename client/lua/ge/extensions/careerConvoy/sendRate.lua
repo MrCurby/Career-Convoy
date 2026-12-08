@@ -20,9 +20,9 @@
 -- check. Only positions are thinned out; lights, inputs, engine and broken parts are sent as
 -- BeamMP sends them. Same idea as Mileage's send rate for traffic and parked cars.
 
-local M = {}
+local sendRate = {}
 
-local U
+local util
 
 local CLASSIFY_EVERY = 1 -- s between working out each car's rule
 local PARKED_CHECK_EVERY = 0.25 -- s between speed checks of still parked cars
@@ -39,30 +39,34 @@ local function clock()
 	return os.clockhp()
 end
 
-local function mp()
-	local m = rawget(_G, "MPVehicleGE")
-	if type(m) == "table" and type(m.getVehicles) == "function" and type(m.isOwn) == "function" then
-		return m
+local function getMultiplayerVehicles()
+	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
+	if
+		type(multiplayerVehicles) == "table"
+		and type(multiplayerVehicles.getVehicles) == "function"
+		and type(multiplayerVehicles.isOwn) == "function"
+	then
+		return multiplayerVehicles
 	end
 	return nil
 end
 
-local function speedOf(veh)
-	local v = U.vecOf(veh:getVelocity())
-	if not v then
+local function speedOf(vehicle)
+	local velocity = util.plainVector(vehicle:getVelocity())
+	if not velocity then
 		return math.huge
 	end
-	return math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+	return math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z)
 end
 
-local function farFromAll(veh, others)
-	local p = U.vecOf(veh:getPosition())
-	if not p then
+local function farFromAll(vehicle, others)
+	local position = util.plainVector(vehicle:getPosition())
+	if not position then
 		return false
 	end
-	for _, o in ipairs(others) do
-		local dx, dy, dz = p.x - o.x, p.y - o.y, p.z - o.z
-		if dx * dx + dy * dy + dz * dz <= FAR_DISTANCE * FAR_DISTANCE then
+	for _, other in ipairs(others) do
+		local offsetX, offsetY, offsetZ = position.x - other.x, position.y - other.y, position.z - other.z
+		if offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ <= FAR_DISTANCE * FAR_DISTANCE then
 			return false
 		end
 	end
@@ -72,37 +76,37 @@ end
 --== Rules ======================================================================
 
 local function classify()
-	local m = mp()
-	local vehicles = U.ext("careerConvoy_vehicles")
-	if not m or not vehicles then
+	local multiplayerVehicles = getMultiplayerVehicles()
+	local vehicles = util.extension("careerConvoy_vehicles")
+	if not multiplayerVehicles or not vehicles then
 		rules = {}
 		return
 	end
 	local own, others = {}, {}
-	for _, entry in pairs(m.getVehicles() or {}) do
+	for _, entry in pairs(multiplayerVehicles.getVehicles() or {}) do
 		local id = entry.gameVehicleID
-		local veh = id and id ~= -1 and be:getObjectByID(id)
-		if veh then
-			if m.isOwn(id) then
-				own[id] = veh
-			elseif veh:getActive() then
+		local vehicle = id and id ~= -1 and be:getObjectByID(id)
+		if vehicle then
+			if multiplayerVehicles.isOwn(id) then
+				own[id] = vehicle
+			elseif vehicle:getActive() then
 				-- every vehicle of another player counts, their traffic too: a car near any of
 				-- them keeps every position
-				local p = U.vecOf(veh:getPosition())
-				if p then
-					table.insert(others, p)
+				local position = util.plainVector(vehicle:getPosition())
+				if position then
+					table.insert(others, position)
 				end
 			end
 		end
 	end
 	local newRules = {}
-	for id, veh in pairs(own) do
-		local kind = vehicles.trafficKind(id, veh)
-		if kind and not veh:getActive() then
+	for id, vehicle in pairs(own) do
+		local kind = vehicles.trafficKind(id, vehicle)
+		if kind and not vehicle:getActive() then
 			newRules[id] = "hidden"
-		elseif kind == "parked" and speedOf(veh) < PARKED_STILL_SPEED then
+		elseif kind == "parked" and speedOf(vehicle) < PARKED_STILL_SPEED then
 			newRules[id] = "parked"
-		elseif kind == "traffic" and farFromAll(veh, others) then
+		elseif kind == "traffic" and farFromAll(vehicle, others) then
 			newRules[id] = "far"
 		end
 	end
@@ -119,11 +123,11 @@ end
 local function checkParked()
 	for id, rule in pairs(rules) do
 		if rule ~= "far" then
-			local veh = be:getObjectByID(id)
+			local vehicle = be:getObjectByID(id)
 			if
-				not veh
-				or (rule == "parked" and speedOf(veh) >= PARKED_STILL_SPEED)
-				or (rule == "hidden" and veh:getActive())
+				not vehicle
+				or (rule == "parked" and speedOf(vehicle) >= PARKED_STILL_SPEED)
+				or (rule == "hidden" and vehicle:getActive())
 			then
 				rules[id] = nil
 			end
@@ -148,7 +152,7 @@ local function due(id)
 	nextDue[id] = now + every
 	return true
 end
-M.due = due
+sendRate.due = due
 
 --== BeamMP's send ==============================================================
 
@@ -161,25 +165,29 @@ local function makeSendVehiclePosRot(original)
 	end
 end
 
-function M.ensurePatches()
-	U.replace(rawget(_G, "positionGE"), "sendVehiclePosRot", makeSendVehiclePosRot)
+function sendRate.ensurePatches()
+	util.replaceInBeamMP("positionGE", "sendVehiclePosRot", makeSendVehiclePosRot, "sendRate")
 end
 
---== Hooks ======================================================================
+--== Hooks =====================================================================
 
-function M.onUpdate(dtReal)
-	if not U.isMP() then
+function sendRate.onUpdate(dtReal)
+	if not util.isMP() then
 		return
 	end
-	local dt = tonumber(dtReal) or 0
-	sinceClassify, sinceParkedCheck = sinceClassify + dt, sinceParkedCheck + dt
+	local seconds = tonumber(dtReal) or 0
+	sinceClassify, sinceParkedCheck = sinceClassify + seconds, sinceParkedCheck + seconds
 	if sinceClassify >= CLASSIFY_EVERY then
 		sinceClassify, sinceParkedCheck = 0, 0
-		M.ensurePatches()
-		local ok, err = pcall(classify)
+		sendRate.ensurePatches()
+		local ok, errorMessage = pcall(classify)
 		if not ok then
 			rules = {}
-			U.log("E", "sendRate", "working out the rules failed, every position is sent: " .. tostring(err))
+			util.log(
+				"E",
+				"sendRate",
+				"working out the rules failed, every position is sent: " .. tostring(errorMessage)
+			)
 		end
 	elseif sinceParkedCheck >= PARKED_CHECK_EVERY then
 		sinceParkedCheck = 0
@@ -187,20 +195,20 @@ function M.onUpdate(dtReal)
 	end
 end
 
-function M.onVehicleDestroyed(id)
+function sendRate.onVehicleDestroyed(id)
 	rules[id], nextDue[id] = nil, nil
 end
 
-function M.onBeamMPServerLeave()
+function sendRate.onBeamMPServerLeave()
 	rules, nextDue, sinceClassify, sinceParkedCheck = {}, {}, CLASSIFY_EVERY, 0
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
+function sendRate.onExtensionLoaded()
+	util = extensions.careerConvoy_util
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+sendRate.onInit = function()
+	setExtensionUnloadMode(sendRate, "manual")
 end
 
-return M
+return sendRate

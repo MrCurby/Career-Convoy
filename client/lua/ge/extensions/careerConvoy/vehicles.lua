@@ -2,7 +2,7 @@
 --
 -- The career keeps hiding and showing your own cars (garage, dealer, missions, the hidden
 -- traffic reserve). BeamMP doesn't sync that. Therefore every client reports its own cars to
--- the server (sc_vehReport {"<pid>-<vid>": {active, traffic}}), and all others call
+-- the server (convoy_vehicleReport {"<playerId>-<vehicleId>": {active, traffic}}), and all others call
 -- setActive() and hide the name tag of traffic (otherwise your name would hover above every
 -- traffic car).
 -- The report is state based, not event based: a car that is hidden before BeamMP has given it
@@ -21,9 +21,9 @@
 --
 -- Messages: the server's vehicles.lua.
 
-local M = {}
+local vehicles = {}
 
-local U
+local util
 
 local EVERY = 1
 local since = 0
@@ -49,10 +49,10 @@ local clearRadii = {}
 local prepared = {}
 local wantList = false
 
-local function mp()
-	local m = rawget(_G, "MPVehicleGE")
-	if type(m) == "table" and type(m.getVehicles) == "function" then
-		return m
+local function getMultiplayerVehicles()
+	local multiplayerVehicles = rawget(_G, "MPVehicleGE")
+	if type(multiplayerVehicles) == "table" and type(multiplayerVehicles.getVehicles) == "function" then
+		return multiplayerVehicles
 	end
 	return nil
 end
@@ -97,29 +97,29 @@ local PROPS = {
 }
 
 local function applyState(serverId)
-	local m = mp()
+	local multiplayerVehicles = getMultiplayerVehicles()
 	local state = states[serverId]
-	if not m or not state then
+	if not multiplayerVehicles or not state then
 		return
 	end
-	local entry = m.getVehicles()[serverId]
+	local entry = multiplayerVehicles.getVehicles()[serverId]
 	local gameId = entry and entry.gameVehicleID
-	if not gameId or gameId == -1 or m.isOwn(gameId) then
+	if not gameId or gameId == -1 or multiplayerVehicles.isOwn(gameId) then
 		return
 	end
-	local veh = be:getObjectByID(gameId)
-	if not veh then
+	local vehicle = be:getObjectByID(gameId)
+	if not vehicle then
 		return
 	end
 	local active = state.active ~= false
-	if veh:getActive() ~= active then
-		veh:setActive(active and 1 or 0)
+	if vehicle:getActive() ~= active then
+		vehicle:setActive(active and 1 or 0)
 	end
 	entry.hideNametag = (state.active == false) or (state.traffic == true) or PROPS[entry.jbeam] == true
 end
 
-local function rxStates(data)
-	local list = U.decode(data)
+local function receiveStates(data)
+	local list = util.decode(data)
 	if not list then
 		return
 	end
@@ -133,11 +133,11 @@ end
 
 --- What one of your vehicles is: "parked" (a parked car), "traffic" (driving AI traffic) or nil
 --- (a car someone drives, also the one you sit in).
-function M.trafficKind(gameId, veh)
+function vehicles.trafficKind(gameId, vehicle)
 	if gameId == be:getPlayerVehicleID(0) then
 		return nil
 	end
-	if veh.isParked == "true" then
+	if vehicle.isParked == "true" then
 		return "parked"
 	end
 	if gameplay_parking and type(gameplay_parking.getParkedCarsList) == "function" then
@@ -147,7 +147,7 @@ function M.trafficKind(gameId, veh)
 			end
 		end
 	end
-	if veh.isTraffic == "true" then
+	if vehicle.isTraffic == "true" then
 		return "traffic"
 	end
 	if gameplay_traffic and type(gameplay_traffic.getTrafficData) == "function" then
@@ -159,23 +159,24 @@ function M.trafficKind(gameId, veh)
 	return nil
 end
 
-local function isTrafficCar(gameId, veh)
-	return M.trafficKind(gameId, veh) ~= nil
+local function isTrafficCar(gameId, vehicle)
+	return vehicles.trafficKind(gameId, vehicle) ~= nil
 end
 
 local function reportOwn(all)
-	local m = mp()
-	if not m then
+	local multiplayerVehicles = getMultiplayerVehicles()
+	if not multiplayerVehicles then
 		return
 	end
 	local changed, seen = nil, {}
-	for serverId, entry in pairs(m.getVehicles()) do
+	for serverId, entry in pairs(multiplayerVehicles.getVehicles()) do
 		local gameId = entry.gameVehicleID
-		if gameId and gameId ~= -1 and m.isOwn(gameId) then
-			local veh = be:getObjectByID(gameId)
-			if veh then
+		if gameId and gameId ~= -1 and multiplayerVehicles.isOwn(gameId) then
+			local vehicle = be:getObjectByID(gameId)
+			if vehicle then
 				seen[serverId] = true
-				local state = { active = veh:getActive() and true or false, traffic = isTrafficCar(gameId, veh) }
+				local state =
+					{ active = vehicle:getActive() and true or false, traffic = isTrafficCar(gameId, vehicle) }
 				local last = reported[serverId]
 				if
 					all
@@ -197,14 +198,14 @@ local function reportOwn(all)
 		end
 	end
 	if changed then
-		U.send("sc_vehReport", changed)
+		util.send("convoy_vehicleReport", changed)
 	end
 end
-M.reportOwn = reportOwn
+vehicles.reportOwn = reportOwn
 
 -- true for a vehicle someone drives (own or another player's), false for traffic/parked cars
 -- and for vehicles whose kind isn't known yet (the owner reports it within a second)
-function M.isPlayerVehicle(serverId)
+function vehicles.isPlayerVehicle(serverId)
 	local state = reported[serverId] or states[serverId]
 	return type(state) == "table" and state.traffic == false
 end
@@ -216,28 +217,30 @@ end
 --   other players' traffic/parked cars    ALWAYS collide – like our own traffic, so that
 --                                         AI cars behave the same no matter who owns them
 local function applyGhosts()
-	local m, cfg = mp(), U.config()
-	if not m or not cfg then
+	local multiplayerVehicles, config = getMultiplayerVehicles(), util.config()
+	if not multiplayerVehicles or not config then
 		return
 	end
-	for serverId, entry in pairs(m.getVehicles()) do
+	for serverId, entry in pairs(multiplayerVehicles.getVehicles()) do
 		local gameId = entry.gameVehicleID
-		local veh = gameId and gameId ~= -1 and be:getObjectByID(gameId)
-		if veh then
+		local vehicle = gameId and gameId ~= -1 and be:getObjectByID(gameId)
+		if vehicle then
 			local ghost
 			local state = states[serverId]
-			if m.isOwn(gameId) then
+			if multiplayerVehicles.isOwn(gameId) then
 				ghost = false
-			elseif veh.JBeam == "unicycle" then
-				ghost = cfg.remoteUnicycleGhost == true
+			elseif vehicle.JBeam == "unicycle" then
+				ghost = config.remoteUnicycleGhost == true
 			elseif type(state) == "table" and state.traffic == true then
 				ghost = false
 			else
-				ghost = cfg.remoteVehicleGhost == true
+				ghost = config.remoteVehicleGhost == true
 			end
 			if ghosts[gameId] ~= ghost then
 				ghosts[gameId] = ghost
-				veh:queueLuaCommand("if careerConvoyVeh then careerConvoyVeh.setGhost(" .. tostring(ghost) .. ") end")
+				vehicle:queueLuaCommand(
+					"if careerConvoyVehicle then careerConvoyVehicle.setGhost(" .. tostring(ghost) .. ") end"
+				)
 			end
 		end
 	end
@@ -248,20 +251,20 @@ end
 -- other players' own vehicles, never on their traffic/parked cars (those only block their own
 -- spot, as the game does by default) and never on our own vehicles.
 local function keepTrafficClear()
-	local m = mp()
-	if not m then
+	local multiplayerVehicles = getMultiplayerVehicles()
+	if not multiplayerVehicles then
 		return
 	end
-	for serverId, entry in pairs(m.getVehicles()) do
+	for serverId, entry in pairs(multiplayerVehicles.getVehicles()) do
 		local gameId = entry.gameVehicleID
 		if gameId and gameId ~= -1 and prepared[gameId] then
-			local veh = be:getObjectByID(gameId)
+			local vehicle = be:getObjectByID(gameId)
 			local state = states[serverId]
 			local isTraffic = type(state) == "table" and state.traffic == true
 			local radius = isTraffic and "" or tostring(PLAYER_CLEAR_RADIUS)
-			if veh and clearRadii[gameId] ~= radius then
+			if vehicle and clearRadii[gameId] ~= radius then
 				clearRadii[gameId] = radius
-				veh:setDynDataFieldbyName("trafficClearRadius", 0, radius)
+				vehicle:setDynDataFieldbyName("trafficClearRadius", 0, radius)
 			end
 		end
 	end
@@ -275,8 +278,8 @@ end
 -- The setup runs once per second (prepareRemoteVehicles).
 -- We search the list itself instead of using getServerVehicleID: that logs an error with
 -- a stack trace for every car it doesn't know yet.
-local function serverIdOf(m, gameId)
-	for serverId, entry in pairs(m.getVehicles()) do
+local function serverIdOf(multiplayerVehicles, gameId)
+	for serverId, entry in pairs(multiplayerVehicles.getVehicles()) do
 		if entry.gameVehicleID == gameId then
 			return serverId, entry
 		end
@@ -285,20 +288,26 @@ local function serverIdOf(m, gameId)
 end
 
 local function prepareRemoteVehicles()
-	local m = mp()
-	if not m then
+	local multiplayerVehicles = getMultiplayerVehicles()
+	if not multiplayerVehicles then
 		return
 	end
-	for serverId, entry in pairs(m.getVehicles()) do
+	for serverId, entry in pairs(multiplayerVehicles.getVehicles()) do
 		local gameId = entry.gameVehicleID
-		if gameId and gameId ~= -1 and not prepared[gameId] and entry.isLocal ~= true and not m.isOwn(gameId) then
-			local veh = be:getObjectByID(gameId)
-			if veh then
+		if
+			gameId
+			and gameId ~= -1
+			and not prepared[gameId]
+			and entry.isLocal ~= true
+			and not multiplayerVehicles.isOwn(gameId)
+		then
+			local vehicle = be:getObjectByID(gameId)
+			if vehicle then
 				prepared[gameId] = true
 				-- The game's own flag: our own traffic and the police don't take over
 				-- this car. NEVER set it on our own cars, or the traffic stands still.
-				veh:setDynDataFieldbyName("ignoreTraffic", 0, "true")
-				veh:setField("renderDistance", "", 1610)
+				vehicle:setDynDataFieldbyName("ignoreTraffic", 0, "true")
+				vehicle:setField("renderDistance", "", 1610)
 				if states[serverId] then
 					applyState(serverId)
 				else
@@ -308,36 +317,36 @@ local function prepareRemoteVehicles()
 		end
 	end
 end
-M.prepareRemoteVehicles = prepareRemoteVehicles
+vehicles.prepareRemoteVehicles = prepareRemoteVehicles
 
-function M.onVehicleSpawned(gameId)
+function vehicles.onVehicleSpawned(gameId)
 	ghosts[gameId] = nil
 	clearRadii[gameId] = nil
 	prepared[gameId] = nil
 end
 
-function M.onVehicleResetted(gameId)
+function vehicles.onVehicleResetted(gameId)
 	ghosts[gameId] = nil
 end
 
-function M.onVehicleDestroyed(gameId)
+function vehicles.onVehicleDestroyed(gameId)
 	ghosts[gameId] = nil
 	clearRadii[gameId] = nil
 	prepared[gameId] = nil
 end
 
-function M.onVehicleActiveChanged(gameId, active)
-	local m = mp()
-	if not m or not U.isMP() or not gameId then
+function vehicles.onVehicleActiveChanged(gameId, active)
+	local multiplayerVehicles = getMultiplayerVehicles()
+	if not multiplayerVehicles or not util.isMP() or not gameId then
 		return
 	end
-	if m.isOwn(gameId) then
+	if multiplayerVehicles.isOwn(gameId) then
 		reportNow = true
 		return
 	end
 	-- A remote car changed here without the server wanting it
 	-- (e.g. our own career hid it): restore the server state.
-	local serverId = serverIdOf(m, gameId)
+	local serverId = serverIdOf(multiplayerVehicles, gameId)
 	local state = serverId and states[serverId]
 	if state and (state.active ~= false) ~= (active and true or false) then
 		applyState(serverId)
@@ -345,19 +354,19 @@ function M.onVehicleActiveChanged(gameId, active)
 end
 
 -- Never "get into" a remote prop/trailer.
-function M.onVehicleSwitched(oldId, newId)
-	local m = mp()
-	if not m or not U.isMP() then
+function vehicles.onVehicleSwitched(oldId, newId)
+	local multiplayerVehicles = getMultiplayerVehicles()
+	if not multiplayerVehicles or not util.isMP() then
 		return
 	end
-	local veh = newId and be:getObjectByID(newId)
-	if veh and PROPS[veh.JBeam] and not m.isOwn(newId) then
+	local vehicle = newId and be:getObjectByID(newId)
+	if vehicle and PROPS[vehicle.JBeam] and not multiplayerVehicles.isOwn(newId) then
 		be:enterNextVehicle(0, 1)
 	end
 end
 
-function M.onUpdate(dtReal)
-	if not U.isMP() or not U.config() then
+function vehicles.onUpdate(dtReal)
+	if not util.isMP() or not util.config() then
 		return
 	end
 	dtReal = tonumber(dtReal) or 0
@@ -372,7 +381,7 @@ function M.onUpdate(dtReal)
 	since = 0
 	if wantList then
 		wantList = false
-		U.send("sc_vehStatesRequest", "")
+		util.send("convoy_vehicleStatesRequest", "")
 	end
 	prepareRemoteVehicles()
 	local all = sinceAll >= REPORT_ALL
@@ -384,22 +393,22 @@ function M.onUpdate(dtReal)
 	keepTrafficClear()
 end
 
-function M.onBeamMPServerLeave()
+function vehicles.onBeamMPServerLeave()
 	states, reported, ghosts, clearRadii, prepared = {}, {}, {}, {}, {}
 	wantList, reportNow, since, sinceAll = false, false, 0, 0
 end
 
-function M.onConfigChanged()
+function vehicles.onConfigChanged()
 	ghosts = {}
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
-	U.on("sc_vehStates", rxStates)
+function vehicles.onExtensionLoaded()
+	util = extensions.careerConvoy_util
+	util.on("convoy_vehicleStates", receiveStates)
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+vehicles.onInit = function()
+	setExtensionUnloadMode(vehicles, "manual")
 end
 
-return M
+return vehicles

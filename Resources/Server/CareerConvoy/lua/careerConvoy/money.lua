@@ -3,14 +3,14 @@
 -- /pay <name> <amount> moves money from one player's save to another's, only while
 -- both play.
 -- 1. The offer (nothing is booked yet, so it is only kept in memory):
---    the sender's client checks that the money is there (sc_payFunds -> sc_payFundsResult), then
---    the receiver's phone rings for PAY_SECONDS.ring (sc_payOffer -> sc_payAnswer). Declined, missed,
---    the phone can't ring, or one of them leaves: the offer is over (sc_payOfferEnd stops the
+--    the sender's client checks that the money is there (convoy_payFunds -> convoy_payFundsResult), then
+--    the receiver's phone rings for PAY_SECONDS.ring (convoy_payOffer -> convoy_payAnswer). Declined, missed,
+--    the phone can't ring, or one of them leaves: the offer is over (convoy_payOfferEnd stops the
 --    ringing) and nothing happened.
 -- 2. The booking, after "Accept" (kept in config/transfers.json by profile, until it is done):
---    debit   the sender's client debits and saves  (sc_payDebit -> sc_payDebitResult)
---    credit  the receiver's client credits and saves  (sc_payCredit -> sc_payCreditAck)
---    refund  the sender gets the money back  (sc_payCredit with refund -> sc_payCreditAck)
+--    debit   the sender's client debits and saves  (convoy_payDebit -> convoy_payDebitResult)
+--    credit  the receiver's client credits and saves  (convoy_payCredit -> convoy_payCreditAck)
+--    refund  the sender gets the money back  (convoy_payCredit with refund -> convoy_payCreditAck)
 --    A client books each transfer id at most once and keeps the ids in its career save. If an
 --    answer doesn't come within PAY_SECONDS.booking, the player leaves or the server restarts, the
 --    server doesn't guess: it asks that player's client whether it booked the id (check = true;
@@ -20,15 +20,15 @@
 --    didn't happen.
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   out  sc_payFunds        {id, amount}  is the money there?
---   in   sc_payFundsResult  {id, ok}
---   out  sc_payOffer        {id, amount, from, seconds}  ring the receiver's phone
---   in   sc_payAnswer       {id, accept, missed, busy}
---   out  sc_payOfferEnd     {id}  stop ringing
---   out  sc_payDebit        {id, amount, to, check}  debit (check: only say whether it was booked)
---   in   sc_payDebitResult  {id, ok, reason}
---   out  sc_payCredit       {id, amount, from, refund, check}  credit (or refund)
---   in   sc_payCreditAck    {id, ok}
+--   out  convoy_payFunds        {id, amount}  is the money there?
+--   in   convoy_payFundsResult  {id, ok}
+--   out  convoy_payOffer        {id, amount, from, seconds}  ring the receiver's phone
+--   in   convoy_payAnswer       {id, accept, missed, busy}
+--   out  convoy_payOfferEnd     {id}  stop ringing
+--   out  convoy_payDebit        {id, amount, to, check}  debit (check: only say whether it was booked)
+--   in   convoy_payDebitResult  {id, ok, reason}
+--   out  convoy_payCredit       {id, amount, from, refund, check}  credit (or refund)
+--   in   convoy_payCreditAck    {id, ok}
 
 local util = require("careerConvoy.util")
 local config = require("careerConvoy.config")
@@ -90,12 +90,12 @@ local function sendStep(transfer)
 	if transfer.stage == "debit" then
 		util.send(
 			id,
-			"sc_payDebit",
+			"convoy_payDebit",
 			{ id = transfer.id, amount = transfer.amount, to = transfer.toName, check = transfer.check }
 		)
 	else
 		local refund = transfer.stage == "refund"
-		util.send(id, "sc_payCredit", {
+		util.send(id, "convoy_payCredit", {
 			id = transfer.id,
 			amount = transfer.amount,
 			from = refund and transfer.toName or transfer.fromName,
@@ -120,7 +120,7 @@ end
 local function endOffer(offer, toSender, toReceiver)
 	offers[offer.id] = nil
 	if offer.stage == "ringing" and players.isConnected(offer.to) then
-		util.send(offer.to, "sc_payOfferEnd", { id = offer.id })
+		util.send(offer.to, "convoy_payOfferEnd", { id = offer.id })
 	end
 	if toSender and players.isConnected(offer.from) then
 		util.notify(offer.from, toSender, "warning")
@@ -191,7 +191,7 @@ local function pay(player_id, targetQuery, amountText)
 		stage = "funds",
 		createdAt = now,
 	}
-	util.send(player_id, "sc_payFunds", { id = id, amount = amount })
+	util.send(player_id, "convoy_payFunds", { id = id, amount = amount })
 end
 
 --== Called by main.lua ========================================================
@@ -290,7 +290,7 @@ money.chatCommands = {
 money.events = {}
 
 -- The sender's client: is the money there? {id, ok}
-function money.events.sc_payFundsResult(player_id, data)
+function money.events.convoy_payFundsResult(player_id, data)
 	local message = util.decodeTable(data)
 	local offer = message and type(message.id) == "string" and offers[message.id]
 	if not offer or offer.from ~= player_id or offer.stage ~= "funds" then
@@ -307,14 +307,14 @@ function money.events.sc_payFundsResult(player_id, data)
 	offer.stage, offer.createdAt = "ringing", util.now()
 	util.send(
 		offer.to,
-		"sc_payOffer",
+		"convoy_payOffer",
 		{ id = offer.id, amount = offer.amount, from = offer.fromName, seconds = PAY_SECONDS.ring }
 	)
 	util.notify(player_id, "Calling " .. offer.toName .. "...", "phone")
 end
 
 -- The receiver answers the call: {id, accept, missed, busy (the phone couldn't ring)}
-function money.events.sc_payAnswer(player_id, data)
+function money.events.convoy_payAnswer(player_id, data)
 	local message = util.decodeTable(data)
 	local offer = message and type(message.id) == "string" and offers[message.id]
 	if not offer or offer.to ~= player_id or offer.stage ~= "ringing" then
@@ -343,7 +343,7 @@ function money.events.sc_payAnswer(player_id, data)
 end
 
 -- The sender's client debited (ok) or not: {id, ok, reason}. After a check, ok = it had debited.
-function money.events.sc_payDebitResult(player_id, data)
+function money.events.convoy_payDebitResult(player_id, data)
 	local message = util.decodeTable(data)
 	local transfer = message and type(message.id) == "string" and transfers[message.id]
 	if not transfer or transfer.stage ~= "debit" or profiles.ofPlayer(player_id) ~= transfer.fromProfile then
@@ -366,7 +366,7 @@ end
 
 -- The receiver credited, or the sender booked the refund: {id, ok}. After a check, ok = false
 -- means the credit never happened (and never will).
-function money.events.sc_payCreditAck(player_id, data)
+function money.events.convoy_payCreditAck(player_id, data)
 	local message = util.decodeTable(data)
 	local transfer = message and type(message.id) == "string" and transfers[message.id]
 	if not transfer then

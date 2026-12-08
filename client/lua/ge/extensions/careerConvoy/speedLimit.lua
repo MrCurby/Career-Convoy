@@ -17,36 +17,39 @@
 -- Whether the sign shows at all is the player's choice (phone, Settings: off, taxi rides, always)
 -- and is kept by the window.
 
-local M = {}
+local speedLimit = {}
 
-local U
+local util
 
 local CHECK_EVERY = 0.25 -- s between two looks at the road
 local ROAD_MARGIN = 3 -- m beyond a road's edge that still count as on it
 local MS_TO = { ["km/h"] = 3.6, mph = 2.23694 } -- m/s in each unit
 
-M.TOLERANCE = 1.1 -- faster than the limit x this is speeding
+speedLimit.TOLERANCE = 1.1 -- faster than the limit x this is speeding
 
 local since = 0
 local shown = nil -- what the sign shows: "kmh|mph|unit|over|taxi"
 
 --- The speed limit (m/s) of the road at p ({x, y, z}), or nil (off the road, or a road without one).
-function M.limitAt(p)
+function speedLimit.limitAt(position)
 	local ok, limit = pcall(function()
-		local a, b, d = map.findClosestRoad(vec3(p.x, p.y, p.z))
-		local nodes = a and b and map.getMap().nodes
-		local n, m = nodes and nodes[a], nodes and nodes[b]
-		if not (n and m) or (tonumber(d) or math.huge) > (tonumber(n.radius) or 0) + ROAD_MARGIN then
+		local firstNodeName, secondNodeName, distance = map.findClosestRoad(vec3(position.x, position.y, position.z))
+		local nodes = firstNodeName and secondNodeName and map.getMap().nodes
+		local firstNode, secondNode = nodes and nodes[firstNodeName], nodes and nodes[secondNodeName]
+		if
+			not (firstNode and secondNode)
+			or (tonumber(distance) or math.huge) > (tonumber(firstNode.radius) or 0) + ROAD_MARGIN
+		then
 			return nil
 		end
-		local link = (n.links or {})[b] or (m.links or {})[a]
+		local link = (firstNode.links or {})[secondNodeName] or (secondNode.links or {})[firstNodeName]
 		return type(link) == "table" and tonumber(link.speedLimit) or nil
 	end)
 	return ok and limit and limit > 0 and limit or nil
 end
 
 --- The unit of the game's speedometer: "mph" with imperial units, else "km/h".
-function M.unit()
+function speedLimit.unit()
 	local ok, length = pcall(function()
 		return settings.getValue("uiUnitLength")
 	end)
@@ -55,32 +58,35 @@ end
 
 -- The sign now: {kmh, mph, unit, over, taxi}, or {} (no sign: on foot, off the road, no limit known).
 local function signNow()
-	local veh = type(getPlayerVehicle) == "function" and getPlayerVehicle(0) or nil
-	if not veh or U.modelOf(veh) == "unicycle" or not U.careerActive() then
+	local vehicle = type(getPlayerVehicle) == "function" and getPlayerVehicle(0) or nil
+	if not vehicle or util.modelOf(vehicle) == "unicycle" or not util.careerActive() then
 		return {}
 	end
-	local p = U.vecOf(veh:getPosition())
-	local limit = p and M.limitAt(p)
+	local position = util.plainVector(vehicle:getPosition())
+	local limit = position and speedLimit.limitAt(position)
 	if not limit then
 		return {}
 	end
-	local unit = M.unit()
-	local v = type(veh.getVelocity) == "function" and U.vecOf(veh:getVelocity())
-	local speed = v and math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z) or 0
-	local jobs = U.ext("careerConvoy_jobs")
+	local unit = speedLimit.unit()
+	local velocity = type(vehicle.getVelocity) == "function" and util.plainVector(vehicle:getVelocity())
+	local speed = velocity and math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z)
+		or 0
+	local jobs = util.extension("careerConvoy_jobs")
 	local job = jobs and type(jobs.getActive) == "function" and jobs.getActive() or nil
 	return {
 		kmh = math.floor(limit * MS_TO["km/h"] / 5 + 0.5) * 5,
 		mph = math.floor(limit * MS_TO.mph / 5 + 0.5) * 5,
 		unit = unit,
-		over = speed > limit * M.TOLERANCE,
+		over = speed > limit * speedLimit.TOLERANCE,
 		taxi = type(job) == "table" and type(job.type) == "table" and job.type.id == "taxi" and not job.paidAt,
 	}
 end
 
-function M.onUpdate(dtReal)
+--== Hooks =====================================================================
+
+function speedLimit.onUpdate(dtReal)
 	since = since + (tonumber(dtReal) or 0)
-	if since < CHECK_EVERY or not U.isMP() then
+	if since < CHECK_EVERY or not util.isMP() then
 		return
 	end
 	since = 0
@@ -104,23 +110,23 @@ function M.onUpdate(dtReal)
 end
 
 --- The window asks for the sign when it opens.
-function M.uiRequest()
+function speedLimit.uiRequest()
 	shown = nil
 end
 
-function M.onBeamMPServerLeave()
+function speedLimit.onBeamMPServerLeave()
 	shown = nil
 	if guihooks and type(guihooks.trigger) == "function" then
 		guihooks.trigger("CareerConvoySpeedLimit", {})
 	end
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
+function speedLimit.onExtensionLoaded()
+	util = extensions.careerConvoy_util
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+speedLimit.onInit = function()
+	setExtensionUnloadMode(speedLimit, "manual")
 end
 
-return M
+return speedLimit

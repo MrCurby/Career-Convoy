@@ -21,9 +21,9 @@
 --   * before the first change every file is backed up as <file>.careerconvoy-backup
 -- Can be switched off with client.cleanupMileageApps = false.
 
-local M = {}
+local cleanup = {}
 
-local U
+local util
 
 local LAYOUT_DIRS = { "/settings/ui_apps/layouts/", "settings/ui_apps/layouts/" }
 local BACKUP_SUFFIX = ".careerconvoy-backup"
@@ -88,16 +88,16 @@ local APPS = {
 		},
 	},
 }
-M.APPS = APPS
+cleanup.APPS = APPS
 
 --- Adds the Career-Convoy apps to the career layout if that never happened yet. Returns the
 --- number of apps added now.
-function M.addAppsOnce()
-	local state = U.readState()
+function cleanup.addAppsOnce()
+	local state = util.readState()
 	local todo = {}
-	for _, def in ipairs(APPS) do
-		if not state[def.stateKey] then
-			table.insert(todo, def)
+	for _, newApp in ipairs(APPS) do
+		if not state[newApp.stateKey] then
+			table.insert(todo, newApp)
 		end
 	end
 	if #todo == 0 then
@@ -107,11 +107,11 @@ function M.addAppsOnce()
 	local okCustom, custom = pcall(jsonReadFile, CAREER_LAYOUT)
 	local layout = okCustom and type(custom) == "table" and custom or nil
 	if not layout then
-		local okOrig, original = pcall(jsonReadFile, CAREER_ORIGINAL)
-		layout = okOrig and type(original) == "table" and original or nil
+		local okOriginal, original = pcall(jsonReadFile, CAREER_ORIGINAL)
+		layout = okOriginal and type(original) == "table" and original or nil
 	end
 	if not layout or type(layout.apps) ~= "table" then
-		U.log("W", "cleanup", "career layout not found – Career-Convoy apps not added")
+		util.log("W", "cleanup", "career layout not found – Career-Convoy apps not added")
 		return 0
 	end
 	local present = {}
@@ -121,16 +121,16 @@ function M.addAppsOnce()
 		end
 	end
 	local added = {}
-	for _, def in ipairs(todo) do
-		if present[def.appName] then
-			state[def.stateKey] = true -- already there (added by the player): just remember it
+	for _, newApp in ipairs(todo) do
+		if present[newApp.appName] then
+			state[newApp.stateKey] = true -- already there (added by the player): just remember it
 		else
-			local app = { appName = def.appName, placement = {} }
-			for k, v in pairs(def.placement) do
-				app.placement[k] = v
+			local app = { appName = newApp.appName, placement = {} }
+			for key, value in pairs(newApp.placement) do
+				app.placement[key] = value
 			end
 			table.insert(layout.apps, app)
-			table.insert(added, def)
+			table.insert(added, newApp)
 		end
 	end
 	if #added > 0 then
@@ -138,15 +138,15 @@ function M.addAppsOnce()
 			jsonWriteFile(CAREER_LAYOUT .. BACKUP_SUFFIX, custom, true)
 		end
 		if not pcall(jsonWriteFile, CAREER_LAYOUT, layout, true) then
-			U.log("E", "cleanup", "could not write " .. CAREER_LAYOUT)
+			util.log("E", "cleanup", "could not write " .. CAREER_LAYOUT)
 			return 0
 		end
-		for _, def in ipairs(added) do
-			state[def.stateKey] = true
-			U.log("I", "cleanup", def.label .. " added to the career layout")
+		for _, newApp in ipairs(added) do
+			state[newApp.stateKey] = true
+			util.log("I", "cleanup", newApp.label .. " added to the career layout")
 		end
 	end
-	U.writeState(state)
+	util.writeState(state)
 	return #added
 end
 -- One-time corrections of apps that were already placed (each runs once per PC):
@@ -179,12 +179,12 @@ local MOVES = {
 	},
 }
 
-function M.moveAppsOnce()
-	local state = U.readState()
+function cleanup.moveAppsOnce()
+	local state = util.readState()
 	local todo = {}
-	for _, mv in ipairs(MOVES) do
-		if not state[mv.stateKey] then
-			table.insert(todo, mv)
+	for _, move in ipairs(MOVES) do
+		if not state[move.stateKey] then
+			table.insert(todo, move)
 		end
 	end
 	if #todo == 0 then
@@ -195,41 +195,41 @@ function M.moveAppsOnce()
 		return 0
 	end
 	local moved = 0
-	for _, mv in ipairs(todo) do
-		if mv.remove then
-			for i = #layout.apps, 1, -1 do
-				local app = layout.apps[i]
-				if type(app) == "table" and app.appName == mv.appName then
-					table.remove(layout.apps, i)
+	for _, move in ipairs(todo) do
+		if move.remove then
+			for index = #layout.apps, 1, -1 do
+				local app = layout.apps[index]
+				if type(app) == "table" and app.appName == move.appName then
+					table.remove(layout.apps, index)
 					moved = moved + 1
 				end
 			end
 		end
-		for _, app in ipairs(mv.remove and {} or layout.apps) do
-			if type(app) == "table" and app.appName == mv.appName and type(app.placement) == "table" then
+		for _, app in ipairs(move.remove and {} or layout.apps) do
+			if type(app) == "table" and app.appName == move.appName and type(app.placement) == "table" then
 				local matches = true
-				for k, v in pairs(mv.from) do
-					if app.placement[k] ~= v then
+				for key, value in pairs(move.from) do
+					if app.placement[key] ~= value then
 						matches = false
 					end
 				end
 				if matches then
-					for k, v in pairs(mv.to) do
-						app.placement[k] = v
+					for key, value in pairs(move.to) do
+						app.placement[key] = value
 					end
 					moved = moved + 1
 				end
 			end
 		end
-		state[mv.stateKey] = true
+		state[move.stateKey] = true
 	end
 	if moved > 0 and not pcall(jsonWriteFile, CAREER_LAYOUT, layout, true) then
-		U.log("E", "cleanup", "could not write " .. CAREER_LAYOUT)
+		util.log("E", "cleanup", "could not write " .. CAREER_LAYOUT)
 		return 0
 	end
-	U.writeState(state)
+	util.writeState(state)
 	if moved > 0 then
-		U.log("I", "cleanup", "updated " .. moved .. " Career-Convoy app(s) in the career layout")
+		util.log("I", "cleanup", "updated " .. moved .. " Career-Convoy app(s) in the career layout")
 	end
 	return moved
 end
@@ -248,7 +248,7 @@ local RENAMES = {
 }
 
 --- Renames apps in a layout (the table is modified). Returns the number of changed apps.
-function M.renameInLayout(layout, from, to)
+function cleanup.renameInLayout(layout, from, to)
 	if type(layout) ~= "table" or type(layout.apps) ~= "table" then
 		return 0
 	end
@@ -259,11 +259,11 @@ function M.renameInLayout(layout, from, to)
 		end
 	end
 	local changed = 0
-	for i = #layout.apps, 1, -1 do
-		local app = layout.apps[i]
+	for index = #layout.apps, 1, -1 do
+		local app = layout.apps[index]
 		if type(app) == "table" and app.appName == from then
 			if hasNew then
-				table.remove(layout.apps, i) -- the new one is already there: don't show it twice
+				table.remove(layout.apps, index) -- the new one is already there: don't show it twice
 			else
 				app.appName = to
 				hasNew = true
@@ -280,7 +280,7 @@ end
 
 --- Removes Mileage apps from a layout (the table is modified). Returns the number of
 --- removed apps.
-function M.cleanLayout(layout)
+function cleanup.cleanLayout(layout)
 	if type(layout) ~= "table" or type(layout.apps) ~= "table" then
 		return 0
 	end
@@ -298,8 +298,8 @@ function M.cleanLayout(layout)
 			-- The Mileage list had replaced the BeamMP list: put that back in the same place.
 			if name:lower() == "mileageplayerlist" and not hasPlayerList then
 				local replacement = {}
-				for k, v in pairs(app) do
-					replacement[k] = v
+				for key, value in pairs(app) do
+					replacement[key] = value
 				end
 				replacement.appName = REPLACEMENT_LIST
 				replacement.settings = nil
@@ -321,9 +321,9 @@ local function layoutFiles()
 	if not FS or type(FS.findFiles) ~= "function" then
 		return files
 	end
-	for _, dir in ipairs(LAYOUT_DIRS) do
+	for _, folder in ipairs(LAYOUT_DIRS) do
 		local ok, found = pcall(function()
-			return FS:findFiles(dir, "*.uilayout.json", -1, true, false)
+			return FS:findFiles(folder, "*.uilayout.json", -1, true, false)
 		end)
 		if ok and type(found) == "table" then
 			for _, path in ipairs(found) do
@@ -341,12 +341,12 @@ local function layoutFiles()
 	return files
 end
 
-function M.renameAppsOnce()
-	local state = U.readState()
+function cleanup.renameAppsOnce()
+	local state = util.readState()
 	local todo = {}
-	for _, rn in ipairs(RENAMES) do
-		if not state[rn.stateKey] then
-			table.insert(todo, rn)
+	for _, rename in ipairs(RENAMES) do
+		if not state[rename.stateKey] then
+			table.insert(todo, rename)
 		end
 	end
 	if #todo == 0 then
@@ -365,24 +365,24 @@ function M.renameAppsOnce()
 		local ok, layout = pcall(jsonReadFile, path)
 		if ok and type(layout) == "table" then
 			local changed = 0
-			for _, rn in ipairs(todo) do
-				changed = changed + M.renameInLayout(layout, rn.from, rn.to)
+			for _, rename in ipairs(todo) do
+				changed = changed + cleanup.renameInLayout(layout, rename.from, rename.to)
 			end
 			if changed > 0 then
 				if pcall(jsonWriteFile, path, layout, true) then
 					total = total + changed
 				else
-					U.log("E", "cleanup", "could not write " .. tostring(path))
+					util.log("E", "cleanup", "could not write " .. tostring(path))
 				end
 			end
 		end
 	end
-	for _, rn in ipairs(todo) do
-		state[rn.stateKey] = true
+	for _, rename in ipairs(todo) do
+		state[rename.stateKey] = true
 	end
-	U.writeState(state)
+	util.writeState(state)
 	if total > 0 then
-		U.log("I", "cleanup", "renamed " .. total .. " Career-Convoy app(s) in the UI layouts")
+		util.log("I", "cleanup", "renamed " .. total .. " Career-Convoy app(s) in the UI layouts")
 	end
 	return total
 end
@@ -390,9 +390,9 @@ end
 local function notifyLayouts()
 	local apps = rawget(_G, "ui_apps")
 	if type(apps) == "table" then
-		for _, fn in ipairs({ "notifyLayoutsChanged", "requestUIAppsData" }) do
-			if type(apps[fn]) == "function" then
-				pcall(apps[fn])
+		for _, functionName in ipairs({ "notifyLayoutsChanged", "requestUIAppsData" }) do
+			if type(apps[functionName]) == "function" then
+				pcall(apps[functionName])
 				return
 			end
 		end
@@ -403,12 +403,12 @@ local function notifyLayouts()
 end
 
 --- Cleans up all layout files. Returns the number of removed apps.
-function M.run()
+function cleanup.run()
 	local total, files = 0, 0
 	for _, path in ipairs(layoutFiles()) do
 		local ok, layout = pcall(jsonReadFile, path)
 		if ok and type(layout) == "table" then
-			local removed = M.cleanLayout(layout)
+			local removed = cleanup.cleanLayout(layout)
 			if removed > 0 then
 				-- Back up only the first time, so the backup stays the original from before Career-Convoy.
 				if not FS:fileExists(path .. BACKUP_SUFFIX) then
@@ -420,49 +420,51 @@ function M.run()
 					total = total + removed
 					files = files + 1
 				else
-					U.log("E", "cleanup", "could not write " .. tostring(path))
+					util.log("E", "cleanup", "could not write " .. tostring(path))
 				end
 			end
 		end
 	end
 	if total > 0 then
-		U.log("I", "cleanup", string.format("removed %d Mileage app(s) from %d layout(s)", total, files))
-		U.toast("info", "Removed Mileage leftovers from your UI layouts (" .. total .. ")", 6)
+		util.log("I", "cleanup", string.format("removed %d Mileage app(s) from %d layout(s)", total, files))
+		util.toast("info", "Removed Mileage leftovers from your UI layouts (" .. total .. ")", 6)
 		notifyLayouts()
 	end
 	return total
 end
 
+--== Hooks =====================================================================
+
 -- After the career start (then the layout files exist and the UI is ready).
-function M.onCareerActive(active)
-	local cfg = U.config()
-	if not active or done or not cfg or not U.isMP() then
+function cleanup.onCareerActive(active)
+	local config = util.config()
+	if not active or done or not config or not util.isMP() then
 		return
 	end
 	done = true
 	local changed = false
-	if cfg.cleanupMileageApps ~= false then
-		local ok, removed = pcall(M.run)
+	if config.cleanupMileageApps ~= false then
+		local ok, removed = pcall(cleanup.run)
 		if not ok then
-			U.log("E", "cleanup", "cleanup failed: " .. tostring(removed))
+			util.log("E", "cleanup", "cleanup failed: " .. tostring(removed))
 		end
 	end
-	local okRename, renamed = pcall(M.renameAppsOnce)
+	local okRename, renamed = pcall(cleanup.renameAppsOnce)
 	if not okRename then
-		U.log("E", "cleanup", "renaming Career-Convoy apps failed: " .. tostring(renamed))
+		util.log("E", "cleanup", "renaming Career-Convoy apps failed: " .. tostring(renamed))
 	elseif renamed > 0 then
 		changed = true
 	end
-	local okMove, moved = pcall(M.moveAppsOnce)
+	local okMove, moved = pcall(cleanup.moveAppsOnce)
 	if not okMove then
-		U.log("E", "cleanup", "moving Career-Convoy apps failed: " .. tostring(moved))
+		util.log("E", "cleanup", "moving Career-Convoy apps failed: " .. tostring(moved))
 	elseif moved > 0 then
 		changed = true
 	end
-	if cfg.addApps ~= false then
-		local ok, added = pcall(M.addAppsOnce)
+	if config.addApps ~= false then
+		local ok, added = pcall(cleanup.addAppsOnce)
 		if not ok then
-			U.log("E", "cleanup", "Career-Convoy apps: " .. tostring(added))
+			util.log("E", "cleanup", "Career-Convoy apps: " .. tostring(added))
 		elseif added > 0 then
 			changed = true
 		end
@@ -472,16 +474,16 @@ function M.onCareerActive(active)
 	end
 end
 
-function M.onBeamMPServerLeave()
+function cleanup.onBeamMPServerLeave()
 	done = false
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
+function cleanup.onExtensionLoaded()
+	util = extensions.careerConvoy_util
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+cleanup.onInit = function()
+	setExtensionUnloadMode(cleanup, "manual")
 end
 
-return M
+return cleanup

@@ -1,7 +1,7 @@
 -- Career-Convoy :: the server settings and how they survive updates (server)
 --
 -- config.server and config.client hold the settings in effect (see DEFAULTS); they stay the same
--- tables for the whole run, also when config.json is read again (sc reload), so every module can
+-- tables for the whole run, also when config.json is read again (convoy reload), so every module can
 -- read them at any time. Changing a setting from the console or the menu: settings.lua.
 
 local util = require("careerConvoy.util")
@@ -23,14 +23,14 @@ local DEFAULTS = {
 		-- Time of day: start time after a server start (hour 0–24, e.g. 10.5 = 10:30).
 		-- Day (dayStartHour to nightStartHour) and night run at different speeds:
 		-- dayMinutes / nightMinutes = real minutes for the whole day or night part.
-		-- Either one at 0 = time stands still. While running: sc time 18:30
+		-- Either one at 0 = time stands still. While running: convoy time 18:30
 		startHour = 10,
 		dayMinutes = 50,
 		nightMinutes = 5,
 		dayStartHour = 6,
 		nightStartHour = 20,
 		-- Every player may change the time and the day/night length in the Career-Convoy menu;
-		-- it applies to everyone immediately. false = console only (sc time).
+		-- it applies to everyone immediately. false = console only (convoy time).
 		allowPlayerTimeControl = true,
 		-- Every player may change the settings offered in the Career-Convoy menu (Traffic /
 		-- Options tabs) for everyone. false = console only.
@@ -47,11 +47,11 @@ local DEFAULTS = {
 		fuelRecoveryPercent = 1, -- the discount drops by this many percentage points ...
 		fuelRecoveryMinutes = 5, -- ... every this many minutes (the price slowly returns)
 		-- Clock paused: the time stands still until someone presses "Run" (window) or types
-		-- sc time start. Pause: window or sc time stop.
+		-- convoy time start. Pause: window or convoy time stop.
 		timePaused = false,
 		-- Real time: the time of day follows the real clock at real speed; the start time,
 		-- day/night length and pause don't apply then. Switch in the menu ("Real time") or
-		-- sc time real; "Run" / "Pause" in the menu, setting a time or sc time stop | start
+		-- convoy time real; "Run" / "Pause" in the menu, setting a time or convoy time stop | start
 		-- switch it off.
 		realtimeSync = false,
 		-- Time zone for real time, with summer/winter time, e.g. "Europe/Berlin",
@@ -99,7 +99,7 @@ local DEFAULTS = {
 		trafficAllowMods = false,
 		-- Aggression of the traffic AI, 0.05 (very careful) to 1 (very aggressive).
 		-- Lower = brakes earlier, keeps more distance. 0 = game default, don't change.
-		-- The police are excluded. Can be changed live: sc set client.trafficAggression 0.15
+		-- The police are excluded. Can be changed live: convoy set client.trafficAggression 0.15
 		trafficAggression = 0.2,
 		-- How much grip the traffic AI thinks its tires have (game default 0.95, range 0.5–0.95).
 		-- Lower = brakes earlier and more gently at intersections and traffic lights, and takes
@@ -317,7 +317,7 @@ end
 config.consoleCommands = {
 	{
 		name = "get",
-		help = { { "sc get", "show all settings" } },
+		help = { { "convoy get", "show all settings" } },
 		run = function()
 			local lines = {}
 			for _, section in ipairs(config.SECTIONS) do
@@ -335,7 +335,7 @@ config.consoleCommands = {
 	},
 	{
 		name = "reload",
-		help = { { "sc reload", "reload config.json" } },
+		help = { { "convoy reload", "reload config.json" } },
 		run = function()
 			config.load()
 			return "Configuration reloaded"

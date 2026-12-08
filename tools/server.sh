@@ -12,7 +12,7 @@
 #                              (NOT Ctrl+C: that stops the server)
 #   ./server.sh logs [n]       last n lines of Server.log (default 100)
 #   ./server.sh follow         follow Server.log live (Ctrl+C only stops following)
-#   ./server.sh cmd "sc time"  send a command to the server console, e.g. "sc get"
+#   ./server.sh cmd "convoy time"  send a command to the server console, e.g. "convoy get"
 #   ./server.sh update         install the newest GitHub release (stop, back up, unpack,
 #                              start) – only if it differs from the installed version
 #   ./server.sh update --dev   the same with the newest dev build, from whichever branch was
@@ -39,7 +39,7 @@ set -u
 # Raise with every change of this script (tools/version_check.sh checks it): an update only
 # replaces server.sh with one of a higher revision, so installing an older package (or a release
 # built before a fix of this script) never brings back an old server.sh.
-SCRIPT_REVISION=6
+SCRIPT_REVISION=7
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR" || exit 1
@@ -72,12 +72,12 @@ need_tmux() {
 
 # find the server program in the folder (its name depends on the Linux version)
 find_binary() {
-	local f
-	for f in "$DIR"/BeamMP-Server*; do
-		if [ -f "$f" ] && [ -x "$f" ]; then echo "$f"; return 0; fi
+	local file
+	for file in "$DIR"/BeamMP-Server*; do
+		if [ -f "$file" ] && [ -x "$file" ]; then echo "$file"; return 0; fi
 	done
-	for f in "$DIR"/BeamMP-Server*; do
-		if [ -f "$f" ]; then chmod +x "$f" && echo "$f" && return 0; fi
+	for file in "$DIR"/BeamMP-Server*; do
+		if [ -f "$file" ]; then chmod +x "$file" && echo "$file" && return 0; fi
 	done
 	return 1
 }
@@ -90,10 +90,10 @@ running() {
 
 server_pid() {
 	# PID of the server process in this folder
-	local p
+	local process_id
 	# matched by process name and working folder, so other servers on the machine are left alone
-	for p in $(pgrep "^BeamMP-Server" 2>/dev/null); do
-		if [ "$(readlink -f "/proc/$p/cwd" 2>/dev/null)" = "$DIR" ]; then echo "$p"; return 0; fi
+	for process_id in $(pgrep "^BeamMP-Server" 2>/dev/null); do
+		if [ "$(readlink -f "/proc/$process_id/cwd" 2>/dev/null)" = "$DIR" ]; then echo "$process_id"; return 0; fi
 	done
 	return 1
 }
@@ -112,80 +112,80 @@ terminate() {
 	# SIGTERM: BeamMP shuts down cleanly, like on Ctrl+C, without depending on the console.
 	# SIGKILL only if it hangs; Career-Convoy writes its data as soon as it changes,
 	# so a kill loses nothing.
-	local p="$1" i logstart=0
-	[ -f "$LOG" ] && logstart="$(wc -c <"$LOG")"
-	kill "$p" 2>/dev/null
-	for ((i = 0; i < STOP_WAIT; i++)); do
+	local process_id="$1" second log_size_before=0
+	[ -f "$LOG" ] && log_size_before="$(wc -c <"$LOG")"
+	kill "$process_id" 2>/dev/null
+	for ((second = 0; second < STOP_WAIT; second++)); do
 		sleep 1
-		kill -0 "$p" 2>/dev/null || return 0
+		kill -0 "$process_id" 2>/dev/null || return 0
 	done
-	red "Server did not stop within ${STOP_WAIT}s after SIGTERM – killing it (PID $p)."
-	if [ -f "$LOG" ] && [ "$(wc -c <"$LOG")" -gt "$logstart" ]; then
+	red "Server did not stop within ${STOP_WAIT}s after SIGTERM – killing it (PID $process_id)."
+	if [ -f "$LOG" ] && [ "$(wc -c <"$LOG")" -gt "$log_size_before" ]; then
 		info "Log since SIGTERM (the last line shows where the shutdown hangs):"
-		tail -c +"$((logstart + 1))" "$LOG" | tail -n 15 | sed 's/^/    /'
+		tail -c +"$((log_size_before + 1))" "$LOG" | tail -n 15 | sed 's/^/    /'
 	fi
-	kill -9 "$p" 2>/dev/null
+	kill -9 "$process_id" 2>/dev/null
 	sleep 1
 }
 
-cmd_start() {
+run_start() {
 	need_tmux
 	if running; then info "Already running (session '$SESSION'). Console: ./server.sh console"; return 0; fi
-	local p
-	if p="$(server_pid)"; then
-		red "A server is already running in this folder outside tmux (PID $p). Stop it first: ./server.sh stop"
+	local process_id
+	if process_id="$(server_pid)"; then
+		red "A server is already running in this folder outside tmux (PID $process_id). Stop it first: ./server.sh stop"
 		exit 1
 	fi
-	local bin
-	if ! bin="$(find_binary)"; then red "No BeamMP-Server program found in $DIR."; exit 1; fi
+	local program
+	if ! program="$(find_binary)"; then red "No BeamMP-Server program found in $DIR."; exit 1; fi
 	if [ ! -f "$DIR/ServerConfig.toml" ]; then info "Note: no ServerConfig.toml yet – BeamMP creates one on the first start."; fi
 	# the session ends together with the server; Server.log keeps the reason if it crashes
-	tmux new-session -d -s "$SESSION" -c "$DIR" "$(printf '%q' "$bin")"
+	tmux new-session -d -s "$SESSION" -c "$DIR" "$(printf '%q' "$program")"
 	sleep 2
 	if running; then
-		green "Started: $(basename "$bin") in session '$SESSION'."
+		green "Started: $(basename "$program") in session '$SESSION'."
 		info "Console: ./server.sh console   |   Log: ./server.sh follow"
 	else
-		red "Start failed. Last log lines:"; cmd_logs 30
+		red "Start failed. Last log lines:"; run_logs 30
 		exit 1
 	fi
 }
 
-cmd_stop() {
+run_stop() {
 	need_tmux
 	if ! running; then
-		local p; if p="$(server_pid)"; then
-			info "No tmux session, but server process $p is running – stopping it."
-			terminate "$p"
+		local process_id; if process_id="$(server_pid)"; then
+			info "No tmux session, but server process $process_id is running – stopping it."
+			terminate "$process_id"
 		fi
 		# a server started by the old screen-based server.sh leaves its screen session behind
 		command -v screen >/dev/null 2>&1 && screen -S "$SESSION" -X quit >/dev/null 2>&1
 		info "Not running."; return 0
 	fi
 	info "Stopping server (session '$SESSION') ..."
-	local p
-	if p="$(server_pid)"; then terminate "$p"; fi
+	local process_id
+	if process_id="$(server_pid)"; then terminate "$process_id"; fi
 	# normally the session is gone with the server already
 	running && tmux kill-session -t "=$SESSION"
 	green "Stopped."
 }
 
-cmd_status() {
+run_status() {
 	need_tmux
-	local p
+	local process_id
 	if running; then
-		p="$(server_pid || true)"
-		green "Running (session '$SESSION'${p:+, PID $p})."
+		process_id="$(server_pid || true)"
+		green "Running (session '$SESSION'${process_id:+, PID $process_id})."
 		if [ -f "$LOG" ]; then
-			local v; v="$(grep -o 'Career-Convoy\] Version [0-9A-Za-z.-]*' "$LOG" | tail -n 1)"
-			[ -n "$v" ] && info "${v#*] }"
+			local version_line; version_line="$(grep -o 'Career-Convoy\] Version [0-9A-Za-z.-]*' "$LOG" | tail -n 1)"
+			[ -n "$version_line" ] && info "${version_line#*] }"
 		fi
 	else
 		red "Not running."
 	fi
 }
 
-cmd_console() {
+run_console() {
 	need_tmux
 	if ! running; then red "Server is not running. Start it with: ./server.sh start"; exit 1; fi
 	info "Opening the console. Leave with Ctrl+B, then D  (NOT Ctrl+C – that stops the server)"
@@ -193,31 +193,31 @@ cmd_console() {
 	tmux attach -t "=$SESSION"
 }
 
-cmd_logs() {
+run_logs() {
 	if [ ! -f "$LOG" ]; then red "No Server.log in $DIR."; exit 1; fi
 	tail -n "${1:-100}" "$LOG"
 }
 
-cmd_follow() {
+run_follow() {
 	if [ ! -f "$LOG" ]; then red "No Server.log in $DIR."; exit 1; fi
 	info "Live log (Ctrl+C only stops following, the server keeps running)"
 	tail -n 30 -f "$LOG"
 }
 
-cmd_cmd() {
+run_console_command() {
 	need_tmux
-	if [ -z "${1:-}" ]; then red 'Command missing, for example: ./server.sh cmd "sc time"'; exit 1; fi
+	if [ -z "${1:-}" ]; then red 'Command missing, for example: ./server.sh cmd "convoy time"'; exit 1; fi
 	if ! running; then red "Server is not running."; exit 1; fi
 	send "$1"
 	sleep 1
 	# show the answer from the console: BeamMP writes command answers there, not to Server.log.
 	# Everything after the last echo of the command, without the empty prompt at the end.
-	console_text | awk -v cmd="> $1" '
-		$0 == cmd { n = 0; found = 1; next }
-		found { lines[++n] = $0 }
+	console_text | awk -v echoed="> $1" '
+		$0 == echoed { count = 0; found = 1; next }
+		found { lines[++count] = $0 }
 		END {
-			while (n > 0 && lines[n] ~ /^>? *$/) n--
-			for (i = 1; i <= n; i++) print lines[i]
+			while (count > 0 && lines[count] ~ /^>? *$/) count--
+			for (line_number = 1; line_number <= count; line_number++) print lines[line_number]
 		}'
 }
 
@@ -292,7 +292,7 @@ fetch_remote() {
 	fi
 }
 
-cmd_check() {
+run_check() {
 	local have; have="$(installed_version)"
 	info "Installed: ${have:-none}"
 	if [ -z "$REPO" ]; then info "No REPO in server.conf – GitHub is not checked."; return 0; fi
@@ -347,8 +347,8 @@ download_remote() {
 
 # The revision of a server.sh file (0 for one from before revisions were counted).
 script_revision() {
-	local r; r="$(sed -n 's/^SCRIPT_REVISION=\([0-9]*\).*/\1/p' "$1" 2>/dev/null | head -n 1)"
-	echo "${r:-0}"
+	local revision; revision="$(sed -n 's/^SCRIPT_REVISION=\([0-9]*\).*/\1/p' "$1" 2>/dev/null | head -n 1)"
+	echo "${revision:-0}"
 }
 
 # Replaces server.sh with the package's copy, but only if that one has a higher revision. That is
@@ -371,17 +371,17 @@ update_script() {
 	return 0
 }
 
-cmd_update() {
+run_update() {
 	if ! command -v unzip >/dev/null 2>&1; then red "unzip is missing. Install it with:  sudo apt install unzip"; exit 1; fi
-	local zip="" force=0 channel="$CHANNEL" branch="$BRANCH" a
-	for a in "$@"; do
-		case "$a" in
+	local zip="" force=0 channel="$CHANNEL" branch="$BRANCH" argument
+	for argument in "$@"; do
+		case "$argument" in
 			--force|-f) force=1 ;;
 			--dev) channel=dev ;;
-			--dev=*) channel=dev; branch="${a#--dev=}" ;;
+			--dev=*) channel=dev; branch="${argument#--dev=}" ;;
 			--release) channel=release ;;
 			"") ;;
-			*) zip="$a" ;;
+			*) zip="$argument" ;;
 		esac
 	done
 	if [ "$channel" != release ] && [ "$channel" != dev ]; then
@@ -399,10 +399,10 @@ cmd_update() {
 	info "Updating with $(basename "$zip") (installed before: $(installed_version))"
 	local was_running=0
 	running && was_running=1
-	cmd_stop
+	run_stop
 	local backup="careerconvoy-backup-$(date +%F-%H%M%S).tgz"
-	local what=() f
-	for f in "$PLUGIN" "$CLIENT_ZIP"; do [ -e "$f" ] && what+=("$f"); done
+	local what=() path
+	for path in "$PLUGIN" "$CLIENT_ZIP"; do [ -e "$path" ] && what+=("$path"); done
 	if [ "${#what[@]}" -gt 0 ]; then
 		if tar czf "$backup" "${what[@]}"; then info "Backup: $backup"; else red "Backup failed – aborting."; exit 1; fi
 	fi
@@ -414,7 +414,7 @@ cmd_update() {
 	ls -1 "$DIR"/CareerConvoy-*.zip 2>/dev/null | sort -V | head -n -3 | xargs -r rm -f
 	clean_backups
 	green "Unpacked (the settings are kept)."
-	cmd_start
+	run_start
 	sleep 3
 	grep -h -F "[Career-Convoy]" "$LOG" 2>/dev/null | tail -n 5
 	[ "$was_running" = 0 ] && info "(The server was not running before – it is running now.)"
@@ -426,16 +426,16 @@ usage() {
 
 main() {
 	case "${1:-}" in
-		start)   cmd_start ;;
-		stop)    cmd_stop ;;
-		restart) cmd_stop; sleep 1; cmd_start ;;
-		status)  cmd_status ;;
-		console) cmd_console ;;
-		logs)    cmd_logs "${2:-100}" ;;
-		follow)  cmd_follow ;;
-		cmd)     shift; cmd_cmd "$*" ;;
-		update)  shift; cmd_update "$@" ;;
-		check)   cmd_check ;;
+		start)   run_start ;;
+		stop)    run_stop ;;
+		restart) run_stop; sleep 1; run_start ;;
+		status)  run_status ;;
+		console) run_console ;;
+		logs)    run_logs "${2:-100}" ;;
+		follow)  run_follow ;;
+		cmd)     shift; run_console_command "$*" ;;
+		update)  shift; run_update "$@" ;;
+		check)   run_check ;;
 		*)       usage ;;
 	esac
 }

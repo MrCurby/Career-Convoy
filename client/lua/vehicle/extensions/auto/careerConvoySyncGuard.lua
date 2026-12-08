@@ -24,7 +24,7 @@
 -- and may load after this one, so the guards are put in place on the first frame that finds
 -- them (and again if BeamMP loads them anew).
 
-local M = {}
+local careerConvoySyncGuard = {}
 
 local guarded = nil -- the positionVE table the pause guard is in
 local originals = {} -- BeamMP's own functions: setGameSpeed, updateGFX, onPhysicsStep, getVehicleRotation
@@ -36,12 +36,12 @@ local VELOCITY_FUNCTIONS = { "addVelocity", "setVelocity", "addAngularVelocity",
 local dropped = 0 -- calls with invalid values since the last log line
 local sinceLog = 0
 
-local function positive(n)
-	return type(n) == "number" and n == n and n > 0 and n < math.huge
+local function positive(number)
+	return type(number) == "number" and number == number and number > 0 and number < math.huge
 end
 
-local function finite(n)
-	return n == n and n > -math.huge and n < math.huge
+local function finite(number)
+	return number == number and number > -math.huge and number < math.huge
 end
 
 --== 1. Pause ===================================================================
@@ -58,13 +58,13 @@ local function setGameSpeed(speed)
 	originals.setGameSpeed(lastSpeed)
 end
 
--- updateGFX(dt) / onPhysicsStep(dt): nothing to do while paused or on a frame without time
+-- updateGFX(seconds) / onPhysicsStep(seconds): nothing to do while paused or on a frame without time
 local function skipWhilePaused(original)
-	return function(dt, ...)
-		if paused or not positive(dt) then
+	return function(seconds, ...)
+		if paused or not positive(seconds) then
 			return
 		end
-		return original(dt, ...)
+		return original(seconds, ...)
 	end
 end
 
@@ -74,10 +74,10 @@ local function getVehicleRotation(...)
 		return originals.getVehicleRotation(...)
 	end
 	originals.setGameSpeed(0)
-	local ok, err = pcall(originals.getVehicleRotation, ...)
+	local ok, errorMessage = pcall(originals.getVehicleRotation, ...)
 	originals.setGameSpeed(lastSpeed)
 	if not ok then
-		error(err, 0)
+		error(errorMessage, 0)
 	end
 end
 
@@ -106,9 +106,9 @@ end
 -- velocityVE.<name>(...) only with finite numbers
 local function onlyFinite(original)
 	return function(...)
-		for i = 1, select("#", ...) do
-			local n = select(i, ...)
-			if type(n) == "number" and not finite(n) then
+		for index = 1, select("#", ...) do
+			local number = select(index, ...)
+			if type(number) == "number" and not finite(number) then
 				dropped = dropped + 1
 				return
 			end
@@ -130,15 +130,15 @@ local function installValueGuard()
 	end
 end
 
-local function logDropped(dt)
-	sinceLog = sinceLog + (positive(dt) and dt or 0)
+local function logDropped(seconds)
+	sinceLog = sinceLog + (positive(seconds) and seconds or 0)
 	if dropped == 0 or sinceLog < 1 then
 		return
 	end
 	sinceLog = 0
-	local logFn = rawget(_G, "log")
-	if type(logFn) == "function" then
-		logFn("W", "careerConvoy.syncGuard", "dropped " .. dropped .. " sync correction(s) with invalid values")
+	local logFunction = rawget(_G, "log")
+	if type(logFunction) == "function" then
+		logFunction("W", "careerConvoy.syncGuard", "dropped " .. dropped .. " sync correction(s) with invalid values")
 	end
 	dropped = 0
 end
@@ -149,21 +149,21 @@ local function install()
 	installValueGuard()
 	if installPauseGuard() then
 		-- the vehicle's hook lists hold the functions: refresh them
-		local ext = rawget(_G, "extensions")
-		if type(ext) == "table" and type(ext.hookUpdate) == "function" then
-			ext.hookUpdate("updateGFX")
-			ext.hookUpdate("onPhysicsStep")
+		local extensionManager = rawget(_G, "extensions")
+		if type(extensionManager) == "table" and type(extensionManager.hookUpdate) == "function" then
+			extensionManager.hookUpdate("updateGFX")
+			extensionManager.hookUpdate("onPhysicsStep")
 		end
 	end
 end
 
-function M.onExtensionLoaded()
+function careerConvoySyncGuard.onExtensionLoaded()
 	install()
 end
 
-function M.updateGFX(dt)
+function careerConvoySyncGuard.updateGFX(seconds)
 	install()
-	logDropped(dt)
+	logDropped(seconds)
 end
 
-return M
+return careerConvoySyncGuard

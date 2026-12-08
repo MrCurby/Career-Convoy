@@ -6,9 +6,9 @@
 -- New players get the whole list on join.
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   in   sc_vehReport         {["<pid>-<vid>"] = {active, traffic}}  the sender's own vehicles
---   in   sc_vehStatesRequest  the whole list again
---   out  sc_vehStates         {["<pid>-<vid>"] = {active, traffic}}  on join: all; then changes
+--   in   convoy_vehicleReport         {["<playerId>-<vehicleId>"] = {active, traffic}}  the sender's own vehicles
+--   in   convoy_vehicleStatesRequest  the whole list again
+--   out  convoy_vehicleStates         {["<playerId>-<vehicleId>"] = {active, traffic}}  on join: all; then changes
 
 local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
@@ -27,14 +27,14 @@ function vehicles.owns(player_id, serverVehicleID)
 	return owner ~= nil and tonumber(owner) == tonumber(player_id)
 end
 
--- The state of a vehicle ("<pid>-<vid>"), or nil before it spawned.
+-- The state of a vehicle ("<playerId>-<vehicleId>"), or nil before it spawned.
 function vehicles.state(id)
 	return states[id]
 end
 
 -- The whole list to one player (on join).
 function vehicles.sendAllTo(player_id)
-	util.send(player_id, "sc_vehStates", states)
+	util.send(player_id, "convoy_vehicleStates", states)
 end
 
 --== Called by main.lua ========================================================
@@ -50,8 +50,8 @@ end
 
 vehicles.events = {}
 
--- The sender's own vehicles: {["<pid>-<vid>"] = {active = bool, traffic = bool}, ...}
-function vehicles.events.sc_vehReport(player_id, data)
+-- The sender's own vehicles: {["<playerId>-<vehicleId>"] = {active = bool, traffic = bool}, ...}
+function vehicles.events.convoy_vehicleReport(player_id, data)
 	local report = util.decodeTable(data)
 	if not report then
 		return
@@ -73,11 +73,11 @@ function vehicles.events.sc_vehReport(player_id, data)
 		end
 	end
 	if next(changed) then
-		players.sendToOthers(player_id, "sc_vehStates", changed)
+		players.sendToOthers(player_id, "convoy_vehicleStates", changed)
 	end
 end
 
-function vehicles.events.sc_vehStatesRequest(player_id)
+function vehicles.events.convoy_vehicleStatesRequest(player_id)
 	if players.byId[player_id] then
 		vehicles.sendAllTo(player_id)
 	end
@@ -87,7 +87,7 @@ end
 function vehicles.events.onVehicleSpawn(player_id, vehicle_id, data)
 	local id = player_id .. "-" .. vehicle_id
 	states[id] = { active = true }
-	players.sendToConnected("sc_vehStates", { [id] = states[id] })
+	players.sendToConnected("convoy_vehicleStates", { [id] = states[id] })
 end
 
 -- A newly built car is active again, for everyone.
@@ -96,7 +96,7 @@ function vehicles.events.onVehicleEdited(player_id, vehicle_id, data)
 	local state = states[id] or {}
 	state.active = true
 	states[id] = state
-	players.sendToConnected("sc_vehStates", { [id] = state })
+	players.sendToConnected("convoy_vehicleStates", { [id] = state })
 end
 
 function vehicles.events.onVehicleDeleted(player_id, vehicle_id)

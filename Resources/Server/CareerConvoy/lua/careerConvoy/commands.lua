@@ -2,12 +2,12 @@
 --
 -- Every module brings its own commands (see main.lua); this file only passes the input on and
 -- builds the help from them.
---   console  everything starting with "sc": "sc <name> <args...>"; "sc" alone or an unknown name
---            shows the help
+--   console  everything starting with "convoy": "convoy <name> <words...>"; "convoy" alone or an
+--            unknown name shows the help
 --   chat     "/<name> <rest>" from a player; not shown in the chat (the handler returns 1).
---            /schelp (or /help) shows the help. Normal chat messages stay untouched.
+--            /convoyhelp (or /help) shows the help. Normal chat messages stay untouched.
 -- A command is a table in the module's list:
---   consoleCommands  {name, help = {{syntax, what}, ...}, run(args) -> answer}  args: the words
+--   consoleCommands  {name, help = {{syntax, what}, ...}, run(words) -> answer}  words: the words
 --                    after the name
 --   chatCommands     {name, syntax, what, run(player_id, rest)}  rest: the text after the name
 
@@ -19,8 +19,8 @@ local consoleCommands = {} -- in the order they were added
 local chatCommands = {}
 
 local CONSOLE_EXAMPLES = {
-	"  examples: sc set client.trafficAggression 0.15 | sc set server.nightMinutes 5",
-	"            sc set client.saveSuffix   (no value = empty)",
+	"  examples: convoy set client.trafficAggression 0.15 | convoy set server.nightMinutes 5",
+	"            convoy set client.saveSuffix   (no value = empty)",
 }
 
 -- The commands of a module (its consoleCommands and chatCommands).
@@ -60,7 +60,7 @@ local function chatHelp()
 	for _, command in ipairs(chatCommands) do
 		table.insert(parts, command.syntax .. " – " .. command.what)
 	end
-	table.insert(parts, "/schelp – this help")
+	table.insert(parts, "/convoyhelp – this help")
 	return "Career-Convoy: " .. table.concat(parts, " | ")
 end
 
@@ -75,7 +75,7 @@ function commands.events.onChatMessage(player_id, name, message)
 		return
 	end
 	word = word:lower()
-	if word == "schelp" or word == "help" then
+	if word == "convoyhelp" or word == "help" then
 		util.chat(player_id, chatHelp())
 		return 1
 	end
@@ -91,7 +91,7 @@ function commands.events.onConsoleInput(input)
 	for word in tostring(input):gmatch("%S+") do
 		table.insert(words, word)
 	end
-	if not words[1] or words[1]:lower() ~= "sc" then
+	if not words[1] or words[1]:lower() ~= "convoy" then
 		return
 	end
 	local command = find(consoleCommands, (words[2] or "help"):lower())

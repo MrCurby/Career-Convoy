@@ -4,7 +4,7 @@
 -- tools/signs/), placed when the map is ready and removed when you leave the server. Its file
 -- names change with its content, so the game's cache can't show an old sign after an update;
 -- <sign>.json there names the current model and says where its lights are (signLights.lua
--- draws them; it gets the placed signs from M.placed()).
+-- draws them; it gets the placed signs from buildingSigns.placed()).
 -- Only the building's door and the rough direction out of it are known; the sign finds the
 -- facade itself. For every direction within FAN degrees of the rough one, RAYS parallel rays
 -- (SPREAD m to each side of the door, LIFT m up) go towards the building. Seen square, a flat
@@ -12,9 +12,9 @@
 -- don't count. The direction where most rays hit one flat part wins, and the sign hangs flat
 -- on it, over the door (moved `shift` m to the right). Without such a facade it hangs in the rough direction.
 
-local M = {}
+local buildingSigns = {}
 
-local U
+local util
 
 local SIGN_DIR = "/levels/west_coast_usa/art/shapes/careerConvoy/"
 
@@ -48,75 +48,75 @@ local GROUND_RAY = 3 -- m above and below the door the ground is looked for
 local placed = {} -- name -> {object, pos = {x, y, z} (middle), out = {x, y}, model = <sign>.json}
 
 -- The direction (x, y, length 1) of a heading in degrees.
-local function headingDir(deg)
-	local r = math.rad(deg)
-	return { x = math.sin(r), y = math.cos(r) }
+local function headingDirection(degrees)
+	local radians = math.rad(degrees)
+	return { x = math.sin(radians), y = math.cos(radians) }
 end
 
--- The ground at the door (z), or the door's own height.
+-- The ground at the door (its height), or the door's own height.
 local function groundAt(door)
-	local hit = U.castRay(vec3(door.x, door.y, door.z + GROUND_RAY), vec3(0, 0, -1), 2 * GROUND_RAY)
+	local hit = util.castRay(vec3(door.x, door.y, door.z + GROUND_RAY), vec3(0, 0, -1), 2 * GROUND_RAY)
 	return hit and door.z + GROUND_RAY - hit or door.z
 end
 
--- The flat part of the facade seen from direction `out` at height z: how many rays hit it, how
+-- The flat part of the facade seen from direction `out` at `height`: how many rays hit it, how
 -- far it is from the rays' start and how uneven it is (m).
-local function flatPart(door, out, z)
-	local dists = {}
-	for i = 0, RAYS - 1 do
-		local s = SPREAD * (2 * i / (RAYS - 1) - 1)
-		local x = door.x + out.x * LOOK_FROM + out.y * s
-		local y = door.y + out.y * LOOK_FROM - out.x * s
-		local d = U.castRay(vec3(x, y, z), vec3(-out.x, -out.y, 0), RAY_RANGE)
-		if d then
-			table.insert(dists, d)
+local function flatPart(door, out, height)
+	local distances = {}
+	for rayIndex = 0, RAYS - 1 do
+		local sideways = SPREAD * (2 * rayIndex / (RAYS - 1) - 1)
+		local startX = door.x + out.x * LOOK_FROM + out.y * sideways
+		local startY = door.y + out.y * LOOK_FROM - out.x * sideways
+		local hitDistance = util.castRay(vec3(startX, startY, height), vec3(-out.x, -out.y, 0), RAY_RANGE)
+		if hitDistance then
+			table.insert(distances, hitDistance)
 		end
 	end
-	table.sort(dists)
-	local count, dist, uneven = 0, nil, nil
+	table.sort(distances)
+	local count, distance, uneven = 0, nil, nil
 	local first = 1
-	for last = 1, #dists do
-		while dists[last] - dists[first] > FLAT do
+	for last = 1, #distances do
+		while distances[last] - distances[first] > FLAT do
 			first = first + 1
 		end
-		local n, spread = last - first + 1, dists[last] - dists[first]
-		if n > count or (n == count and spread < uneven) then
-			count, dist, uneven = n, dists[first], spread
+		local flatCount, spread = last - first + 1, distances[last] - distances[first]
+		if flatCount > count or (flatCount == count and spread < uneven) then
+			count, distance, uneven = flatCount, distances[first], spread
 		end
 	end
-	return count, dist, uneven
+	return count, distance, uneven
 end
 
 -- The best facade {out, count, dist, uneven} of the directions `center` ± `range` degrees in
 -- steps of `step` (nearer to `center` first: it wins a tie), or `best` when none is better.
-local function search(door, z, center, range, step, best)
-	for a = 0, range + step / 2, step do
-		for _, turn in ipairs(a == 0 and { 0 } or { a, -a }) do
+local function search(door, height, center, range, step, best)
+	for angle = 0, range + step / 2, step do
+		for _, turn in ipairs(angle == 0 and { 0 } or { angle, -angle }) do
 			local heading = center + turn
-			local out = headingDir(heading)
-			local count, dist, uneven = flatPart(door, out, z)
+			local out = headingDirection(heading)
+			local count, distance, uneven = flatPart(door, out, height)
 			local better = not best or count > best.count or (count == best.count and uneven < best.uneven)
 			if count >= MIN_FLAT and better then
-				best = { heading = heading, out = out, count = count, dist = dist, uneven = uneven }
+				best = { heading = heading, out = out, count = count, dist = distance, uneven = uneven }
 			end
 		end
 	end
 	return best
 end
 
--- Where the sign hangs {x, y} and the direction out of the facade {x, y}, at height z.
-local function onFacade(sign, z)
-	local best = search(sign.door, z, sign.facing, FAN, FAN_STEP, nil)
+-- Where the sign hangs {x, y} and the direction out of the facade {x, y}, at `height`.
+local function onFacade(sign, height)
+	local best = search(sign.door, height, sign.facing, FAN, FAN_STEP, nil)
 	if best then
-		best = search(sign.door, z, best.heading, FAN_STEP, FINE_STEP, best)
+		best = search(sign.door, height, best.heading, FAN_STEP, FINE_STEP, best)
 	end
 	if not best then
-		U.log("W", "signs", sign.name .. ": no facade found, hangs in the rough direction")
-		local out = headingDir(sign.facing)
+		util.log("W", "signs", sign.name .. ": no facade found, hangs in the rough direction")
+		local out = headingDirection(sign.facing)
 		return { x = sign.door.x + out.x * GAP, y = sign.door.y + out.y * GAP }, out
 	end
 	local out, away = best.out, LOOK_FROM - best.dist + GAP
-	U.log(
+	util.log(
 		"I",
 		"signs",
 		string.format(
@@ -135,42 +135,43 @@ local function place(sign)
 	if placed[sign.name] or scenetree.findObject(sign.name) then
 		return
 	end
-	local z = groundAt(sign.door) + LIFT
-	local pos, out = onFacade(sign, z)
+	local height = groundAt(sign.door) + LIFT
+	local position, out = onFacade(sign, height)
 	local shift = sign.shift or 0
-	pos = { x = pos.x - out.y * shift, y = pos.y + out.x * shift }
-	local rot = quatFromDir(vec3(out.x, out.y, 0), vec3(0, 0, 1))
+	position = { x = position.x - out.y * shift, y = position.y + out.x * shift }
+	local rotation = quatFromDir(vec3(out.x, out.y, 0), vec3(0, 0, 1))
 	local model = jsonReadFile(sign.model)
 	if type(model) ~= "table" or type(model.shape) ~= "string" then
-		U.log("W", "signs", sign.name .. ": no model in " .. sign.model)
+		util.log("W", "signs", sign.name .. ": no model in " .. sign.model)
 		return
 	end
-	local o = createObject("TSStatic")
-	o.shapeName = model.shape
-	o:setPosRot(pos.x, pos.y, z, rot.x, rot.y, rot.z, rot.w)
-	o:registerObject(sign.name)
+	local object = createObject("TSStatic")
+	object.shapeName = model.shape
+	object:setPosRot(position.x, position.y, height, rotation.x, rotation.y, rotation.z, rotation.w)
+	object:registerObject(sign.name)
 	-- part of the map: the game removes it with the map
-	scenetree.MissionGroup:addObject(o)
-	placed[sign.name] = { object = o, pos = { x = pos.x, y = pos.y, z = z }, out = out, model = model }
+	scenetree.MissionGroup:addObject(object)
+	placed[sign.name] =
+		{ object = object, pos = { x = position.x, y = position.y, z = height }, out = out, model = model }
 end
 
 local function placeAll()
 	local level = type(getCurrentLevelIdentifier) == "function" and getCurrentLevelIdentifier() or nil
-	if not level or not U.isMP() then
+	if not level or not util.isMP() then
 		return
 	end
 	for _, sign in ipairs(SIGNS[level] or {}) do
-		local ok, err = pcall(place, sign)
+		local ok, errorMessage = pcall(place, sign)
 		if not ok then
-			U.log("W", "signs", "could not place " .. sign.name .. ": " .. tostring(err))
+			util.log("W", "signs", "could not place " .. sign.name .. ": " .. tostring(errorMessage))
 		end
 	end
 end
 
 local function removeAll()
-	for name, p in pairs(placed) do
+	for name, placedSign in pairs(placed) do
 		pcall(function()
-			p.object:delete()
+			placedSign.object:delete()
 		end)
 		placed[name] = nil
 	end
@@ -178,37 +179,37 @@ end
 
 --- The signs hanging on this map: {[name] = {pos = {x, y, z} (middle), out = {x, y} (direction
 --- its front faces), model = its <sign>.json}}. Don't change them.
-function M.placed()
+function buildingSigns.placed()
 	return placed
 end
 
 --== Hooks =====================================================================
 
-function M.onWorldReadyState(state)
+function buildingSigns.onWorldReadyState(state)
 	if state == 2 then
 		placeAll()
 	end
 end
 
 -- The map goes away and its signs with it.
-function M.onClientEndMission()
+function buildingSigns.onClientEndMission()
 	placed = {}
 end
 
-function M.onBeamMPServerLeave()
+function buildingSigns.onBeamMPServerLeave()
 	removeAll()
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
+function buildingSigns.onExtensionLoaded()
+	util = extensions.careerConvoy_util
 	-- The mod was reloaded while the map was already ready.
 	if rawget(_G, "worldReadyState") == 2 then
-		M.onWorldReadyState(2)
+		buildingSigns.onWorldReadyState(2)
 	end
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+buildingSigns.onInit = function()
+	setExtensionUnloadMode(buildingSigns, "manual")
 end
 
-return M
+return buildingSigns

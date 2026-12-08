@@ -12,12 +12,12 @@ cd "$(dirname "$0")/.."
 LAST=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
 LAST="${LAST#v}"
 LAST="${LAST:-0.0.0}"
-IFS=. read -r a b c <<<"$LAST"
+IFS=. read -r major minor patch <<<"$LAST"
 case "${1:-}" in
 	"") echo "$LAST"; exit 0 ;;
-	patch) NEW="$a.$b.$((c + 1))" ;;
-	minor) NEW="$a.$((b + 1)).0" ;;
-	major) NEW="$((a + 1)).0.0" ;;
+	patch) NEW="$major.$minor.$((patch + 1))" ;;
+	minor) NEW="$major.$((minor + 1)).0" ;;
+	major) NEW="$((major + 1)).0.0" ;;
 	*)
 		NEW="$1"
 		if ! [[ "$NEW" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then

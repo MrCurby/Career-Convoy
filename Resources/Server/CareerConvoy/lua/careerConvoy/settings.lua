@@ -1,20 +1,20 @@
 -- Career-Convoy :: settings for the players, and changing them live (server)
 --
--- What a client gets (sc_config on join, sc_configUpdate on changes): all client.* settings, its
+-- What a client gets (convoy_config on join, convoy_configUpdate on changes): all client.* settings, its
 -- traffic share, and under "ui" the server values that the Career-Convoy menu shows.
--- A setting changes with "sc set" on the console or, for the few settings in MENU_SETTINGS,
--- from the Career-Convoy menu (sc_setSetting); it is saved and applies to everyone at once.
+-- A setting changes with "convoy set" on the console or, for the few settings in MENU_SETTINGS,
+-- from the Career-Convoy menu (convoy_setSetting); it is saved and applies to everyone at once.
 -- The settings themselves and config.json: config.lua.
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   out  sc_configUpdate  the settings again (as sc_config, see join.lua) after a change
---   in   sc_setSetting    {key = "client.roadTraffic", value}  from the menu, MENU_SETTINGS settings only
+--   out  convoy_configUpdate  the settings again (as convoy_config, see join.lua) after a change
+--   in   convoy_setSetting    {key = "client.roadTraffic", value}  from the menu, MENU_SETTINGS settings only
 
 local util = require("careerConvoy.util")
 local config = require("careerConvoy.config")
 local players = require("careerConvoy.players")
 local traffic = require("careerConvoy.traffic")
-local env = require("careerConvoy.env")
+local environment = require("careerConvoy.environment")
 local fuel = require("careerConvoy.fuel")
 local jobs = require("careerConvoy.jobs")
 
@@ -70,13 +70,13 @@ local function sendToJoined()
 		if MP.IsPlayerConnected(id) then
 			local playerSettings = settings.forPlayer(id)
 			traffic.rememberShareSent(id, playerSettings.trafficShare)
-			util.send(id, "sc_configUpdate", playerSettings)
+			util.send(id, "convoy_configUpdate", playerSettings)
 		end
 	end
 end
 
 -- Check the value (same type as the default), save it and make it effective.
--- client.*: immediately to all players (sc_configUpdate). Exception: saveSuffix only applies
+-- client.*: immediately to all players (convoy_configUpdate). Exception: saveSuffix only applies
 -- on the next join, because the profile is chosen at the career start.
 function settings.set(path, valueText)
 	local section, key = tostring(path):match("^(%a+)%.(%w+)$")
@@ -99,8 +99,8 @@ function settings.set(path, valueText)
 	if value == nil then
 		return "Invalid value for " .. path .. " (expected " .. type(old) .. ")"
 	end
-	if section == "server" and env.CLOCK_SETTINGS[key] then
-		env.pinTime()
+	if section == "server" and environment.CLOCK_SETTINGS[key] then
+		environment.pinTime()
 	end
 	config[section][key] = value
 	config.save()
@@ -125,9 +125,9 @@ end
 settings.consoleCommands = {
 	{
 		name = "set",
-		help = { { "sc set <server|client>.<name> <value>", "change a setting (live, saved)" } },
-		run = function(args)
-			return settings.set(args[1], args[2])
+		help = { { "convoy set <server|client>.<name> <value>", "change a setting (live, saved)" } },
+		run = function(words)
+			return settings.set(words[1], words[2])
 		end,
 	},
 }
@@ -135,7 +135,7 @@ settings.consoleCommands = {
 settings.events = {}
 
 -- A setting from the Career-Convoy menu: {key = "client.roadTraffic", value}
-function settings.events.sc_setSetting(player_id, data)
+function settings.events.convoy_setSetting(player_id, data)
 	local entry, message = players.readFromPlaying(player_id, data)
 	if not entry or type(message.key) ~= "string" then
 		return

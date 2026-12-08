@@ -20,7 +20,7 @@
 //
 // Files: app.json registers the BeamNG UI app; phone.html is the template (the phone's shell),
 // apps/<name>.html the screens of the built-in apps, shared/ the parts they share (segment-select.html:
-// a row of buttons to pick one, directive scpSegmentSelect below; remote.html: the rope remote),
+// a row of buttons to pick one, directive convoyPhoneSegmentSelect below; remote.html: the rope remote),
 // app.css the styles. phone.html must have exactly one root element (replace: true below), with
 // nothing before it.
 //
@@ -39,28 +39,28 @@ careerConvoyPhoneApp.directive('careerConvoyPhone', [function () {
 }]);
 
 // An icon of ui/careerConvoy/icons.svg (loaded into the page by phone.html), by its name:
-// <scp-icon name="car"></scp-icon>, or a name from Lua: <scp-icon name="{{ app.icon }}"></scp-icon>.
-// Its size comes from app.css (.scp-icon and the place it is in); it is drawn in the text color.
-careerConvoyPhoneApp.directive('scpIcon', [function () {
+// <convoy-phone-icon name="car"></convoy-phone-icon>, or a name from Lua: <convoy-phone-icon name="{{ app.icon }}"></convoy-phone-icon>.
+// Its size comes from app.css (.convoy-phone-icon and the place it is in); it is drawn in the text color.
+careerConvoyPhoneApp.directive('convoyPhoneIcon', [function () {
 	return {
 		restrict: 'E',
 		replace: true,
 		template: function (element, attrs) {
 			var name = attrs.name || '';
-			var href = name.indexOf('{{') >= 0 ? 'ng-attr-href="#sc-icon-' + name + '"' : 'href="#sc-icon-' + name + '"';
-			return '<svg class="scp-icon" aria-hidden="true"><use ' + href + '/></svg>';
+			var href = name.indexOf('{{') >= 0 ? 'ng-attr-href="#convoy-icon-' + name + '"' : 'href="#convoy-icon-' + name + '"';
+			return '<svg class="convoy-phone-icon" aria-hidden="true"><use ' + href + '/></svg>';
 		}
 	};
 }]);
 
 // A row of buttons to pick one (Fuel: the order, Tow: the winch's strength); the chosen one is
-// orange. <scp-segment-select label="Strength" options="list" selected="id" on-select="set(id)">
+// orange. <convoy-phone-segment-select label="Strength" options="list" selected="id" on-select="set(id)">
 //   label      optional, a name in front of the buttons
 //   options    [{id, name, icon?}] – keep it the same array between updates (a new array on every
 //              call makes AngularJS check again and again until it gives up)
 //   selected   the id of the chosen option
 //   on-select  called with the id of the button that was clicked
-careerConvoyPhoneApp.directive('scpSegmentSelect', [function () {
+careerConvoyPhoneApp.directive('convoyPhoneSegmentSelect', [function () {
 	return {
 		restrict: 'E',
 		replace: true,
@@ -91,27 +91,27 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	function alive() {
 		try {
 			if (document.documentElement.contains($element[0])) return true;
-		} catch (e) { return true; }
+		} catch (error) { return true; }
 		if (!$scope.$$destroyed) $scope.$destroy();
 		return false;
 	}
 	var aliveTimer = setInterval(alive, 1000);
 	$scope.$on('$destroy', function () { clearInterval(aliveTimer); });
-	function onHook(name, fn) {
-		$scope.$on(name, function (event, data) { if (alive()) fn(event, data); });
+	function onHook(name, handler) {
+		$scope.$on(name, function (event, data) { if (alive()) handler(event, data); });
 	}
 
-	function lua(cmd) {
-		bngApi.engineLua('if careerConvoy_phone then careerConvoy_phone.' + cmd + ' end');
+	function lua(command) {
+		bngApi.engineLua('if careerConvoy_phone then careerConvoy_phone.' + command + ' end');
 	}
 
 	// attach the phone to <body> after linking (like the menu's dialog host), remove it on close
 	var host = null;
 	setTimeout(function () {
 		try {
-			host = $element[0].querySelector('.scp-host');
+			host = $element[0].querySelector('.convoy-phone-host');
 			if (host && !$scope.$$destroyed) document.body.appendChild(host);
-		} catch (e) {}
+		} catch (error) {}
 	}, 0);
 	$scope.$on('$destroy', function () {
 		if (host && host.parentNode) host.parentNode.removeChild(host);
@@ -144,12 +144,12 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 		if (!value) closeApp();
 		reportViews();
 		if (value) {
-			try { window.dispatchEvent(new CustomEvent("careerConvoyPanelOpen", {detail: "phone"})); } catch (e) {}
+			try { window.dispatchEvent(new CustomEvent("careerConvoyPanelOpen", {detail: "phone"})); } catch (error) {}
 		}
 	}
 	$scope.toggle = function () { setOpen(!$scope.open); };
-	function onOtherOpened(ev) {
-		if (ev && ev.detail !== "phone" && $scope.open) $scope.$evalAsync(function () { setOpen(false); });
+	function onOtherOpened(event) {
+		if (event && event.detail !== "phone" && $scope.open) $scope.$evalAsync(function () { setOpen(false); });
 	}
 	window.addEventListener("careerConvoyPanelOpen", onOtherOpened);
 	$scope.$on('$destroy', function () { window.removeEventListener("careerConvoyPanelOpen", onOtherOpened); });
@@ -183,39 +183,39 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 
 	//== Tow app (lua/ge/extensions/careerConvoy/tow.lua) ==
 	$scope.tow = {allowed: true, attached: false, nearby: []};
-	$scope.towCall = function (cmd) {
-		bngApi.engineLua('if careerConvoy_tow then careerConvoy_tow.' + cmd + ' end');
+	$scope.towCall = function (command) {
+		bngApi.engineLua('if careerConvoy_tow then careerConvoy_tow.' + command + ' end');
 	};
-	$scope.meters = function (v) { return typeof v === 'number' ? v.toFixed(1) + ' m' : '–'; };
-	$scope.strainText = function (s) {
-		s = s || 0;
-		if (s < 0.6) return 'Easy';
-		if (s < 0.9) return 'Working hard';
+	$scope.meters = function (distance) { return typeof distance === 'number' ? distance.toFixed(1) + ' m' : '–'; };
+	$scope.strainText = function (strain) {
+		strain = strain || 0;
+		if (strain < 0.6) return 'Easy';
+		if (strain < 0.9) return 'Working hard';
 		return 'At the limit';
 	};
 	// the winch's load while it hauls in, as 10 segments, green -> amber -> orange, red at the limit;
 	// stopped the drum is locked (the rope holds like a tow rope), paying out it gives way
 	$scope.winchText = function () {
-		var t = $scope.tow;
-		if (t.winch === 1) return $scope.strainText(t.strain);
-		return t.winch === -1 ? 'Paying out' : 'Locked';
+		var tow = $scope.tow;
+		if (tow.winch === 1) return $scope.strainText(tow.strain);
+		return tow.winch === -1 ? 'Paying out' : 'Locked';
 	};
 	$scope.winchSegs = new Array(10);
 	// the colors are the phone's (app.css)
-	$scope.segStyle = function (i) {
-		var s = $scope.tow.winch === 1 ? ($scope.tow.strain || 0) : 0;
-		if (s * 10 <= i) return {};
-		if (s >= 0.95) return {'background': 'var(--scp-danger)'};
-		return {'background': i < 5 ? 'var(--scp-ok)' : i < 8 ? 'var(--scp-warn)' : 'var(--scp-accent)'};
+	$scope.segStyle = function (segment) {
+		var strain = $scope.tow.winch === 1 ? ($scope.tow.strain || 0) : 0;
+		if (strain * 10 <= segment) return {};
+		if (strain >= 0.95) return {'background': 'var(--convoy-phone-danger)'};
+		return {'background': segment < 5 ? 'var(--convoy-phone-ok)' : segment < 8 ? 'var(--convoy-phone-warn)' : 'var(--convoy-phone-accent)'};
 	};
 	// the rope's load (share of its breaking load), in words
 	$scope.ropeState = function () {
-		var t = $scope.tow;
-		if (t.slack) return {text: 'Slack', cls: 'scp-rope-slack'};
-		var l = t.ropeLoad || 0;
-		if (l < 0.4) return {text: 'OK', cls: 'scp-rope-ok'};
-		if (l < 0.7) return {text: 'High load', cls: 'scp-rope-high'};
-		return {text: 'Near breaking!', cls: 'scp-rope-critical'};
+		var tow = $scope.tow;
+		if (tow.slack) return {text: 'Slack', cls: 'convoy-phone-rope-slack'};
+		var ropeLoad = tow.ropeLoad || 0;
+		if (ropeLoad < 0.4) return {text: 'OK', cls: 'convoy-phone-rope-ok'};
+		if (ropeLoad < 0.7) return {text: 'High load', cls: 'convoy-phone-rope-high'};
+		return {text: 'Near breaking!', cls: 'convoy-phone-rope-critical'};
 	};
 	// the rope strip at the top: the rope sags while slack and is straight when taut
 	$scope.ropePath = function () {
@@ -223,20 +223,20 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	};
 	// marks run along the rope while the winch turns (not while it is stuck at its limit)
 	$scope.ropeRunning = function () {
-		var t = $scope.tow;
-		return t.winch === -1 || (t.winch === 1 && !(t.strain >= 0.95));
+		var tow = $scope.tow;
+		return tow.winch === -1 || (tow.winch === 1 && !(tow.strain >= 0.95));
 	};
 
 	//== Straps app (lua/ge/extensions/careerConvoy/straps.lua) ==
 	$scope.straps = {allowed: true, step: 0, straps: []};
-	$scope.strapsCall = function (cmd) {
-		bngApi.engineLua('if careerConvoy_straps then careerConvoy_straps.' + cmd + ' end');
+	$scope.strapsCall = function (command) {
+		bngApi.engineLua('if careerConvoy_straps then careerConvoy_straps.' + command + ' end');
 	};
 	// a strap's load as a colored dot: green, yellow, red near breaking; grey when slack
-	$scope.strapDot = function (s) {
-		if (s.slack) return 'scp-dot-slack';
-		if (s.load < 0.4) return 'scp-dot-ok';
-		return s.load < 0.7 ? 'scp-dot-high' : 'scp-dot-critical';
+	$scope.strapDot = function (strap) {
+		if (strap.slack) return 'convoy-phone-dot-slack';
+		if (strap.load < 0.4) return 'convoy-phone-dot-ok';
+		return strap.load < 0.7 ? 'convoy-phone-dot-high' : 'convoy-phone-dot-critical';
 	};
 	onHook('CareerConvoyStraps', function (event, data) {
 		$scope.$evalAsync(function () {
@@ -249,9 +249,9 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	// its buttons go to the open app; a held button is let go in the app it was pressed in
 	var REMOTE_CALLS = {tow: $scope.towCall, straps: $scope.strapsCall};
 	var nudging = null;
-	$scope.nudge = function (f, r, u) {
+	$scope.nudge = function (forward, right, up) {
 		nudging = $scope.currentApp && REMOTE_CALLS[$scope.currentApp.id];
-		if (nudging) nudging('uiNudge(' + f + ',' + r + ',' + u + ')');
+		if (nudging) nudging('uiNudge(' + forward + ',' + right + ',' + up + ')');
 	};
 	$scope.nudgeStop = function () {
 		if (nudging) { nudging('uiNudgeStop()'); nudging = null; }
@@ -270,43 +270,43 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 				window.localStorage.setItem(key, window.localStorage.getItem(old));
 			}
 			window.localStorage.removeItem(old);
-		} catch (e) {}
+		} catch (error) {}
 	});
 	var SORT_KEY = "careerConvoyFuelSort";
 	$scope.fuel = null;
 	$scope.fuelSorts = [{id: 'gasoline', name: 'Gasoline'}, {id: 'diesel', name: 'Diesel'}, {id: 'distance', name: 'Nearest'}];
 	$scope.fuelSort = "gasoline";
-	try { $scope.fuelSort = window.localStorage.getItem(SORT_KEY) || "gasoline"; } catch (e) {}
-	$scope.setFuelSort = function (s) {
-		$scope.fuelSort = s;
-		try { window.localStorage.setItem(SORT_KEY, s); } catch (e) {}
+	try { $scope.fuelSort = window.localStorage.getItem(SORT_KEY) || "gasoline"; } catch (error) {}
+	$scope.setFuelSort = function (sortId) {
+		$scope.fuelSort = sortId;
+		try { window.localStorage.setItem(SORT_KEY, sortId); } catch (error) {}
 	};
 	// fuel type whose price is highlighted (gasoline for "Nearest")
 	$scope.mainFuel = function () { return $scope.fuelSort === 'diesel' ? 'diesel' : 'gasoline'; };
 	$scope.stations = function () {
-		var f = $scope.fuel;
-		if (!f || !f.stations) return [];
-		var list = f.stations.slice();
+		var fuel = $scope.fuel;
+		if (!fuel || !fuel.stations) return [];
+		var list = fuel.stations.slice();
 		var sort = $scope.fuelSort;
-		list.sort(function (a, b) {
+		list.sort(function (first, second) {
 			if (sort === 'distance') {
-				return (a.distance === undefined ? 1e12 : a.distance) - (b.distance === undefined ? 1e12 : b.distance);
+				return (first.distance === undefined ? 1e12 : first.distance) - (second.distance === undefined ? 1e12 : second.distance);
 			}
-			var pa = a.fuels[sort] ? a.fuels[sort].price : 1e12, pb = b.fuels[sort] ? b.fuels[sort].price : 1e12;
-			return pa - pb;
+			var firstPrice = first.fuels[sort] ? first.fuels[sort].price : 1e12, secondPrice = second.fuels[sort] ? second.fuels[sort].price : 1e12;
+			return firstPrice - secondPrice;
 		});
 		return list;
 	};
 	// whether a station sells fuel cheaper after a delivery (its price is green)
 	$scope.fuelDiscounted = function () {
-		var f = $scope.fuel;
-		return !!f && Array.isArray(f.stations) && f.stations.some(function (st) {
-			return ['gasoline', 'diesel'].some(function (k) { return !!st.fuels && !!st.fuels[k] && st.fuels[k].discount > 0; });
+		var fuel = $scope.fuel;
+		return !!fuel && Array.isArray(fuel.stations) && fuel.stations.some(function (station) {
+			return ['gasoline', 'diesel'].some(function (fuelType) { return !!station.fuels && !!station.fuels[fuelType] && station.fuels[fuelType].discount > 0; });
 		});
 	};
-	$scope.formatPrice = function (p) { return "$" + Number(p.price).toFixed(2) + "/" + p.unit; };
-	$scope.formatDistance = function (m) { return m < 1000 ? Math.round(m) + " m" : (m / 1000).toFixed(1) + " km"; };
-	function fuelLua(cmd) { bngApi.engineLua('if careerConvoy_fuel then careerConvoy_fuel.' + cmd + ' end'); }
+	$scope.formatPrice = function (fuelPrice) { return "$" + Number(fuelPrice.price).toFixed(2) + "/" + fuelPrice.unit; };
+	$scope.formatDistance = function (meters) { return meters < 1000 ? Math.round(meters) + " m" : (meters / 1000).toFixed(1) + " km"; };
+	function fuelLua(command) { bngApi.engineLua('if careerConvoy_fuel then careerConvoy_fuel.' + command + ' end'); }
 	$scope.navigate = function (id) { fuelLua('uiNavigate(' + JSON.stringify(String(id)) + ')'); };
 	$scope.stopNavigate = function () { fuelLua('uiStopNavigate()'); };
 
@@ -317,7 +317,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 
 	//== Settings app: how the phone looks, when the speed limit sign shows and in which unit; kept on this PC (localStorage) ==
 	// A wallpaper is a file ui/careerConvoy/wallpapers/<id>.svg; an icon theme is a class
-	// scp-app-icon-<id> in app.css ("Colors": each app in the color it registered with). The speed
+	// convoy-phone-app-icon-<id> in app.css ("Colors": each app in the color it registered with). The speed
 	// limit sign (CareerConvoy-SpeedLimit/app.js) reads its choices from the same keys and hears a change
 	// as a window event (LOOK_EVENTS). The first of each list is the default.
 	$scope.WALLPAPERS = [{id: 'ember', name: 'Ember'}, {id: 'dusk', name: 'Dusk'}, {id: 'night-road', name: 'Night road'},
@@ -334,17 +334,17 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	// the id if the list has it, else the list's first (a stored id that is gone, nothing stored)
 	function lookId(what, id) {
 		var list = LOOK_LISTS[what];
-		for (var i = 0; i < list.length; i++) if (list[i].id === id) return id;
+		for (var index = 0; index < list.length; index++) if (list[index].id === id) return id;
 		return list[0].id;
 	}
 	function readLook(what) {
-		try { return lookId(what, window.localStorage.getItem(LOOK_KEYS[what])); } catch (e) { return lookId(what, null); }
+		try { return lookId(what, window.localStorage.getItem(LOOK_KEYS[what])); } catch (error) { return lookId(what, null); }
 	}
 	function setLook(what, id) {
 		$scope.look[what] = lookId(what, id);
-		try { window.localStorage.setItem(LOOK_KEYS[what], $scope.look[what]); } catch (e) {}
+		try { window.localStorage.setItem(LOOK_KEYS[what], $scope.look[what]); } catch (error) {}
 		if (LOOK_EVENTS[what]) {
-			try { window.dispatchEvent(new CustomEvent(LOOK_EVENTS[what], {detail: $scope.look[what]})); } catch (e) {}
+			try { window.dispatchEvent(new CustomEvent(LOOK_EVENTS[what], {detail: $scope.look[what]})); } catch (error) {}
 		}
 	}
 	$scope.look = {wallpaper: readLook('wallpaper'), icons: readLook('icons'), sign: readLook('sign'), unit: readLook('unit')};
@@ -357,7 +357,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 		return {'background-image': 'url(/ui/careerConvoy/wallpapers/' + (id || $scope.look.wallpaper) + '.svg)'};
 	};
 	// an app icon in an icon theme (default: the chosen one): its class, and its own color in "Colors"
-	$scope.appIconClass = function (theme) { return 'scp-app-icon-' + (theme || $scope.look.icons); };
+	$scope.appIconClass = function (theme) { return 'convoy-phone-app-icon-' + (theme || $scope.look.icons); };
 	$scope.appIconStyle = function (app, theme) {
 		return (theme || $scope.look.icons) === 'colors' && app ? {'background': app.color} : {};
 	};
@@ -374,21 +374,21 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	function jobTypesOf(sections) {
 		var list = [{id: 'tow', name: 'Towing', icon: 'tow'}];
 		var added = {tow: true};
-		for (var i = 0; i < sections.length; i++) {
-			var sec = sections[i];
-			if (!sec.type || added[sec.type]) continue;
-			if (sec.type === 'tow') { list[0].name = sec.name || list[0].name; continue; }
-			list.push({id: sec.type, name: sec.name || sec.type, icon: sec.icon || 'jobs'});
-			added[sec.type] = true;
+		for (var index = 0; index < sections.length; index++) {
+			var section = sections[index];
+			if (!section.type || added[section.type]) continue;
+			if (section.type === 'tow') { list[0].name = section.name || list[0].name; continue; }
+			list.push({id: section.type, name: section.name || section.type, icon: section.icon || 'jobs'});
+			added[section.type] = true;
 		}
 		return list;
 	}
 	$scope.jobsType = null;
 	$scope.jobTypes = jobTypesOf([]);
-	$scope.openJobType = function (t) { if (t) $scope.jobsType = t.id; };
+	$scope.openJobType = function (jobType) { if (jobType) $scope.jobsType = jobType.id; };
 	$scope.jobTypeName = function () {
-		for (var i = 0; i < $scope.jobTypes.length; i++) {
-			if ($scope.jobTypes[i].id === $scope.jobsType) return $scope.jobTypes[i].name;
+		for (var index = 0; index < $scope.jobTypes.length; index++) {
+			if ($scope.jobTypes[index].id === $scope.jobsType) return $scope.jobTypes[index].name;
 		}
 		return $scope.jobsType || '';
 	};
@@ -401,37 +401,37 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	$scope.jobsOpenIn = function (type) {
 		type = type || $scope.jobsType;
 		var open = 0;
-		for (var i = 0; i < $scope.jobs.sections.length; i++) {
-			var sec = $scope.jobs.sections[i];
-			if (sec.type === type) open += Number(sec.open) || 0;
+		for (var index = 0; index < $scope.jobs.sections.length; index++) {
+			var section = $scope.jobs.sections[index];
+			if (section.type === type) open += Number(section.open) || 0;
 		}
 		return open;
 	};
 	// your level in a job type ({level, share, toGo}), or null
 	$scope.jobTypeLevel = function (type) {
-		for (var i = 0; i < $scope.jobs.sections.length; i++) {
-			var sec = $scope.jobs.sections[i];
-			if (sec.type === type) return sec.level || null;
+		for (var index = 0; index < $scope.jobs.sections.length; index++) {
+			var section = $scope.jobs.sections[index];
+			if (section.type === type) return section.level || null;
 		}
 		return null;
 	};
 	// the line on a job type's card: "Your job", "License needed", "3 open"
-	$scope.jobTypeText = function (t) {
-		if ($scope.jobsActiveIn(t.id)) return 'Your job';
-		if ($scope.jobLicenseMissing(t.id)) return 'License needed';
-		var open = $scope.jobsOpenIn(t.id);
+	$scope.jobTypeText = function (jobType) {
+		if ($scope.jobsActiveIn(jobType.id)) return 'Your job';
+		if ($scope.jobLicenseMissing(jobType.id)) return 'License needed';
+		var open = $scope.jobsOpenIn(jobType.id);
 		return open ? open + ' open' : 'No jobs';
 	};
 	// the license a job type's jobs need ({name, owned}), or null when they need none (default: the open one)
 	$scope.jobLicense = function (type) { return $scope.jobs.licenses[type || $scope.jobsType] || null; };
 	// without it the job type's jobs are greyed out and can't be taken (the server refuses them too)
-	$scope.jobLicenseMissing = function (type) { var l = $scope.jobLicense(type); return !!l && !l.owned; };
+	$scope.jobLicenseMissing = function (type) { var license = $scope.jobLicense(type); return !!license && !license.owned; };
 	// the "On duty" switch of a job type (default: the open one): true/false, null if it has none
 	$scope.jobDuty = function (type) {
 		type = type || $scope.jobsType;
-		for (var i = 0; i < $scope.jobs.sections.length; i++) {
-			var sec = $scope.jobs.sections[i];
-			if (sec.type === type) return typeof sec.duty === 'boolean' ? sec.duty : null;
+		for (var index = 0; index < $scope.jobs.sections.length; index++) {
+			var section = $scope.jobs.sections[index];
+			if (section.type === type) return typeof section.duty === 'boolean' ? section.duty : null;
 		}
 		return null;
 	};
@@ -441,65 +441,65 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	$scope.licenseRoute = function () {
 		bngApi.engineLua('if careerConvoy_licenses then careerConvoy_licenses.uiRoute() end');
 	};
-	$scope.jobsCall = function (cmd) {
-		bngApi.engineLua('if careerConvoy_jobs then careerConvoy_jobs.' + cmd + ' end');
+	$scope.jobsCall = function (command) {
+		bngApi.engineLua('if careerConvoy_jobs then careerConvoy_jobs.' + command + ' end');
 	};
 	// whether icons.svg (ui/careerConvoy/, loaded into the page by phone.html) has this icon; else the
 	// name is shown as text (an app that registered a letter, e.g. "T")
 	$scope.hasIcon = function (name) {
-		return typeof name === 'string' && name !== '' && !!document.getElementById('sc-icon-' + name);
+		return typeof name === 'string' && name !== '' && !!document.getElementById('convoy-icon-' + name);
 	};
-	$scope.money = function (v) { return '$' + Math.round(Number(v) || 0).toLocaleString('en-US'); };
+	$scope.money = function (amount) { return '$' + Math.round(Number(amount) || 0).toLocaleString('en-US'); };
 	// the XP a job gives, under its pay ('' without any)
-	$scope.xpText = function (v) { var xp = Math.round(Number(v) || 0); return xp > 0 ? '+' + xp + ' XP' : ''; };
+	$scope.xpText = function (amount) { var xp = Math.round(Number(amount) || 0); return xp > 0 ? '+' + xp + ' XP' : ''; };
 	// your level in a job type, in words ("Level 4 · 200 XP to level 5")
-	$scope.levelText = function (l) {
-		if (!l) return '';
-		if (l.toGo === undefined || l.toGo === null) return 'Level ' + l.level + ' · top level';
-		return 'Level ' + l.level + ' · ' + l.toGo + ' XP to level ' + (l.level + 1);
+	$scope.levelText = function (level) {
+		if (!level) return '';
+		if (level.toGo === undefined || level.toGo === null) return 'Level ' + level.level + ' · top level';
+		return 'Level ' + level.level + ' · ' + level.toGo + ' XP to level ' + (level.level + 1);
 	};
 	// your level as a ring: the part that is filled shows the way to the next level
-	$scope.levelRing = function (l) {
-		var deg = Math.round(360 * Math.max(0, Math.min(1, Number(l && l.share) || 0)));
-		return 'conic-gradient(var(--scp-info) ' + deg + 'deg, var(--scp-control) ' + deg + 'deg)';
+	$scope.levelRing = function (level) {
+		var deg = Math.round(360 * Math.max(0, Math.min(1, Number(level && level.share) || 0)));
+		return 'conic-gradient(var(--convoy-phone-info) ' + deg + 'deg, var(--convoy-phone-control) ' + deg + 'deg)';
 	};
 	// a job's tags in one line, for the list ("Engine failure · Flat tire")
-	$scope.tagLine = function (j) {
-		return (j.tags || []).map(function (t) { return t.text; }).join(' · ');
+	$scope.tagLine = function (job) {
+		return (job.tags || []).map(function (tag) { return tag.text; }).join(' · ');
 	};
 	// the step of your job (0-based, into its steps); the last one is "paid"
 	$scope.jobStep = function () {
-		var a = $scope.jobs.active;
-		return a ? (a.step || 0) : 0;
+		var activeJob = $scope.jobs.active;
+		return activeJob ? (activeJob.step || 0) : 0;
 	};
 	$scope.jobPaid = function () { return !!$scope.jobs.active && $scope.jobs.active.phase === 'paid'; };
 	// the pay of your job as it is now (less after damage or a rough ride), if the job type says
 	$scope.jobPayNow = function () {
-		var a = $scope.jobs.active;
-		if (!a) return 0;
-		return typeof a.payNow === 'number' ? a.payNow : a.pay;
+		var activeJob = $scope.jobs.active;
+		if (!activeJob) return 0;
+		return typeof activeJob.payNow === 'number' ? activeJob.payNow : activeJob.pay;
 	};
 	$scope.jobPayDropped = function () {
-		var a = $scope.jobs.active;
-		return !!a && typeof a.payNow === 'number' && a.payNow < a.pay;
+		var activeJob = $scope.jobs.active;
+		return !!activeJob && typeof activeJob.payNow === 'number' && activeJob.payNow < activeJob.pay;
 	};
 	// the rating of your job so far (1..5 stars), or null if its job type gives none
 	$scope.STAR_SLOTS = [1, 2, 3, 4, 5];
 	$scope.jobStars = function () {
-		var a = $scope.jobs.active;
-		return a && typeof a.stars === 'number' ? a.stars : null;
+		var activeJob = $scope.jobs.active;
+		return activeJob && typeof activeJob.stars === 'number' ? activeJob.stars : null;
 	};
 	$scope.jobText = function () {
-		var a = $scope.jobs.active;
-		if (!a) return '';
-		if (a.phase === 'paid') return 'Done – paid';
-		if (a.phase === 'checking') return 'Handing over…';
-		return a.text || '';
+		var activeJob = $scope.jobs.active;
+		if (!activeJob) return '';
+		if (activeJob.phase === 'paid') return 'Done – paid';
+		if (activeJob.phase === 'checking') return 'Handing over…';
+		return activeJob.text || '';
 	};
 	// short, for the job strip above the Tow and Straps apps
 	$scope.jobStepText = function () {
-		var a = $scope.jobs.active;
-		return a ? (a.short || '') : '';
+		var activeJob = $scope.jobs.active;
+		return activeJob ? (activeJob.short || '') : '';
 	};
 	// the job strip above the Tow and Straps apps, while you are on the way to the shop
 	$scope.jobStripShown = function () {
@@ -522,9 +522,9 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 				if (!Array.isArray(active.tags)) active.tags = [];
 			}
 			var sections = Array.isArray(data.sections) ? data.sections : [];
-			sections.forEach(function (sec) {
-				if (!Array.isArray(sec.groups)) sec.groups = [];
-				sec.groups.forEach(function (g) { if (!Array.isArray(g.jobs)) g.jobs = []; });
+			sections.forEach(function (section) {
+				if (!Array.isArray(section.groups)) section.groups = [];
+				section.groups.forEach(function (group) { if (!Array.isArray(group.jobs)) group.jobs = []; });
 			});
 			// licenses by job type; an empty Lua table arrives as []
 			var licenses = data.licenses && typeof data.licenses === 'object' && !Array.isArray(data.licenses) ? data.licenses : {};
@@ -537,32 +537,32 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	//== Calls (phone.lua ring): the phone comes out and shows the call until it is answered ==
 	$scope.call = null;
 	var callTookPhoneOut = false; // the call took the phone out: it goes away again unless accepted
-	function endCallView(accepted, c) {
+	function endCallView(accepted, call) {
 		$scope.call = null;
-		var app = accepted && c && c.open ? appById(c.open.app) : null;
+		var app = accepted && call && call.open ? appById(call.open.app) : null;
 		if (app) {
 			$scope.openApp(app);
-			if (c.open.page) $scope.jobsType = c.open.page;
+			if (call.open.page) $scope.jobsType = call.open.page;
 		} else if (callTookPhoneOut) {
 			setOpen(false);
 		}
 		callTookPhoneOut = false;
 	}
 	$scope.answerCall = function (accept) {
-		var c = $scope.call;
-		if (!c) return;
+		var call = $scope.call;
+		if (!call) return;
 		lua('uiAnswer(' + (accept ? 'true' : 'false') + ')');
-		endCallView(accept, c);
+		endCallView(accept, call);
 	};
 	onHook('CareerConvoyPhoneCall', function (event, data) {
 		$scope.$evalAsync(function () {
-			var c = data && data.call && typeof data.call === 'object' ? data.call : null;
-			if (c) {
+			var call = data && data.call && typeof data.call === 'object' ? data.call : null;
+			if (call) {
 				if (!$scope.call) {
 					callTookPhoneOut = !$scope.open;
 					if (!$scope.open) setOpen(true);
 				}
-				$scope.call = c;
+				$scope.call = call;
 			} else if ($scope.call) {
 				endCallView(false, null); // rang out, or the caller hung up
 			}
@@ -575,35 +575,35 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 			if (!Array.isArray(data.nearby)) data.nearby = [];
 			if (!Array.isArray(data.strengths)) data.strengths = [];
 			// the strengths as options of the segment select, built once per update
-			data.strengthOptions = data.strengths.map(function (s) { return {id: s, name: s + '%'}; });
+			data.strengthOptions = data.strengths.map(function (strength) { return {id: strength, name: strength + '%'}; });
 			$scope.tow = data;
 		});
 	});
 
-	function pad(n) { return (n < 10 ? '0' : '') + n; }
+	function pad(number) { return (number < 10 ? '0' : '') + number; }
 	$scope.clock = function () {
-		var h = $scope.time;
-		if (typeof h !== 'number' || isNaN(h)) return '--:--';
-		var total = Math.floor(((h % 24) + 24) % 24 * 60);
+		var hours = $scope.time;
+		if (typeof hours !== 'number' || isNaN(hours)) return '--:--';
+		var total = Math.floor(((hours % 24) + 24) % 24 * 60);
 		return pad(Math.floor(total / 60)) + ':' + pad(total % 60);
 	};
 	// below the big clock: "Night in 23 min", "Day · paused", ...
 	$scope.dayText = function () {
-		var t = $scope.timeInfo;
+		var timeInfo = $scope.timeInfo;
 		if (!$scope.connected) return 'Not connected';
-		if (!t || typeof t.isDay !== 'boolean') return 'Career-Convoy';
-		var phase = t.isDay ? 'Day' : 'Night';
-		if (t.paused) return phase + ' · paused';
-		if (typeof t.secondsToSwitch !== 'number') return phase + ' on the server';
-		var min = Math.max(0, Math.round(t.secondsToSwitch / 60));
-		return (t.isDay ? 'Night' : 'Day') + ' in ' + (min < 1 ? '< 1' : min) + ' min';
+		if (!timeInfo || typeof timeInfo.isDay !== 'boolean') return 'Career-Convoy';
+		var phase = timeInfo.isDay ? 'Day' : 'Night';
+		if (timeInfo.paused) return phase + ' · paused';
+		if (typeof timeInfo.secondsToSwitch !== 'number') return phase + ' on the server';
+		var minutesLeft = Math.max(0, Math.round(timeInfo.secondsToSwitch / 60));
+		return (timeInfo.isDay ? 'Night' : 'Day') + ' in ' + (minutesLeft < 1 ? '< 1' : minutesLeft) + ' min';
 	};
 	// share of the current day or night that is over (0..1), or null
 	$scope.phaseProgress = function () {
-		var t = $scope.timeInfo;
-		if (!$scope.connected || !t || typeof t.isDay !== 'boolean' || typeof $scope.time !== 'number'
-			|| typeof t.dayStart !== 'number' || typeof t.nightStart !== 'number') return null;
-		var start = t.isDay ? t.dayStart : t.nightStart, end = t.isDay ? t.nightStart : t.dayStart;
+		var timeInfo = $scope.timeInfo;
+		if (!$scope.connected || !timeInfo || typeof timeInfo.isDay !== 'boolean' || typeof $scope.time !== 'number'
+			|| typeof timeInfo.dayStart !== 'number' || typeof timeInfo.nightStart !== 'number') return null;
+		var start = timeInfo.isDay ? timeInfo.dayStart : timeInfo.nightStart, end = timeInfo.isDay ? timeInfo.nightStart : timeInfo.dayStart;
 		var length = ((end - start) % 24 + 24) % 24;
 		if (length <= 0) return null;
 		return Math.max(0, Math.min(1, ((($scope.time - start) % 24 + 24) % 24) / length));
@@ -611,7 +611,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	$scope.playerCount = function () { return $scope.players; };
 
 	function appById(id) {
-		for (var i = 0; i < $scope.apps.length; i++) if ($scope.apps[i].id === id) return $scope.apps[i];
+		for (var index = 0; index < $scope.apps.length; index++) if ($scope.apps[index].id === id) return $scope.apps[index];
 		return null;
 	}
 

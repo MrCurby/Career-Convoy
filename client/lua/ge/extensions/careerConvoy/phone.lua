@@ -41,9 +41,9 @@
 --           (a call rings; without call: it is over).
 --           Time and players come with "CareerConvoyState" (menu.lua).
 
-local M = {}
+local phone = {}
 
-local U
+local util
 
 local ACTION = "careerConvoyPhone"
 local KEY = "f4"
@@ -56,7 +56,7 @@ local screen = "play" -- the game's current screen (UI route), from onUiChangedS
 local call = nil -- the call that rings: {id, title, text, detail, icon, open, onAnswer, seconds, left}
 
 local function enabled()
-	local config = U.config()
+	local config = util.config()
 	return config ~= nil and config.phone ~= false
 end
 
@@ -70,7 +70,7 @@ end
 local function removedApps()
 	if not removed then
 		removed = {}
-		local list = U.readState().removedApps
+		local list = util.readState().removedApps
 		if type(list) == "table" then
 			for _, id in ipairs(list) do
 				if type(id) == "string" then
@@ -88,14 +88,14 @@ local function saveRemovedApps()
 		table.insert(list, id)
 	end
 	table.sort(list)
-	local state = U.readState()
+	local state = util.readState()
 	state.removedApps = list
-	U.writeState(state)
+	util.writeState(state)
 end
 
 --- State for the phone window: on/off and the registered apps (sorted, without functions), each
 --- with whether the player can remove it and whether it is installed.
-function M.state()
+function phone.state()
 	local gone = removedApps()
 	local list = {}
 	for _, app in pairs(apps) do
@@ -109,41 +109,41 @@ function M.state()
 			installed = not app.removable or not gone[app.id],
 		})
 	end
-	table.sort(list, function(a, b)
-		if a.order ~= b.order then
-			return a.order < b.order
+	table.sort(list, function(left, right)
+		if left.order ~= right.order then
+			return left.order < right.order
 		end
-		return a.title < b.title
+		return left.title < right.title
 	end)
 	return { enabled = enabled(), apps = list }
 end
 
 local function push()
-	trigger("CareerConvoyPhone", M.state())
+	trigger("CareerConvoyPhone", phone.state())
 end
 
 --- Registers an app on the phone. def = {id, title, icon (icon name or short text), color, order,
 --- removable (default true), onOpen, onClose, onRemove}.
-function M.registerApp(def)
-	if type(def) ~= "table" or type(def.id) ~= "string" or def.id == "" then
+function phone.registerApp(appDefinition)
+	if type(appDefinition) ~= "table" or type(appDefinition.id) ~= "string" or appDefinition.id == "" then
 		return false
 	end
-	apps[def.id] = {
-		id = def.id,
-		title = tostring(def.title or def.id),
-		icon = tostring(def.icon or string.upper(def.id:sub(1, 1))),
-		color = type(def.color) == "string" and def.color or "#ff6600",
-		order = tonumber(def.order) or 100,
-		removable = def.removable ~= false,
-		onOpen = type(def.onOpen) == "function" and def.onOpen or nil,
-		onClose = type(def.onClose) == "function" and def.onClose or nil,
-		onRemove = type(def.onRemove) == "function" and def.onRemove or nil,
+	apps[appDefinition.id] = {
+		id = appDefinition.id,
+		title = tostring(appDefinition.title or appDefinition.id),
+		icon = tostring(appDefinition.icon or string.upper(appDefinition.id:sub(1, 1))),
+		color = type(appDefinition.color) == "string" and appDefinition.color or "#ff6600",
+		order = tonumber(appDefinition.order) or 100,
+		removable = appDefinition.removable ~= false,
+		onOpen = type(appDefinition.onOpen) == "function" and appDefinition.onOpen or nil,
+		onClose = type(appDefinition.onClose) == "function" and appDefinition.onClose or nil,
+		onRemove = type(appDefinition.onRemove) == "function" and appDefinition.onRemove or nil,
 	}
 	push()
 	return true
 end
 
-function M.unregisterApp(id)
+function phone.unregisterApp(id)
 	if apps[id] then
 		apps[id] = nil
 		push()
@@ -153,40 +153,40 @@ end
 --== From the window =============================================================
 
 --- The window asks for the state when it opens.
-function M.uiRequest()
+function phone.uiRequest()
 	push()
 end
 
 --- A tap on an app icon.
-function M.uiOpenApp(id)
+function phone.uiOpenApp(id)
 	local app = apps[id]
 	if not app or not enabled() then
 		return false
 	end
 	if app.onOpen then
-		local ok, err = pcall(app.onOpen)
+		local ok, errorMessage = pcall(app.onOpen)
 		if not ok then
-			U.log("E", "phone", "app '" .. tostring(id) .. "' failed to open: " .. tostring(err))
+			util.log("E", "phone", "app '" .. tostring(id) .. "' failed to open: " .. tostring(errorMessage))
 		end
 	end
 	return true
 end
 
 --- The app was left (home screen, phone put away).
-function M.uiCloseApp(id)
+function phone.uiCloseApp(id)
 	local app = apps[id]
 	if not app or not app.onClose then
 		return
 	end
-	local ok, err = pcall(app.onClose)
+	local ok, errorMessage = pcall(app.onClose)
 	if not ok then
-		U.log("E", "phone", "app '" .. tostring(id) .. "' failed to close: " .. tostring(err))
+		util.log("E", "phone", "app '" .. tostring(id) .. "' failed to close: " .. tostring(errorMessage))
 	end
 end
 
 --- From the Apps app: installs (true) or removes (false) an app; removing it calls its onRemove.
 --- Apps the player can't remove (Apps, Settings) and unknown ones stay as they are.
-function M.uiInstall(id, install)
+function phone.uiInstall(id, install)
 	local app = apps[id]
 	if not app or not app.removable then
 		return false
@@ -196,9 +196,9 @@ function M.uiInstall(id, install)
 	gone[id] = install ~= true or nil
 	saveRemovedApps()
 	if removing and app.onRemove then
-		local ok, err = pcall(app.onRemove)
+		local ok, errorMessage = pcall(app.onRemove)
 		if not ok then
-			U.log("E", "phone", "app '" .. tostring(id) .. "' failed to remove: " .. tostring(err))
+			util.log("E", "phone", "app '" .. tostring(id) .. "' failed to remove: " .. tostring(errorMessage))
 		end
 	end
 	push()
@@ -210,7 +210,7 @@ local function driving()
 	if screen == "play" then
 		return true
 	end
-	local menus = U.ext("ui_menuManager")
+	local menus = util.extension("ui_menuManager")
 	return menus ~= nil and type(menus.getGameplayRoute) == "function" and screen == menus.getGameplayRoute()
 end
 
@@ -232,13 +232,13 @@ end
 
 -- The call is over: the phone stops ringing, the caller learns how it ended.
 local function endCall(accepted, missed)
-	local c = call
+	local answeredCall = call
 	call = nil
 	pushCall()
-	if c and c.onAnswer then
-		local ok, err = pcall(c.onAnswer, accepted, missed)
+	if answeredCall and answeredCall.onAnswer then
+		local ok, errorMessage = pcall(answeredCall.onAnswer, accepted, missed)
 		if not ok then
-			U.log("E", "phone", "call '" .. tostring(c.id) .. "' failed: " .. tostring(err))
+			util.log("E", "phone", "call '" .. tostring(answeredCall.id) .. "' failed: " .. tostring(errorMessage))
 		end
 	end
 end
@@ -246,20 +246,26 @@ end
 --- Rings the phone: def = {id, title, text, detail, icon, open = {app, page} (opened on Accept),
 --- seconds (how long it rings, default RING_SECONDS), onAnswer = function(accepted, missed)}.
 --- Returns false (nothing rings) while another call rings, the phone is off or a game menu is open.
-function M.ring(def)
-	if call or not enabled() or not driving() or type(def) ~= "table" or type(def.id) ~= "string" then
+function phone.ring(callDefinition)
+	if
+		call
+		or not enabled()
+		or not driving()
+		or type(callDefinition) ~= "table"
+		or type(callDefinition.id) ~= "string"
+	then
 		return false
 	end
-	local seconds = tonumber(def.seconds)
+	local seconds = tonumber(callDefinition.seconds)
 	seconds = seconds and seconds > 0 and seconds or RING_SECONDS
 	call = {
-		id = def.id,
-		title = tostring(def.title or "Call"),
-		text = def.text and tostring(def.text) or nil,
-		detail = def.detail and tostring(def.detail) or nil,
-		icon = def.icon and tostring(def.icon) or "phone",
-		open = type(def.open) == "table" and def.open or nil,
-		onAnswer = type(def.onAnswer) == "function" and def.onAnswer or nil,
+		id = callDefinition.id,
+		title = tostring(callDefinition.title or "Call"),
+		text = callDefinition.text and tostring(callDefinition.text) or nil,
+		detail = callDefinition.detail and tostring(callDefinition.detail) or nil,
+		icon = callDefinition.icon and tostring(callDefinition.icon) or "phone",
+		open = type(callDefinition.open) == "table" and callDefinition.open or nil,
+		onAnswer = type(callDefinition.onAnswer) == "function" and callDefinition.onAnswer or nil,
 		seconds = seconds,
 		left = seconds,
 	}
@@ -268,7 +274,7 @@ function M.ring(def)
 end
 
 --- The caller hangs up (e.g. someone else took the ride): the call ends, onAnswer is not called.
-function M.hangUp(id)
+function phone.hangUp(id)
 	if call and call.id == id then
 		call = nil
 		pushCall()
@@ -276,12 +282,12 @@ function M.hangUp(id)
 end
 
 --- Whether a call rings.
-function M.ringing()
+function phone.ringing()
 	return call ~= nil
 end
 
 --- From the window: "Accept" (true) or "Decline" (false).
-function M.uiAnswer(accept)
+function phone.uiAnswer(accept)
 	if call then
 		endCall(accept == true, false)
 	end
@@ -294,7 +300,7 @@ local function registerKey()
 		return
 	end
 	keyRegistered = true
-	U.addKey("phone", ACTION, {
+	util.addKey("phone", ACTION, {
 		title = "Career-Convoy: phone",
 		desc = "Takes the phone out or puts it away",
 		default = KEY,
@@ -307,9 +313,9 @@ local function registerKey()
 	})
 end
 
---== Hooks =======================================================================
+--== Hooks =====================================================================
 
-function M.onUpdate(dtReal)
+function phone.onUpdate(dtReal)
 	if call then
 		call.left = call.left - (tonumber(dtReal) or 0)
 		if call.left <= 0 then
@@ -318,19 +324,19 @@ function M.onUpdate(dtReal)
 	end
 end
 
-function M.onBeamMPServerLeave()
+function phone.onBeamMPServerLeave()
 	call = nil
 end
 
-function M.onCareerActive(active)
-	if active and U.isMP() then
+function phone.onCareerActive(active)
+	if active and util.isMP() then
 		registerKey()
 		push()
 	end
 end
 
 -- the game switched screens: put the phone away when a game menu opens
-function M.onUiChangedState(toState)
+function phone.onUiChangedState(toState)
 	screen = type(toState) == "string" and toState or "play"
 	if not driving() then
 		trigger("CareerConvoyPhoneAway")
@@ -338,14 +344,14 @@ function M.onUiChangedState(toState)
 end
 
 -- settings from the server changed (called by join.lua): phone on/off
-function M.onConfigChanged()
+function phone.onConfigChanged()
 	push()
 end
 
-function M.onExtensionLoaded()
-	U = extensions.careerConvoy_util
-	M.registerApp({ id = "apps", title = "Apps", icon = "apps", color = "#1597a8", order = 990, removable = false })
-	M.registerApp({
+function phone.onExtensionLoaded()
+	util = extensions.careerConvoy_util
+	phone.registerApp({ id = "apps", title = "Apps", icon = "apps", color = "#1597a8", order = 990, removable = false })
+	phone.registerApp({
 		id = "settings",
 		title = "Settings",
 		icon = "settings",
@@ -355,8 +361,8 @@ function M.onExtensionLoaded()
 	})
 end
 
-M.onInit = function()
-	setExtensionUnloadMode(M, "manual")
+phone.onInit = function()
+	setExtensionUnloadMode(phone, "manual")
 end
 
-return M
+return phone

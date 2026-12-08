@@ -7,12 +7,12 @@ package.path = "./tests/?.lua;" .. package.path
 local json = require("json")
 
 local failures, passed = 0, 0
-local function check(cond, msg)
-	if cond then
+local function check(condition, description)
+	if condition then
 		passed = passed + 1
 	else
 		failures = failures + 1
-		print("FAILED: " .. msg)
+		print("FAILED: " .. description)
 	end
 end
 
@@ -25,18 +25,18 @@ local configFile = configDir .. "/config.json"
 package.path = "./Resources/Server/CareerConvoy/lua/?.lua;" .. package.path
 
 local function write(path, text)
-	local f = assert(io.open(path, "w"))
-	f:write(text)
-	f:close()
+	local file = assert(io.open(path, "w"))
+	file:write(text)
+	file:close()
 end
 local function read(path)
-	local f = io.open(path)
-	if not f then
+	local file = io.open(path)
+	if not file then
 		return nil
 	end
-	local t = f:read("*a")
-	f:close()
-	return t
+	local text = file:read("*a")
+	file:close()
+	return text
 end
 
 -- Loads main.lua fresh (like a server start). `patch` can change config.lua's tables (DEFAULTS,
@@ -70,8 +70,8 @@ local function startServer(patch)
 		CreateDirectory = function() end,
 	}
 	local realPrint = print
-	print = function(msg)
-		table.insert(logs, tostring(msg))
+	print = function(line)
+		table.insert(logs, tostring(line))
 	end
 	dofile("Resources/Server/CareerConvoy/main.lua")
 	require("careerConvoy.util").configDir = configDir
@@ -106,106 +106,109 @@ write(
 		},
 	})
 )
-local cfg = startServer()
-check(cfg.server.dayMinutes == 50, "old default (45) automatically becomes the new one (50)")
-check(cfg.server.nightMinutes == 30, "night length changed by hand (30) stays")
-check(cfg.server.paymentMax == 5000, "changed maximum amount stays")
-check(cfg.client.saveSuffix == "_wcusa", "save suffix stays (important for saves!)")
+local settings = startServer()
+check(settings.server.dayMinutes == 50, "old default (45) automatically becomes the new one (50)")
+check(settings.server.nightMinutes == 30, "night length changed by hand (30) stays")
+check(settings.server.paymentMax == 5000, "changed maximum amount stays")
+check(settings.client.saveSuffix == "_wcusa", "save suffix stays (important for saves!)")
 check(
-	cfg.server.dayLengthMinutes == nil and cfg._retired["server.dayLengthMinutes"] == 60,
+	settings.server.dayLengthMinutes == nil and settings._retired["server.dayLengthMinutes"] == 60,
 	"a setting this version doesn't know is kept under _retired"
 )
 check(logged("server.dayLengthMinutes = 60 (not used by this version)"), "console says which setting was retired")
-check(cfg.server.trafficSignalSync == true, "new settings are added")
-check(type(cfg._defaults) == "table" and cfg._defaults.server.dayMinutes == 50, "defaults are saved along")
+check(settings.server.trafficSignalSync == true, "new settings are added")
+check(type(settings._defaults) == "table" and settings._defaults.server.dayMinutes == 50, "defaults are saved along")
 check(logged("server.dayMinutes: 45 -> 50"), "console says what was changed")
 check(not logged("nightMinutes"), "changed values are not reported")
 
 --== 2. Restart without an update: nothing changes ==
-cfg = startServer()
-check(cfg.server.dayMinutes == 50 and cfg.server.nightMinutes == 30, "restart changes nothing")
-check(cfg._retired["server.dayLengthMinutes"] == 60, "the retired value survives restarts")
+settings = startServer()
+check(settings.server.dayMinutes == 50 and settings.server.nightMinutes == 30, "restart changes nothing")
+check(settings._retired["server.dayLengthMinutes"] == 60, "the retired value survives restarts")
 check(not logged("Update:"), "restart: no update message")
 
 --== 3. A future update changes defaults ==
 -- Someone sets the day length to 55 via the console (stays), roadTraffic is on default 6.
-local f = json.decode(read(configFile))
-f.server.dayMinutes = 55
-write(configFile, json.encode(f))
-cfg = startServer(function(config)
+local savedSettings = json.decode(read(configFile))
+savedSettings.server.dayMinutes = 55
+write(configFile, json.encode(savedSettings))
+settings = startServer(function(config)
 	config.DEFAULTS.server.dayMinutes = 40
 	config.DEFAULTS.client.roadTraffic = 8
 end)
-check(cfg.server.dayMinutes == 55, "own setting (55) survives the update")
-check(cfg.client.roadTraffic == 8, "unchanged value gets the new default (6 -> 8)")
-check(cfg._defaults.client.roadTraffic == 8, "new defaults remembered")
+check(settings.server.dayMinutes == 55, "own setting (55) survives the update")
+check(settings.client.roadTraffic == 8, "unchanged value gets the new default (6 -> 8)")
+check(settings._defaults.client.roadTraffic == 8, "new defaults remembered")
 
 --== 4. A renamed setting takes over the old value ==
-f = json.decode(read(configFile))
-f.client.addApps = nil
-f.client.addTimeApp = false -- name up to 0.14
-write(configFile, json.encode(f))
-cfg = startServer()
+savedSettings = json.decode(read(configFile))
+savedSettings.client.addApps = nil
+savedSettings.client.addTimeApp = false -- name up to 0.14
+write(configFile, json.encode(savedSettings))
+settings = startServer()
 check(
-	cfg.client.addApps == false and cfg.client.addTimeApp == nil,
+	settings.client.addApps == false and settings.client.addTimeApp == nil,
 	"client.addTimeApp = false becomes client.addApps = false"
 )
 
 --== 4b. A rename several versions later still finds the value under _retired ==
-cfg = startServer(function(config)
+settings = startServer(function(config)
 	config.DEFAULTS.server.dayLength = 1
 	config.RENAMED.server = { dayLength = "dayLengthMinutes" }
 end)
 check(
-	cfg.server.dayLength == 60 and (cfg._retired or {})["server.dayLengthMinutes"] == nil,
+	settings.server.dayLength == 60 and (settings._retired or {})["server.dayLengthMinutes"] == nil,
 	"renamed later: server.dayLengthMinutes (60) from _retired becomes server.dayLength, and leaves _retired"
 )
 
 --== 4c. A value of the wrong type is kept, not silently replaced ==
-f = json.decode(read(configFile))
-f.server.paymentMax = "lots"
-write(configFile, json.encode(f))
-cfg = startServer()
+savedSettings = json.decode(read(configFile))
+savedSettings.server.paymentMax = "lots"
+write(configFile, json.encode(savedSettings))
+settings = startServer()
 check(
-	cfg.server.paymentMax == 1000000 and cfg._retired["server.paymentMax"] == "lots",
+	settings.server.paymentMax == 1000000 and settings._retired["server.paymentMax"] == "lots",
 	"wrong type: default used, old value under _retired"
 )
 check(logged("server.paymentMax = lots (expected a number)"), "console says why")
-f = json.decode(read(configFile))
-f.server.paymentMax = 2500
-write(configFile, json.encode(f))
-cfg = startServer()
+savedSettings = json.decode(read(configFile))
+savedSettings.server.paymentMax = 2500
+write(configFile, json.encode(savedSettings))
+settings = startServer()
 check(
-	cfg.server.paymentMax == 2500 and (cfg._retired or {})["server.paymentMax"] == nil,
+	settings.server.paymentMax == 2500 and (settings._retired or {})["server.paymentMax"] == nil,
 	"fixed by hand: the stale retired value goes"
 )
 
 --== 4d. A setting that is dropped and comes back gets its old value ==
-f = json.decode(read(configFile))
-f.server.allowTeleport = true
-write(configFile, json.encode(f))
-cfg = startServer(function(config)
+savedSettings = json.decode(read(configFile))
+savedSettings.server.allowTeleport = true
+write(configFile, json.encode(savedSettings))
+settings = startServer(function(config)
 	config.DEFAULTS.server.allowTeleport = nil
 end)
-check(cfg.server.allowTeleport == nil and cfg._retired["server.allowTeleport"] == true, "dropped: value under _retired")
-cfg = startServer()
 check(
-	cfg.server.allowTeleport == true and (cfg._retired or {})["server.allowTeleport"] == nil,
+	settings.server.allowTeleport == nil and settings._retired["server.allowTeleport"] == true,
+	"dropped: value under _retired"
+)
+settings = startServer()
+check(
+	settings.server.allowTeleport == true and (settings._retired or {})["server.allowTeleport"] == nil,
 	"back again: the old value (true) returns"
 )
 
 --== 5. A broken file is not simply overwritten ==
 write(configFile, "{ this is not json")
-cfg = startServer()
+settings = startServer()
 check(read(configFile .. ".broken") == "{ this is not json", "broken config is backed up as .broken")
-check(cfg.server.dayMinutes == 50, "server starts anyway with defaults")
+check(settings.server.dayMinutes == 50, "server starts anyway with defaults")
 os.remove(configFile .. ".broken")
 
 --== 6. No setting disappears by accident (compared with the last release) ==
 -- The last release's DEFAULTS are read straight from its source text (config.lua; up to 0.41:
 -- main.lua).
-local function tableIn(src, name)
-	local block = src:match("\nlocal " .. name .. " = (%b{})")
+local function tableIn(sourceText, name)
+	local block = sourceText:match("\nlocal " .. name .. " = (%b{})")
 	return block and assert(load("return " .. block, name, "t", {}))() or nil
 end
 startServer()

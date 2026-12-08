@@ -39,57 +39,57 @@ BEHIND = 1.0   # ... of which 1 m behind/next to the computer, so you can also s
 MIN_HEIGHT = 2.0  # half height: reaches over steps and ramps
 
 
-def axes(rot):
+def axes(rotation):
     """Local X and Y axis (columns of the rotation matrix), horizontal only."""
-    x = (rot[0], rot[3])
-    y = (rot[1], rot[4])
-    return x, y
+    x_axis = (rotation[0], rotation[3])
+    y_axis = (rotation[1], rotation[4])
+    return x_axis, y_axis
 
 
-def dot(a, b):
-    return a[0] * b[0] + a[1] * b[1]
+def dot(first, second):
+    return first[0] * second[0] + first[1] * second[1]
 
 
 def enlarge(area, icon):
-    pos, rot, scale = area["position"], area["rotationMatrix"], area["scale"]
-    x_axis, y_axis = axes(rot)
+    position, rotation, scale = area["position"], area["rotationMatrix"], area["scale"]
+    x_axis, y_axis = axes(rotation)
     # from the computer marker to the original zone = direction into the room
-    d = (pos[0] - icon["position"][0], pos[1] - icon["position"][1])
-    px, py = dot(d, x_axis), dot(d, y_axis)
-    if abs(py) >= abs(px):
-        depth_axis, sign, depth_index, width_index = y_axis, (1 if py >= 0 else -1), 1, 0
+    into_room = (position[0] - icon["position"][0], position[1] - icon["position"][1])
+    along_x, along_y = dot(into_room, x_axis), dot(into_room, y_axis)
+    if abs(along_y) >= abs(along_x):
+        depth_axis, sign, depth_index, width_index = y_axis, (1 if along_y >= 0 else -1), 1, 0
     else:
-        depth_axis, sign, depth_index, width_index = x_axis, (1 if px >= 0 else -1), 0, 1
+        depth_axis, sign, depth_index, width_index = x_axis, (1 if along_x >= 0 else -1), 0, 1
     # the zone starts BEHIND meters behind the computer and reaches DEPTH*2 - BEHIND into the room
     offset = DEPTH - BEHIND
-    cx = icon["position"][0] + depth_axis[0] * sign * offset
-    cy = icon["position"][1] + depth_axis[1] * sign * offset
+    center_x = icon["position"][0] + depth_axis[0] * sign * offset
+    center_y = icon["position"][1] + depth_axis[1] * sign * offset
     new_scale = [0.0, 0.0, max(scale[2], MIN_HEIGHT)]
     new_scale[depth_index] = DEPTH
     new_scale[width_index] = WIDTH
-    out = dict(area)
-    out["position"] = [round(cx, 6), round(cy, 6), pos[2]]
-    out["scale"] = [round(v, 6) for v in new_scale]
-    return out
+    enlarged = dict(area)
+    enlarged["position"] = [round(center_x, 6), round(center_y, 6), position[2]]
+    enlarged["scale"] = [round(value, 6) for value in new_scale]
+    return enlarged
 
 
 def main():
-    with open(ORIGINAL, encoding="utf-8") as f:
-        objects = [json.loads(line) for line in f if line.strip()]
-    by_name = {o["name"]: o for o in objects}
+    with open(ORIGINAL, encoding="utf-8") as original_file:
+        objects = [json.loads(line) for line in original_file if line.strip()]
+    by_name = {level_object["name"]: level_object for level_object in objects}
     lines, changed = [], 0
-    for obj in objects:
-        name = obj["name"]
-        if obj.get("class") == "BeamNGGameplayArea" and "Computer_area_" in name:
+    for level_object in objects:
+        name = level_object["name"]
+        if level_object.get("class") == "BeamNGGameplayArea" and "Computer_area_" in name:
             icon = by_name.get(name.replace("_area_", "_icon_"))
             if icon is None:
                 sys.exit(f"no icon for {name}")
-            obj = enlarge(obj, icon)
+            level_object = enlarge(level_object, icon)
             changed += 1
-        lines.append(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))
+        lines.append(json.dumps(level_object, separators=(",", ":"), ensure_ascii=False))
     os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
-    with open(OUTPUT, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
+    with open(OUTPUT, "w", encoding="utf-8") as output_file:
+        output_file.write("\n".join(lines) + "\n")
     print(f"{changed} computer zones enlarged -> {os.path.relpath(OUTPUT, ROOT)}")
 
 

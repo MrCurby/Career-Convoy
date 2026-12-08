@@ -5,7 +5,7 @@
 -- (server.roadTrafficTotal / parkedTrafficTotal). Up to the limit everyone gets the full
 -- amount (client.roadTraffic / parkedTraffic); above it the limit is split evenly;
 -- leftover cars go to the lowest player IDs. When the number of players changes, everyone
--- gets their new share immediately (sc_traffic).
+-- gets their new share immediately (convoy_traffic).
 --
 -- On top of that, every share fits BeamMP's car limit (MaxCars in ServerConfig.toml, per
 -- player). BeamMP refuses a player's car once they have that many (their first unicycle doesn't
@@ -16,12 +16,12 @@
 -- for the player's own cars (the car they drive, more out of the garage, trailers, job and
 -- mission vehicles). The visible traffic comes first; the reserve gets what is left.
 --
--- Traffic lights: sc_signalTick sends everyone the same cycle every 10 s (server.trafficSignalSync).
+-- Traffic lights: convoy_signalTick sends everyone the same cycle every 10 s (server.trafficSignalSync).
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   out  sc_traffic  {road, parked, reserve}  new traffic share when the number of players changes
+--   out  convoy_traffic  {road, parked, reserve}  new traffic share when the number of players changes
 --                    (the first share comes with the settings, see settings.lua)
---   out  sc_signals  traffic light cycle (seconds; timer sc_signalTick)
+--   out  convoy_signals  traffic light cycle (seconds; timer convoy_signalTick)
 
 local util = require("careerConvoy.util")
 local config = require("careerConvoy.config")
@@ -96,7 +96,7 @@ function traffic.shareFor(player_id)
 	return { road = road, parked = parked, reserve = reserve }, limited
 end
 
--- The player got this share with their settings (sc_config / sc_configUpdate).
+-- The player got this share with their settings (convoy_config / convoy_configUpdate).
 function traffic.rememberShareSent(player_id, share)
 	sharesSent[player_id] = share
 end
@@ -139,7 +139,7 @@ function traffic.updateShares()
 		local last = sharesSent[id]
 		if players.isConnected(id) and last and (last.road ~= share.road or last.parked ~= share.parked) then
 			sharesSent[id] = share
-			util.send(id, "sc_traffic", share)
+			util.send(id, "convoy_traffic", share)
 		end
 	end
 end
@@ -157,7 +157,7 @@ function traffic.leave(player_id)
 end
 
 -- event -> every so many seconds
-traffic.timers = { sc_signalTick = 10 } -- the traffic light cycle
+traffic.timers = { convoy_signalTick = 10 } -- the traffic light cycle
 
 traffic.events = {}
 
@@ -194,11 +194,11 @@ function traffic.events.postVehicleSpawn(confirmed, player_id, vehicle_id, data)
 end
 
 -- every 10 s: the traffic light cycle for everyone
-function traffic.events.sc_signalTick()
+function traffic.events.convoy_signalTick()
 	if not config.server.trafficSignalSync then
 		return
 	end
-	players.sendToPlaying("sc_signals", tostring(util.now()))
+	players.sendToPlaying("convoy_signals", tostring(util.now()))
 end
 
 return traffic

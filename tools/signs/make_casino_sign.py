@@ -28,13 +28,13 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-GAME_DIR = "/levels/west_coast_usa/art/shapes/careerConvoy/casino_sign"
-OUT = os.path.join(ROOT, "client", GAME_DIR.lstrip("/"))
+GAME_FOLDER = "/levels/west_coast_usa/art/shapes/careerConvoy/casino_sign"
+OUTPUT_FOLDER = os.path.join(ROOT, "client", GAME_FOLDER.lstrip("/"))
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 WIDTH, HEIGHT, DEPTH = 9.0, 2.25, 0.12  # m; the picture has the same 4:1 shape
-TEX_W, TEX_H = 2048, 512
-SS = 2  # drawn this many times larger, then scaled down (smooth edges)
+TEXTURE_WIDTH, TEXTURE_HEIGHT = 2048, 512
+SUPERSAMPLING = 2  # drawn this many times larger, then scaled down (smooth edges)
 
 FACE = "careerConvoy_casinoSign_face"
 FRAME = "careerConvoy_casinoSign_frame"
@@ -46,8 +46,8 @@ WARM = (255, 244, 200)
 
 # the picture's layout in pixels
 SUN_X, SUN_DISC, SUN_LONG, SUN_SHORT = 260, 98, 182, 150  # middle, disc radius, ray lengths
-BULB_EDGE, BULB_R, BULB_STEP = 60, 9, 45  # bulb rows/columns from the edge, radius, about apart
-TEXT_LEFT, TEXT_RIGHT = 520, TEX_W - 90  # "CASINO" is centered between these
+BULB_EDGE, BULB_RADIUS, BULB_STEP = 60, 9, 45  # bulb rows/columns from the edge, radius, about apart
+TEXT_LEFT, TEXT_RIGHT = 520, TEXTURE_WIDTH - 90  # "CASINO" is centered between these
 
 
 # == The picture ============================================================
@@ -56,104 +56,104 @@ TEXT_LEFT, TEXT_RIGHT = 520, TEX_W - 90  # "CASINO" is centered between these
 def glow(layer, radius):
     """The layer with a soft halo of its own colors around it."""
     halo = layer.filter(ImageFilter.GaussianBlur(radius))
-    out = Image.alpha_composite(halo, halo)
-    return Image.alpha_composite(out, layer)
+    combined = Image.alpha_composite(halo, halo)
+    return Image.alpha_composite(combined, layer)
 
 
-def draw_sun(w, h):
-    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    cx, cy = SUN_X * SS, h // 2
-    disc = SUN_DISC * SS
+def draw_sun(width, height):
+    layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    center_x, center_y = SUN_X * SUPERSAMPLING, height // 2
+    disc = SUN_DISC * SUPERSAMPLING
     rays = 16
-    for i in range(rays):
-        a = 2 * math.pi * i / rays
-        long_ray = i % 2 == 0
-        reach = (SUN_LONG if long_ray else SUN_SHORT) * SS
+    for ray in range(rays):
+        angle = 2 * math.pi * ray / rays
+        long_ray = ray % 2 == 0
+        reach = (SUN_LONG if long_ray else SUN_SHORT) * SUPERSAMPLING
         half = math.radians(7 if long_ray else 6)
-        base = disc + 12 * SS
-        pts = [
-            (cx + math.cos(a - half) * base, cy + math.sin(a - half) * base),
-            (cx + math.cos(a) * reach, cy + math.sin(a) * reach),
-            (cx + math.cos(a + half) * base, cy + math.sin(a + half) * base),
+        base = disc + 12 * SUPERSAMPLING
+        points = [
+            (center_x + math.cos(angle - half) * base, center_y + math.sin(angle - half) * base),
+            (center_x + math.cos(angle) * reach, center_y + math.sin(angle) * reach),
+            (center_x + math.cos(angle + half) * base, center_y + math.sin(angle + half) * base),
         ]
-        d.polygon(pts, fill=ORANGE + (255,) if long_ray else GOLD + (255,))
+        draw.polygon(points, fill=ORANGE + (255,) if long_ray else GOLD + (255,))
     # the disc: rings from orange outside to almost white inside
     steps = 40
-    for s in range(steps):
-        t = s / (steps - 1)
-        r = disc * (1 - 0.85 * t)
-        c = tuple(int(ORANGE[k] + (WARM[k] - ORANGE[k]) * t) for k in range(3))
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=c + (255,))
-    return glow(layer, 18 * SS)
+    for step in range(steps):
+        share = step / (steps - 1)
+        radius = disc * (1 - 0.85 * share)
+        color = tuple(int(ORANGE[channel] + (WARM[channel] - ORANGE[channel]) * share) for channel in range(3))
+        draw.ellipse((center_x - radius, center_y - radius, center_x + radius, center_y + radius), fill=color + (255,))
+    return glow(layer, 18 * SUPERSAMPLING)
 
 
-def draw_text(w, h):
-    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    font = ImageFont.truetype(FONT, 300 * SS)
+def draw_text(width, height):
+    layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    font = ImageFont.truetype(FONT, 300 * SUPERSAMPLING)
     text = "CASINO"
-    left, right = TEXT_LEFT * SS, TEXT_RIGHT * SS
-    box = d.textbbox((0, 0), text, font=font)
-    tw, th = box[2] - box[0], box[3] - box[1]
-    x = left + (right - left - tw) / 2 - box[0]
-    y = (h - th) / 2 - box[1]
-    d.text((x, y), text, font=font, fill=GOLD + (255,), stroke_width=6 * SS, stroke_fill=ORANGE + (255,))
-    return glow(layer, 14 * SS)
+    left, right = TEXT_LEFT * SUPERSAMPLING, TEXT_RIGHT * SUPERSAMPLING
+    box = draw.textbbox((0, 0), text, font=font)
+    text_width, text_height = box[2] - box[0], box[3] - box[1]
+    text_x = left + (right - left - text_width) / 2 - box[0]
+    text_y = (height - text_height) / 2 - box[1]
+    draw.text((text_x, text_y), text, font=font, fill=GOLD + (255,), stroke_width=6 * SUPERSAMPLING, stroke_fill=ORANGE + (255,))
+    return glow(layer, 14 * SUPERSAMPLING)
 
 
 def bulbs():
     """The marquee bulbs (pixels), once around the sign clockwise from the top left corner."""
-    left, right, top, bottom = BULB_EDGE, TEX_W - BULB_EDGE, BULB_EDGE - 14, TEX_H - BULB_EDGE + 14
+    left, right, top, bottom = BULB_EDGE, TEXTURE_WIDTH - BULB_EDGE, BULB_EDGE - 14, TEXTURE_HEIGHT - BULB_EDGE + 14
     across = round((right - left) / BULB_STEP)
     down = round((bottom - top) / BULB_STEP)
-    out = []
-    for i in range(across):
-        out.append((left + (right - left) * i / across, top))
-    for i in range(down):
-        out.append((right, top + (bottom - top) * i / down))
-    for i in range(across):
-        out.append((right - (right - left) * i / across, bottom))
-    for i in range(down):
-        out.append((left, bottom - (bottom - top) * i / down))
-    return out
+    positions = []
+    for number in range(across):
+        positions.append((left + (right - left) * number / across, top))
+    for number in range(down):
+        positions.append((right, top + (bottom - top) * number / down))
+    for number in range(across):
+        positions.append((right - (right - left) * number / across, bottom))
+    for number in range(down):
+        positions.append((left, bottom - (bottom - top) * number / down))
+    return positions
 
 
-def draw_frame(w, h):
-    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    m = 18 * SS
-    d.rounded_rectangle((m, m, w - m, h - m), radius=36 * SS, outline=ORANGE + (255,), width=10 * SS)
+def draw_frame(width, height):
+    layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    margin = 18 * SUPERSAMPLING
+    draw.rounded_rectangle((margin, margin, width - margin, height - margin), radius=36 * SUPERSAMPLING, outline=ORANGE + (255,), width=10 * SUPERSAMPLING)
     # marquee bulbs all around
-    r = BULB_R * SS
-    for x, y in bulbs():
-        x, y = x * SS, y * SS
-        d.ellipse((x - r, y - r, x + r, y + r), fill=WARM + (255,))
-    return glow(layer, 8 * SS)
+    radius = BULB_RADIUS * SUPERSAMPLING
+    for bulb_x, bulb_y in bulbs():
+        bulb_x, bulb_y = bulb_x * SUPERSAMPLING, bulb_y * SUPERSAMPLING
+        draw.ellipse((bulb_x - radius, bulb_y - radius, bulb_x + radius, bulb_y + radius), fill=WARM + (255,))
+    return glow(layer, 8 * SUPERSAMPLING)
 
 
 def make_picture():
-    w, h = TEX_W * SS, TEX_H * SS
-    img = Image.new("RGBA", (w, h), NIGHT + (255,))
+    width, height = TEXTURE_WIDTH * SUPERSAMPLING, TEXTURE_HEIGHT * SUPERSAMPLING
+    picture = Image.new("RGBA", (width, height), NIGHT + (255,))
     # a slightly lighter middle
-    shade = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    ImageDraw.Draw(shade).ellipse((-w * 0.1, -h * 0.6, w * 1.1, h * 1.6), fill=(60, 30, 90, 90))
-    img = Image.alpha_composite(img, shade.filter(ImageFilter.GaussianBlur(120 * SS)))
-    for layer in (draw_frame(w, h), draw_sun(w, h), draw_text(w, h)):
-        img = Image.alpha_composite(img, layer)
-    img = img.resize((TEX_W, TEX_H), Image.LANCZOS).convert("RGB")
-    out = io.BytesIO()
-    img.save(out, format="PNG", optimize=True)
-    return out.getvalue()
+    shade = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    ImageDraw.Draw(shade).ellipse((-width * 0.1, -height * 0.6, width * 1.1, height * 1.6), fill=(60, 30, 90, 90))
+    picture = Image.alpha_composite(picture, shade.filter(ImageFilter.GaussianBlur(120 * SUPERSAMPLING)))
+    for layer in (draw_frame(width, height), draw_sun(width, height), draw_text(width, height)):
+        picture = Image.alpha_composite(picture, layer)
+    picture = picture.resize((TEXTURE_WIDTH, TEXTURE_HEIGHT), Image.LANCZOS).convert("RGB")
+    buffer = io.BytesIO()
+    picture.save(buffer, format="PNG", optimize=True)
+    return buffer.getvalue()
 
 
 # == The lights' layout =====================================================
 
 
-def to_sign(x, y):
+def to_sign(pixel_x, pixel_y):
     """Pixels of the picture -> m on the sign's front: right and up from its middle, as seen
     from the front."""
-    return [round((x / TEX_W - 0.5) * WIDTH, 4), round((0.5 - y / TEX_H) * HEIGHT, 4)]
+    return [round((pixel_x / TEXTURE_WIDTH - 0.5) * WIDTH, 4), round((0.5 - pixel_y / TEXTURE_HEIGHT) * HEIGHT, 4)]
 
 
 def make_layout():
@@ -161,8 +161,8 @@ def make_layout():
     size [width, height, depth]; bulbs: the bulbs in order around the sign, bulbRadius."""
     return {
         "size": [WIDTH, HEIGHT, DEPTH],
-        "bulbs": [to_sign(x, y) for x, y in bulbs()],
-        "bulbRadius": round(BULB_R * WIDTH / TEX_W, 4),
+        "bulbs": [to_sign(pixel_x, pixel_y) for pixel_x, pixel_y in bulbs()],
+        "bulbRadius": round(BULB_RADIUS * WIDTH / TEXTURE_WIDTH, 4),
     }
 
 
@@ -170,88 +170,88 @@ def make_layout():
 
 
 def box_faces():
-    """The six sides as (material, normal, 4 corners counter-clockwise seen from outside, uvs)."""
-    x, y, z = WIDTH / 2, DEPTH / 2, HEIGHT / 2
+    """The six sides as (material, normal, 4 corners counter-clockwise seen from outside, texture points)."""
+    half_width, half_depth, half_height = WIDTH / 2, DEPTH / 2, HEIGHT / 2
     faces = []
     for axis in range(3):
         for sign in (1, -1):
-            n = [0, 0, 0]
-            n[axis] = sign
+            normal = [0, 0, 0]
+            normal[axis] = sign
             # the two other axes span the side
-            u_axis, v_axis = [a for a in range(3) if a != axis]
-            half = (x, y, z)
+            u_axis, v_axis = [other_axis for other_axis in range(3) if other_axis != axis]
+            half = (half_width, half_depth, half_height)
             corners = []
-            for cu, cv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-                p = [0.0, 0.0, 0.0]
-                p[axis] = sign * half[axis]
-                p[u_axis] = cu * half[u_axis]
-                p[v_axis] = cv * half[v_axis]
-                corners.append(p)
-            if dot(cross(sub(corners[1], corners[0]), sub(corners[2], corners[0])), n) < 0:
+            for corner_u, corner_v in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                corner = [0.0, 0.0, 0.0]
+                corner[axis] = sign * half[axis]
+                corner[u_axis] = corner_u * half[u_axis]
+                corner[v_axis] = corner_v * half[v_axis]
+                corners.append(corner)
+            if dot(cross(sub(corners[1], corners[0]), sub(corners[2], corners[0])), normal) < 0:
                 corners.reverse()
             if axis == 1 and sign == 1:
                 # the front: seen from +Y the viewer's right is -X; the picture's left is at +X
-                uvs = [(0.5 - p[0] / WIDTH, 0.5 + p[2] / HEIGHT) for p in corners]
-                faces.append((FACE, n, corners, uvs))
+                texture_points = [(0.5 - corner[0] / WIDTH, 0.5 + corner[2] / HEIGHT) for corner in corners]
+                faces.append((FACE, normal, corners, texture_points))
             else:
-                faces.append((FRAME, n, corners, [(0, 0)] * 4))
+                faces.append((FRAME, normal, corners, [(0, 0)] * 4))
     return faces
 
 
-def sub(a, b):
-    return [a[i] - b[i] for i in range(3)]
+def sub(first, second):
+    return [first[axis] - second[axis] for axis in range(3)]
 
 
-def cross(a, b):
-    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+def cross(first, second):
+    return [first[1] * second[2] - first[2] * second[1], first[2] * second[0] - first[0] * second[2], first[0] * second[1] - first[1] * second[0]]
 
 
-def dot(a, b):
-    return sum(a[i] * b[i] for i in range(3))
+def dot(first, second):
+    return sum(first[axis] * second[axis] for axis in range(3))
 
 
-def fmt(values):
-    return " ".join("%g" % v for v in values)
+def number_list(values):
+    return " ".join("%g" % value for value in values)
 
 
 def make_model():
     faces = box_faces()
-    positions, normals, uvs = [], [], []
-    tris = {FACE: [], FRAME: []}
-    for mat, n, corners, face_uvs in faces:
+    positions, normals, texture_points = [], [], []
+    triangle_corners = {FACE: [], FRAME: []}
+    for material, normal, corners, face_texture_points in faces:
         first = len(positions)
-        for p, uv in zip(corners, face_uvs):
-            positions.append(p)
-            normals.append(n)
-            uvs.append(uv)
-        for a, b, c in ((0, 1, 2), (0, 2, 3)):
-            tris[mat] += [first + a, first + b, first + c]
+        for corner, texture_point in zip(corners, face_texture_points):
+            positions.append(corner)
+            normals.append(normal)
+            texture_points.append(texture_point)
+        for one, two, three in ((0, 1, 2), (0, 2, 3)):
+            triangle_corners[material] += [first + one, first + two, first + three]
 
-    def triangles(mat):
-        idx = " ".join("%d %d %d" % (i, i, i) for i in tris[mat])
+    def triangles(material):
+        indices = " ".join("%d %d %d" % (index, index, index) for index in triangle_corners[material])
         return (
             '<triangles material="%s" count="%d">'
             '<input semantic="VERTEX" source="#casinoSign-vertices" offset="0"/>'
             '<input semantic="NORMAL" source="#casinoSign-normals" offset="1"/>'
             '<input semantic="TEXCOORD" source="#casinoSign-uvs" offset="2" set="0"/>'
-            "<p>%s</p></triangles>" % (mat, len(tris[mat]) // 3, idx)
+            "<p>%s</p></triangles>" % (material, len(triangle_corners[material]) // 3, indices)
         )
 
-    def source(name, values, params):
-        flat = [v for item in values for v in item]
-        accessor = "".join('<param name="%s" type="float"/>' % p for p in params)
+    def source(name, values, parameters):
+        flat = [value for item in values for value in item]
+        accessor = "".join('<param name="%s" type="float"/>' % parameter for parameter in parameters)
         return (
             '<source id="casinoSign-%s"><float_array id="casinoSign-%s-array" count="%d">%s</float_array>'
             '<technique_common><accessor source="#casinoSign-%s-array" count="%d" stride="%d">%s'
             "</accessor></technique_common></source>"
-            % (name, name, len(flat), fmt(flat), name, len(values), len(params), accessor)
+            % (name, name, len(flat), number_list(flat), name, len(values), len(parameters), accessor)
         )
 
-    def effect(mat, color):
+    def effect(material, color):
         return (
             '<effect id="%s-effect"><profile_COMMON><technique sid="common"><lambert>'
             '<diffuse><color sid="diffuse">%s 1</color></diffuse>'
-            "</lambert></technique></profile_COMMON></effect>" % (mat, fmt(color))
+            "</lambert></technique></profile_COMMON></effect>" % (material, number_list(color))
         )
 
     dae = (
@@ -285,7 +285,7 @@ def make_model():
             FRAME,
             source("positions", positions, "XYZ"),
             source("normals", normals, "XYZ"),
-            source("uvs", uvs, "ST"),
+            source("uvs", texture_points, "ST"),
             triangles(FACE),
             triangles(FRAME),
             FACE,
@@ -340,21 +340,21 @@ def make_materials(picture):
 
 
 def write(name, data):
-    with open(os.path.join(OUT, name), "wb" if isinstance(data, bytes) else "w") as f:
-        f.write(data)
+    with open(os.path.join(OUTPUT_FOLDER, name), "wb" if isinstance(data, bytes) else "w") as file:
+        file.write(data)
 
 
 if __name__ == "__main__":
-    os.makedirs(OUT, exist_ok=True)
+    os.makedirs(OUTPUT_FOLDER, exist_ok=True)
     picture = make_picture()
     model = make_model()
     stem = "casino_sign_" + hashlib.sha256(picture + model.encode()).hexdigest()[:8]
-    for old in glob.glob(os.path.join(OUT, "casino_sign*")):
+    for old in glob.glob(os.path.join(OUTPUT_FOLDER, "casino_sign*")):
         os.remove(old)
     write(stem + ".png", picture)
     write(stem + ".dae", model)
-    write("main.materials.json", make_materials(GAME_DIR + "/" + stem + ".png"))
-    sign = {"shape": GAME_DIR + "/" + stem + ".dae"}
+    write("main.materials.json", make_materials(GAME_FOLDER + "/" + stem + ".png"))
+    sign = {"shape": GAME_FOLDER + "/" + stem + ".dae"}
     sign.update(make_layout())
     write("casino_sign.json", json.dumps(sign) + "\n")
-    print("written to " + os.path.relpath(OUT, ROOT) + " (" + stem + ")")
+    print("written to " + os.path.relpath(OUTPUT_FOLDER, ROOT) + " (" + stem + ")")

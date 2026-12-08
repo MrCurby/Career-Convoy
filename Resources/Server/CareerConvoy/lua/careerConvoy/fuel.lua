@@ -6,8 +6,8 @@
 -- slowly back to the normal price.
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   in   sc_fuelDelivered  {station, fuel, amount, stationName}  own fuel delivery to a station
---   out  sc_fuelPrices     {enabled, factors = {[station] = {gasoline = 0.9, ...}}}  on career
+--   in   convoy_fuelDelivered  {station, fuel, amount, stationName}  own fuel delivery to a station
+--   out  convoy_fuelPrices     {enabled, factors = {[station] = {gasoline = 0.9, ...}}}  on career
 --                          start and whenever a discount changes
 
 local util = require("careerConvoy.util")
@@ -38,11 +38,11 @@ local function payload()
 end
 
 function fuel.send(player_id)
-	util.send(player_id, "sc_fuelPrices", payload())
+	util.send(player_id, "convoy_fuelPrices", payload())
 end
 
 function fuel.sendToPlaying()
-	players.sendToPlaying("sc_fuelPrices", payload())
+	players.sendToPlaying("convoy_fuelPrices", payload())
 end
 
 --== Called by main.lua ========================================================
@@ -92,7 +92,7 @@ function fuel.tick()
 	fuel.sendToPlaying()
 end
 
--- sc fuel: the discounts
+-- convoy fuel: the discounts
 local function describe()
 	local lines = {}
 	for station, fuels in pairs(discounts) do
@@ -110,9 +110,9 @@ end
 fuel.consoleCommands = {
 	{
 		name = "fuel",
-		help = { { "sc fuel | sc fuel reset", "show fuel discounts / reset all to normal" } },
-		run = function(args)
-			if args[1] and args[1]:lower() == "reset" then
+		help = { { "convoy fuel | convoy fuel reset", "show fuel discounts / reset all to normal" } },
+		run = function(words)
+			if words[1] and words[1]:lower() == "reset" then
 				discounts = {}
 				save()
 				fuel.sendToPlaying()
@@ -126,7 +126,7 @@ fuel.consoleCommands = {
 fuel.events = {}
 
 -- A client reports its own fuel delivery: {station, fuel, amount, stationName?}
-function fuel.events.sc_fuelDelivered(player_id, data)
+function fuel.events.convoy_fuelDelivered(player_id, data)
 	local _, message = players.readFromPlaying(player_id, data)
 	if not message or config.server.fuelEconomy ~= true then
 		return

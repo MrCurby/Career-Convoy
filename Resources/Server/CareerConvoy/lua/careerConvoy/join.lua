@@ -1,16 +1,16 @@
 -- Career-Convoy :: a player joins and starts the career (server)
 --
 --   onPlayerJoin      connection established: the player is on the list, nothing else yet
---   sc_hello          the client is ready (map loaded): it gets its profile and the settings
---                     (sc_config), and then starts the career
---   sc_careerResult   the career started (or not): everything that needs a running career
+--   convoy_hello          the client is ready (map loaded): it gets its profile and the settings
+--                     (convoy_config), and then starts the career
+--   convoy_careerResult   the career started (or not): everything that needs a running career
 --                     follows (time, fuel prices, jobs, open payouts, licenses)
 -- Leaving: main.lua lets every module forget the player.
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   in   sc_hello         {version}  the client is ready
---   out  sc_config        the client settings and the traffic share (see settings.lua)
---   in   sc_careerResult  {ok, reason, profile}  the career started (or not)
+--   in   convoy_hello         {version}  the client is ready
+--   out  convoy_config        the client settings and the traffic share (see settings.lua)
+--   in   convoy_careerResult  {ok, reason, profile}  the career started (or not)
 
 local util = require("careerConvoy.util")
 local config = require("careerConvoy.config")
@@ -20,7 +20,7 @@ local settings = require("careerConvoy.settings")
 local traffic = require("careerConvoy.traffic")
 local vehicles = require("careerConvoy.vehicles")
 local couplings = require("careerConvoy.couplings")
-local env = require("careerConvoy.env")
+local environment = require("careerConvoy.environment")
 local fuel = require("careerConvoy.fuel")
 local jobs = require("careerConvoy.jobs")
 local payouts = require("careerConvoy.payouts")
@@ -35,7 +35,7 @@ function join.events.onPlayerJoin(player_id)
 end
 
 -- The client is ready (map loaded) and wants the settings: {version}
-function join.events.sc_hello(player_id, data)
+function join.events.convoy_hello(player_id, data)
 	local entry = players.byId[player_id]
 	if not entry then
 		return
@@ -83,7 +83,7 @@ function join.events.sc_hello(player_id, data)
 	entry.joined = true
 	local mine = settings.forPlayer(player_id)
 	traffic.rememberShareSent(player_id, mine.trafficShare)
-	util.send(player_id, "sc_config", mine)
+	util.send(player_id, "convoy_config", mine)
 	vehicles.sendAllTo(player_id)
 	couplings.sendAllTo(player_id)
 	-- On a full server the others get their smaller share immediately.
@@ -92,7 +92,7 @@ function join.events.sc_hello(player_id, data)
 end
 
 -- Result of the career start: {ok = true, profile} or {ok = false, reason = "..."}
-function join.events.sc_careerResult(player_id, data)
+function join.events.convoy_careerResult(player_id, data)
 	local entry = players.byId[player_id]
 	local result = util.decodeTable(data)
 	if not entry or not result then
@@ -123,7 +123,7 @@ function join.events.sc_careerResult(player_id, data)
 		else
 			util.notify(player_id, "Career-Convoy: career loaded (save " .. tostring(profile) .. ")", "check")
 		end
-		env.send(player_id)
+		environment.send(player_id)
 		fuel.send(player_id)
 		jobs.send(player_id)
 		payouts.deliver(player_id)

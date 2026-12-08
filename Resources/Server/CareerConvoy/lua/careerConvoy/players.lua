@@ -5,8 +5,8 @@
 -- career start, status change and leave.
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   in   sc_status   {status = driving|walking|mission|loading}
---   out  sc_players  {players = [{id, name, status}]}  (Players tab, name tags)
+--   in   convoy_status   {status = driving|walking|mission|loading}
+--   out  convoy_players  {players = [{id, name, status}]}  (Players tab, name tags)
 
 local util = require("careerConvoy.util")
 
@@ -148,7 +148,7 @@ function players.sendList()
 	local data = util.encode({ players = list })
 	for id, entry in pairs(byId) do
 		if entry.joined and MP.IsPlayerConnected(id) then
-			MP.TriggerClientEvent(id, "sc_players", data)
+			MP.TriggerClientEvent(id, "convoy_players", data)
 		end
 	end
 end
@@ -164,7 +164,7 @@ end
 players.consoleCommands = {
 	{
 		name = "players",
-		help = { { "sc players", "players and career status" } },
+		help = { { "convoy players", "players and career status" } },
 		run = function()
 			local lines = {}
 			for id, entry in pairs(byId) do
@@ -195,7 +195,7 @@ players.chatCommands = {
 
 players.events = {}
 
-function players.events.sc_status(player_id, data)
+function players.events.convoy_status(player_id, data)
 	local entry = byId[player_id]
 	local message = util.decodeTable(data)
 	if not entry or not message or not STATUS[message.status] then
