@@ -128,6 +128,9 @@
 						<div class="convoy-phone-item">
 							<span class="convoy-phone-item-icon convoy-phone-item-icon-accent">
 								<convoy-phone-symbol name="{{ job.icon }}"></convoy-phone-symbol>
+								<span class="convoy-phone-lock-badge" ng-if="job.locked || jobLicenseMissing()" title="Locked">
+									<convoy-phone-icon name="lock"></convoy-phone-icon>
+								</span>
 							</span>
 							<span class="convoy-phone-item-text">
 								<b ng-bind="job.title"></b>

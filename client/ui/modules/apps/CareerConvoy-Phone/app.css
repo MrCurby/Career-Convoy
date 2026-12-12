@@ -160,8 +160,6 @@ convoy-phone-symbol { display: flex; flex: none; align-items: center; justify-co
 .convoy-phone-dim-text { flex: none; white-space: nowrap; color: var(--convoy-phone-text-dim); }
 /* text cut off with "…" where it is longer than its place */
 .convoy-phone-ellipsis, .convoy-phone-item-text b, .convoy-phone-item-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* something you can't use yet (a locked level, a job you need a license for) */
-.convoy-phone-locked { opacity: 0.45; filter: grayscale(0.6); }
 
 /* a card: a block on the screen; green (good), amber (needs something) or orange (a step you are in) */
 .convoy-phone-card { padding: 10px var(--convoy-phone-space-4); border-radius: var(--convoy-phone-r-l); background: var(--convoy-phone-surface); }
@@ -175,7 +173,7 @@ convoy-phone-symbol { display: flex; flex: none; align-items: center; justify-co
 /* an item: an icon, a name with a line below it, something at the end */
 .convoy-phone-item { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .convoy-phone-item-icon {
-	flex: none; width: 32px; height: 32px; border-radius: var(--convoy-phone-r-m); display: flex; align-items: center; justify-content: center;
+	position: relative; flex: none; width: 32px; height: 32px; border-radius: var(--convoy-phone-r-m); display: flex; align-items: center; justify-content: center;
 	font-size: var(--convoy-phone-fs-l); font-weight: 700; background: var(--convoy-phone-control);
 }
 .convoy-phone-item-icon-accent { color: var(--convoy-phone-white); background: var(--convoy-phone-accent); }
@@ -198,6 +196,19 @@ convoy-phone-symbol { display: flex; flex: none; align-items: center; justify-co
 .convoy-phone-tag-engine, .convoy-phone-tag-clutch, .convoy-phone-tag-gearbox, .convoy-phone-tag-radiator, .convoy-phone-tag-oilpan,
 .convoy-phone-tag-crash { color: var(--convoy-phone-danger-text); background: var(--convoy-phone-danger-soft); }
 .convoy-phone-pill-info, .convoy-phone-tag-heavy, .convoy-phone-tag-group { color: var(--convoy-phone-info-text); background: var(--convoy-phone-info-soft); }
+
+/* something you can't use yet (a locked level, a job you need a license for): dim text, its colors
+   grey, a lock on its icon; the text stays easy to read */
+.convoy-phone-locked { color: var(--convoy-phone-text-dim); }
+.convoy-phone-locked .convoy-phone-icon { color: inherit; }
+.convoy-phone-locked .convoy-phone-pill, .convoy-phone-locked .convoy-phone-item-icon-accent {
+	color: var(--convoy-phone-text-dim); background: var(--convoy-phone-control);
+}
+.convoy-phone-lock-badge {
+	position: absolute; right: -5px; bottom: -5px; width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center;
+	justify-content: center; color: var(--convoy-phone-text); background: var(--convoy-phone-bg);
+}
+.convoy-phone-lock-badge .convoy-phone-icon { width: 11px; height: 11px; }
 
 /* a button: grey; orange for the main action (and a chosen one), green, amber or red where that is
    what it does; convoy-phone-btn-remove turns red only under the mouse */
