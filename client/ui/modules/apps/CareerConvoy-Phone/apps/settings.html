@@ -33,8 +33,7 @@
 						<span class="convoy-phone-theme-icons">
 							<span class="convoy-phone-app-icon convoy-phone-app-icon-mini" ng-repeat="app in homeApps | limitTo:3 track by app.id"
 								ng-class="appIconClass(iconTheme.id)" ng-style="appIconStyle(app, iconTheme.id)">
-								<convoy-phone-icon ng-if="hasIcon(app.icon)" name="{{ app.icon }}"></convoy-phone-icon>
-								<span ng-if="!hasIcon(app.icon)" ng-bind="app.icon"></span>
+								<convoy-phone-symbol name="{{ app.icon }}"></convoy-phone-symbol>
 							</span>
 						</span>
 						<span ng-bind="iconTheme.name"></span>

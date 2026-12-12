@@ -10,10 +10,9 @@
 	<div class="convoy-phone-stack convoy-phone-jobtypes" ng-if="!jobsType">
 		<button class="convoy-phone-jobtype" ng-repeat="jobType in jobTypes track by jobType.id" ng-click="openJobType(jobType)"
 			ng-class="['convoy-phone-jobtype-' + jobType.id, {'convoy-phone-jobtype-mine': jobsActiveIn(jobType.id)}]">
-			<convoy-phone-icon class="convoy-phone-jobtype-art" ng-if="hasIcon(jobType.icon)" name="{{ jobType.icon }}"></convoy-phone-icon>
+			<convoy-phone-symbol class="convoy-phone-jobtype-art" name="{{ jobType.icon }}"></convoy-phone-symbol>
 			<span class="convoy-phone-jobtype-icon">
-				<convoy-phone-icon ng-if="hasIcon(jobType.icon)" name="{{ jobType.icon }}"></convoy-phone-icon>
-				<span ng-if="!hasIcon(jobType.icon)" ng-bind="jobType.icon"></span>
+				<convoy-phone-symbol name="{{ jobType.icon }}"></convoy-phone-symbol>
 			</span>
 			<span class="convoy-phone-jobtype-body">
 				<span class="convoy-phone-jobtype-name convoy-phone-ellipsis" ng-bind="jobType.name"></span>
@@ -121,8 +120,7 @@
 					ng-class="{'convoy-phone-job-taken': job.state === 'taken', 'convoy-phone-locked': job.locked || jobLicenseMissing()}">
 					<div class="convoy-phone-item">
 						<span class="convoy-phone-item-icon convoy-phone-item-icon-accent">
-							<convoy-phone-icon ng-if="hasIcon(job.icon)" name="{{ job.icon }}"></convoy-phone-icon>
-							<span ng-if="!hasIcon(job.icon)" ng-bind="job.icon"></span>
+							<convoy-phone-symbol name="{{ job.icon }}"></convoy-phone-symbol>
 						</span>
 						<span class="convoy-phone-item-text">
 							<b ng-bind="job.title"></b>

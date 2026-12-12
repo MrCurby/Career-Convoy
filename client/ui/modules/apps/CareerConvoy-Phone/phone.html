@@ -51,8 +51,7 @@
 						<button class="convoy-phone-app" ng-repeat="app in homeApps track by app.id" ng-click="openApp(app)"
 							title="{{ app.title }}">
 							<span class="convoy-phone-app-icon" ng-class="appIconClass()" ng-style="appIconStyle(app)">
-								<convoy-phone-icon ng-if="hasIcon(app.icon)" name="{{ app.icon }}"></convoy-phone-icon>
-								<span ng-if="!hasIcon(app.icon)" ng-bind="app.icon"></span>
+								<convoy-phone-symbol name="{{ app.icon }}"></convoy-phone-symbol>
 							</span>
 							<span class="convoy-phone-app-title convoy-phone-ellipsis" ng-bind="app.title"></span>
 						</button>
@@ -88,8 +87,7 @@
 					<!-- an app without a screen of its own: its icon, large -->
 					<div class="convoy-phone-appbody convoy-phone-appbody-center" ng-if="!appScreen()">
 						<span class="convoy-phone-app-icon convoy-phone-app-icon-big" ng-class="appIconClass()" ng-style="appIconStyle(currentApp)">
-							<convoy-phone-icon ng-if="hasIcon(currentApp.icon)" name="{{ currentApp.icon }}"></convoy-phone-icon>
-							<span ng-if="!hasIcon(currentApp.icon)" ng-bind="currentApp.icon"></span>
+							<convoy-phone-symbol name="{{ currentApp.icon }}"></convoy-phone-symbol>
 						</span>
 					</div>
 				</div>
@@ -97,7 +95,7 @@
 				<!-- an incoming call (phone.lua ring), over everything until it is answered or rings out:
 				     the bar runs down while it rings -->
 				<div class="convoy-phone-call" ng-if="call">
-					<span class="convoy-phone-call-icon"><convoy-phone-icon ng-if="hasIcon(call.icon)" name="{{ call.icon }}"></convoy-phone-icon></span>
+					<span class="convoy-phone-call-icon"><convoy-phone-symbol name="{{ call.icon }}"></convoy-phone-symbol></span>
 					<div class="convoy-phone-call-title" ng-bind="call.title"></div>
 					<div class="convoy-phone-call-text" ng-if="call.text" ng-bind="call.text"></div>
 					<div class="convoy-phone-dim-text" ng-if="call.detail" ng-bind="call.detail"></div>

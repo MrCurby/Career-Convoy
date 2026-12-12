@@ -22,7 +22,8 @@
 // apps/<name>.html the screens of the built-in apps, shared/ the parts they share (segment-select.html:
 // a row of buttons to pick one, directive convoyPhoneSegmentSelect below; remote.html: the rope remote),
 // app.css the styles. phone.html must have exactly one root element (replace: true below), with
-// nothing before it.
+// nothing before it. The other directives below: convoyPhoneIcon (an icon by its name) and
+// convoyPhoneSymbol (an icon or a letter, by a name from Lua).
 //
 // Note: only var/function at the top level – the game evaluates app.js again in the same
 // scope when the apps are reloaded.
@@ -49,6 +50,48 @@ careerConvoyPhoneApp.directive('convoyPhoneIcon', [function () {
 			var name = attrs.name || '';
 			var href = name.indexOf('{{') >= 0 ? 'ng-attr-href="#convoy-icon-' + name + '"' : 'href="#convoy-icon-' + name + '"';
 			return '<svg class="convoy-phone-icon" aria-hidden="true"><use ' + href + '/></svg>';
+		}
+	};
+}]);
+
+// Whether ui/careerConvoy/icons.svg has an icon of this name. Looked up once per name, as soon as
+// icons.svg is on the page (before that a name is not kept: the icon may still come).
+var careerConvoyPhoneIconFoundByName = {};
+function careerConvoyPhoneHasIcon(name) {
+	if (typeof name !== 'string' || name === '') return false;
+	if (careerConvoyPhoneIconFoundByName.hasOwnProperty(name)) return careerConvoyPhoneIconFoundByName[name];
+	var found = !!document.getElementById('convoy-icon-' + name);
+	if (found || document.querySelector('svg.convoy-icons')) careerConvoyPhoneIconFoundByName[name] = found;
+	return found;
+}
+
+// An icon or a short text, by a name from Lua: <convoy-phone-symbol name="{{ app.icon }}"></convoy-phone-symbol>
+// shows the icon of that name if icons.svg has it, else the name as text (an app that registered a
+// letter, e.g. "T"). The icon is sized like <convoy-phone-icon> (it gets the same class); the text
+// takes the font of the place it is in. It is drawn again when the name changes and when icons.svg
+// has loaded ("convoyPhoneIconsLoaded", sent by the phone).
+careerConvoyPhoneApp.directive('convoyPhoneSymbol', [function () {
+	var SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+	return {
+		restrict: 'E',
+		link: function (scope, element, attrs) {
+			function render() {
+				var name = attrs.name || '';
+				element.empty();
+				if (!careerConvoyPhoneHasIcon(name)) {
+					element.text(name);
+					return;
+				}
+				var icon = document.createElementNS(SVG_NAMESPACE, 'svg');
+				icon.setAttribute('class', 'convoy-phone-icon');
+				icon.setAttribute('aria-hidden', 'true');
+				var use = document.createElementNS(SVG_NAMESPACE, 'use');
+				use.setAttribute('href', '#convoy-icon-' + name);
+				icon.appendChild(use);
+				element.append(icon);
+			}
+			attrs.$observe('name', render);
+			scope.$on('convoyPhoneIconsLoaded', render);
 		}
 	};
 }]);
@@ -100,6 +143,11 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	function onHook(name, handler) {
 		$scope.$on(name, function (event, data) { if (alive()) handler(event, data); });
 	}
+
+	// icons.svg is on the page: icons by a name from Lua (convoy-phone-symbol) can be drawn now
+	$scope.$on('$includeContentLoaded', function (event, source) {
+		if (String(source).indexOf('icons.svg') >= 0) $scope.$broadcast('convoyPhoneIconsLoaded');
+	});
 
 	function lua(command) {
 		bngApi.engineLua('if careerConvoy_phone then careerConvoy_phone.' + command + ' end');
@@ -456,11 +504,6 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	};
 	$scope.jobsCall = function (command) {
 		bngApi.engineLua('if careerConvoy_jobs then careerConvoy_jobs.' + command + ' end');
-	};
-	// whether icons.svg (ui/careerConvoy/, loaded into the page by phone.html) has this icon; else the
-	// name is shown as text (an app that registered a letter, e.g. "T")
-	$scope.hasIcon = function (name) {
-		return typeof name === 'string' && name !== '' && !!document.getElementById('convoy-icon-' + name);
 	};
 	$scope.money = function (amount) { return '$' + Math.round(Number(amount) || 0).toLocaleString('en-US'); };
 	// the XP a job gives, under its pay ('' without any)
