@@ -43,7 +43,14 @@ The maintainer puts a lot of weight on tidy code. Keep it that way with every ch
 - Names say what a thing does. When a part grows beyond its name (the menu that was called
   "Time"), rename it everywhere: files, folders, identifiers, guihooks, settings, comments, docs.
 - Each file does what its name says; move code that drifted into the wrong place.
-- No duplicated helpers: shared ones go to `util.lua` (client) – e.g. `U.careerActive()`.
+- **No duplicated code.** Before writing a helper, search whether one already exists; never copy
+  a function or a block into a second file, also not "just a small one" (`speedOf`, `serverIdOf`
+  were copied into several files once). Code that more than one file needs goes into one place:
+  - helpers for any extension: the client's `util.lua` (e.g. `util.careerActive()`,
+    `util.speedOf()`, `util.registerPhoneApp()`); for any server module: the server's `util.lua`
+  - helpers of one feature: its own module (e.g. `jobs.tierSettings()` for tow and taxi jobs)
+  - the same steps repeated within one file: a local function
+  When you find a copy while working on something else, merge it.
 - No stale comments or docs: when behavior changes, fix every comment that describes it.
 - No leftovers: remove old names, aliases ("old name for older callers") and dead code instead of
   keeping them around. Data on players' PCs or servers is migrated once instead (layouts:
