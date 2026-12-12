@@ -615,12 +615,21 @@ end
 
 --== Replies from the vehicles =======================================================
 
+-- The vehicle reported where the rope is tied: kept with where that is from the vehicle's position
+-- (gripFromVehicle), so rope.gripNow can tell where the report is now while the vehicle drives on.
+local function rememberGrip(tiedRope, gripX, gripY, gripZ)
+	tiedRope.grip = { x = gripX, y = gripY, z = gripZ }
+	local vehicle = be:getObjectByID(tiedRope.vehicleId)
+	local base = vehicle and type(vehicle.getPosition) == "function" and util.plainVector(vehicle:getPosition())
+	tiedRope.gripFromVehicle = base and { x = gripX - base.x, y = gripY - base.y, z = gripZ - base.z } or nil
+end
+
 function rope.onRopeTied(id, ropeId, tieDistance, gripX, gripY, gripZ, node)
 	local tiedRope = ropes[ropeId]
 	if not tiedRope or tiedRope.vehicleId ~= id then
 		return
 	end
-	tiedRope.grip = { x = gripX, y = gripY, z = gripZ }
+	rememberGrip(tiedRope, gripX, gripY, gripZ)
 	tiedRope.node = tonumber(node)
 	tiedRope.silent = 0
 	-- the loose end starts at the grip (rope slack) until it is moved or hooked on
@@ -639,7 +648,7 @@ function rope.onRopeState(id, ropeId, gripX, gripY, gripZ, strain, slack, length
 	if not tiedRope or tiedRope.vehicleId ~= id then
 		return
 	end
-	tiedRope.grip = { x = gripX, y = gripY, z = gripZ }
+	rememberGrip(tiedRope, gripX, gripY, gripZ)
 	tiedRope.silent = 0
 	-- the winch's load while it hauls in (1 = its limit) and the rope's (1 = it breaks)
 	tiedRope.strain = math.max(0, math.min(1, tonumber(strain) or 0))
@@ -1090,15 +1099,26 @@ local function winchMarks(from, to, sag, rgba, phase, visible)
 end
 
 -- Where the rope is tied, now: the tie node's position from the vehicle every frame
--- (vehicle:getNodePosition is relative to the vehicle's position), otherwise the last report. A
--- position far from the last report is not trusted (the vehicle reports 10 times per second).
+-- (vehicle:getNodePosition is relative to the vehicle's position), otherwise the last report,
+-- moved along with the vehicle. A node far from the report is not trusted (e.g. a new config). The
+-- report is compared where it is now: it comes only 10 times per second, and at 80 km/h the vehicle
+-- drives more than 2 m in that time.
 local NODE_TRUST = 3 -- m
 function rope.gripNow(tiedRope)
 	local reported = tiedRope and tiedRope.grip
 	if not reported then
 		return nil
 	end
-	local position = tiedRope.node and nodePos(be:getObjectByID(tiedRope.vehicleId), tiedRope.node)
+	local vehicle = be:getObjectByID(tiedRope.vehicleId)
+	local base = vehicle
+		and tiedRope.gripFromVehicle
+		and type(vehicle.getPosition) == "function"
+		and util.plainVector(vehicle:getPosition())
+	if base then
+		local offset = tiedRope.gripFromVehicle
+		reported = { x = base.x + offset.x, y = base.y + offset.y, z = base.z + offset.z }
+	end
+	local position = tiedRope.node and nodePos(vehicle, tiedRope.node)
 	if not position or util.distance(position, reported) > NODE_TRUST then
 		return reported
 	end
