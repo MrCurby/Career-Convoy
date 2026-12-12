@@ -3,7 +3,8 @@
 // Career-Convoy extensions registered (lua/ge/extensions/careerConvoy/phone.lua). Built-in app
 // screens: Jobs (jobs.lua with its job types: towJobs.lua, taxiJobs.lua), Tow (rope and winch, tow.lua), Straps (ratchet straps,
 // straps.lua), Fuel (gas station prices, fuel.lua), Apps (install and remove apps, kept by phone.lua)
-// and Settings (wallpaper, app icons and the speed limit sign, kept on this PC).
+// and Settings (wallpaper, app icons, the speed limit sign and whether the welcome dialog shows at
+// start, kept on this PC).
 // The home screen has, below the clock, how long until day or night (with a bar for the part
 // of it that is over), and the app icons.
 //
@@ -460,17 +461,19 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		lua('uiInstall(' + JSON.stringify(String(app.id)) + ', ' + (install ? 'true' : 'false') + ')');
 	};
 
-	//== Settings app: the phone's settings, kept on this PC (localStorage) ==
+	//== Settings app: the phone's settings, kept on this PC (localStorage, or by Lua in state.json) ==
 	// SETTINGS_SECTIONS lists them in the order apps/settings.html shows them: a section per topic, a
 	// setting per row. A new setting is one entry in it:
-	//   id       its name in $scope.settings (the chosen option's id)
+	//   id       its name in $scope.settings (the chosen option's id; true / false for a switch)
 	//   name     what the row says
-	//   kind     how it is picked: 'choice' (a row of buttons), 'wallpaper' or 'icons' (pictures,
-	//            each a block in apps/settings.html)
+	//   kind     how it is picked: 'choice' (a row of buttons), 'wallpaper' or 'icons' (pictures),
+	//            'switch' (on or off; each kind a block in apps/settings.html)
 	//   key      the localStorage key it is kept under
+	//   lua      instead of key, for a setting Lua keeps: the function that sets it
+	//            ("<extension>.<function>"); its value comes with "CareerConvoyPhone"
 	//   event    optional: a window event that tells others of a change (the speed limit sign,
 	//            CareerConvoy-SpeedLimit/app.js, reads its settings from the same keys)
-	//   options  [{id, name}], the first one is the default
+	//   options  [{id, name}], the first one is the default (not for a switch)
 	// A wallpaper is a file ui/careerConvoy/wallpapers/<id>.svg; an icon theme is a class
 	// convoy-phone-app-icon-<id> in app.css ("Colors": each app in the color it registered with).
 	var WALLPAPERS = [{id: 'ember', name: 'Ember'}, {id: 'dusk', name: 'Dusk'}, {id: 'night-road', name: 'Night road'},
@@ -488,6 +491,10 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 			// "BeamNG": the unit of the game's own settings
 			{id: 'unit', name: 'Unit', kind: 'choice', key: 'careerConvoySpeedUnit', event: 'careerConvoySpeedUnit',
 				options: [{id: 'game', name: 'BeamNG'}, {id: 'kmh', name: 'km/h'}, {id: 'mph', name: 'mph'}]}
+		]},
+		{title: 'Welcome', settings: [
+			// the same choice as "Don't show again" in the welcome dialog (welcome.lua, state.json)
+			{id: 'welcomeAtStart', name: 'Show at start', kind: 'switch', lua: 'careerConvoy_welcome.uiShowAtStart'}
 		]}
 	];
 	// the option's id if the setting has it, else its first (a stored id that is gone, nothing stored)
@@ -498,12 +505,21 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 	$scope.settings = {};
 	$scope.SETTINGS_SECTIONS.forEach(function (section) {
 		section.settings.forEach(function (setting) {
+			if (setting.lua) {
+				$scope.settings[setting.id] = true; // until Lua sends it
+				return;
+			}
 			var stored = null;
 			try { stored = window.localStorage.getItem(setting.key); } catch (error) {}
 			$scope.settings[setting.id] = optionId(setting, stored);
 		});
 	});
 	$scope.setSetting = function (setting, id) {
+		if (setting.lua) {
+			$scope.settings[setting.id] = id === true;
+			bngApi.engineLua('if ' + setting.lua.split('.')[0] + ' then ' + setting.lua + '(' + (id === true ? 'true' : 'false') + ') end');
+			return;
+		}
 		$scope.settings[setting.id] = optionId(setting, id);
 		try { window.localStorage.setItem(setting.key, $scope.settings[setting.id]); } catch (error) {}
 		if (setting.event) {
@@ -808,6 +824,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 			$scope.enabled = data.enabled !== false;
 			$scope.apps = Array.isArray(data.apps) ? data.apps : [];
 			$scope.homeApps = $scope.apps.filter(function (app) { return app.installed !== false; });
+			$scope.settings.welcomeAtStart = data.welcomeAtStart !== false;
 			if (!$scope.enabled) setOpen(false);
 		});
 	});

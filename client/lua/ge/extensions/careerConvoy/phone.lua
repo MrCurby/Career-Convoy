@@ -4,7 +4,7 @@
 -- how long until day or night (with a bar), the number of players and the app grid. Apps so far:
 -- Jobs (jobs.lua), Tow (tow.lua), Straps (straps.lua), Fuel (fuel.lua), Apps and Settings (the
 -- phone's own, registered here: Apps installs and removes apps, Settings picks wallpaper and app
--- icons, kept by the window on this PC).
+-- icons, kept by the window on this PC, and whether the welcome dialog shows at start, welcome.lua).
 --
 -- The UI is the app ui/modules/apps/CareerConvoy-Phone/: a small tab with a phone icon at the
 -- right screen edge (below the menu); the phone itself opens above it. Key: F4 by default
@@ -35,7 +35,8 @@
 -- page) the call names.
 -- One call at a time, only while you drive (no game menu open).
 --
--- guihooks: CareerConvoyPhone {enabled, apps = [{id, title, icon, color, removable, installed}]} (state),
+-- guihooks: CareerConvoyPhone {enabled, apps = [{id, title, icon, color, removable, installed}],
+--           welcomeAtStart} (state; welcomeAtStart: the switch "Show at start" in Settings, welcome.lua),
 --           CareerConvoyPhoneToggle (key), CareerConvoyPhoneAway (a game menu is open),
 --           CareerConvoyPhoneCall {call = {id, title, text, detail, icon, seconds, open = {app, page}}}
 --           (a call rings; without call: it is over).
@@ -93,8 +94,9 @@ local function saveRemovedApps()
 	util.writeState(state)
 end
 
---- State for the phone window: on/off and the registered apps (sorted, without functions), each
---- with whether the player can remove it and whether it is installed.
+--- State for the phone window: on/off, the registered apps (sorted, without functions), each
+--- with whether the player can remove it and whether it is installed, and whether the welcome
+--- dialog shows at start (Settings).
 function phone.state()
 	local gone = removedApps()
 	local list = {}
@@ -115,10 +117,12 @@ function phone.state()
 		end
 		return left.title < right.title
 	end)
-	return { enabled = enabled(), apps = list }
+	local welcome = util.extension("careerConvoy_welcome")
+	return { enabled = enabled(), apps = list, welcomeAtStart = welcome and welcome.showsAtStart() }
 end
 
-local function push()
+--- Sends the state to the window (also after a change elsewhere, e.g. "Don't show again").
+function phone.pushState()
 	trigger("CareerConvoyPhone", phone.state())
 end
 
@@ -139,14 +143,14 @@ function phone.registerApp(appDefinition)
 		onClose = type(appDefinition.onClose) == "function" and appDefinition.onClose or nil,
 		onRemove = type(appDefinition.onRemove) == "function" and appDefinition.onRemove or nil,
 	}
-	push()
+	phone.pushState()
 	return true
 end
 
 function phone.unregisterApp(id)
 	if apps[id] then
 		apps[id] = nil
-		push()
+		phone.pushState()
 	end
 end
 
@@ -154,7 +158,7 @@ end
 
 --- The window asks for the state when it opens.
 function phone.uiRequest()
-	push()
+	phone.pushState()
 end
 
 --- A tap on an app icon.
@@ -201,7 +205,7 @@ function phone.uiInstall(id, install)
 			util.log("E", "phone", "app '" .. tostring(id) .. "' failed to remove: " .. tostring(errorMessage))
 		end
 	end
-	push()
+	phone.pushState()
 	return true
 end
 
@@ -331,7 +335,7 @@ end
 function phone.onCareerActive(active)
 	if active and util.isMP() then
 		registerKey()
-		push()
+		phone.pushState()
 	end
 end
 
@@ -345,7 +349,7 @@ end
 
 -- settings from the server changed (called by join.lua): phone on/off
 function phone.onConfigChanged()
-	push()
+	phone.pushState()
 end
 
 function phone.onExtensionLoaded()
