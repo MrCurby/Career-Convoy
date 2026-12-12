@@ -23,7 +23,7 @@
 		<button class="convoy-phone-row" ng-repeat="vehicle in tow.nearby track by vehicle.id" ng-click="towCall('uiAttachVehicle(' + vehicle.id + ')')"
 			title="Attach the rope">
 			<span class="convoy-phone-row-icon"><convoy-phone-icon name="car-front"></convoy-phone-icon></span>
-			<span class="convoy-phone-row-name" ng-bind="vehicle.name"></span>
+			<span class="convoy-phone-row-name convoy-phone-ellipsis" ng-bind="vehicle.name"></span>
 			<span class="convoy-phone-dim-text" ng-bind="vehicle.distance + ' m'"></span>
 			<convoy-phone-icon class="convoy-phone-row-go" name="plus"></convoy-phone-icon>
 		</button>
@@ -33,7 +33,7 @@
 	<!-- rope on: the rope at a glance, then the winch and the anchor, all on one screen -->
 	<div class="convoy-phone-stack" ng-if="tow.attached">
 		<div class="convoy-phone-tow-head">
-			<span class="convoy-phone-tow-name" ng-bind="tow.vehicle"></span>
+			<span class="convoy-phone-tow-name convoy-phone-ellipsis" ng-bind="tow.vehicle"></span>
 			<!-- on its side or roof: a button to put it on its wheels, orange so it is seen -->
 			<button class="convoy-phone-btn convoy-phone-btn-icon convoy-phone-btn-primary convoy-phone-appear" ng-if="tow.flip"
 				ng-click="towCall('uiFlipUpright()')" title="Put it on its wheels (free)"><convoy-phone-icon name="flip"></convoy-phone-icon></button>

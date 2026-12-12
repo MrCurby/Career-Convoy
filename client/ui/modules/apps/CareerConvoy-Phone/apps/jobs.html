@@ -16,7 +16,7 @@
 				<span ng-if="!hasIcon(jobType.icon)" ng-bind="jobType.icon"></span>
 			</span>
 			<span class="convoy-phone-jobtype-body">
-				<span class="convoy-phone-jobtype-name" ng-bind="jobType.name"></span>
+				<span class="convoy-phone-jobtype-name convoy-phone-ellipsis" ng-bind="jobType.name"></span>
 				<span class="convoy-phone-jobtype-pills">
 					<span class="convoy-phone-jobtype-pill" ng-class="{'convoy-phone-jobtype-pill-lock': jobLicenseMissing(jobType.id)}">
 						<convoy-phone-icon ng-if="jobLicenseMissing(jobType.id)" name="lock"></convoy-phone-icon>
@@ -67,7 +67,7 @@
 					<span class="convoy-phone-pill convoy-phone-pill-info" ng-if="jobs.active.xp" ng-bind="xpText(jobs.active.xp)"></span>
 				</span>
 			</div>
-			<div class="convoy-phone-myjob-title" ng-bind="jobs.active.title"></div>
+			<div class="convoy-phone-myjob-title convoy-phone-ellipsis" ng-bind="jobs.active.title"></div>
 			<!-- the rating so far (taxi: the passenger's stars), if the job type gives one -->
 			<div class="convoy-phone-stars" ng-if="jobStars() !== null">
 				<convoy-phone-icon ng-repeat="star in STAR_SLOTS track by star" ng-class="{'convoy-phone-star-on': star <= jobStars()}"
@@ -101,7 +101,7 @@
 		     jobs by the level they need – yours first (the hardest at the top), then the ones you can't
 		     take yet, with a lock -->
 		<div class="convoy-phone-stack" ng-repeat="section in jobs.sections track by section.type"
-			ng-if="jobs.enabled && section.type === jobsType" ng-class="{'convoy-phone-jobsection-nolicense': jobLicenseMissing()}">
+			ng-if="jobs.enabled && section.type === jobsType">
 			<div class="convoy-phone-card convoy-phone-item">
 				<span class="convoy-phone-level-ring" ng-style="{'background': levelRing(section.level)}">
 					<span ng-bind="section.level ? section.level.level : '–'"></span>
@@ -118,7 +118,7 @@
 					<span class="convoy-phone-section-end" ng-bind="group.locked ? 'Locked' : group.open + ' open'"></span>
 				</div>
 				<div class="convoy-phone-card convoy-phone-job" ng-repeat="job in group.jobs track by job.id"
-					ng-class="{'convoy-phone-job-taken': job.state === 'taken', 'convoy-phone-locked': job.locked}">
+					ng-class="{'convoy-phone-job-taken': job.state === 'taken', 'convoy-phone-locked': job.locked || jobLicenseMissing()}">
 					<div class="convoy-phone-item">
 						<span class="convoy-phone-item-icon convoy-phone-item-icon-accent">
 							<convoy-phone-icon ng-if="hasIcon(job.icon)" name="{{ job.icon }}"></convoy-phone-icon>

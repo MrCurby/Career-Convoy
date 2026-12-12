@@ -7,7 +7,7 @@
 			<convoy-phone-icon ng-if="hasIcon(app.icon)" name="{{ app.icon }}"></convoy-phone-icon>
 			<span ng-if="!hasIcon(app.icon)" ng-bind="app.icon"></span>
 		</span>
-		<span class="convoy-phone-row-name" ng-bind="app.title"></span>
+		<span class="convoy-phone-row-name convoy-phone-ellipsis" ng-bind="app.title"></span>
 		<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="app.removable && app.installed"
 			ng-click="setInstalled(app, false)">Remove</button>
 		<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary" ng-if="app.removable && !app.installed"
