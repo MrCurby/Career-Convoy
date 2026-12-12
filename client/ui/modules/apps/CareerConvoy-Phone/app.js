@@ -222,11 +222,26 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		try {
 			host = $element[0].querySelector('.convoy-phone-host');
 			if (host && !$scope.$$destroyed) document.body.appendChild(host);
+			updatePhoneScale();
 		} catch (error) {}
 	}, 0);
 	$scope.$on('$destroy', function () {
 		if (host && host.parentNode) host.parentNode.removeChild(host);
 	});
+
+	// The phone gets smaller in a small window: with the space below it, it takes at most
+	// PHONE_HEIGHT_SHARE of the window's height, so the game stays in view above it; never larger than
+	// its size in app.css (--convoy-phone-height). Scaled from its bottom right corner (app.css).
+	var PHONE_HEIGHT_SHARE = 0.75;
+	function cssPixels(name) { return parseFloat(window.getComputedStyle($element[0]).getPropertyValue(name)) || 0; }
+	function updatePhoneScale() {
+		if (!host) return;
+		var needed = cssPixels('--convoy-phone-height') + cssPixels('--convoy-phone-bottom');
+		var scale = needed > 0 ? Math.min(1, window.innerHeight * PHONE_HEIGHT_SHARE / needed) : 1;
+		host.style.setProperty('--convoy-phone-scale', String(scale));
+	}
+	window.addEventListener('resize', updatePhoneScale);
+	$scope.$on('$destroy', function () { window.removeEventListener('resize', updatePhoneScale); });
 
 	// Tells Lua what is visible: the phone, and the Fuel app on it (see menu.lua uiVisible).
 	function reportView(view, visible) {
