@@ -1,33 +1,47 @@
-<!-- Settings, kept on this PC ("Settings app" in app.js): the wallpaper behind the home screen
-     (ui/careerConvoy/wallpapers/) and the look of the app icons (app.css, convoy-phone-app-icon-<theme>),
-     each shown as it would look, and when the speed limit sign shows and in which unit
-     (CareerConvoy-SpeedLimit) -->
-<div class="convoy-phone-appbody">
-	<div class="convoy-phone-section-title">Wallpaper</div>
-	<div class="convoy-phone-wallpapers" role="radiogroup">
-		<button class="convoy-phone-option" ng-repeat="wallpaper in WALLPAPERS track by wallpaper.id" ng-click="setWallpaper(wallpaper.id)"
-			ng-class="{'convoy-phone-option-on': look.wallpaper === wallpaper.id}" role="radio" aria-checked="{{ look.wallpaper === wallpaper.id }}">
-			<span class="convoy-phone-wallpaper-thumb" ng-style="wallpaperStyle(wallpaper.id)"></span>
-			<span ng-bind="wallpaper.name"></span>
-		</button>
-	</div>
+<!-- Settings, kept on this PC: a section per topic, a row per setting, all from SETTINGS_SECTIONS in
+     app.js (a new setting is an entry there). How a row lets you pick depends on the setting's kind:
+     'choice' a row of buttons, 'wallpaper' and 'icons' pictures of how it would look; in each the arrow
+     keys pick the one before or after (settingArrowKey). The list scrolls when it is longer than the screen. -->
+<div class="convoy-phone-appbody convoy-phone-settings">
+	<section class="convoy-phone-settings-section" ng-repeat="section in SETTINGS_SECTIONS track by section.title"
+		aria-labelledby="convoy-phone-settings-{{ $index }}">
+		<h2 class="convoy-phone-section-title" id="convoy-phone-settings-{{ $index }}" ng-bind="section.title"></h2>
+		<div class="convoy-phone-card convoy-phone-settings-card">
+			<div class="convoy-phone-setting" ng-repeat="setting in section.settings track by setting.id" ng-switch="setting.kind">
+				<div class="convoy-phone-setting-name" id="convoy-phone-setting-{{ setting.id }}" ng-bind="setting.name"></div>
 
-	<div class="convoy-phone-section-title">App icons</div>
-	<div class="convoy-phone-themes" role="radiogroup">
-		<button class="convoy-phone-option convoy-phone-card" ng-repeat="iconTheme in ICON_THEMES track by iconTheme.id" ng-click="setIconTheme(iconTheme.id)"
-			ng-class="{'convoy-phone-option-on': look.icons === iconTheme.id}" role="radio" aria-checked="{{ look.icons === iconTheme.id }}">
-			<span class="convoy-phone-theme-icons">
-				<span class="convoy-phone-app-icon convoy-phone-app-icon-mini" ng-repeat="app in homeApps | limitTo:3 track by app.id"
-					ng-class="appIconClass(iconTheme.id)" ng-style="appIconStyle(app, iconTheme.id)">
-					<convoy-phone-icon ng-if="hasIcon(app.icon)" name="{{ app.icon }}"></convoy-phone-icon>
-					<span ng-if="!hasIcon(app.icon)" ng-bind="app.icon"></span>
-				</span>
-			</span>
-			<span ng-bind="iconTheme.name"></span>
-		</button>
-	</div>
+				<convoy-phone-segment-select ng-switch-when="choice" options="setting.options" selected="settings[setting.id]"
+					on-select="setSetting(setting, id)" aria-labelledby="convoy-phone-setting-{{ setting.id }}"></convoy-phone-segment-select>
 
-	<div class="convoy-phone-section-title">Speed limit sign</div>
-	<convoy-phone-segment-select label="Show" options="SIGN_MODES" selected="look.sign" on-select="setSignMode(id)"></convoy-phone-segment-select>
-	<convoy-phone-segment-select label="Unit" options="SPEED_UNITS" selected="look.unit" on-select="setSpeedUnit(id)"></convoy-phone-segment-select>
+				<!-- the wallpapers, each as a small picture -->
+				<div ng-switch-when="wallpaper" class="convoy-phone-wallpapers" role="radiogroup"
+					aria-labelledby="convoy-phone-setting-{{ setting.id }}">
+					<button class="convoy-phone-option" ng-repeat="wallpaper in setting.options track by wallpaper.id"
+						ng-click="setSetting(setting, wallpaper.id)" ng-class="{'convoy-phone-option-on': settings[setting.id] === wallpaper.id}"
+						ng-keydown="settingArrowKey($event, setting, $index)" tabindex="{{ settings[setting.id] === wallpaper.id ? 0 : -1 }}"
+						role="radio" aria-checked="{{ settings[setting.id] === wallpaper.id }}">
+						<span class="convoy-phone-wallpaper-thumb" ng-style="wallpaperStyle(wallpaper.id)"></span>
+						<span class="convoy-phone-option-name" ng-bind="wallpaper.name"></span>
+					</button>
+				</div>
+
+				<!-- the icon themes, each shown with the first apps of the home screen -->
+				<div ng-switch-when="icons" class="convoy-phone-themes" role="radiogroup"
+					aria-labelledby="convoy-phone-setting-{{ setting.id }}">
+					<button class="convoy-phone-option" ng-repeat="iconTheme in setting.options track by iconTheme.id"
+						ng-click="setSetting(setting, iconTheme.id)" ng-class="{'convoy-phone-option-on': settings[setting.id] === iconTheme.id}"
+						ng-keydown="settingArrowKey($event, setting, $index)" tabindex="{{ settings[setting.id] === iconTheme.id ? 0 : -1 }}"
+						role="radio" aria-checked="{{ settings[setting.id] === iconTheme.id }}">
+						<span class="convoy-phone-theme-icons">
+							<span class="convoy-phone-app-icon convoy-phone-app-icon-mini" ng-repeat="app in homeApps | limitTo:3 track by app.id"
+								ng-class="appIconClass(iconTheme.id)" ng-style="appIconStyle(app, iconTheme.id)">
+								<convoy-phone-symbol name="{{ app.icon }}"></convoy-phone-symbol>
+							</span>
+						</span>
+						<span class="convoy-phone-option-name" ng-bind="iconTheme.name"></span>
+					</button>
+				</div>
+			</div>
+		</div>
+	</section>
 </div>

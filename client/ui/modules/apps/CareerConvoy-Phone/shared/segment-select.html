@@ -1,8 +1,9 @@
-<div class="convoy-phone-seg" role="radiogroup">
+<div class="convoy-phone-seg" role="radiogroup" ng-attr-aria-label="{{ label || undefined }}">
 	<span class="convoy-phone-seg-label" ng-if="label" ng-bind="label"></span>
 	<button ng-repeat="option in options track by option.id" ng-class="{'convoy-phone-seg-on': option.id === selected}"
-		ng-click="onSelect({id: option.id})" role="radio" aria-checked="{{ option.id === selected }}">
+		ng-click="onSelect({id: option.id})" ng-keydown="arrowKey($event, $index)" tabindex="{{ focusable(option, $index) ? 0 : -1 }}"
+		role="radio" aria-checked="{{ option.id === selected }}">
 		<convoy-phone-icon ng-if="option.icon" name="{{ option.icon }}"></convoy-phone-icon>
-		<span class="convoy-phone-seg-name" ng-bind="option.name"></span>
+		<span class="convoy-phone-seg-name convoy-phone-ellipsis" ng-bind="option.name"></span>
 	</button>
 </div>

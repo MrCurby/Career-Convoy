@@ -1,27 +1,28 @@
 <!-- The remote for a rope's loose end (ropeRemote.lua), used by the Tow app (the anchor) and the
-     Straps app (a strap's end): hold an arrow to move it, as seen from the camera; the middle puts
-     it where you look. The buttons go to the open app's Lua (nudge, nudgeStop, remoteToView in app.js). -->
+     Straps app (a strap's end): hold an arrow to move it, as seen from the camera (with the mouse, or
+     Enter / Space on a focused arrow); the middle puts it where you look. The buttons go to the open
+     app's Lua (nudge, nudgeStop, remoteToView in app.js; holding: directive convoyPhoneHold). -->
 <div class="convoy-phone-remote">
 	<div class="convoy-phone-pad">
 		<span></span>
-		<button class="convoy-phone-btn convoy-phone-pad-key" title="Away from me (hold)" ng-mousedown="nudge(1,0,0)"
-			ng-mouseup="nudgeStop()" ng-mouseleave="nudgeStop()"><convoy-phone-icon name="chevron-up"></convoy-phone-icon></button>
+		<button class="convoy-phone-btn convoy-phone-pad-key" title="Away from me (hold)" aria-label="Away from me"
+			convoy-phone-hold="nudge(1,0,0)" convoy-phone-hold-end="nudgeStop()"><convoy-phone-icon name="chevron-up"></convoy-phone-icon></button>
 		<span></span>
-		<button class="convoy-phone-btn convoy-phone-pad-key" title="Left (hold)" ng-mousedown="nudge(0,-1,0)"
-			ng-mouseup="nudgeStop()" ng-mouseleave="nudgeStop()"><convoy-phone-icon name="chevron-left"></convoy-phone-icon></button>
-		<button class="convoy-phone-btn convoy-phone-pad-key convoy-phone-pad-center" title="To the middle of my view"
+		<button class="convoy-phone-btn convoy-phone-pad-key" title="Left (hold)" aria-label="Left"
+			convoy-phone-hold="nudge(0,-1,0)" convoy-phone-hold-end="nudgeStop()"><convoy-phone-icon name="chevron-left"></convoy-phone-icon></button>
+		<button class="convoy-phone-btn convoy-phone-pad-key convoy-phone-pad-center" title="To the middle of my view" aria-label="To the middle of my view"
 			ng-click="remoteToView()"><convoy-phone-icon name="aim"></convoy-phone-icon></button>
-		<button class="convoy-phone-btn convoy-phone-pad-key" title="Right (hold)" ng-mousedown="nudge(0,1,0)"
-			ng-mouseup="nudgeStop()" ng-mouseleave="nudgeStop()"><convoy-phone-icon name="chevron-right"></convoy-phone-icon></button>
+		<button class="convoy-phone-btn convoy-phone-pad-key" title="Right (hold)" aria-label="Right"
+			convoy-phone-hold="nudge(0,1,0)" convoy-phone-hold-end="nudgeStop()"><convoy-phone-icon name="chevron-right"></convoy-phone-icon></button>
 		<span></span>
-		<button class="convoy-phone-btn convoy-phone-pad-key" title="Towards me (hold)" ng-mousedown="nudge(-1,0,0)"
-			ng-mouseup="nudgeStop()" ng-mouseleave="nudgeStop()"><convoy-phone-icon name="chevron-down"></convoy-phone-icon></button>
+		<button class="convoy-phone-btn convoy-phone-pad-key" title="Towards me (hold)" aria-label="Towards me"
+			convoy-phone-hold="nudge(-1,0,0)" convoy-phone-hold-end="nudgeStop()"><convoy-phone-icon name="chevron-down"></convoy-phone-icon></button>
 		<span></span>
 	</div>
 	<div class="convoy-phone-lift">
-		<button class="convoy-phone-btn convoy-phone-pad-key" title="Up (hold)" ng-mousedown="nudge(0,0,1)" ng-mouseup="nudgeStop()"
-			ng-mouseleave="nudgeStop()"><convoy-phone-icon name="arrow-up"></convoy-phone-icon>Up</button>
-		<button class="convoy-phone-btn convoy-phone-pad-key" title="Down (hold)" ng-mousedown="nudge(0,0,-1)" ng-mouseup="nudgeStop()"
-			ng-mouseleave="nudgeStop()"><convoy-phone-icon name="arrow-down"></convoy-phone-icon>Down</button>
+		<button class="convoy-phone-btn convoy-phone-pad-key" title="Up (hold)"
+			convoy-phone-hold="nudge(0,0,1)" convoy-phone-hold-end="nudgeStop()"><convoy-phone-icon name="arrow-up"></convoy-phone-icon>Up</button>
+		<button class="convoy-phone-btn convoy-phone-pad-key" title="Down (hold)"
+			convoy-phone-hold="nudge(0,0,-1)" convoy-phone-hold-end="nudgeStop()"><convoy-phone-icon name="arrow-down"></convoy-phone-icon>Down</button>
 	</div>
 </div>

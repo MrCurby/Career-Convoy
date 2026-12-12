@@ -3,7 +3,7 @@
 // Career-Convoy extensions registered (lua/ge/extensions/careerConvoy/phone.lua). Built-in app
 // screens: Jobs (jobs.lua with its job types: towJobs.lua, taxiJobs.lua), Tow (rope and winch, tow.lua), Straps (ratchet straps,
 // straps.lua), Fuel (gas station prices, fuel.lua), Apps (install and remove apps, kept by phone.lua)
-// and Settings (wallpaper and app icons, kept on this PC).
+// and Settings (wallpaper, app icons and the speed limit sign, kept on this PC).
 // The home screen has, below the clock, how long until day or night (with a bar for the part
 // of it that is over), and the app icons.
 //
@@ -22,7 +22,8 @@
 // apps/<name>.html the screens of the built-in apps, shared/ the parts they share (segment-select.html:
 // a row of buttons to pick one, directive convoyPhoneSegmentSelect below; remote.html: the rope remote),
 // app.css the styles. phone.html must have exactly one root element (replace: true below), with
-// nothing before it.
+// nothing before it. The other directives below: convoyPhoneIcon (an icon by its name) and
+// convoyPhoneSymbol (an icon or a letter, by a name from Lua).
 //
 // Note: only var/function at the top level – the game evaluates app.js again in the same
 // scope when the apps are reloaded.
@@ -53,8 +54,103 @@ careerConvoyPhoneApp.directive('convoyPhoneIcon', [function () {
 	};
 }]);
 
+// Whether ui/careerConvoy/icons.svg has an icon of this name. Looked up once per name, as soon as
+// icons.svg is on the page (before that a name is not kept: the icon may still come).
+var careerConvoyPhoneIconFoundByName = {};
+function careerConvoyPhoneHasIcon(name) {
+	if (typeof name !== 'string' || name === '') return false;
+	if (careerConvoyPhoneIconFoundByName.hasOwnProperty(name)) return careerConvoyPhoneIconFoundByName[name];
+	var found = !!document.getElementById('convoy-icon-' + name);
+	if (found || document.querySelector('svg.convoy-icons')) careerConvoyPhoneIconFoundByName[name] = found;
+	return found;
+}
+
+// An icon or a short text, by a name from Lua: <convoy-phone-symbol name="{{ app.icon }}"></convoy-phone-symbol>
+// shows the icon of that name if icons.svg has it, else the name as text (an app that registered a
+// letter, e.g. "T"). The icon is sized like <convoy-phone-icon> (it gets the same class); the text
+// takes the font of the place it is in. It is drawn again when the name changes and when icons.svg
+// has loaded ("convoyPhoneIconsLoaded", sent by the phone).
+careerConvoyPhoneApp.directive('convoyPhoneSymbol', [function () {
+	var SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+	return {
+		restrict: 'E',
+		link: function (scope, element, attrs) {
+			function render() {
+				var name = attrs.name || '';
+				element.empty();
+				if (!careerConvoyPhoneHasIcon(name)) {
+					element.text(name);
+					return;
+				}
+				var icon = document.createElementNS(SVG_NAMESPACE, 'svg');
+				icon.setAttribute('class', 'convoy-phone-icon');
+				icon.setAttribute('aria-hidden', 'true');
+				var use = document.createElementNS(SVG_NAMESPACE, 'use');
+				use.setAttribute('href', '#convoy-icon-' + name);
+				icon.appendChild(use);
+				element.append(icon);
+			}
+			attrs.$observe('name', render);
+			scope.$on('convoyPhoneIconsLoaded', render);
+		}
+	};
+}]);
+
+// A button you hold (the remote's arrows): <button convoy-phone-hold="nudge(1,0,0)" convoy-phone-hold-end="nudgeStop()">.
+// convoy-phone-hold runs when it is pressed with the mouse or with Enter / Space while it has the
+// focus; convoy-phone-hold-end when it is let go, the mouse leaves it or it loses the focus.
+careerConvoyPhoneApp.directive('convoyPhoneHold', ['$parse', function ($parse) {
+	var HOLD_KEYS = {'Enter': true, ' ': true, 'Spacebar': true};
+	return {
+		restrict: 'A',
+		link: function (scope, element, attrs) {
+			var onPress = $parse(attrs.convoyPhoneHold), onRelease = $parse(attrs.convoyPhoneHoldEnd);
+			var held = false;
+			function press() {
+				if (held) return;
+				held = true;
+				scope.$apply(function () { onPress(scope); });
+			}
+			function release() {
+				if (!held) return;
+				held = false;
+				scope.$apply(function () { onRelease(scope); });
+			}
+			element.on('mousedown', press);
+			element.on('mouseup mouseleave blur', release);
+			element.on('keydown', function (event) {
+				if (!HOLD_KEYS[event.key]) return;
+				event.preventDefault();
+				press();
+			});
+			element.on('keyup', function (event) {
+				if (HOLD_KEYS[event.key]) release();
+			});
+			scope.$on('$destroy', release);
+		}
+	};
+}]);
+
+// The arrow keys in a row of choices (role="radiogroup", the buttons role="radio"): left picks the
+// one before, right the one after (around the end), and the focus moves along. Only the chosen one
+// can be reached with Tab (tabindex 0, the others -1), as in any radio group.
+//   event    the keydown on the button with the focus
+//   options  [{id}], the choices in the order of their buttons
+//   index    the index of the button with the focus
+//   choose   called with the id of the new choice
+function careerConvoyPhoneArrowChoice(event, options, index, choose) {
+	var step = {'ArrowLeft': -1, 'Left': -1, 'ArrowRight': 1, 'Right': 1}[event.key];
+	if (!step || !options || !options.length) return;
+	event.preventDefault();
+	var next = (index + step + options.length) % options.length;
+	choose(options[next].id);
+	var buttons = event.currentTarget.parentNode.querySelectorAll('[role="radio"]');
+	if (buttons[next]) buttons[next].focus();
+}
+
 // A row of buttons to pick one (Fuel: the order, Tow: the winch's strength); the chosen one is
-// orange. <convoy-phone-segment-select label="Strength" options="list" selected="id" on-select="set(id)">
+// orange, the arrow keys pick the one before or after (careerConvoyPhoneArrowChoice).
+// <convoy-phone-segment-select label="Strength %" options="list" selected="id" on-select="set(id)">
 //   label      optional, a name in front of the buttons
 //   options    [{id, name, icon?}] – keep it the same array between updates (a new array on every
 //              call makes AngularJS check again and again until it gives up)
@@ -70,11 +166,21 @@ careerConvoyPhoneApp.directive('convoyPhoneSegmentSelect', [function () {
 			options: '=',
 			selected: '=',
 			onSelect: '&'
+		},
+		link: function (scope) {
+			// the button Tab reaches: the chosen one, or the first while none of them is chosen
+			scope.focusable = function (option, index) {
+				if (option.id === scope.selected) return true;
+				return index === 0 && !(scope.options || []).some(function (other) { return other.id === scope.selected; });
+			};
+			scope.arrowKey = function (event, index) {
+				careerConvoyPhoneArrowChoice(event, scope.options, index, function (id) { scope.onSelect({id: id}); });
+			};
 		}
 	};
 }]);
 
-careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', function ($scope, $element) {
+careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$timeout', function ($scope, $element, $timeout) {
 	$scope.enabled = true;
 	$scope.open = false;
 	$scope.apps = [];
@@ -101,6 +207,11 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 		$scope.$on(name, function (event, data) { if (alive()) handler(event, data); });
 	}
 
+	// icons.svg is on the page: icons by a name from Lua (convoy-phone-symbol) can be drawn now
+	$scope.$on('$includeContentLoaded', function (event, source) {
+		if (String(source).indexOf('icons.svg') >= 0) $scope.$broadcast('convoyPhoneIconsLoaded');
+	});
+
 	function lua(command) {
 		bngApi.engineLua('if careerConvoy_phone then careerConvoy_phone.' + command + ' end');
 	}
@@ -111,11 +222,26 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 		try {
 			host = $element[0].querySelector('.convoy-phone-host');
 			if (host && !$scope.$$destroyed) document.body.appendChild(host);
+			updatePhoneScale();
 		} catch (error) {}
 	}, 0);
 	$scope.$on('$destroy', function () {
 		if (host && host.parentNode) host.parentNode.removeChild(host);
 	});
+
+	// The phone gets smaller in a small window: with the space below it, it takes at most
+	// PHONE_HEIGHT_SHARE of the window's height, so the game stays in view above it; never larger than
+	// its size in app.css (--convoy-phone-height). Scaled from its bottom right corner (app.css).
+	var PHONE_HEIGHT_SHARE = 0.75;
+	function cssPixels(name) { return parseFloat(window.getComputedStyle($element[0]).getPropertyValue(name)) || 0; }
+	function updatePhoneScale() {
+		if (!host) return;
+		var needed = cssPixels('--convoy-phone-height') + cssPixels('--convoy-phone-bottom');
+		var scale = needed > 0 ? Math.min(1, window.innerHeight * PHONE_HEIGHT_SHARE / needed) : 1;
+		host.style.setProperty('--convoy-phone-scale', String(scale));
+	}
+	window.addEventListener('resize', updatePhoneScale);
+	$scope.$on('$destroy', function () { window.removeEventListener('resize', updatePhoneScale); });
 
 	// Tells Lua what is visible: the phone, and the Fuel app on it (see menu.lua uiVisible).
 	function reportView(view, visible) {
@@ -166,6 +292,19 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	$scope.canGoBackInApp = function () { return !!$scope.currentApp && $scope.currentApp.id === 'jobs' && !!$scope.jobsType; };
 	$scope.goBack = function () {
 		if ($scope.canGoBackInApp()) $scope.jobsType = null; else closeApp();
+	};
+	// Jobs, Tow, Straps and Fuel need the server. Instead of their screen the phone shows "Loading…"
+	// until it knows whether it is connected and the app's first data has come, and "No connection"
+	// without the server (phone.html): 'loading', 'offline', or null when the app's screen shows.
+	var SERVER_APPS = {jobs: true, tow: true, straps: true, fuel: true};
+	var stateArrived = false; // the first "CareerConvoyState" came: the phone knows whether it is connected
+	var dataArrived = {}; // by app id: its first data came
+	$scope.appStatus = function () {
+		var id = $scope.currentApp && $scope.currentApp.id;
+		if (!SERVER_APPS[id]) return null;
+		if (!stateArrived) return 'loading';
+		if (!$scope.connected) return 'offline';
+		return dataArrived[id] ? null : 'loading';
 	};
 	// the screen of the open app, if it is a built-in one with its own (apps/<id>.html); else null
 	var APP_SCREENS = ['jobs', 'tow', 'straps', 'fuel', 'apps', 'settings'];
@@ -243,6 +382,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 			if (!data) return;
 			if (!Array.isArray(data.straps)) data.straps = [];
 			$scope.straps = data;
+			dataArrived.straps = true;
 		});
 	});
 	//== The remote for a rope's loose end (shared/remote.html, ropeRemote.lua): in the Tow and Straps apps ==
@@ -281,8 +421,13 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 		$scope.fuelSort = sortId;
 		try { window.localStorage.setItem(SORT_KEY, sortId); } catch (error) {}
 	};
-	// fuel type whose price is highlighted (gasoline for "Nearest")
+	// the fuel whose price is large (gasoline for "Nearest"), and the other one, small with its name
 	$scope.mainFuel = function () { return $scope.fuelSort === 'diesel' ? 'diesel' : 'gasoline'; };
+	$scope.otherFuel = function () { return $scope.mainFuel() === 'diesel' ? 'gasoline' : 'diesel'; };
+	$scope.fuelName = function (fuelType) {
+		for (var index = 0; index < $scope.fuelSorts.length; index++) if ($scope.fuelSorts[index].id === fuelType) return $scope.fuelSorts[index].name;
+		return fuelType;
+	};
 	$scope.stations = function () {
 		var fuel = $scope.fuel;
 		if (!fuel || !fuel.stations) return [];
@@ -315,51 +460,68 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 		lua('uiInstall(' + JSON.stringify(String(app.id)) + ', ' + (install ? 'true' : 'false') + ')');
 	};
 
-	//== Settings app: how the phone looks, when the speed limit sign shows and in which unit; kept on this PC (localStorage) ==
+	//== Settings app: the phone's settings, kept on this PC (localStorage) ==
+	// SETTINGS_SECTIONS lists them in the order apps/settings.html shows them: a section per topic, a
+	// setting per row. A new setting is one entry in it:
+	//   id       its name in $scope.settings (the chosen option's id)
+	//   name     what the row says
+	//   kind     how it is picked: 'choice' (a row of buttons), 'wallpaper' or 'icons' (pictures,
+	//            each a block in apps/settings.html)
+	//   key      the localStorage key it is kept under
+	//   event    optional: a window event that tells others of a change (the speed limit sign,
+	//            CareerConvoy-SpeedLimit/app.js, reads its settings from the same keys)
+	//   options  [{id, name}], the first one is the default
 	// A wallpaper is a file ui/careerConvoy/wallpapers/<id>.svg; an icon theme is a class
-	// convoy-phone-app-icon-<id> in app.css ("Colors": each app in the color it registered with). The speed
-	// limit sign (CareerConvoy-SpeedLimit/app.js) reads its choices from the same keys and hears a change
-	// as a window event (LOOK_EVENTS). The first of each list is the default.
-	$scope.WALLPAPERS = [{id: 'ember', name: 'Ember'}, {id: 'dusk', name: 'Dusk'}, {id: 'night-road', name: 'Night road'},
+	// convoy-phone-app-icon-<id> in app.css ("Colors": each app in the color it registered with).
+	var WALLPAPERS = [{id: 'ember', name: 'Ember'}, {id: 'dusk', name: 'Dusk'}, {id: 'night-road', name: 'Night road'},
 		{id: 'contours', name: 'Contours'}, {id: 'hazard', name: 'Hazard'}, {id: 'carbon', name: 'Carbon'}];
-	$scope.ICON_THEMES = [{id: 'beamng', name: 'BeamNG'}, {id: 'colors', name: 'Colors'}, {id: 'dark', name: 'Dark'},
+	var ICON_THEMES = [{id: 'beamng', name: 'BeamNG'}, {id: 'colors', name: 'Colors'}, {id: 'dark', name: 'Dark'},
 		{id: 'glass', name: 'Glass'}];
-	$scope.SIGN_MODES = [{id: 'off', name: 'Off'}, {id: 'taxi', name: 'Taxi rides'}, {id: 'always', name: 'Always'}];
-	// "BeamNG": the unit of the game's own settings
-	$scope.SPEED_UNITS = [{id: 'game', name: 'BeamNG'}, {id: 'kmh', name: 'km/h'}, {id: 'mph', name: 'mph'}];
-	var LOOK_KEYS = {wallpaper: 'careerConvoyPhoneWallpaper', icons: 'careerConvoyPhoneIcons', sign: 'careerConvoySpeedSign',
-		unit: 'careerConvoySpeedUnit'};
-	var LOOK_LISTS = {wallpaper: $scope.WALLPAPERS, icons: $scope.ICON_THEMES, sign: $scope.SIGN_MODES, unit: $scope.SPEED_UNITS};
-	var LOOK_EVENTS = {sign: 'careerConvoySpeedSign', unit: 'careerConvoySpeedUnit'};
-	// the id if the list has it, else the list's first (a stored id that is gone, nothing stored)
-	function lookId(what, id) {
-		var list = LOOK_LISTS[what];
-		for (var index = 0; index < list.length; index++) if (list[index].id === id) return id;
-		return list[0].id;
+	$scope.SETTINGS_SECTIONS = [
+		{title: 'Phone', settings: [
+			{id: 'wallpaper', name: 'Wallpaper', kind: 'wallpaper', key: 'careerConvoyPhoneWallpaper', options: WALLPAPERS},
+			{id: 'icons', name: 'App icons', kind: 'icons', key: 'careerConvoyPhoneIcons', options: ICON_THEMES}
+		]},
+		{title: 'Speed limit sign', settings: [
+			{id: 'sign', name: 'Show', kind: 'choice', key: 'careerConvoySpeedSign', event: 'careerConvoySpeedSign',
+				options: [{id: 'off', name: 'Off'}, {id: 'taxi', name: 'Taxi rides'}, {id: 'always', name: 'Always'}]},
+			// "BeamNG": the unit of the game's own settings
+			{id: 'unit', name: 'Unit', kind: 'choice', key: 'careerConvoySpeedUnit', event: 'careerConvoySpeedUnit',
+				options: [{id: 'game', name: 'BeamNG'}, {id: 'kmh', name: 'km/h'}, {id: 'mph', name: 'mph'}]}
+		]}
+	];
+	// the option's id if the setting has it, else its first (a stored id that is gone, nothing stored)
+	function optionId(setting, id) {
+		for (var index = 0; index < setting.options.length; index++) if (setting.options[index].id === id) return id;
+		return setting.options[0].id;
 	}
-	function readLook(what) {
-		try { return lookId(what, window.localStorage.getItem(LOOK_KEYS[what])); } catch (error) { return lookId(what, null); }
-	}
-	function setLook(what, id) {
-		$scope.look[what] = lookId(what, id);
-		try { window.localStorage.setItem(LOOK_KEYS[what], $scope.look[what]); } catch (error) {}
-		if (LOOK_EVENTS[what]) {
-			try { window.dispatchEvent(new CustomEvent(LOOK_EVENTS[what], {detail: $scope.look[what]})); } catch (error) {}
+	$scope.settings = {};
+	$scope.SETTINGS_SECTIONS.forEach(function (section) {
+		section.settings.forEach(function (setting) {
+			var stored = null;
+			try { stored = window.localStorage.getItem(setting.key); } catch (error) {}
+			$scope.settings[setting.id] = optionId(setting, stored);
+		});
+	});
+	$scope.setSetting = function (setting, id) {
+		$scope.settings[setting.id] = optionId(setting, id);
+		try { window.localStorage.setItem(setting.key, $scope.settings[setting.id]); } catch (error) {}
+		if (setting.event) {
+			try { window.dispatchEvent(new CustomEvent(setting.event, {detail: $scope.settings[setting.id]})); } catch (error) {}
 		}
-	}
-	$scope.look = {wallpaper: readLook('wallpaper'), icons: readLook('icons'), sign: readLook('sign'), unit: readLook('unit')};
-	$scope.setWallpaper = function (id) { setLook('wallpaper', id); };
-	$scope.setIconTheme = function (id) { setLook('icons', id); };
-	$scope.setSignMode = function (id) { setLook('sign', id); };
-	$scope.setSpeedUnit = function (id) { setLook('unit', id); };
+	};
+	// the arrow keys in a setting's pictures (wallpapers, icon themes) pick the one before or after
+	$scope.settingArrowKey = function (event, setting, index) {
+		careerConvoyPhoneArrowChoice(event, setting.options, index, function (id) { $scope.setSetting(setting, id); });
+	};
 	// a wallpaper as a background (default: the chosen one)
 	$scope.wallpaperStyle = function (id) {
-		return {'background-image': 'url(/ui/careerConvoy/wallpapers/' + (id || $scope.look.wallpaper) + '.svg)'};
+		return {'background-image': 'url(/ui/careerConvoy/wallpapers/' + (id || $scope.settings.wallpaper) + '.svg)'};
 	};
 	// an app icon in an icon theme (default: the chosen one): its class, and its own color in "Colors"
-	$scope.appIconClass = function (theme) { return 'convoy-phone-app-icon-' + (theme || $scope.look.icons); };
+	$scope.appIconClass = function (theme) { return 'convoy-phone-app-icon-' + (theme || $scope.settings.icons); };
 	$scope.appIconStyle = function (app, theme) {
-		return (theme || $scope.look.icons) === 'colors' && app ? {'background': app.color} : {};
+		return (theme || $scope.settings.icons) === 'colors' && app ? {'background': app.color} : {};
 	};
 
 	//== Jobs app (lua/ge/extensions/careerConvoy/jobs.lua) ==
@@ -424,7 +586,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	};
 	// the license a job type's jobs need ({name, owned}), or null when they need none (default: the open one)
 	$scope.jobLicense = function (type) { return $scope.jobs.licenses[type || $scope.jobsType] || null; };
-	// without it the job type's jobs are greyed out and can't be taken (the server refuses them too)
+	// without it the job type's jobs are locked (dim, with a lock) and can't be taken (the server refuses them too)
 	$scope.jobLicenseMissing = function (type) { var license = $scope.jobLicense(type); return !!license && !license.owned; };
 	// the "On duty" switch of a job type (default: the open one): true/false, null if it has none
 	$scope.jobDuty = function (type) {
@@ -444,11 +606,22 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	$scope.jobsCall = function (command) {
 		bngApi.engineLua('if careerConvoy_jobs then careerConvoy_jobs.' + command + ' end');
 	};
-	// whether icons.svg (ui/careerConvoy/, loaded into the page by phone.html) has this icon; else the
-	// name is shown as text (an app that registered a letter, e.g. "T")
-	$scope.hasIcon = function (name) {
-		return typeof name === 'string' && name !== '' && !!document.getElementById('convoy-icon-' + name);
+	// "Give up" asks first: the first click turns it into a red "Sure?", only a second one within
+	// GIVE_UP_SECONDS gives your job up; else it turns back
+	var GIVE_UP_SECONDS = 3;
+	var giveUpTimer = null;
+	$scope.giveUpAsked = false;
+	$scope.giveUp = function () {
+		$timeout.cancel(giveUpTimer);
+		if ($scope.giveUpAsked) {
+			$scope.giveUpAsked = false;
+			$scope.jobsCall('uiGiveUp()');
+			return;
+		}
+		$scope.giveUpAsked = true;
+		giveUpTimer = $timeout(function () { $scope.giveUpAsked = false; }, GIVE_UP_SECONDS * 1000);
 	};
+	$scope.$on('$destroy', function () { $timeout.cancel(giveUpTimer); });
 	$scope.money = function (amount) { return '$' + Math.round(Number(amount) || 0).toLocaleString('en-US'); };
 	// the XP a job gives, under its pay ('' without any)
 	$scope.xpText = function (amount) { var xp = Math.round(Number(amount) || 0); return xp > 0 ? '+' + xp + ' XP' : ''; };
@@ -463,6 +636,13 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 		var deg = Math.round(360 * Math.max(0, Math.min(1, Number(level && level.share) || 0)));
 		return 'conic-gradient(var(--convoy-phone-info) ' + deg + 'deg, var(--convoy-phone-control) ' + deg + 'deg)';
 	};
+	// the levels you can't take yet are folded into one row each; a click opens one (by job type and level)
+	var lockedLevelsOpen = {};
+	$scope.lockedLevelOpen = function (type, minLevel) { return lockedLevelsOpen[type + ':' + minLevel] === true; };
+	$scope.toggleLockedLevel = function (type, minLevel) {
+		lockedLevelsOpen[type + ':' + minLevel] = !$scope.lockedLevelOpen(type, minLevel);
+	};
+	$scope.jobCountText = function (count) { return count + (count === 1 ? ' job' : ' jobs'); };
 	// a job's tags in one line, for the list ("Engine failure · Flat tire")
 	$scope.tagLine = function (job) {
 		return job.tags.map(function (tag) { return tag.text; }).join(' · ');
@@ -535,6 +715,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 			$scope.jobs = {enabled: data.enabled === true, sections: sections, open: Number(data.open) || 0, active: active,
 				licenses: licenses};
 			$scope.jobTypes = jobTypesOf(sections);
+			dataArrived.jobs = true;
 		});
 	});
 
@@ -578,9 +759,11 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 			if (!data) return;
 			if (!Array.isArray(data.nearby)) data.nearby = [];
 			if (!Array.isArray(data.strengths)) data.strengths = [];
-			// the strengths as options of the segment select, built once per update
-			data.strengthOptions = data.strengths.map(function (strength) { return {id: strength, name: strength + '%'}; });
+			// the strengths as options of the segment select, built once per update; the "%" is in its label
+			// (5 strengths with "%" each don't fit in one row)
+			data.strengthOptions = data.strengths.map(function (strength) { return {id: strength, name: String(strength)}; });
 			$scope.tow = data;
+			dataArrived.tow = true;
 		});
 	});
 
@@ -641,10 +824,15 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 			$scope.timeInfo = {isDay: data.isDay, paused: data.paused === true, secondsToSwitch: data.secondsToSwitch,
 				dayStart: data.dayStart, nightStart: data.nightStart};
 			$scope.connected = data.connected === true;
+			stateArrived = true;
 			var list = data.players && Array.isArray(data.players.list) ? data.players.list : null;
 			$scope.players = list ? list.length : '–';
 			// fuel is false while the Fuel app is closed: keep the last list until fresh prices arrive
-			if (data.fuel !== false) $scope.fuel = data.fuel || null;
+			// (null: no gas stations on this map)
+			if (data.fuel !== false) {
+				$scope.fuel = data.fuel || null;
+				dataArrived.fuel = true;
+			}
 		});
 	});
 

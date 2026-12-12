@@ -51,10 +51,9 @@
 						<button class="convoy-phone-app" ng-repeat="app in homeApps track by app.id" ng-click="openApp(app)"
 							title="{{ app.title }}">
 							<span class="convoy-phone-app-icon" ng-class="appIconClass()" ng-style="appIconStyle(app)">
-								<convoy-phone-icon ng-if="hasIcon(app.icon)" name="{{ app.icon }}"></convoy-phone-icon>
-								<span ng-if="!hasIcon(app.icon)" ng-bind="app.icon"></span>
+								<convoy-phone-symbol name="{{ app.icon }}"></convoy-phone-symbol>
 							</span>
-							<span class="convoy-phone-app-title" ng-bind="app.title"></span>
+							<span class="convoy-phone-app-title convoy-phone-ellipsis" ng-bind="app.title"></span>
 						</button>
 					</div>
 					<div class="convoy-phone-card convoy-phone-empty" ng-if="!homeApps.length">
@@ -72,24 +71,37 @@
 							<convoy-phone-icon name="chevron-left"></convoy-phone-icon>
 							<span ng-bind="canGoBackInApp() ? currentApp.title : 'Home'"></span>
 						</button>
-						<span class="convoy-phone-appbar-title" ng-bind="appTitle()"></span>
+						<span class="convoy-phone-appbar-title convoy-phone-ellipsis" ng-bind="appTitle()"></span>
 					</div>
 					<!-- your job, as a strip above the apps you use for it (Tow, Straps); opens it in Jobs -->
 					<button class="convoy-phone-jobstrip" ng-if="jobStripShown()" ng-click="openJobs()"
 						title="Open the Jobs app">
 						<span class="convoy-phone-pill convoy-phone-pill-accent">Job</span>
-						<span class="convoy-phone-jobstrip-text" ng-bind="jobStepText()"></span>
+						<span class="convoy-phone-jobstrip-text convoy-phone-ellipsis" ng-bind="jobStepText()"></span>
 						<span class="convoy-phone-dim-text" ng-if="jobs.active.distance !== undefined"
 							ng-bind="formatDistance(jobs.active.distance)"></span>
 					</button>
+					<!-- an app that needs the server (Jobs, Tow, Straps, Fuel; appStatus in app.js): "Loading…" until
+					     its data is there, "No connection" without the server, else its screen -->
+					<div class="convoy-phone-appbody convoy-phone-appbody-center" ng-if="appStatus() === 'loading'" role="status">
+						<div class="convoy-phone-empty">
+							<span class="convoy-phone-spinner" aria-hidden="true"></span>
+							<span>Loading…</span>
+						</div>
+					</div>
+					<div class="convoy-phone-appbody convoy-phone-appbody-center" ng-if="appStatus() === 'offline'" role="status">
+						<div class="convoy-phone-empty">
+							<convoy-phone-icon name="signal-off"></convoy-phone-icon>
+							<b>No connection</b>
+						</div>
+					</div>
 					<!-- the screen of a built-in app (apps/<id>.html, appScreen in app.js); each file says at
 					     its top what it shows -->
-					<div class="convoy-phone-appscreen" ng-if="appScreen()" ng-include="appScreen()"></div>
+					<div class="convoy-phone-appscreen" ng-if="appScreen() && !appStatus()" ng-include="appScreen()"></div>
 					<!-- an app without a screen of its own: its icon, large -->
 					<div class="convoy-phone-appbody convoy-phone-appbody-center" ng-if="!appScreen()">
 						<span class="convoy-phone-app-icon convoy-phone-app-icon-big" ng-class="appIconClass()" ng-style="appIconStyle(currentApp)">
-							<convoy-phone-icon ng-if="hasIcon(currentApp.icon)" name="{{ currentApp.icon }}"></convoy-phone-icon>
-							<span ng-if="!hasIcon(currentApp.icon)" ng-bind="currentApp.icon"></span>
+							<convoy-phone-symbol name="{{ currentApp.icon }}"></convoy-phone-symbol>
 						</span>
 					</div>
 				</div>
@@ -97,7 +109,7 @@
 				<!-- an incoming call (phone.lua ring), over everything until it is answered or rings out:
 				     the bar runs down while it rings -->
 				<div class="convoy-phone-call" ng-if="call">
-					<span class="convoy-phone-call-icon"><convoy-phone-icon ng-if="hasIcon(call.icon)" name="{{ call.icon }}"></convoy-phone-icon></span>
+					<span class="convoy-phone-call-icon"><convoy-phone-symbol name="{{ call.icon }}"></convoy-phone-symbol></span>
 					<div class="convoy-phone-call-title" ng-bind="call.title"></div>
 					<div class="convoy-phone-call-text" ng-if="call.text" ng-bind="call.text"></div>
 					<div class="convoy-phone-dim-text" ng-if="call.detail" ng-bind="call.detail"></div>
@@ -109,17 +121,18 @@
 				</div>
 
 				<!-- home bar: back to the home screen; on the home screen it puts the phone away -->
-				<div class="convoy-phone-homebar" ng-click="homeBar()" title="{{ currentApp ? 'Home' : 'Put the phone away' }}">
+				<button class="convoy-phone-homebar" ng-click="homeBar()" title="{{ currentApp ? 'Home' : 'Put the phone away' }}"
+					aria-label="{{ currentApp ? 'Home' : 'Put the phone away' }}">
 					<i></i>
-				</div>
+				</button>
 			</div>
 		</div>
 	</div>
 
 	<!-- tab at the right edge: takes the phone out / puts it away -->
-	<div class="convoy-menu-tab convoy-phone-tab" ng-class="{'convoy-phone-tab-open': open}" ng-click="toggle()"
-		title="{{ open ? 'Put the phone away' : 'Take the phone out (F4)' }}">
+	<button class="convoy-menu-tab convoy-phone-tab" ng-class="{'convoy-phone-tab-open': open}" ng-click="toggle()"
+		title="{{ open ? 'Put the phone away' : 'Take the phone out (F4)' }}" aria-label="{{ open ? 'Put the phone away' : 'Take the phone out' }}">
 		<convoy-phone-icon class="convoy-menu-logo" name="phone"></convoy-phone-icon>
-		<span class="convoy-menu-tab-arrow" ng-bind="open ? '>' : '<'"></span>
-	</div>
+		<span class="convoy-menu-tab-arrow" ng-bind="open ? '>' : '<'" aria-hidden="true"></span>
+	</button>
 </div>
