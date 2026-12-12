@@ -586,7 +586,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 	};
 	// the license a job type's jobs need ({name, owned}), or null when they need none (default: the open one)
 	$scope.jobLicense = function (type) { return $scope.jobs.licenses[type || $scope.jobsType] || null; };
-	// without it the job type's jobs are greyed out and can't be taken (the server refuses them too)
+	// without it the job type's jobs are locked (dim, with a lock) and can't be taken (the server refuses them too)
 	$scope.jobLicenseMissing = function (type) { var license = $scope.jobLicense(type); return !!license && !license.owned; };
 	// the "On duty" switch of a job type (default: the open one): true/false, null if it has none
 	$scope.jobDuty = function (type) {

@@ -32,7 +32,7 @@
 
 	<!-- the page of one job type: its jobs -->
 	<div class="convoy-phone-stack convoy-phone-jobpage" ng-if="jobsType">
-		<!-- the job type's jobs need a license you don't have: they are greyed out below -->
+		<!-- the job type's jobs need a license you don't have: they are locked below -->
 		<div class="convoy-phone-card convoy-phone-card-warn convoy-phone-item convoy-phone-item-wrap" ng-if="jobs.enabled && jobLicenseMissing()">
 			<span class="convoy-phone-item-icon convoy-phone-item-icon-warn"><convoy-phone-icon name="lock"></convoy-phone-icon></span>
 			<span class="convoy-phone-item-text">

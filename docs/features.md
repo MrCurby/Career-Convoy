@@ -114,7 +114,7 @@ A small shared economy that makes delivery jobs matter for everyone:
 
 Open the phone (**F4**) and tap **Fuel**:
 
-- All stations of the map with gasoline (**G**) and diesel (**D**) prices, in the map's unit. On West Coast USA that is per gallon, like the signs.
+- All stations of the map with their prices, in the map's unit. On West Coast USA that is per gallon, like the signs. The price of the fuel you sort by is large (gasoline for **Nearest**), the other one small with its name (*Diesel $1.31/L*).
 - **Sort** by gasoline or diesel price, cheapest first and highlighted in green, or by distance (**Nearest**).
 - A green *−10 %* means that fuel is currently cheaper there because of deliveries.
 - Distance to you, and **Go** to set a route to the station. **Stop** ends it. The station's position is the middle of its pumps. The route is the game's own navigation on the map's road network.
@@ -245,14 +245,14 @@ Cars break down at the roadside, and somebody has to tow them to a repair shop. 
 - **Pay:** $150 plus $120 per km of the tow, 25 % more with a flat tire, more for harder jobs and for your level (see below). The server can change it (`client.jobPay`).
 - **Damage costs:** new damage on the way costs part of the pay, up to half of it. Dragging the car along on the rope is allowed, but it usually costs more than loading it.
 - **Your job on the phone:** the Jobs app shows your job with its steps (*Pick up → Tow → Paid*), the distance and **Route** to set the route again. The Tow and Straps apps show it in a small strip at the top.
-- **Give up** in the Jobs app removes the car; the job is open again for everyone. If you leave the server or don't finish within 30 minutes, it is open again too.
+- **Give up** in the Jobs app (tap it, then **Sure?** within 3 seconds) removes the car; the job is open again for everyone. If you leave the server or don't finish within 30 minutes, it is open again too.
 - New jobs come in by themselves. There are always some for everyone on the server: 3 open jobs for beginners and 3 at the highest level each player has reached. They appear only on normal roads and never right next to a player.
 
 ### Levels
 
 Every job you finish gives you **XP**, and with enough XP you reach the next **level** (up to level 10). Every kind of job has its own level. In the Jobs app, a ring above the jobs shows your level and fills up on the way to the next one.
 
-- **Harder jobs:** jobs come in four kinds, each from a level on. The Jobs app groups them by that level, yours at the top. The ones you can't take yet are at the bottom, grey with a lock.
+- **Harder jobs:** jobs come in four kinds, each from a level on. The Jobs app groups them by that level, yours at the top. The ones you can't take yet are at the bottom, one row per level with a lock (*Level 6 · 1 job*); tap it to see its jobs.
 
   | From level | Jobs |
   |---|---|

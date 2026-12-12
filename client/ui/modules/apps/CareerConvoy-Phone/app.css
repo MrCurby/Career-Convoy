@@ -1,8 +1,9 @@
 /* Career-Convoy Phone, in the style of BeamNG: dark, flat surfaces, BeamNG orange as the one accent.
    The tab at the screen edge uses the menu's style (CareerConvoy-Menu/app.css). Everything on the
-   phone is built from the tokens and building blocks at the top of this file (colors, text sizes
-   corners, spaces and icon sizes as variables; cards, pills, buttons, rows); the parts of the shell and of each app
-   follow in the order of their files: phone.html, apps/jobs, tow, straps, fuel, settings, shared/remote. */
+   phone is built from the tokens and building blocks at the top of this file (colors, text sizes,
+   corners, spaces and icon sizes as variables; cards, pills, buttons, rows, lists); the parts of the
+   shell and of each app follow in the order of their files: phone.html, apps/jobs, tow, straps, fuel,
+   settings, apps, shared/remote. */
 
 /*== Tab ==*/
 .convoy-phone-root .convoy-phone-tab {
@@ -42,7 +43,8 @@
 	--convoy-phone-shadow: 0 2px 8px var(--convoy-phone-shade);
 	--convoy-phone-shadow-l: 0 8px 20px var(--convoy-phone-shade);
 	--convoy-phone-text-shadow: 0 1px 6px var(--convoy-phone-shade-strong);
-	/* solid greys: the phone's frame, the notch, a pill that sits on a line */
+	/* solid greys: the phone's frame (also a pill that sits on a line, the dark icons), the notch,
+	   the "Colors" icons before an app has its own */
 	--convoy-phone-frame: #2a2c31;
 	--convoy-phone-frame-deep: #141518;
 	--convoy-phone-notch: #050506;
