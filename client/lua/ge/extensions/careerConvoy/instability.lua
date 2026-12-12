@@ -8,12 +8,18 @@
 -- blows up more than 3 times within 4 seconds.
 -- That is left as it is. Here:
 --
--- 1. Blocking a cause: BeamMP sets another player's vehicle in place when it is too far off
+-- 1. Blocking causes: BeamMP sets another player's vehicle in place when it is too far off
 --    (positionGE.setPositionRotationVelocity: position, rotation and velocity straight into the
---    physics) and never checks the numbers. That call is dropped if a value is not a finite
---    number, or if the vehicle itself already is (its velocity or direction). The forces BeamMP
---    uses otherwise are guarded inside the vehicle (careerConvoySyncGuard.lua). Dropped calls are
---    summed up in the log every LOG_DROPS_EVERY seconds.
+--    physics).
+--    - It never checks the numbers. That call is dropped if a value is not a finite number, or
+--      if the vehicle itself already is (its velocity or direction). The forces BeamMP uses
+--      otherwise are guarded inside the vehicle (careerConvoySyncGuard.lua).
+--    - A long jump tears the vehicle apart. That happens when another player's traffic takes a
+--      car from its hidden reserve and puts it somewhere else (gameplay_traffic: the pool, then
+--      spawn.safeTeleport): the copy here jumps hundreds of meters at once. A placement further
+--      than JUMP_DISTANCE plus JUMP_SECONDS of driving resets the copy at its new place instead,
+--      as BeamMP does when the owner resets a vehicle (onServerVehicleResetted).
+--    Dropped and reset placements are summed up in the log every LOG_PLACEMENTS_EVERY seconds.
 --
 -- 2. Finding the cause: each vehicle in the log line also says what happened just before -
 --    its speed, how long ago it was spawned, reset or set in place by BeamMP, whether it was
@@ -33,14 +39,21 @@ local instability = {}
 local util
 
 local CHECK_EVERY = 1 -- s between two checks of the BeamMP patch
-local LOG_DROPS_EVERY = 10 -- s: dropped placements are summed up in one log line
+local LOG_PLACEMENTS_EVERY = 10 -- s: dropped and reset placements are summed up in the log
+local JUMP_DISTANCE = 50 -- m: a placement further than this (plus JUMP_SECONDS of driving) is a jump
+local JUMP_SECONDS = 1 -- s of driving at the vehicle's speed that still count as catching up
 local BURST = 0.5 -- s: reports within this time belong to one glitch
 local TOAST_SECONDS = 8
 local NEAR_RANGE = 50 -- m: the nearest other player's vehicle is named only within this range
 local MAX_LISTED = 5 -- own vehicles listed in one convoy_glitch
 
 local sinceCheck = CHECK_EVERY
-local drops = { count = 0, since = 0, owners = {} }
+-- placements that were not passed on to BeamMP, per reason: {count, owners = {[name] = true}}
+local function newTallies()
+	return { invalid = { count = 0, owners = {} }, jump = { count = 0, owners = {} } }
+end
+local tallies = newTallies()
+local sinceLoggedPlacements = 0
 local burst = nil -- {since, hits = {[game id] = {own, owner, playerVehicle, context}}}
 -- game id -> {spawned, reset, placed}: when that last happened (clock)
 local recent = {}
@@ -63,6 +76,10 @@ local function call(vehicle, method)
 	end
 	local ok, result = pcall(vehicle[method], vehicle)
 	return ok and result or nil
+end
+
+local function positionOf(vehicle)
+	return util.plainVector(call(vehicle, "getPosition"))
 end
 
 -- serverId, entry of a game id in BeamMP's list, or nil
@@ -119,38 +136,91 @@ local function validPlacement(vehicle, data)
 		and finiteVector(call(vehicle, "getDirectionVectorUp")) ~= nil
 end
 
+-- true if the placement (already checked by validPlacement) moves the vehicle further than its
+-- speed explains
+local function isJump(vehicle, positionData)
+	local here = positionOf(vehicle)
+	if not here then
+		return false
+	end
+	local target = finiteVector(positionData.pos)
+	local velocity = finiteVector(positionData.vel)
+	local speed = math.sqrt(velocity.x ^ 2 + velocity.y ^ 2 + velocity.z ^ 2)
+	return util.distance(here, target) > JUMP_DISTANCE + speed * JUMP_SECONDS
+end
+
+-- puts the vehicle at the placement's position and rotation with a reset, like BeamMP's
+-- onServerVehicleResetted; true if that worked
+local function resetAtPlacement(vehicle, positionData)
+	local position, rotation = finiteVector(positionData.pos), positionData.rot
+	return pcall(function()
+		vehicle:setPositionRotation(position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w)
+		vehicle:resetBrokenFlexMesh()
+	end)
+end
+
+local function countPlacement(tally, gameVehicleId)
+	tally.count = tally.count + 1
+	local multiplayerVehicles, entry = util.multiplayerVehicles(), nil
+	if multiplayerVehicles then
+		entry = select(2, entryOf(multiplayerVehicles, gameVehicleId))
+	end
+	tally.owners[entry and entry.ownerName or "unknown"] = true
+end
+
 local function makeSetPositionRotationVelocity(original)
 	return function(gameVehicleId, positionData, ...)
 		local vehicle = be:getObjectByID(gameVehicleId)
-		if validPlacement(vehicle, positionData) then
-			recent[gameVehicleId] = recent[gameVehicleId] or {}
-			recent[gameVehicleId].placed = os.clockhp()
-			return original(gameVehicleId, positionData, ...)
+		if not validPlacement(vehicle, positionData) then
+			countPlacement(tallies.invalid, gameVehicleId)
+			return
 		end
-		drops.count = drops.count + 1
-		local multiplayerVehicles, entry = util.multiplayerVehicles(), nil
-		if multiplayerVehicles then
-			entry = select(2, entryOf(multiplayerVehicles, gameVehicleId))
+		recent[gameVehicleId] = recent[gameVehicleId] or {}
+		recent[gameVehicleId].placed = os.clockhp()
+		if isJump(vehicle, positionData) and resetAtPlacement(vehicle, positionData) then
+			countPlacement(tallies.jump, gameVehicleId)
+			return
 		end
-		drops.owners[entry and entry.ownerName or "unknown"] = true
+		return original(gameVehicleId, positionData, ...)
 	end
 end
 
-local function logDrops(now)
-	if drops.count == 0 or now - drops.since < LOG_DROPS_EVERY then
-		return
-	end
+local function ownerList(tally)
 	local owners = {}
-	for name in pairs(drops.owners) do
+	for name in pairs(tally.owners) do
 		table.insert(owners, name)
 	end
 	table.sort(owners)
-	util.log(
-		"W",
-		"instability",
-		"blocked " .. drops.count .. " placement(s) with invalid values for: " .. table.concat(owners, ", ")
-	)
-	drops = { count = 0, since = now, owners = {} }
+	return table.concat(owners, ", ")
+end
+
+local function logPlacements(seconds)
+	sinceLoggedPlacements = sinceLoggedPlacements + seconds
+	if sinceLoggedPlacements < LOG_PLACEMENTS_EVERY then
+		return
+	end
+	sinceLoggedPlacements = 0
+	if tallies.invalid.count > 0 then
+		util.log(
+			"W",
+			"instability",
+			"blocked "
+				.. tallies.invalid.count
+				.. " placement(s) with invalid values for: "
+				.. ownerList(tallies.invalid)
+		)
+	end
+	if tallies.jump.count > 0 then
+		util.log(
+			"I",
+			"instability",
+			"reset "
+				.. tallies.jump.count
+				.. " vehicle(s) at their new place instead of a long jump for: "
+				.. ownerList(tallies.jump)
+		)
+	end
+	tallies = newTallies()
 end
 
 function instability.ensurePatches()
@@ -158,10 +228,6 @@ function instability.ensurePatches()
 end
 
 --== 2. What happened just before ===============================================
-
-local function positionOf(vehicle)
-	return util.plainVector(call(vehicle, "getPosition"))
-end
 
 local function ago(time, now)
 	return time and math.floor((now - time) * 10 + 0.5) / 10 or nil
@@ -384,20 +450,23 @@ function instability.onUpdate(dtReal)
 	if burst and os.clockhp() - burst.since >= BURST then
 		finishBurst()
 	end
-	sinceCheck = sinceCheck + (tonumber(dtReal) or 0)
+	local seconds = tonumber(dtReal) or 0
+	sinceCheck = sinceCheck + seconds
+	if util.isMP() then
+		logPlacements(seconds)
+	end
 	if sinceCheck < CHECK_EVERY then
 		return
 	end
 	sinceCheck = 0
 	if util.isMP() then
 		instability.ensurePatches()
-		logDrops(os.clockhp())
 	end
 end
 
 function instability.onBeamMPServerLeave()
 	burst, sinceCheck, recent = nil, CHECK_EVERY, {}
-	drops = { count = 0, since = 0, owners = {} }
+	tallies, sinceLoggedPlacements = newTallies(), 0
 end
 
 function instability.onExtensionLoaded()
