@@ -21,7 +21,7 @@
 						ng-keydown="settingArrowKey($event, setting, $index)" tabindex="{{ settings[setting.id] === wallpaper.id ? 0 : -1 }}"
 						role="radio" aria-checked="{{ settings[setting.id] === wallpaper.id }}">
 						<span class="convoy-phone-wallpaper-thumb" ng-style="wallpaperStyle(wallpaper.id)"></span>
-						<span ng-bind="wallpaper.name"></span>
+						<span class="convoy-phone-option-name" ng-bind="wallpaper.name"></span>
 					</button>
 				</div>
 
@@ -38,7 +38,7 @@
 								<convoy-phone-symbol name="{{ app.icon }}"></convoy-phone-symbol>
 							</span>
 						</span>
-						<span ng-bind="iconTheme.name"></span>
+						<span class="convoy-phone-option-name" ng-bind="iconTheme.name"></span>
 					</button>
 				</div>
 			</div>

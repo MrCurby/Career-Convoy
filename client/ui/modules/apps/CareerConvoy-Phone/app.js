@@ -150,7 +150,7 @@ function careerConvoyPhoneArrowChoice(event, options, index, choose) {
 
 // A row of buttons to pick one (Fuel: the order, Tow: the winch's strength); the chosen one is
 // orange, the arrow keys pick the one before or after (careerConvoyPhoneArrowChoice).
-// <convoy-phone-segment-select label="Strength" options="list" selected="id" on-select="set(id)">
+// <convoy-phone-segment-select label="Strength %" options="list" selected="id" on-select="set(id)">
 //   label      optional, a name in front of the buttons
 //   options    [{id, name, icon?}] – keep it the same array between updates (a new array on every
 //              call makes AngularJS check again and again until it gives up)
@@ -744,8 +744,9 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 			if (!data) return;
 			if (!Array.isArray(data.nearby)) data.nearby = [];
 			if (!Array.isArray(data.strengths)) data.strengths = [];
-			// the strengths as options of the segment select, built once per update
-			data.strengthOptions = data.strengths.map(function (strength) { return {id: strength, name: strength + '%'}; });
+			// the strengths as options of the segment select, built once per update; the "%" is in its label
+			// (5 strengths with "%" each don't fit in one row)
+			data.strengthOptions = data.strengths.map(function (strength) { return {id: strength, name: String(strength)}; });
 			$scope.tow = data;
 			dataArrived.tow = true;
 		});

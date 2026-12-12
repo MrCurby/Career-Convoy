@@ -11,14 +11,17 @@
 				<span class="convoy-phone-dim-text" ng-if="station.distance !== undefined" ng-bind="formatDistance(station.distance)"></span>
 			</div>
 			<div class="convoy-phone-station-bottom">
-				<span class="convoy-phone-price convoy-phone-price-main" ng-if="station.fuels[mainFuel()]"
-					ng-class="{'convoy-phone-price-off': station.fuels[mainFuel()].discount > 0}">
-					<span ng-bind="formatPrice(station.fuels[mainFuel()])"></span>
-					<span class="convoy-phone-price-small" ng-if="station.fuels[mainFuel()].discount > 0" ng-bind="'−' + station.fuels[mainFuel()].discount + '%'"></span>
+				<!-- the prices; the small one goes below the large one when they don't fit side by side -->
+				<span class="convoy-phone-station-prices">
+					<span class="convoy-phone-price convoy-phone-price-main" ng-if="station.fuels[mainFuel()]"
+						ng-class="{'convoy-phone-price-off': station.fuels[mainFuel()].discount > 0}">
+						<span ng-bind="formatPrice(station.fuels[mainFuel()])"></span>
+						<span class="convoy-phone-price-small" ng-if="station.fuels[mainFuel()].discount > 0" ng-bind="'−' + station.fuels[mainFuel()].discount + '%'"></span>
+					</span>
+					<span class="convoy-phone-price" ng-if="!station.fuels[mainFuel()]" ng-bind="'No ' + fuelName(mainFuel()).toLowerCase()"></span>
+					<span class="convoy-phone-price" ng-if="station.fuels[otherFuel()]" ng-class="{'convoy-phone-price-off': station.fuels[otherFuel()].discount > 0}"
+						ng-bind="fuelName(otherFuel()) + ' ' + formatPrice(station.fuels[otherFuel()])"></span>
 				</span>
-				<span class="convoy-phone-price" ng-if="!station.fuels[mainFuel()]" ng-bind="'No ' + fuelName(mainFuel()).toLowerCase()"></span>
-				<span class="convoy-phone-price" ng-if="station.fuels[otherFuel()]" ng-class="{'convoy-phone-price-off': station.fuels[otherFuel()].discount > 0}"
-					ng-bind="fuelName(otherFuel()) + ' ' + formatPrice(station.fuels[otherFuel()])"></span>
 				<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-station-go" ng-if="station.canNavigate && fuel.navigating !== station.id"
 					ng-click="navigate(station.id)" title="Route to this station">Go</button>
 				<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary convoy-phone-station-go" ng-if="fuel.navigating === station.id"

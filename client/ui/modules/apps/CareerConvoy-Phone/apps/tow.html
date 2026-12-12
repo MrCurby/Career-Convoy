@@ -24,7 +24,7 @@
 			<li ng-repeat="vehicle in tow.nearby track by vehicle.id">
 				<button class="convoy-phone-row" ng-click="towCall('uiAttachVehicle(' + vehicle.id + ')')" title="Attach the rope">
 					<span class="convoy-phone-row-icon"><convoy-phone-icon name="car-front"></convoy-phone-icon></span>
-					<span class="convoy-phone-row-name convoy-phone-ellipsis" ng-bind="vehicle.name"></span>
+					<span class="convoy-phone-row-name" ng-bind="vehicle.name"></span>
 					<span class="convoy-phone-dim-text" ng-bind="vehicle.distance + ' m'"></span>
 					<convoy-phone-icon class="convoy-phone-row-go" name="plus"></convoy-phone-icon>
 				</button>
@@ -91,7 +91,7 @@
 					<convoy-phone-icon name="winch-in"></convoy-phone-icon>Haul in
 				</button>
 			</div>
-			<convoy-phone-segment-select label="Strength" options="tow.strengthOptions" selected="tow.strength"
+			<convoy-phone-segment-select label="Strength %" options="tow.strengthOptions" selected="tow.strength"
 				on-select="towCall('uiStrength(' + id + ')')" ng-class="{'convoy-phone-attention': tow.stuck}"
 				title="Pull strength, in % of the vehicle's weight"></convoy-phone-segment-select>
 			<div class="convoy-phone-hint convoy-phone-hint-warn" ng-if="tow.stuck">Too heavy? Use more strength.</div>
@@ -108,7 +108,7 @@
 					Fine<span class="convoy-phone-switch convoy-phone-switch-s" ng-class="{'convoy-phone-switch-on': tow.fine}"><i></i></span>
 				</button>
 			</div>
-			<div class="convoy-phone-card convoy-phone-card-ok convoy-phone-item" ng-if="tow.anchorVehicle">
+			<div class="convoy-phone-card convoy-phone-card-ok convoy-phone-item convoy-phone-item-wrap" ng-if="tow.anchorVehicle">
 				<span class="convoy-phone-item-icon convoy-phone-item-icon-ok"><convoy-phone-icon name="anchor-vehicle"></convoy-phone-icon></span>
 				<span class="convoy-phone-item-text">
 					<span ng-bind="tow.anchorHitch ? 'On the hitch of' : 'Hooked onto'"></span>

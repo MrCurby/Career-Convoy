@@ -69,10 +69,10 @@
 	/* a rope with no load on it */
 	--convoy-phone-rope: #e2d6bd;
 	/* text sizes */
-	--convoy-phone-fs-xs: 10px;
-	--convoy-phone-fs-s: 11px;
-	--convoy-phone-fs-m: 12px;
-	--convoy-phone-fs-l: 13px;
+	--convoy-phone-fs-xs: 11px;
+	--convoy-phone-fs-s: 12px;
+	--convoy-phone-fs-m: 13px;
+	--convoy-phone-fs-l: 14px;
 	--convoy-phone-fs-xl: 15px;
 	--convoy-phone-fs-xxl: 18px;
 	/* corners: small (pills), medium (buttons, rows), large (cards) */
@@ -166,8 +166,8 @@ convoy-phone-symbol { display: flex; flex: none; align-items: center; justify-co
 .convoy-phone-card-ok { background: var(--convoy-phone-ok-soft); box-shadow: inset 0 0 0 1px var(--convoy-phone-ok-line); }
 .convoy-phone-card-warn { background: var(--convoy-phone-warn-soft); }
 .convoy-phone-card-warn .convoy-phone-item-text b { color: var(--convoy-phone-warn-text); }
-.convoy-phone-card-warn .convoy-phone-item-text b, .convoy-phone-card-warn .convoy-phone-item-text span,
-.convoy-phone-job .convoy-phone-item-text b, .convoy-phone-job .convoy-phone-item-text span { white-space: normal; }
+/* an item whose texts wrap onto more lines instead of being cut off (a job, the license you need, where the anchor is hooked on) */
+.convoy-phone-item-wrap .convoy-phone-item-text b, .convoy-phone-item-wrap .convoy-phone-item-text span { white-space: normal; }
 .convoy-phone-card-accent { background: var(--convoy-phone-accent-soft); box-shadow: inset 0 0 0 1px var(--convoy-phone-accent-line); }
 
 /* an item: an icon, a name with a line below it, something at the end */
@@ -237,7 +237,7 @@ convoy-phone-symbol { display: flex; flex: none; align-items: center; justify-co
 .convoy-phone-btn-labels > span { grid-row: 1; grid-column: 1; }
 .convoy-phone-label-off { visibility: hidden; }
 /* a tile: the icon above its name */
-.convoy-phone-btn-tile { flex-direction: column; gap: 3px; height: 42px; font-size: var(--convoy-phone-fs-s); }
+.convoy-phone-btn-tile { flex-direction: column; gap: 2px; height: 40px; font-size: var(--convoy-phone-fs-s); }
 /* a big button with an icon and two lines (Attach rope, Hook on) */
 .convoy-phone-btn.convoy-phone-item { justify-content: flex-start; min-height: 44px; padding: var(--convoy-phone-space-2) var(--convoy-phone-space-4); }
 .convoy-phone-btn.convoy-phone-item .convoy-phone-item-icon { background: var(--convoy-phone-white-soft); }
@@ -251,7 +251,7 @@ convoy-phone-symbol { display: flex; flex: none; align-items: center; justify-co
 /* buttons joined in one row to pick one (shared/segment-select.html), the chosen one orange */
 .convoy-phone-seg { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: var(--convoy-phone-shade-soft); }
 .convoy-phone-seg button {
-	flex: 1; min-width: 0; min-height: 26px; padding: 0 2px; display: flex; align-items: center; justify-content: center;
+	flex: 1; min-height: 26px; padding: 0 2px; display: flex; align-items: center; justify-content: center;
 	gap: var(--convoy-phone-space-1); border-radius: 7px; font-size: var(--convoy-phone-fs-m); font-weight: 700;
 }
 .convoy-phone-seg button:hover { background: var(--convoy-phone-control); }
@@ -376,7 +376,7 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-appbar-title { min-width: 0; font-size: var(--convoy-phone-fs-xl); font-weight: 700; }
 /* your job, as a strip above the Tow and Straps apps */
 .convoy-phone-jobstrip {
-	flex: none; display: flex; align-items: center; gap: var(--convoy-phone-space-3); margin: var(--convoy-phone-space-2) var(--convoy-phone-space-4) 0;
+	flex: none; display: flex; align-items: center; gap: var(--convoy-phone-space-3); margin: var(--convoy-phone-space-1) var(--convoy-phone-space-4) 0;
 	padding: var(--convoy-phone-space-1) 10px; border-radius: var(--convoy-phone-r-m);
 	font-size: var(--convoy-phone-fs-m); background: var(--convoy-phone-surface); box-shadow: inset 3px 0 0 var(--convoy-phone-accent);
 }
@@ -608,12 +608,13 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-station-top { display: flex; justify-content: space-between; gap: var(--convoy-phone-space-2); font-size: var(--convoy-phone-fs-l); }
 .convoy-phone-station-name { min-width: 0; }
 .convoy-phone-station-bottom { display: flex; align-items: center; gap: var(--convoy-phone-space-3); margin-top: var(--convoy-phone-space-1); }
+.convoy-phone-station-prices { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--convoy-phone-space-3); }
 /* the price of the chosen fuel large, the other one small with its name; green where it is cheaper */
 .convoy-phone-price { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; font-size: var(--convoy-phone-fs-s); color: var(--convoy-phone-text-dim); }
 .convoy-phone-price-main { font-size: var(--convoy-phone-fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--convoy-phone-text); }
 .convoy-phone-price-off { color: var(--convoy-phone-ok-text); }
 .convoy-phone-price-small { font-size: var(--convoy-phone-fs-xs); font-weight: 400; }
-.convoy-phone-station-go { margin-left: auto; }
+
 
 /*== Settings app (apps/settings.html): a section per topic, in it a card with a row per setting ==*/
 .convoy-phone-settings { gap: var(--convoy-phone-space-4); }
@@ -628,6 +629,7 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 	font-size: var(--convoy-phone-fs-s); color: var(--convoy-phone-text-dim);
 }
 .convoy-phone-option-on { font-weight: 700; color: var(--convoy-phone-text); }
+.convoy-phone-option-name { white-space: nowrap; }
 .convoy-phone-wallpapers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px var(--convoy-phone-space-3); }
 .convoy-phone-wallpaper-thumb {
 	display: block; width: 100%; height: 100px; border-radius: var(--convoy-phone-r-m); background-color: var(--convoy-phone-bg);
