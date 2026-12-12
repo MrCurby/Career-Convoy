@@ -107,17 +107,18 @@
 				</div>
 
 				<!-- home bar: back to the home screen; on the home screen it puts the phone away -->
-				<div class="convoy-phone-homebar" ng-click="homeBar()" title="{{ currentApp ? 'Home' : 'Put the phone away' }}">
+				<button class="convoy-phone-homebar" ng-click="homeBar()" title="{{ currentApp ? 'Home' : 'Put the phone away' }}"
+					aria-label="{{ currentApp ? 'Home' : 'Put the phone away' }}">
 					<i></i>
-				</div>
+				</button>
 			</div>
 		</div>
 	</div>
 
 	<!-- tab at the right edge: takes the phone out / puts it away -->
-	<div class="convoy-menu-tab convoy-phone-tab" ng-class="{'convoy-phone-tab-open': open}" ng-click="toggle()"
-		title="{{ open ? 'Put the phone away' : 'Take the phone out (F4)' }}">
+	<button class="convoy-menu-tab convoy-phone-tab" ng-class="{'convoy-phone-tab-open': open}" ng-click="toggle()"
+		title="{{ open ? 'Put the phone away' : 'Take the phone out (F4)' }}" aria-label="{{ open ? 'Put the phone away' : 'Take the phone out' }}">
 		<convoy-phone-icon class="convoy-menu-logo" name="phone"></convoy-phone-icon>
-		<span class="convoy-menu-tab-arrow" ng-bind="open ? '>' : '<'"></span>
-	</div>
+		<span class="convoy-menu-tab-arrow" ng-bind="open ? '>' : '<'" aria-hidden="true"></span>
+	</button>
 </div>

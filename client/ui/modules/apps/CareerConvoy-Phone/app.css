@@ -5,7 +5,10 @@
    follow in the order of their files: phone.html, apps/jobs, tow, straps, fuel, settings, shared/remote. */
 
 /*== Tab ==*/
-.convoy-phone-root .convoy-phone-tab { min-height: 72px; }
+.convoy-phone-root .convoy-phone-tab {
+	min-height: 72px; padding: 0; border-top: none; border-right: none; border-bottom: none; color: inherit; font-family: inherit;
+}
+.convoy-phone-root .convoy-phone-tab:focus-visible { outline: 2px solid var(--convoy-phone-white); outline-offset: -2px; }
 .convoy-phone-root .convoy-phone-tab-open { background: var(--convoy-phone-accent-line); }
 
 /*== Tokens ==*/
@@ -121,7 +124,8 @@
 
 /*== Building blocks ==*/
 /* buttons start from nothing (before everything that sets their look) */
-.convoy-phone-btn, .convoy-phone-back, .convoy-phone-app, .convoy-phone-jobstrip, .convoy-phone-row, .convoy-phone-seg button, .convoy-phone-jobtype, .convoy-phone-duty, .convoy-phone-option {
+.convoy-phone-btn, .convoy-phone-back, .convoy-phone-app, .convoy-phone-jobstrip, .convoy-phone-row, .convoy-phone-seg button,
+.convoy-phone-jobtype, .convoy-phone-duty, .convoy-phone-option, .convoy-phone-homebar {
 	margin: 0; border: none; background: none; color: inherit; font-family: inherit; font-size: inherit;
 	text-align: inherit; cursor: pointer;
 }
@@ -138,9 +142,15 @@ convoy-phone-symbol { display: flex; flex: none; align-items: center; justify-co
 .convoy-phone-stack { display: flex; flex-direction: column; gap: var(--convoy-phone-space-3); }
 .convoy-phone-stack > *, .convoy-phone-appbody > * { flex: none; }
 
-/* text */
+/* a list (jobs, gas stations, straps, vehicles, apps): <ul class="convoy-phone-list" role="list">, an item per <li>;
+   without the bullets and spaces a page gives lists */
+.convoy-phone-list { display: flex; flex-direction: column; gap: var(--convoy-phone-space-3); margin: 0; padding: 0; list-style: none; }
+.convoy-phone-list > li { margin: 0; list-style: none; }
+
+/* text; a section title is an <h2> (or a <span> in a row), without the size and spaces a page gives headings */
 .convoy-phone-section-title {
-	display: flex; align-items: center; gap: var(--convoy-phone-space-1); min-height: 22px; margin: 0; font-size: var(--convoy-phone-fs-s); font-weight: 700;
+	display: flex; align-items: center; gap: var(--convoy-phone-space-1); min-height: 22px; margin: 0; padding: 0;
+	font-family: inherit; line-height: inherit; font-size: var(--convoy-phone-fs-s); font-weight: 700;
 	text-transform: uppercase; letter-spacing: 0.06em; color: var(--convoy-phone-text-dim);
 }
 .convoy-phone-section-title .convoy-phone-icon { width: var(--convoy-phone-icon-s); height: var(--convoy-phone-icon-s); color: var(--convoy-phone-accent); }
@@ -354,7 +364,7 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-app-icon-big .convoy-phone-icon { width: 44px; height: 44px; }
 
 /*== Home bar ==*/
-.convoy-phone-homebar { flex: none; height: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.convoy-phone-homebar { flex: none; height: 20px; padding: 0; display: flex; align-items: center; justify-content: center; }
 .convoy-phone-homebar i { display: block; width: 110px; height: 5px; border-radius: 3px; background: var(--convoy-phone-white-strong); }
 .convoy-phone-homebar:hover i { background: var(--convoy-phone-white); }
 
@@ -567,7 +577,10 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-setting + .convoy-phone-setting { border-top: 1px solid var(--convoy-phone-line); }
 .convoy-phone-setting-name { font-size: var(--convoy-phone-fs-l); font-weight: 700; }
 /* an option to pick, as a picture: the chosen one with an orange ring */
-.convoy-phone-option { display: flex; flex-direction: column; align-items: center; gap: var(--convoy-phone-space-1); font-size: var(--convoy-phone-fs-s); color: var(--convoy-phone-text-dim); }
+.convoy-phone-option {
+	display: flex; flex-direction: column; align-items: center; gap: var(--convoy-phone-space-1); border-radius: var(--convoy-phone-r-m);
+	font-size: var(--convoy-phone-fs-s); color: var(--convoy-phone-text-dim);
+}
 .convoy-phone-option-on { font-weight: 700; color: var(--convoy-phone-text); }
 .convoy-phone-wallpapers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px var(--convoy-phone-space-3); }
 .convoy-phone-wallpaper-thumb {
@@ -577,7 +590,7 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-option:hover .convoy-phone-wallpaper-thumb { filter: brightness(1.15); }
 .convoy-phone-option-on .convoy-phone-wallpaper-thumb { box-shadow: 0 0 0 2px var(--convoy-phone-accent); }
 .convoy-phone-themes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--convoy-phone-space-3); }
-.convoy-phone-themes .convoy-phone-option { gap: var(--convoy-phone-space-2); padding: 10px var(--convoy-phone-space-2) var(--convoy-phone-space-3); border-radius: var(--convoy-phone-r-m); background: var(--convoy-phone-surface); }
+.convoy-phone-themes .convoy-phone-option { gap: var(--convoy-phone-space-2); padding: 10px var(--convoy-phone-space-2) var(--convoy-phone-space-3); background: var(--convoy-phone-surface); }
 .convoy-phone-themes .convoy-phone-option:hover { background: var(--convoy-phone-control); }
 .convoy-phone-themes .convoy-phone-option-on, .convoy-phone-themes .convoy-phone-option-on:hover { background: var(--convoy-phone-accent-soft); box-shadow: inset 0 0 0 2px var(--convoy-phone-accent); }
 .convoy-phone-theme-icons { display: flex; gap: var(--convoy-phone-space-1); }

@@ -2,14 +2,16 @@
      A removed app is greyed out here and gone from the home screen; Apps itself and Settings
      always stay, so they have no button. -->
 <div class="convoy-phone-appbody">
-	<div class="convoy-phone-row" ng-repeat="app in apps track by app.id" ng-class="{'convoy-phone-app-off': !app.installed}">
-		<span class="convoy-phone-app-icon convoy-phone-app-icon-mini" ng-class="appIconClass()" ng-style="appIconStyle(app)">
-			<convoy-phone-symbol name="{{ app.icon }}"></convoy-phone-symbol>
-		</span>
-		<span class="convoy-phone-row-name convoy-phone-ellipsis" ng-bind="app.title"></span>
-		<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="app.removable && app.installed"
-			ng-click="setInstalled(app, false)">Remove</button>
-		<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary" ng-if="app.removable && !app.installed"
-			ng-click="setInstalled(app, true)">Install</button>
-	</div>
+	<ul class="convoy-phone-list" role="list">
+		<li class="convoy-phone-row" ng-repeat="app in apps track by app.id" ng-class="{'convoy-phone-app-off': !app.installed}">
+			<span class="convoy-phone-app-icon convoy-phone-app-icon-mini" ng-class="appIconClass()" ng-style="appIconStyle(app)">
+				<convoy-phone-symbol name="{{ app.icon }}"></convoy-phone-symbol>
+			</span>
+			<span class="convoy-phone-row-name convoy-phone-ellipsis" ng-bind="app.title"></span>
+			<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="app.removable && app.installed"
+				ng-click="setInstalled(app, false)">Remove</button>
+			<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary" ng-if="app.removable && !app.installed"
+				ng-click="setInstalled(app, true)">Install</button>
+		</li>
+	</ul>
 </div>

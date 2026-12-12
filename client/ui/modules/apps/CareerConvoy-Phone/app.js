@@ -96,8 +96,61 @@ careerConvoyPhoneApp.directive('convoyPhoneSymbol', [function () {
 	};
 }]);
 
+// A button you hold (the remote's arrows): <button convoy-phone-hold="nudge(1,0,0)" convoy-phone-hold-end="nudgeStop()">.
+// convoy-phone-hold runs when it is pressed with the mouse or with Enter / Space while it has the
+// focus; convoy-phone-hold-end when it is let go, the mouse leaves it or it loses the focus.
+careerConvoyPhoneApp.directive('convoyPhoneHold', ['$parse', function ($parse) {
+	var HOLD_KEYS = {'Enter': true, ' ': true, 'Spacebar': true};
+	return {
+		restrict: 'A',
+		link: function (scope, element, attrs) {
+			var onPress = $parse(attrs.convoyPhoneHold), onRelease = $parse(attrs.convoyPhoneHoldEnd);
+			var held = false;
+			function press() {
+				if (held) return;
+				held = true;
+				scope.$apply(function () { onPress(scope); });
+			}
+			function release() {
+				if (!held) return;
+				held = false;
+				scope.$apply(function () { onRelease(scope); });
+			}
+			element.on('mousedown', press);
+			element.on('mouseup mouseleave blur', release);
+			element.on('keydown', function (event) {
+				if (!HOLD_KEYS[event.key]) return;
+				event.preventDefault();
+				press();
+			});
+			element.on('keyup', function (event) {
+				if (HOLD_KEYS[event.key]) release();
+			});
+			scope.$on('$destroy', release);
+		}
+	};
+}]);
+
+// The arrow keys in a row of choices (role="radiogroup", the buttons role="radio"): left picks the
+// one before, right the one after (around the end), and the focus moves along. Only the chosen one
+// can be reached with Tab (tabindex 0, the others -1), as in any radio group.
+//   event    the keydown on the button with the focus
+//   options  [{id}], the choices in the order of their buttons
+//   index    the index of the button with the focus
+//   choose   called with the id of the new choice
+function careerConvoyPhoneArrowChoice(event, options, index, choose) {
+	var step = {'ArrowLeft': -1, 'Left': -1, 'ArrowRight': 1, 'Right': 1}[event.key];
+	if (!step || !options || !options.length) return;
+	event.preventDefault();
+	var next = (index + step + options.length) % options.length;
+	choose(options[next].id);
+	var buttons = event.currentTarget.parentNode.querySelectorAll('[role="radio"]');
+	if (buttons[next]) buttons[next].focus();
+}
+
 // A row of buttons to pick one (Fuel: the order, Tow: the winch's strength); the chosen one is
-// orange. <convoy-phone-segment-select label="Strength" options="list" selected="id" on-select="set(id)">
+// orange, the arrow keys pick the one before or after (careerConvoyPhoneArrowChoice).
+// <convoy-phone-segment-select label="Strength" options="list" selected="id" on-select="set(id)">
 //   label      optional, a name in front of the buttons
 //   options    [{id, name, icon?}] – keep it the same array between updates (a new array on every
 //              call makes AngularJS check again and again until it gives up)
@@ -113,6 +166,16 @@ careerConvoyPhoneApp.directive('convoyPhoneSegmentSelect', [function () {
 			options: '=',
 			selected: '=',
 			onSelect: '&'
+		},
+		link: function (scope) {
+			// the button Tab reaches: the chosen one, or the first while none of them is chosen
+			scope.focusable = function (option, index) {
+				if (option.id === scope.selected) return true;
+				return index === 0 && !(scope.options || []).some(function (other) { return other.id === scope.selected; });
+			};
+			scope.arrowKey = function (event, index) {
+				careerConvoyPhoneArrowChoice(event, scope.options, index, function (id) { scope.onSelect({id: id}); });
+			};
 		}
 	};
 }]);
@@ -412,6 +475,10 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 		if (setting.event) {
 			try { window.dispatchEvent(new CustomEvent(setting.event, {detail: $scope.settings[setting.id]})); } catch (error) {}
 		}
+	};
+	// the arrow keys in a setting's pictures (wallpapers, icon themes) pick the one before or after
+	$scope.settingArrowKey = function (event, setting, index) {
+		careerConvoyPhoneArrowChoice(event, setting.options, index, function (id) { $scope.setSetting(setting, id); });
 	};
 	// a wallpaper as a background (default: the chosen one)
 	$scope.wallpaperStyle = function (id) {

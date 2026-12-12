@@ -57,7 +57,7 @@
 		<!-- your job -->
 		<div class="convoy-phone-card convoy-phone-myjob" ng-if="jobsActiveIn()">
 			<div class="convoy-phone-myjob-top">
-				<span class="convoy-phone-section-title">Your job</span>
+				<h2 class="convoy-phone-section-title">Your job</h2>
 				<span class="convoy-phone-reward">
 					<span class="convoy-phone-pill convoy-phone-pill-ok convoy-phone-pay">
 						<s class="convoy-phone-pay-was" ng-if="jobPayDropped()" ng-bind="money(jobs.active.pay)"></s>
@@ -111,45 +111,47 @@
 				</span>
 			</div>
 			<div class="convoy-phone-stack" ng-repeat="group in section.groups track by (group.minLevel + (group.locked ? 'L' : ''))">
-				<div class="convoy-phone-section-title" ng-class="{'convoy-phone-locked': group.locked}">
+				<h2 class="convoy-phone-section-title" ng-class="{'convoy-phone-locked': group.locked}">
 					<convoy-phone-icon ng-if="group.locked" name="lock"></convoy-phone-icon>
 					<span ng-bind="'Level ' + group.minLevel"></span>
 					<span class="convoy-phone-section-end" ng-bind="group.locked ? 'Locked' : group.open + ' open'"></span>
-				</div>
-				<div class="convoy-phone-card convoy-phone-job" ng-repeat="job in group.jobs track by job.id"
-					ng-class="{'convoy-phone-job-taken': job.state === 'taken', 'convoy-phone-locked': job.locked || jobLicenseMissing()}">
-					<div class="convoy-phone-item">
-						<span class="convoy-phone-item-icon convoy-phone-item-icon-accent">
-							<convoy-phone-symbol name="{{ job.icon }}"></convoy-phone-symbol>
-						</span>
-						<span class="convoy-phone-item-text">
-							<b ng-bind="job.title"></b>
-							<span ng-bind="tagLine(job)"></span>
-						</span>
-						<span class="convoy-phone-reward">
-							<span class="convoy-phone-pill convoy-phone-pill-ok convoy-phone-pay" ng-bind="money(job.pay)"></span>
-							<span class="convoy-phone-pill convoy-phone-pill-info" ng-if="job.xp" ng-bind="xpText(job.xp)"></span>
-						</span>
-					</div>
-					<!-- from where you are to the vehicle, then from there to where it goes -->
-					<div class="convoy-phone-route">
-						<div class="convoy-phone-route-row">
-							<convoy-phone-icon class="convoy-phone-route-from" name="pin"></convoy-phone-icon>
-							<span ng-bind="job.distance !== undefined ? formatDistance(job.distance) + ' away' : '–'"></span>
+				</h2>
+				<ul class="convoy-phone-list" role="list">
+					<li class="convoy-phone-card convoy-phone-job" ng-repeat="job in group.jobs track by job.id"
+						ng-class="{'convoy-phone-job-taken': job.state === 'taken', 'convoy-phone-locked': job.locked || jobLicenseMissing()}">
+						<div class="convoy-phone-item">
+							<span class="convoy-phone-item-icon convoy-phone-item-icon-accent">
+								<convoy-phone-symbol name="{{ job.icon }}"></convoy-phone-symbol>
+							</span>
+							<span class="convoy-phone-item-text">
+								<b ng-bind="job.title"></b>
+								<span ng-bind="tagLine(job)"></span>
+							</span>
+							<span class="convoy-phone-reward">
+								<span class="convoy-phone-pill convoy-phone-pill-ok convoy-phone-pay" ng-bind="money(job.pay)"></span>
+								<span class="convoy-phone-pill convoy-phone-pill-info" ng-if="job.xp" ng-bind="xpText(job.xp)"></span>
+							</span>
 						</div>
-						<div class="convoy-phone-route-line"></div>
-						<div class="convoy-phone-route-row">
-							<convoy-phone-icon class="convoy-phone-route-to" name="pin"></convoy-phone-icon>
-							<b class="convoy-phone-route-dest" ng-bind="job.destination"></b>
-							<span class="convoy-phone-dim-text" ng-if="job.length" ng-bind="formatDistance(job.length)"></span>
+						<!-- from where you are to the vehicle, then from there to where it goes -->
+						<div class="convoy-phone-route">
+							<div class="convoy-phone-route-row">
+								<convoy-phone-icon class="convoy-phone-route-from" name="pin"></convoy-phone-icon>
+								<span ng-bind="job.distance !== undefined ? formatDistance(job.distance) + ' away' : '–'"></span>
+							</div>
+							<div class="convoy-phone-route-line"></div>
+							<div class="convoy-phone-route-row">
+								<convoy-phone-icon class="convoy-phone-route-to" name="pin"></convoy-phone-icon>
+								<b class="convoy-phone-route-dest" ng-bind="job.destination"></b>
+								<span class="convoy-phone-dim-text" ng-if="job.length" ng-bind="formatDistance(job.length)"></span>
+							</div>
 						</div>
-					</div>
-					<button class="convoy-phone-btn convoy-phone-btn-primary convoy-phone-btn-block"
-						ng-if="job.state === 'open' && !job.locked && !jobs.active && !jobLicenseMissing()"
-						ng-click="jobsCall('uiTake(' + job.id + ')')">Take job</button>
-					<div class="convoy-phone-job-status" ng-if="job.state === 'taken'"
-						ng-bind="'Taken by ' + (job.takenBy || 'another player')"></div>
-				</div>
+						<button class="convoy-phone-btn convoy-phone-btn-primary convoy-phone-btn-block"
+							ng-if="job.state === 'open' && !job.locked && !jobs.active && !jobLicenseMissing()"
+							ng-click="jobsCall('uiTake(' + job.id + ')')">Take job</button>
+						<div class="convoy-phone-job-status" ng-if="job.state === 'taken'"
+							ng-bind="'Taken by ' + (job.takenBy || 'another player')"></div>
+					</li>
+				</ul>
 			</div>
 		</div>
 		<div class="convoy-phone-card convoy-phone-empty" ng-if="jobs.enabled && !jobsOpenIn() && !jobsActiveIn()">

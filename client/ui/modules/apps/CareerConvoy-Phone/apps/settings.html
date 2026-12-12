@@ -1,7 +1,7 @@
 <!-- Settings, kept on this PC: a section per topic, a row per setting, all from SETTINGS_SECTIONS in
      app.js (a new setting is an entry there). How a row lets you pick depends on the setting's kind:
-     'choice' a row of buttons, 'wallpaper' and 'icons' pictures of how it would look. The list
-     scrolls when it is longer than the screen. -->
+     'choice' a row of buttons, 'wallpaper' and 'icons' pictures of how it would look; in each the arrow
+     keys pick the one before or after (settingArrowKey). The list scrolls when it is longer than the screen. -->
 <div class="convoy-phone-appbody convoy-phone-settings">
 	<section class="convoy-phone-settings-section" ng-repeat="section in SETTINGS_SECTIONS track by section.title"
 		aria-labelledby="convoy-phone-settings-{{ $index }}">
@@ -18,6 +18,7 @@
 					aria-labelledby="convoy-phone-setting-{{ setting.id }}">
 					<button class="convoy-phone-option" ng-repeat="wallpaper in setting.options track by wallpaper.id"
 						ng-click="setSetting(setting, wallpaper.id)" ng-class="{'convoy-phone-option-on': settings[setting.id] === wallpaper.id}"
+						ng-keydown="settingArrowKey($event, setting, $index)" tabindex="{{ settings[setting.id] === wallpaper.id ? 0 : -1 }}"
 						role="radio" aria-checked="{{ settings[setting.id] === wallpaper.id }}">
 						<span class="convoy-phone-wallpaper-thumb" ng-style="wallpaperStyle(wallpaper.id)"></span>
 						<span ng-bind="wallpaper.name"></span>
@@ -29,6 +30,7 @@
 					aria-labelledby="convoy-phone-setting-{{ setting.id }}">
 					<button class="convoy-phone-option" ng-repeat="iconTheme in setting.options track by iconTheme.id"
 						ng-click="setSetting(setting, iconTheme.id)" ng-class="{'convoy-phone-option-on': settings[setting.id] === iconTheme.id}"
+						ng-keydown="settingArrowKey($event, setting, $index)" tabindex="{{ settings[setting.id] === iconTheme.id ? 0 : -1 }}"
 						role="radio" aria-checked="{{ settings[setting.id] === iconTheme.id }}">
 						<span class="convoy-phone-theme-icons">
 							<span class="convoy-phone-app-icon convoy-phone-app-icon-mini" ng-repeat="app in homeApps | limitTo:3 track by app.id"

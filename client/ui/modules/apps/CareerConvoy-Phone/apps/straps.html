@@ -19,7 +19,7 @@
 
 		<!-- adding a strap by hand, step 1: where it goes on the car -->
 		<div class="convoy-phone-card convoy-phone-card-accent convoy-phone-panel" ng-if="straps.step === 1">
-			<span class="convoy-phone-section-title"><convoy-phone-icon name="aim"></convoy-phone-icon>1. Aim at the car</span>
+			<h2 class="convoy-phone-section-title"><convoy-phone-icon name="aim"></convoy-phone-icon>1. Aim at the car</h2>
 			<div class="convoy-phone-buttons">
 				<button class="convoy-phone-btn convoy-phone-btn-primary" ng-click="strapsCall('uiHere()')">Here</button>
 				<button class="convoy-phone-btn" ng-click="strapsCall('uiCancel()')">Cancel</button>
@@ -28,7 +28,7 @@
 		<!-- step 2: its end, moved with the remote to the truck and hooked on -->
 		<div class="convoy-phone-card convoy-phone-card-accent convoy-phone-panel" ng-if="straps.step === 2">
 			<div class="convoy-phone-panel-head">
-				<span class="convoy-phone-section-title"><convoy-phone-icon name="straps"></convoy-phone-icon>2. Move to the truck</span>
+				<h2 class="convoy-phone-section-title"><convoy-phone-icon name="straps"></convoy-phone-icon>2. Move to the truck</h2>
 				<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-panel-end" ng-class="{'convoy-phone-btn-primary': straps.fine}"
 					ng-click="strapsCall('uiFine(' + !straps.fine + ')')" title="Slower, for exact placing">Fine</button>
 			</div>
@@ -42,18 +42,20 @@
 		</div>
 
 		<!-- the straps: each with its load as a dot -->
-		<div class="convoy-phone-section-title" ng-if="straps.straps.length">
-			Straps
-			<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-section-end" ng-click="strapsCall('uiRemoveAll()')">Remove all</button>
+		<div class="convoy-phone-panel-head" ng-if="straps.straps.length">
+			<h2 class="convoy-phone-section-title">Straps</h2>
+			<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-panel-end" ng-click="strapsCall('uiRemoveAll()')">Remove all</button>
 		</div>
-		<div class="convoy-phone-row" ng-repeat="strap in straps.straps track by strap.id">
-			<span class="convoy-phone-dot" ng-class="strapDot(strap)"></span>
-			<span ng-bind="'Strap ' + strap.number"></span>
-			<!-- the vehicle's name is cut off when it is long, the strap's number never -->
-			<span class="convoy-phone-row-name convoy-phone-ellipsis convoy-phone-dim-text" ng-bind="strap.vehicle"></span>
-			<button class="convoy-phone-btn convoy-phone-btn-icon convoy-phone-btn-remove" ng-click="strapsCall('uiRemove(' + strap.id + ')')"
-				title="Remove the strap"><convoy-phone-icon name="cut"></convoy-phone-icon></button>
-		</div>
+		<ul class="convoy-phone-list" role="list" ng-if="straps.straps.length">
+			<li class="convoy-phone-row" ng-repeat="strap in straps.straps track by strap.id">
+				<span class="convoy-phone-dot" ng-class="strapDot(strap)"></span>
+				<span ng-bind="'Strap ' + strap.number"></span>
+				<!-- the vehicle's name is cut off when it is long, the strap's number never -->
+				<span class="convoy-phone-row-name convoy-phone-ellipsis convoy-phone-dim-text" ng-bind="strap.vehicle"></span>
+				<button class="convoy-phone-btn convoy-phone-btn-icon convoy-phone-btn-remove" ng-click="strapsCall('uiRemove(' + strap.id + ')')"
+					title="Remove the strap" aria-label="Remove strap {{ strap.number }}"><convoy-phone-icon name="cut"></convoy-phone-icon></button>
+			</li>
+		</ul>
 		<button class="convoy-phone-btn convoy-phone-btn-primary convoy-phone-btn-block" ng-if="straps.straps.length"
 			ng-class="{'convoy-phone-tightening': straps.tightening}" ng-disabled="straps.tightening"
 			ng-click="strapsCall('uiTighten()')" title="Pull all straps tight">
