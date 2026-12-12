@@ -137,7 +137,8 @@
 /*== Building blocks ==*/
 /* buttons start from nothing (before everything that sets their look) */
 .convoy-phone-btn, .convoy-phone-back, .convoy-phone-app, .convoy-phone-jobstrip, .convoy-phone-row, .convoy-phone-seg button,
-.convoy-phone-jobtype, .convoy-phone-duty, .convoy-phone-option, .convoy-phone-homebar, .convoy-phone-level-toggle, .convoy-phone-switch-button {
+.convoy-phone-jobtype, .convoy-phone-duty, .convoy-phone-option, .convoy-phone-homebar, .convoy-phone-level-toggle, .convoy-phone-switch-button,
+.convoy-phone-setting-switch {
 	margin: 0; border: none; background: none; color: inherit; font-family: inherit; font-size: inherit;
 	text-align: inherit; cursor: pointer;
 }
@@ -635,6 +636,8 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-setting { display: flex; flex-direction: column; gap: var(--convoy-phone-space-3); padding: 10px 0 var(--convoy-phone-space-4); }
 .convoy-phone-setting + .convoy-phone-setting { border-top: 1px solid var(--convoy-phone-line); }
 .convoy-phone-setting-name { font-size: var(--convoy-phone-fs-l); font-weight: 700; }
+/* a setting that is on or off: its name with the switch at the end, as one button */
+.convoy-phone-setting-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--convoy-phone-space-3); width: 100%; padding: 0; border-radius: var(--convoy-phone-r-m); }
 /* an option to pick, as a picture: the chosen one with an orange ring */
 .convoy-phone-option {
 	display: flex; flex-direction: column; align-items: center; gap: var(--convoy-phone-space-1); border-radius: var(--convoy-phone-r-m);

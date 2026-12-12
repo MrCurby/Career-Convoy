@@ -76,7 +76,8 @@ By default everybody may. A server admin can lock settings with `convoy set serv
 A few seconds after your career has loaded, a card in the middle of the screen lists the most important features.
 
 - **Got it** closes it. It comes back on your next join.
-- **Don't show again** hides it on this PC for good. The choice is stored in `settings/careerConvoy/state.json` in your BeamNG user folder.
+- **Don't show again** hides it on this PC. The choice is stored in `settings/careerConvoy/state.json` in your BeamNG user folder.
+- The phone's **Settings** app shows the same choice as the switch **Show at start**: turn it back on there, or off.
 - Click the **steering-wheel logo** in the menu to see it again at any time.
 - Server admins can switch it off for everyone with `convoy set client.showWelcome false`.
 
@@ -321,7 +322,7 @@ Apps:
 - **Straps:** strap a car down on a truck or trailer, see [Strapping a car down](#strapping-a-car-down-straps).
 - **Fuel:** gas station prices, see [Fuel app on the phone](#fuel-app-on-the-phone).
 - **Apps:** remove the apps you don't use from the home screen, or install them again. Removing Jobs puts you off duty. The choice is kept on your PC.
-- **Settings:** pick a wallpaper, the look of the app icons (BeamNG orange, each app in its own color, dark or glass) and when the [speed limit sign](#speed-limit-sign) shows and in which unit. The choice is kept on your PC.
+- **Settings:** pick a wallpaper, the look of the app icons (BeamNG orange, each app in its own color, dark or glass) when the [speed limit sign](#speed-limit-sign) shows and in which unit, and whether the [welcome dialog](#welcome-dialog) shows at start. The choice is kept on your PC.
 
 <img src="images/phone-settings.png" width="240" alt="Settings app: wallpaper and app icons">
 

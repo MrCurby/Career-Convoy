@@ -1,14 +1,21 @@
 <!-- Settings, kept on this PC: a section per topic, a row per setting, all from SETTINGS_SECTIONS in
      app.js (a new setting is an entry there). How a row lets you pick depends on the setting's kind:
      'choice' a row of buttons, 'wallpaper' and 'icons' pictures of how it would look; in each the arrow
-     keys pick the one before or after (settingArrowKey). The list scrolls when it is longer than the screen. -->
+     keys pick the one before or after (settingArrowKey). 'switch': the whole row is an on/off switch.
+     The list scrolls when it is longer than the screen. -->
 <div class="convoy-phone-appbody convoy-phone-settings">
 	<section class="convoy-phone-settings-section" ng-repeat="section in SETTINGS_SECTIONS track by section.title"
 		aria-labelledby="convoy-phone-settings-{{ $index }}">
 		<h2 class="convoy-phone-section-title" id="convoy-phone-settings-{{ $index }}" ng-bind="section.title"></h2>
 		<div class="convoy-phone-card convoy-phone-settings-card">
 			<div class="convoy-phone-setting" ng-repeat="setting in section.settings track by setting.id" ng-switch="setting.kind">
-				<div class="convoy-phone-setting-name" id="convoy-phone-setting-{{ setting.id }}" ng-bind="setting.name"></div>
+				<div class="convoy-phone-setting-name" id="convoy-phone-setting-{{ setting.id }}" ng-if="setting.kind !== 'switch'" ng-bind="setting.name"></div>
+
+				<button ng-switch-when="switch" class="convoy-phone-setting-switch" role="switch" aria-checked="{{ settings[setting.id] === true }}"
+					ng-click="setSetting(setting, !settings[setting.id])">
+					<span class="convoy-phone-setting-name" ng-bind="setting.name"></span>
+					<span class="convoy-phone-switch" ng-class="{'convoy-phone-switch-on': settings[setting.id]}"><i></i></span>
+				</button>
 
 				<convoy-phone-segment-select ng-switch-when="choice" options="setting.options" selected="settings[setting.id]"
 					on-select="setSetting(setting, id)" aria-labelledby="convoy-phone-setting-{{ setting.id }}"></convoy-phone-segment-select>

@@ -4,7 +4,9 @@
 -- a dialog with the most important features. Buttons:
 --   "Got it"            closes the dialog (it comes back on the next join)
 --   "Don't show again"  remembers that in settings/careerConvoy/state.json (welcomeHidden) on
---                       this PC – the dialog does not come back
+--                       this PC – the dialog no longer shows on join
+-- The phone's Settings app shows the same choice as the switch "Show at start" and can turn it
+-- back on (showsAtStart, uiShowAtStart; the phone gets it with its state, phone.lua).
 -- It also shows messages from the server (convoy_dialog) as a dialog.
 -- Clicking the steering-wheel logo in the Career-Convoy menu shows the dialog again at any time (show(true)).
 -- Server switch: client.showWelcome = false shows it to nobody.
@@ -65,7 +67,7 @@ end
 function welcome.show(force)
 	if not force then
 		local config = util.config()
-		if not config or config.showWelcome == false or util.readState().welcomeHidden then
+		if not config or config.showWelcome == false or not welcome.showsAtStart() then
 			return false
 		end
 	end
@@ -86,7 +88,7 @@ end
 function welcome.uiDialogButton(kind, action)
 	pending = nil
 	if kind == "welcome" and action == "never" then
-		welcome.careerConvoyWelcomeNever()
+		welcome.uiShowAtStart(false)
 	end
 end
 
@@ -159,12 +161,26 @@ local function receiveDialog(data)
 	})
 end
 
--- "Don't show again" button (reported by BeamMP via extensions.hook)
-function welcome.careerConvoyWelcomeNever()
+--- Whether the dialog shows on join on this PC (not after "Don't show again").
+function welcome.showsAtStart()
+	return not util.readState().welcomeHidden
+end
+
+--- "Don't show again" in the dialog (false) and the switch "Show at start" in the phone's
+--- Settings app: kept in state.json, then the phone shows the new state.
+function welcome.uiShowAtStart(shown)
 	local state = util.readState()
-	state.welcomeHidden = true
+	state.welcomeHidden = shown ~= true or nil
 	if util.writeState(state) then
-		util.log("I", "welcome", "welcome dialog will not be shown again")
+		util.log(
+			"I",
+			"welcome",
+			shown == true and "welcome dialog shown at start again" or "welcome dialog will not be shown again"
+		)
+	end
+	local phone = util.extension("careerConvoy_phone")
+	if phone then
+		phone.pushState()
 	end
 end
 
