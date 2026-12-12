@@ -125,7 +125,7 @@
 /*== Building blocks ==*/
 /* buttons start from nothing (before everything that sets their look) */
 .convoy-phone-btn, .convoy-phone-back, .convoy-phone-app, .convoy-phone-jobstrip, .convoy-phone-row, .convoy-phone-seg button,
-.convoy-phone-jobtype, .convoy-phone-duty, .convoy-phone-option, .convoy-phone-homebar, .convoy-phone-level-toggle {
+.convoy-phone-jobtype, .convoy-phone-duty, .convoy-phone-option, .convoy-phone-homebar, .convoy-phone-level-toggle, .convoy-phone-switch-button {
 	margin: 0; border: none; background: none; color: inherit; font-family: inherit; font-size: inherit;
 	text-align: inherit; cursor: pointer;
 }
@@ -286,11 +286,20 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-dot-critical { background: var(--convoy-phone-danger); animation: convoy-phone-blink 0.5s ease-in-out infinite; }
 @keyframes convoy-phone-blink { 50% { opacity: 0.45; } }
 
-/* an on/off switch, green while on */
+/* an on/off switch, green while on (convoy-phone-switch-on); small in a row of controls */
 .convoy-phone-switch { flex: none; position: relative; width: 40px; height: 24px; border-radius: 12px; background: var(--convoy-phone-white-off); transition: background 0.2s; }
 .convoy-phone-switch i { position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--convoy-phone-white); transition: left 0.2s; }
-.convoy-phone-card-ok .convoy-phone-switch { background: var(--convoy-phone-ok); }
-.convoy-phone-card-ok .convoy-phone-switch i { left: 19px; }
+.convoy-phone-switch-on { background: var(--convoy-phone-ok); }
+.convoy-phone-switch-on i { left: 19px; }
+.convoy-phone-switch-s { width: 28px; height: 16px; border-radius: 8px; }
+.convoy-phone-switch-s i { left: 2px; top: 2px; width: 12px; height: 12px; }
+.convoy-phone-switch-s.convoy-phone-switch-on i { left: 14px; }
+/* a word with a small switch, as one button (Fine): role="switch" with aria-checked */
+.convoy-phone-switch-button {
+	display: inline-flex; align-items: center; gap: var(--convoy-phone-space-2); min-height: 24px; padding: 0 var(--convoy-phone-space-1) 0 var(--convoy-phone-space-2);
+	border-radius: var(--convoy-phone-r-m); font-size: var(--convoy-phone-fs-s); font-weight: 700; color: var(--convoy-phone-text-dim);
+}
+.convoy-phone-switch-button:hover, .convoy-phone-switch-button[aria-checked="true"] { color: var(--convoy-phone-text); }
 
 /* data on the way: a ring that turns */
 .convoy-phone-spinner {
@@ -535,6 +544,12 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-attach .convoy-phone-item-text b { font-size: var(--convoy-phone-fs-xl); }
 /* "To the road": in the yellow of a road sign, a hazard-striped button */
 .convoy-phone-btn-road { color: var(--convoy-phone-warn); }
+/* the icon buttons next to the vehicle's name, one size: flip orange, road yellow, the rope's cut red under the mouse */
+.convoy-phone-tow-head .convoy-phone-btn-icon { width: 32px; min-height: 32px; }
+.convoy-phone-btn-flip { color: var(--convoy-phone-accent-text); background-color: var(--convoy-phone-accent-soft); }
+.convoy-phone-btn-flip:not([disabled]):hover { color: var(--convoy-phone-white); background-color: var(--convoy-phone-accent); }
+.convoy-phone-btn-icon.convoy-phone-btn-road { background-color: var(--convoy-phone-warn-soft); }
+.convoy-phone-btn-icon.convoy-phone-btn-road:not([disabled]):hover { color: var(--convoy-phone-warn-ink); background-color: var(--convoy-phone-warn); }
 .convoy-phone-btn-block.convoy-phone-btn-road {
 	background-image: repeating-linear-gradient(-45deg, var(--convoy-phone-warn-soft) 0 6px, var(--convoy-phone-shade-soft) 6px 12px);
 }

@@ -51,7 +51,7 @@
 				<b ng-bind="jobDuty() ? 'On duty' : 'Off duty'"></b>
 				<span ng-bind="jobDuty() ? 'Rides nearby call you.' : 'Go on duty for calls.'"></span>
 			</span>
-			<span class="convoy-phone-switch"><i></i></span>
+			<span class="convoy-phone-switch" ng-class="{'convoy-phone-switch-on': jobDuty()}"><i></i></span>
 		</button>
 
 		<!-- your job -->

@@ -28,9 +28,11 @@
 		<!-- step 2: its end, moved with the remote to the truck and hooked on -->
 		<div class="convoy-phone-card convoy-phone-card-accent convoy-phone-panel" ng-if="straps.step === 2">
 			<div class="convoy-phone-panel-head">
-				<h2 class="convoy-phone-section-title"><convoy-phone-icon name="straps"></convoy-phone-icon>2. Move to the truck</h2>
-				<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-panel-end" ng-class="{'convoy-phone-btn-primary': straps.fine}"
-					ng-click="strapsCall('uiFine(' + !straps.fine + ')')" title="Slower, for exact placing">Fine</button>
+				<h2 class="convoy-phone-section-title"><convoy-phone-icon name="straps"></convoy-phone-icon>2. To the truck</h2>
+				<button class="convoy-phone-switch-button convoy-phone-panel-end" role="switch" aria-checked="{{ straps.fine === true }}"
+					ng-click="strapsCall('uiFine(' + !straps.fine + ')')" title="Slower, for exact placing">
+					Fine<span class="convoy-phone-switch convoy-phone-switch-s" ng-class="{'convoy-phone-switch-on': straps.fine}"><i></i></span>
+				</button>
 			</div>
 			<div ng-include="'/ui/modules/apps/CareerConvoy-Phone/shared/remote.html'"></div>
 			<button class="convoy-phone-btn convoy-phone-btn-primary convoy-phone-item convoy-phone-appear" ng-if="straps.hookOn"

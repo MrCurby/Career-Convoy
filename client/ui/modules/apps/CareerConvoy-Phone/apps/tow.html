@@ -37,8 +37,9 @@
 	<div class="convoy-phone-stack" ng-if="tow.attached">
 		<div class="convoy-phone-tow-head">
 			<span class="convoy-phone-tow-name convoy-phone-ellipsis" ng-bind="tow.vehicle"></span>
-			<!-- on its side or roof: a button to put it on its wheels, orange so it is seen -->
-			<button class="convoy-phone-btn convoy-phone-btn-icon convoy-phone-btn-primary convoy-phone-appear" ng-if="tow.flip"
+			<!-- icon buttons of one size, colored by what they do: on its side or roof, put it on its wheels
+			     (orange); back on the road (yellow); remove the rope (red under the mouse) -->
+			<button class="convoy-phone-btn convoy-phone-btn-icon convoy-phone-btn-flip convoy-phone-appear" ng-if="tow.flip"
 				ng-click="towCall('uiFlipUpright()')" title="Put it on its wheels (free)" aria-label="Flip upright"><convoy-phone-icon name="flip"></convoy-phone-icon></button>
 			<button class="convoy-phone-btn convoy-phone-btn-icon convoy-phone-btn-road" ng-if="tow.towToRoad" ng-click="towCall('uiTowToRoad()')"
 				title="Put it back on the road (free)" aria-label="To the road"><convoy-phone-icon name="road"></convoy-phone-icon></button>
@@ -102,8 +103,10 @@
 				<h2 class="convoy-phone-section-title"><convoy-phone-icon name="anchor"></convoy-phone-icon>Anchor</h2>
 				<span class="convoy-phone-panel-info" ng-if="!tow.anchorVehicle && tow.distance !== undefined"
 					ng-bind="meters(tow.distance)" title="From the vehicle to the anchor"></span>
-				<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-panel-end" ng-if="!tow.anchorVehicle" ng-class="{'convoy-phone-btn-primary': tow.fine}"
-					ng-click="towCall('uiFine(' + !tow.fine + ')')" title="Slower, for exact placing">Fine</button>
+				<button class="convoy-phone-switch-button convoy-phone-panel-end" ng-if="!tow.anchorVehicle" role="switch" aria-checked="{{ tow.fine === true }}"
+					ng-click="towCall('uiFine(' + !tow.fine + ')')" title="Slower, for exact placing">
+					Fine<span class="convoy-phone-switch convoy-phone-switch-s" ng-class="{'convoy-phone-switch-on': tow.fine}"><i></i></span>
+				</button>
 			</div>
 			<div class="convoy-phone-card convoy-phone-card-ok convoy-phone-item" ng-if="tow.anchorVehicle">
 				<span class="convoy-phone-item-icon convoy-phone-item-icon-ok"><convoy-phone-icon name="anchor-vehicle"></convoy-phone-icon></span>
