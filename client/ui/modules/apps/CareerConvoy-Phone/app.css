@@ -221,6 +221,10 @@ convoy-phone-symbol { display: flex; flex: none; align-items: center; justify-co
 .convoy-phone-btn-l { min-height: 44px; font-size: var(--convoy-phone-fs-xl); }
 .convoy-phone-btn-block { display: flex; width: 100%; }
 .convoy-phone-btn-icon { width: 30px; min-height: 30px; padding: 0; flex: none; }
+/* a button that changes its word (Give up / Sure?): the words on top of each other, one hidden, so it keeps its width */
+.convoy-phone-btn-labels { display: grid; justify-items: center; align-items: center; }
+.convoy-phone-btn-labels > span { grid-row: 1; grid-column: 1; }
+.convoy-phone-label-off { visibility: hidden; }
 /* a tile: the icon above its name */
 .convoy-phone-btn-tile { flex-direction: column; gap: 3px; height: 42px; font-size: var(--convoy-phone-fs-s); }
 /* a big button with an icon and two lines (Attach rope, Hook on) */

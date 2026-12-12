@@ -180,7 +180,7 @@ careerConvoyPhoneApp.directive('convoyPhoneSegmentSelect', [function () {
 	};
 }]);
 
-careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', function ($scope, $element) {
+careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$timeout', function ($scope, $element, $timeout) {
 	$scope.enabled = true;
 	$scope.open = false;
 	$scope.apps = [];
@@ -586,6 +586,22 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	$scope.jobsCall = function (command) {
 		bngApi.engineLua('if careerConvoy_jobs then careerConvoy_jobs.' + command + ' end');
 	};
+	// "Give up" asks first: the first click turns it into a red "Sure?", only a second one within
+	// GIVE_UP_SECONDS gives your job up; else it turns back
+	var GIVE_UP_SECONDS = 3;
+	var giveUpTimer = null;
+	$scope.giveUpAsked = false;
+	$scope.giveUp = function () {
+		$timeout.cancel(giveUpTimer);
+		if ($scope.giveUpAsked) {
+			$scope.giveUpAsked = false;
+			$scope.jobsCall('uiGiveUp()');
+			return;
+		}
+		$scope.giveUpAsked = true;
+		giveUpTimer = $timeout(function () { $scope.giveUpAsked = false; }, GIVE_UP_SECONDS * 1000);
+	};
+	$scope.$on('$destroy', function () { $timeout.cancel(giveUpTimer); });
 	$scope.money = function (amount) { return '$' + Math.round(Number(amount) || 0).toLocaleString('en-US'); };
 	// the XP a job gives, under its pay ('' without any)
 	$scope.xpText = function (amount) { var xp = Math.round(Number(amount) || 0); return xp > 0 ? '+' + xp + ' XP' : ''; };

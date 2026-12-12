@@ -91,7 +91,13 @@
 				<button class="convoy-phone-btn convoy-phone-btn-primary" ng-click="jobsCall('uiNavigate()')">
 					<convoy-phone-icon name="route"></convoy-phone-icon>Route
 				</button>
-				<button class="convoy-phone-btn convoy-phone-btn-remove" ng-click="jobsCall('uiGiveUp()')">Give up</button>
+				<!-- "Give up" asks first: red "Sure?", a second click within 3 s gives the job up (giveUp in app.js);
+				     both words take the same place, so the button keeps its width -->
+				<button class="convoy-phone-btn convoy-phone-btn-remove convoy-phone-btn-labels" ng-class="{'convoy-phone-btn-danger': giveUpAsked}"
+					ng-click="giveUp()" aria-live="polite">
+					<span ng-class="{'convoy-phone-label-off': giveUpAsked}">Give up</span>
+					<span ng-class="{'convoy-phone-label-off': !giveUpAsked}">Sure?</span>
+				</button>
 			</div>
 		</div>
 		<div class="convoy-phone-hint" ng-if="jobsActiveIn() && jobs.active.hint && !jobPaid()" ng-bind="jobs.active.hint"></div>
