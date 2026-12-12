@@ -40,8 +40,9 @@
 --             load, measured against its breaking load (ropeLoad): its own color while it is safe
 --             (a tow rope light, a strap yellow), yellow to orange when it gets high, red and
 --             trembling near breaking. A slack rope sags (a curve as long as the rope); it
---             straightens smoothly when it is pulled taut. The rope end follows the tie node every
---             frame (vehicle:getNodePosition), not only when the vehicle reports
+--             straightens smoothly when it is pulled taut. Both ends follow their nodes every
+--             frame (vehicle:getNodePosition), not only when the vehicle reports; drawn in
+--             onPreRender, after the frame's physics, so they don't lag behind at speed
 --             A tow rope running through the winch shows light marks that travel with it (towards
 --             the anchor when it is hauled in); their speed is the rope's own, so they stand still
 --             when the vehicle is stuck
@@ -1125,6 +1126,13 @@ function rope.gripNow(tiedRope)
 	return position
 end
 
+-- Where the anchor is, now: on a vehicle its node's position this frame, else where it was put.
+function rope.anchorNow(tiedRope)
+	local anchor = tiedRope.anchorOnVehicle
+	local anchorVehicle = anchor and be:getObjectByID(anchor.id)
+	return anchorVehicle and nodePos(anchorVehicle, anchor.node) or tiedRope.target
+end
+
 rope.ANCHOR_RESTING = { 1, 1, 1, 0.8 }
 
 -- Let go: the rope as it was last drawn, animated for a moment after it came off. A taut rope
@@ -1209,7 +1217,7 @@ local function drawRope(tiedRope, seconds)
 	tiedRope.shownTaut = (tiedRope.shownTaut or taut) + (taut - (tiedRope.shownTaut or taut)) * fadeShare
 	local rgba = { rope.ropeColor(tiedRope.shownLoad, tiedRope.shownTaut, tiedRope.kind) }
 	local color = ColorF(rgba[1], rgba[2], rgba[3], rgba[4])
-	local from, to = rope.gripNow(tiedRope), tiedRope.target
+	local from, to = rope.gripNow(tiedRope), rope.anchorNow(tiedRope)
 	local offsetX, offsetY, offsetZ = to.x - from.x, to.y - from.y, to.z - from.z
 	local span = math.sqrt(offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ)
 	local want = tiedRope.slack
@@ -1305,6 +1313,11 @@ function rope.onUpdate(dtReal, simulationSeconds)
 	if util.isMP() then
 		pcall(updateProbe, seconds)
 	end
+end
+
+-- Drawn after the physics of this frame, just before it is shown: in onUpdate the vehicles are
+-- still where they were one frame before (at 130 km/h and 200 frames per second 20 cm behind).
+function rope.onPreRender(dtReal)
 	local ok, errorMessage = pcall(rope.draw, tonumber(dtReal) or 0)
 	if not ok and not drawErrorLogged then
 		drawErrorLogged = true
