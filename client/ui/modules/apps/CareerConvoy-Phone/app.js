@@ -3,7 +3,7 @@
 // Career-Convoy extensions registered (lua/ge/extensions/careerConvoy/phone.lua). Built-in app
 // screens: Jobs (jobs.lua with its job types: towJobs.lua, taxiJobs.lua), Tow (rope and winch, tow.lua), Straps (ratchet straps,
 // straps.lua), Fuel (gas station prices, fuel.lua), Apps (install and remove apps, kept by phone.lua)
-// and Settings (wallpaper and app icons, kept on this PC).
+// and Settings (wallpaper, app icons and the speed limit sign, kept on this PC).
 // The home screen has, below the clock, how long until day or night (with a bar for the part
 // of it that is over), and the app icons.
 //
@@ -315,51 +315,64 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 		lua('uiInstall(' + JSON.stringify(String(app.id)) + ', ' + (install ? 'true' : 'false') + ')');
 	};
 
-	//== Settings app: how the phone looks, when the speed limit sign shows and in which unit; kept on this PC (localStorage) ==
+	//== Settings app: the phone's settings, kept on this PC (localStorage) ==
+	// SETTINGS_SECTIONS lists them in the order apps/settings.html shows them: a section per topic, a
+	// setting per row. A new setting is one entry in it:
+	//   id       its name in $scope.settings (the chosen option's id)
+	//   name     what the row says
+	//   kind     how it is picked: 'choice' (a row of buttons), 'wallpaper' or 'icons' (pictures,
+	//            each a block in apps/settings.html)
+	//   key      the localStorage key it is kept under
+	//   event    optional: a window event that tells others of a change (the speed limit sign,
+	//            CareerConvoy-SpeedLimit/app.js, reads its settings from the same keys)
+	//   options  [{id, name}], the first one is the default
 	// A wallpaper is a file ui/careerConvoy/wallpapers/<id>.svg; an icon theme is a class
-	// convoy-phone-app-icon-<id> in app.css ("Colors": each app in the color it registered with). The speed
-	// limit sign (CareerConvoy-SpeedLimit/app.js) reads its choices from the same keys and hears a change
-	// as a window event (LOOK_EVENTS). The first of each list is the default.
-	$scope.WALLPAPERS = [{id: 'ember', name: 'Ember'}, {id: 'dusk', name: 'Dusk'}, {id: 'night-road', name: 'Night road'},
+	// convoy-phone-app-icon-<id> in app.css ("Colors": each app in the color it registered with).
+	var WALLPAPERS = [{id: 'ember', name: 'Ember'}, {id: 'dusk', name: 'Dusk'}, {id: 'night-road', name: 'Night road'},
 		{id: 'contours', name: 'Contours'}, {id: 'hazard', name: 'Hazard'}, {id: 'carbon', name: 'Carbon'}];
-	$scope.ICON_THEMES = [{id: 'beamng', name: 'BeamNG'}, {id: 'colors', name: 'Colors'}, {id: 'dark', name: 'Dark'},
+	var ICON_THEMES = [{id: 'beamng', name: 'BeamNG'}, {id: 'colors', name: 'Colors'}, {id: 'dark', name: 'Dark'},
 		{id: 'glass', name: 'Glass'}];
-	$scope.SIGN_MODES = [{id: 'off', name: 'Off'}, {id: 'taxi', name: 'Taxi rides'}, {id: 'always', name: 'Always'}];
-	// "BeamNG": the unit of the game's own settings
-	$scope.SPEED_UNITS = [{id: 'game', name: 'BeamNG'}, {id: 'kmh', name: 'km/h'}, {id: 'mph', name: 'mph'}];
-	var LOOK_KEYS = {wallpaper: 'careerConvoyPhoneWallpaper', icons: 'careerConvoyPhoneIcons', sign: 'careerConvoySpeedSign',
-		unit: 'careerConvoySpeedUnit'};
-	var LOOK_LISTS = {wallpaper: $scope.WALLPAPERS, icons: $scope.ICON_THEMES, sign: $scope.SIGN_MODES, unit: $scope.SPEED_UNITS};
-	var LOOK_EVENTS = {sign: 'careerConvoySpeedSign', unit: 'careerConvoySpeedUnit'};
-	// the id if the list has it, else the list's first (a stored id that is gone, nothing stored)
-	function lookId(what, id) {
-		var list = LOOK_LISTS[what];
-		for (var index = 0; index < list.length; index++) if (list[index].id === id) return id;
-		return list[0].id;
+	$scope.SETTINGS_SECTIONS = [
+		{title: 'Phone', settings: [
+			{id: 'wallpaper', name: 'Wallpaper', kind: 'wallpaper', key: 'careerConvoyPhoneWallpaper', options: WALLPAPERS},
+			{id: 'icons', name: 'App icons', kind: 'icons', key: 'careerConvoyPhoneIcons', options: ICON_THEMES}
+		]},
+		{title: 'Speed limit sign', settings: [
+			{id: 'sign', name: 'Show', kind: 'choice', key: 'careerConvoySpeedSign', event: 'careerConvoySpeedSign',
+				options: [{id: 'off', name: 'Off'}, {id: 'taxi', name: 'Taxi rides'}, {id: 'always', name: 'Always'}]},
+			// "BeamNG": the unit of the game's own settings
+			{id: 'unit', name: 'Unit', kind: 'choice', key: 'careerConvoySpeedUnit', event: 'careerConvoySpeedUnit',
+				options: [{id: 'game', name: 'BeamNG'}, {id: 'kmh', name: 'km/h'}, {id: 'mph', name: 'mph'}]}
+		]}
+	];
+	// the option's id if the setting has it, else its first (a stored id that is gone, nothing stored)
+	function optionId(setting, id) {
+		for (var index = 0; index < setting.options.length; index++) if (setting.options[index].id === id) return id;
+		return setting.options[0].id;
 	}
-	function readLook(what) {
-		try { return lookId(what, window.localStorage.getItem(LOOK_KEYS[what])); } catch (error) { return lookId(what, null); }
-	}
-	function setLook(what, id) {
-		$scope.look[what] = lookId(what, id);
-		try { window.localStorage.setItem(LOOK_KEYS[what], $scope.look[what]); } catch (error) {}
-		if (LOOK_EVENTS[what]) {
-			try { window.dispatchEvent(new CustomEvent(LOOK_EVENTS[what], {detail: $scope.look[what]})); } catch (error) {}
+	$scope.settings = {};
+	$scope.SETTINGS_SECTIONS.forEach(function (section) {
+		section.settings.forEach(function (setting) {
+			var stored = null;
+			try { stored = window.localStorage.getItem(setting.key); } catch (error) {}
+			$scope.settings[setting.id] = optionId(setting, stored);
+		});
+	});
+	$scope.setSetting = function (setting, id) {
+		$scope.settings[setting.id] = optionId(setting, id);
+		try { window.localStorage.setItem(setting.key, $scope.settings[setting.id]); } catch (error) {}
+		if (setting.event) {
+			try { window.dispatchEvent(new CustomEvent(setting.event, {detail: $scope.settings[setting.id]})); } catch (error) {}
 		}
-	}
-	$scope.look = {wallpaper: readLook('wallpaper'), icons: readLook('icons'), sign: readLook('sign'), unit: readLook('unit')};
-	$scope.setWallpaper = function (id) { setLook('wallpaper', id); };
-	$scope.setIconTheme = function (id) { setLook('icons', id); };
-	$scope.setSignMode = function (id) { setLook('sign', id); };
-	$scope.setSpeedUnit = function (id) { setLook('unit', id); };
+	};
 	// a wallpaper as a background (default: the chosen one)
 	$scope.wallpaperStyle = function (id) {
-		return {'background-image': 'url(/ui/careerConvoy/wallpapers/' + (id || $scope.look.wallpaper) + '.svg)'};
+		return {'background-image': 'url(/ui/careerConvoy/wallpapers/' + (id || $scope.settings.wallpaper) + '.svg)'};
 	};
 	// an app icon in an icon theme (default: the chosen one): its class, and its own color in "Colors"
-	$scope.appIconClass = function (theme) { return 'convoy-phone-app-icon-' + (theme || $scope.look.icons); };
+	$scope.appIconClass = function (theme) { return 'convoy-phone-app-icon-' + (theme || $scope.settings.icons); };
 	$scope.appIconStyle = function (app, theme) {
-		return (theme || $scope.look.icons) === 'colors' && app ? {'background': app.color} : {};
+		return (theme || $scope.settings.icons) === 'colors' && app ? {'background': app.color} : {};
 	};
 
 	//== Jobs app (lua/ge/extensions/careerConvoy/jobs.lua) ==

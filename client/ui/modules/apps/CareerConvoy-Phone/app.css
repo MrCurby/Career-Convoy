@@ -105,7 +105,7 @@
 
 /* text */
 .convoy-phone-section-title {
-	display: flex; align-items: center; gap: 5px; min-height: 22px; font-size: var(--convoy-phone-fs-s); font-weight: 700;
+	display: flex; align-items: center; gap: 5px; min-height: 22px; margin: 0; font-size: var(--convoy-phone-fs-s); font-weight: 700;
 	text-transform: uppercase; letter-spacing: 0.06em; color: var(--convoy-phone-text-dim);
 }
 .convoy-phone-section-title .convoy-phone-icon { width: 14px; height: 14px; color: var(--convoy-phone-accent); }
@@ -192,7 +192,7 @@
 /* buttons joined in one row to pick one (shared/segment-select.html), the chosen one orange */
 .convoy-phone-seg { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); }
 .convoy-phone-seg button {
-	flex: 1; min-width: 0; min-height: 26px; padding: 0 4px; display: flex; align-items: center; justify-content: center;
+	flex: 1; min-width: 0; min-height: 26px; padding: 0 2px; display: flex; align-items: center; justify-content: center;
 	gap: 5px; border-radius: 7px; font-size: var(--convoy-phone-fs-m); font-weight: 700;
 }
 .convoy-phone-seg button:hover { background: var(--convoy-phone-control); }
@@ -520,26 +520,32 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-price-small { font-size: var(--convoy-phone-fs-xs); font-weight: 400; }
 .convoy-phone-station-go { margin-left: auto; }
 
-/*== Settings app (apps/settings.html) ==*/
-/* an option to pick: the chosen one with an orange ring */
+/*== Settings app (apps/settings.html): a section per topic, in it a card with a row per setting ==*/
+.convoy-phone-settings { gap: 14px; }
+.convoy-phone-settings-section { display: flex; flex-direction: column; gap: 4px; }
+.convoy-phone-settings-card { padding: 0 10px; }
+.convoy-phone-setting { display: flex; flex-direction: column; gap: 8px; padding: 10px 0 12px; }
+.convoy-phone-setting + .convoy-phone-setting { border-top: 1px solid var(--convoy-phone-line); }
+.convoy-phone-setting-name { font-size: var(--convoy-phone-fs-l); font-weight: 700; }
+/* an option to pick, as a picture: the chosen one with an orange ring */
 .convoy-phone-option { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: var(--convoy-phone-fs-s); color: var(--convoy-phone-text-dim); }
 .convoy-phone-option-on { font-weight: 700; color: var(--convoy-phone-text); }
-.convoy-phone-wallpapers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.convoy-phone-wallpapers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; }
 .convoy-phone-wallpaper-thumb {
-	display: block; width: 100%; height: 72px; border-radius: var(--convoy-phone-r-m); background-color: var(--convoy-phone-bg);
+	display: block; width: 100%; height: 100px; border-radius: var(--convoy-phone-r-m); background-color: var(--convoy-phone-bg);
 	background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px var(--convoy-phone-line);
 }
 .convoy-phone-option:hover .convoy-phone-wallpaper-thumb { filter: brightness(1.15); }
 .convoy-phone-option-on .convoy-phone-wallpaper-thumb { box-shadow: 0 0 0 2px var(--convoy-phone-accent); }
 .convoy-phone-themes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.convoy-phone-themes .convoy-phone-option { gap: 5px; padding: 8px 6px 6px; }
+.convoy-phone-themes .convoy-phone-option { gap: 6px; padding: 10px 6px 8px; border-radius: var(--convoy-phone-r-m); background: var(--convoy-phone-surface); }
 .convoy-phone-themes .convoy-phone-option:hover { background: var(--convoy-phone-control); }
 .convoy-phone-themes .convoy-phone-option-on, .convoy-phone-themes .convoy-phone-option-on:hover { background: var(--convoy-phone-accent-soft); box-shadow: inset 0 0 0 2px var(--convoy-phone-accent); }
 .convoy-phone-theme-icons { display: flex; gap: 5px; }
-.convoy-phone-theme-icons .convoy-phone-app-icon-mini { width: 24px; height: 24px; border-radius: 6px; }
-.convoy-phone-theme-icons .convoy-phone-app-icon-mini .convoy-phone-icon { width: 15px; height: 15px; }
 .convoy-phone-app-icon-mini { width: 30px; height: 30px; border-radius: var(--convoy-phone-r-m); font-size: var(--convoy-phone-fs-l); }
 .convoy-phone-app-icon-mini .convoy-phone-icon { width: 18px; height: 18px; }
+.convoy-phone-theme-icons .convoy-phone-app-icon-mini { width: 26px; height: 26px; border-radius: 6px; }
+.convoy-phone-theme-icons .convoy-phone-app-icon-mini .convoy-phone-icon { width: 16px; height: 16px; }
 
 /*== Apps app (apps/apps.html): a removed app is greyed out ==*/
 .convoy-phone-app-off .convoy-phone-app-icon, .convoy-phone-app-off .convoy-phone-row-name { opacity: 0.45; }
