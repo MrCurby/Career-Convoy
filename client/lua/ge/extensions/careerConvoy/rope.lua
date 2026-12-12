@@ -241,20 +241,18 @@ function rope.vehicleOnRay(cameraPosition, viewDirection, accept)
 	return best
 end
 
+-- A vehicle's position now {x, y, z}, or nil.
+local function vehiclePosition(vehicle)
+	return vehicle and type(vehicle.getPosition) == "function" and util.plainVector(vehicle:getPosition()) or nil
+end
+
 -- A node's position now: the vehicle's position + getNodePosition (relative to it), or nil.
 function rope.nodePos(vehicle, node)
-	if
-		not (
-			vehicle
-			and node
-			and type(vehicle.getNodePosition) == "function"
-			and type(vehicle.getPosition) == "function"
-		)
-	then
+	if not (vehicle and node and type(vehicle.getNodePosition) == "function") then
 		return nil
 	end
 	local ok, rel = pcall(vehicle.getNodePosition, vehicle, node)
-	local base = util.plainVector(vehicle:getPosition())
+	local base = vehiclePosition(vehicle)
 	rel = ok and util.plainVector(rel)
 	if not (rel and base) then
 		return nil
@@ -440,7 +438,7 @@ local function askHookPoints(tiedRope, seconds)
 	for index = 0, count - 1 do
 		local vehicle = be:getObject(index)
 		local id = vehicle and type(vehicle.getID) == "function" and vehicle:getID()
-		local position = id and type(vehicle.getPosition) == "function" and util.plainVector(vehicle:getPosition())
+		local position = id and vehiclePosition(vehicle)
 		if
 			position
 			and rope.canHold(vehicle, id, tiedRope.vehicleId)
@@ -620,8 +618,7 @@ end
 -- (gripFromVehicle), so rope.gripNow can tell where the report is now while the vehicle drives on.
 local function rememberGrip(tiedRope, gripX, gripY, gripZ)
 	tiedRope.grip = { x = gripX, y = gripY, z = gripZ }
-	local vehicle = be:getObjectByID(tiedRope.vehicleId)
-	local base = vehicle and type(vehicle.getPosition) == "function" and util.plainVector(vehicle:getPosition())
+	local base = vehiclePosition(be:getObjectByID(tiedRope.vehicleId))
 	tiedRope.gripFromVehicle = base and { x = gripX - base.x, y = gripY - base.y, z = gripZ - base.z } or nil
 end
 
@@ -1111,10 +1108,7 @@ function rope.gripNow(tiedRope)
 		return nil
 	end
 	local vehicle = be:getObjectByID(tiedRope.vehicleId)
-	local base = vehicle
-		and tiedRope.gripFromVehicle
-		and type(vehicle.getPosition) == "function"
-		and util.plainVector(vehicle:getPosition())
+	local base = tiedRope.gripFromVehicle and vehiclePosition(vehicle)
 	if base then
 		local offset = tiedRope.gripFromVehicle
 		reported = { x = base.x + offset.x, y = base.y + offset.y, z = base.z + offset.z }
