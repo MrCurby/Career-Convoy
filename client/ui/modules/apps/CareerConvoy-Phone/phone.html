@@ -81,9 +81,23 @@
 						<span class="convoy-phone-dim-text" ng-if="jobs.active.distance !== undefined"
 							ng-bind="formatDistance(jobs.active.distance)"></span>
 					</button>
+					<!-- an app that needs the server (Jobs, Tow, Straps, Fuel; appStatus in app.js): "Loading…" until
+					     its data is there, "No connection" without the server, else its screen -->
+					<div class="convoy-phone-appbody convoy-phone-appbody-center" ng-if="appStatus() === 'loading'" role="status">
+						<div class="convoy-phone-empty">
+							<span class="convoy-phone-spinner" aria-hidden="true"></span>
+							<span>Loading…</span>
+						</div>
+					</div>
+					<div class="convoy-phone-appbody convoy-phone-appbody-center" ng-if="appStatus() === 'offline'" role="status">
+						<div class="convoy-phone-empty">
+							<convoy-phone-icon name="signal-off"></convoy-phone-icon>
+							<b>No connection</b>
+						</div>
+					</div>
 					<!-- the screen of a built-in app (apps/<id>.html, appScreen in app.js); each file says at
 					     its top what it shows -->
-					<div class="convoy-phone-appscreen" ng-if="appScreen()" ng-include="appScreen()"></div>
+					<div class="convoy-phone-appscreen" ng-if="appScreen() && !appStatus()" ng-include="appScreen()"></div>
 					<!-- an app without a screen of its own: its icon, large -->
 					<div class="convoy-phone-appbody convoy-phone-appbody-center" ng-if="!appScreen()">
 						<span class="convoy-phone-app-icon convoy-phone-app-icon-big" ng-class="appIconClass()" ng-style="appIconStyle(currentApp)">

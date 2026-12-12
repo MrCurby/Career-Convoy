@@ -278,6 +278,19 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 	$scope.goBack = function () {
 		if ($scope.canGoBackInApp()) $scope.jobsType = null; else closeApp();
 	};
+	// Jobs, Tow, Straps and Fuel need the server. Instead of their screen the phone shows "Loading…"
+	// until it knows whether it is connected and the app's first data has come, and "No connection"
+	// without the server (phone.html): 'loading', 'offline', or null when the app's screen shows.
+	var SERVER_APPS = {jobs: true, tow: true, straps: true, fuel: true};
+	var stateArrived = false; // the first "CareerConvoyState" came: the phone knows whether it is connected
+	var dataArrived = {}; // by app id: its first data came
+	$scope.appStatus = function () {
+		var id = $scope.currentApp && $scope.currentApp.id;
+		if (!SERVER_APPS[id]) return null;
+		if (!stateArrived) return 'loading';
+		if (!$scope.connected) return 'offline';
+		return dataArrived[id] ? null : 'loading';
+	};
 	// the screen of the open app, if it is a built-in one with its own (apps/<id>.html); else null
 	var APP_SCREENS = ['jobs', 'tow', 'straps', 'fuel', 'apps', 'settings'];
 	$scope.appScreen = function () {
@@ -354,6 +367,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 			if (!data) return;
 			if (!Array.isArray(data.straps)) data.straps = [];
 			$scope.straps = data;
+			dataArrived.straps = true;
 		});
 	});
 	//== The remote for a rope's loose end (shared/remote.html, ropeRemote.lua): in the Tow and Straps apps ==
@@ -658,6 +672,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 			$scope.jobs = {enabled: data.enabled === true, sections: sections, open: Number(data.open) || 0, active: active,
 				licenses: licenses};
 			$scope.jobTypes = jobTypesOf(sections);
+			dataArrived.jobs = true;
 		});
 	});
 
@@ -704,6 +719,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 			// the strengths as options of the segment select, built once per update
 			data.strengthOptions = data.strengths.map(function (strength) { return {id: strength, name: strength + '%'}; });
 			$scope.tow = data;
+			dataArrived.tow = true;
 		});
 	});
 
@@ -764,10 +780,15 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', func
 			$scope.timeInfo = {isDay: data.isDay, paused: data.paused === true, secondsToSwitch: data.secondsToSwitch,
 				dayStart: data.dayStart, nightStart: data.nightStart};
 			$scope.connected = data.connected === true;
+			stateArrived = true;
 			var list = data.players && Array.isArray(data.players.list) ? data.players.list : null;
 			$scope.players = list ? list.length : '–';
 			// fuel is false while the Fuel app is closed: keep the last list until fresh prices arrive
-			if (data.fuel !== false) $scope.fuel = data.fuel || null;
+			// (null: no gas stations on this map)
+			if (data.fuel !== false) {
+				$scope.fuel = data.fuel || null;
+				dataArrived.fuel = true;
+			}
 		});
 	});
 

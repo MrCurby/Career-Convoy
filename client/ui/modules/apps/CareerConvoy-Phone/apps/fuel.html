@@ -23,7 +23,6 @@
 			</div>
 		</li>
 	</ul>
-	<div class="convoy-phone-hint" ng-if="!connected">Only on a Career-Convoy server.</div>
-	<div class="convoy-phone-hint" ng-if="connected && !stations().length">No gas stations on this map.</div>
+	<div class="convoy-phone-hint" ng-if="!stations().length">No gas stations on this map.</div>
 	<div class="convoy-phone-hint" ng-if="fuelDiscounted()">Green: cheaper after a delivery.</div>
 </div>

@@ -277,6 +277,13 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-card-ok .convoy-phone-switch { background: var(--convoy-phone-ok); }
 .convoy-phone-card-ok .convoy-phone-switch i { left: 19px; }
 
+/* data on the way: a ring that turns */
+.convoy-phone-spinner {
+	width: 28px; height: 28px; margin-bottom: var(--convoy-phone-space-1); border-radius: 50%; border: 3px solid var(--convoy-phone-control); border-top-color: var(--convoy-phone-accent);
+	animation: convoy-phone-spin 0.8s linear infinite;
+}
+@keyframes convoy-phone-spin { to { transform: rotate(360deg); } }
+
 /* nothing to show yet: an icon, a line, a hint */
 .convoy-phone-empty { display: flex; flex-direction: column; align-items: center; gap: var(--convoy-phone-space-1); padding: 20px 16px; text-align: center; }
 .convoy-phone-empty .convoy-phone-icon { width: 32px; height: 32px; margin-bottom: var(--convoy-phone-space-1); color: var(--convoy-phone-accent); }
@@ -360,6 +367,8 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 }
 /* an app without a screen of its own: its icon, large */
 .convoy-phone-appbody-center { align-items: center; justify-content: center; }
+/* "Loading…" and "No connection" (phone.html), in the middle of the screen */
+.convoy-phone-appbody-center .convoy-phone-empty { margin-bottom: 40px; }
 .convoy-phone-app-icon-big { width: 72px; height: 72px; border-radius: 18px; font-size: 30px; }
 .convoy-phone-app-icon-big .convoy-phone-icon { width: 44px; height: 44px; }
 
