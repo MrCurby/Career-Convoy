@@ -8,7 +8,8 @@
 -- What a job is about is up to its job type on the client (jobs.lua, towJobs.lua, taxiJobs.lua
 -- there); the server only knows what every job has:
 -- job = {id, type ("tow"), tier (1.., see levels.lua), title (e.g. the vehicle),
---        position = {x, y, z} (where it starts), destination = {name, position = {x, y, z}}, length (m), pay (at
+--        position = {x, y, z} (where it starts), destination = {name, nameKey (the game's text
+--        key of the name), near ("Near <name>"), position = {x, y, z}}, length (m), pay (at
 --        level 1), data (the type's own fields, passed on as they are, at most DATA_MAX bytes
 --        as JSON), takenBy (player id), takenAt}
 -- Enough jobs for everyone: per job type, the open jobs are kept at server.jobsOpen for tier 1 and
@@ -385,6 +386,8 @@ function jobs.events.convoy_jobOffer(player_id, data)
 		position = position,
 		destination = {
 			name = util.checkedText(destination.name, TEXT_MAX) or "Destination",
+			nameKey = util.checkedText(destination.nameKey, TEXT_MAX),
+			near = destination.near == true or nil,
 			position = destinationPosition,
 		},
 		length = math.max(0, math.min(1e5, length)),

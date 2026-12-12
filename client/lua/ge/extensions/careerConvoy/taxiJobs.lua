@@ -183,9 +183,10 @@ local function streetEnd(from, inTown, minimum, maximum, places)
 					near, nearDistance = place, placeDistance
 				end
 			end
-			local name = near and ("Near " .. near.name)
-				or (jobs.inTown(spot.position) and "Street in town" or "Country road")
-			return { name = name, position = spot.position }
+			if near then
+				return jobs.destinationAt({ name = near.name, nameKey = near.nameKey, position = spot.position }, true)
+			end
+			return { name = jobs.inTown(spot.position) and "Street in town" or "Country road", position = spot.position }
 		end
 	end
 	return nil
@@ -234,7 +235,7 @@ function taxiJobs.generate(tier)
 		return pick
 			and pick.distance >= tierSettings.destMin
 			and pick.distance <= tierSettings.destMax
-			and { name = pick.place.name, position = pick.place.position }
+			and jobs.destinationAt(pick.place)
 	end
 	local function street(from, inTown)
 		return streetEnd(from, inTown, tierSettings.destMin, tierSettings.destMax, places)
@@ -265,7 +266,7 @@ function taxiJobs.generate(tier)
 			local nearest = not fallback
 				and jobs.pickDestination(places, from, tierSettings.destMin, tierSettings.destMax)
 			if nearest then
-				fallback = rideOf(spot, { name = nearest.place.name, position = nearest.place.position }, tier)
+				fallback = rideOf(spot, jobs.destinationAt(nearest.place), tier)
 			end
 		end
 	end

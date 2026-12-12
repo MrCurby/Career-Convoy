@@ -355,7 +355,7 @@ function towJobs.generate(tier)
 				return {
 					title = bodyStyle(vehicle) or vehicle.name,
 					position = spot.position,
-					destination = { name = pick.place.name, position = pick.place.position },
+					destination = jobs.destinationAt(pick.place),
 					length = length,
 					pay = towJobs.payFor(length, flatTire, tier),
 					data = {
