@@ -35,18 +35,6 @@ local nextDue = {} -- game id -> clock when the next position may go out
 local sinceClassify = CLASSIFY_EVERY
 local sinceParkedCheck = 0
 
-local function clock()
-	return os.clockhp()
-end
-
-local function speedOf(vehicle)
-	local velocity = util.plainVector(vehicle:getVelocity())
-	if not velocity then
-		return math.huge
-	end
-	return math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z)
-end
-
 local function farFromAll(vehicle, others)
 	local position = util.plainVector(vehicle:getPosition())
 	if not position then
@@ -92,7 +80,7 @@ local function classify()
 		local kind = vehicles.trafficKind(id, vehicle)
 		if kind and not vehicle:getActive() then
 			newRules[id] = "hidden"
-		elseif kind == "parked" and speedOf(vehicle) < PARKED_STILL_SPEED then
+		elseif kind == "parked" and util.speedOf(vehicle) < PARKED_STILL_SPEED then
 			newRules[id] = "parked"
 		elseif kind == "traffic" and farFromAll(vehicle, others) then
 			newRules[id] = "far"
@@ -114,7 +102,7 @@ local function checkParked()
 			local vehicle = be:getObjectByID(id)
 			if
 				not vehicle
-				or (rule == "parked" and speedOf(vehicle) >= PARKED_STILL_SPEED)
+				or (rule == "parked" and util.speedOf(vehicle) >= PARKED_STILL_SPEED)
 				or (rule == "hidden" and vehicle:getActive())
 			then
 				rules[id] = nil
@@ -133,7 +121,7 @@ local function due(id)
 	if not every then
 		return false -- hidden
 	end
-	local now = clock()
+	local now = os.clockhp()
 	if nextDue[id] and now < nextDue[id] then
 		return false
 	end

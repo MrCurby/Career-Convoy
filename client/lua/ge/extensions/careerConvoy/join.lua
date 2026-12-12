@@ -4,7 +4,7 @@
 --   1. map loaded (onWorldReadyState 2)       -> convoy_hello to the server
 --   2. server sends the settings (convoy_config)  -> start the career:
 --        profile = profileBase from the server (fixed per BeamMP account, see the server's
---        profiles.json) + client.saveSuffix. Older servers without profileBase: BeamMP name.
+--        profiles.json) + client.saveSuffix. Without a profileBase: the BeamMP name.
 --        Start mode "freshStart" (open world, no single-player tutorial in a shared
 --        world); protected by careerConvoy_protect (otherwise remote cars get
 --        deleted)
@@ -16,8 +16,8 @@
 --      If the start hangs, the loading screens are released after JOIN_TIMEOUT and the
 --      error is reported to the server (instead of being stuck in a loading screen forever).
 --
--- Important: createOrLoadCareerAndStart(name, saveFolder, startingOptions) – since 0.39 the
--- third parameter is a table. A boolean is silently ignored.
+-- Important: createOrLoadCareerAndStart(name, saveFolder, startingOptions) – the third parameter
+-- is a table. A boolean is silently ignored.
 --
 -- Messages: the server's join.lua (convoy_hello, convoy_config, convoy_careerResult) and settings.lua
 -- (convoy_configUpdate: convoy set client.* or the menu).
@@ -183,18 +183,13 @@ end
 --== Starting the career =======================================================
 
 local function callStart(profile)
-	if type(career_career.startingOptions) == "table" then
-		-- 0.39+
-		return career_career.createOrLoadCareerAndStart(profile, false, { startMode = "freshStart" })
-	end
-	-- older versions: third parameter = tutorial on/off
-	return career_career.createOrLoadCareerAndStart(profile, false, false)
+	return career_career.createOrLoadCareerAndStart(profile, false, { startMode = "freshStart" })
 end
 
 local function beginStart()
 	waiting = nil
 	-- The server assigns the profile name per BeamMP account (stays the same when renamed).
-	-- Older servers don't send one: then the BeamMP name.
+	-- Without one (the server doesn't know the player yet): the BeamMP name.
 	local base = type(config.profileBase) == "string" and config.profileBase ~= "" and config.profileBase
 		or (MPConfig and MPConfig.getNickname and MPConfig.getNickname())
 		or "player"

@@ -174,18 +174,6 @@ end
 
 local TOW_MAX_SPEED = 2 -- m/s: the vehicle must be slower than this
 
-local function speedOf(vehicle)
-	if type(vehicle.getVelocity) ~= "function" then
-		return 0
-	end
-	local ok, velocity = pcall(vehicle.getVelocity, vehicle)
-	velocity = ok and util.plainVector(velocity)
-	if not velocity then
-		return 0
-	end
-	return math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z)
-end
-
 -- true if the police chase this vehicle (the traffic system's pursuit data)
 local function inPursuit(id)
 	local traffic = rawget(_G, "gameplay_traffic")
@@ -255,7 +243,7 @@ function tow.flipUpright()
 	if inPursuit(id) then
 		return false, "Not during a police chase"
 	end
-	if speedOf(vehicle) > TOW_MAX_SPEED then
+	if util.speedOf(vehicle) > TOW_MAX_SPEED then
 		return false, "Stop the vehicle first"
 	end
 	if towRope then
@@ -297,7 +285,7 @@ function tow.towToRoad()
 	if inPursuit(id) then
 		return false, "Not during a police chase"
 	end
-	if speedOf(vehicle) > TOW_MAX_SPEED then
+	if util.speedOf(vehicle) > TOW_MAX_SPEED then
 		return false, "Stop the vehicle first"
 	end
 	if towRope then
@@ -634,12 +622,8 @@ end
 
 -- the Tow app on the phone
 local function registerPhoneApp()
-	local phone = util.extension("careerConvoy_phone")
-	if not phone or type(phone.registerApp) ~= "function" then
-		return
-	end
 	if rope.allowed() then
-		phone.registerApp({
+		util.registerPhoneApp({
 			id = "tow",
 			title = "Tow",
 			icon = "tow",
@@ -653,7 +637,7 @@ local function registerPhoneApp()
 			end,
 		})
 	else
-		phone.unregisterApp("tow")
+		util.unregisterPhoneApp("tow")
 		tow.setAppOpen(false)
 	end
 end

@@ -139,6 +139,19 @@ function util.plainVector(vector)
 	return { x = tonumber(xCoordinate), y = tonumber(yCoordinate) or 0, z = tonumber(zCoordinate) or 0 }
 end
 
+--- The speed of a vehicle (m/s), 0 if it has none.
+function util.speedOf(vehicle)
+	if not vehicle or type(vehicle.getVelocity) ~= "function" then
+		return 0
+	end
+	local ok, velocity = pcall(vehicle.getVelocity, vehicle)
+	velocity = ok and util.plainVector(velocity)
+	if not velocity then
+		return 0
+	end
+	return math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z)
+end
+
 --- Where you are: your vehicle (on foot: the unicycle), or the camera. {x, y, z} or nil.
 function util.myPosition()
 	local vehicle = type(getPlayerVehicle) == "function" and getPlayerVehicle(0) or nil
@@ -174,6 +187,16 @@ function util.multiplayerVehicles()
 		and type(multiplayerVehicles.isOwn) == "function"
 	then
 		return multiplayerVehicles
+	end
+	return nil
+end
+
+--- The BeamMP server id of game vehicle `gameId` and its entry in multiplayerVehicles, or nil.
+function util.serverIdOf(multiplayerVehicles, gameId)
+	for serverId, entry in pairs(multiplayerVehicles.getVehicles()) do
+		if entry.gameVehicleID == gameId then
+			return serverId, entry
+		end
 	end
 	return nil
 end
@@ -373,6 +396,24 @@ function util.writeState(state)
 		util.log("E", "util", "could not write " .. STATE_FILE .. ": " .. tostring(errorMessage))
 	end
 	return ok
+end
+
+--== Phone apps ==================================================================
+
+--- Puts an app on the phone (phone.registerApp: {id, title, icon, color, order, onOpen, onClose}).
+function util.registerPhoneApp(appDefinition)
+	local phone = util.extension("careerConvoy_phone")
+	if phone and type(phone.registerApp) == "function" then
+		phone.registerApp(appDefinition)
+	end
+end
+
+--- Takes app `id` off the phone.
+function util.unregisterPhoneApp(id)
+	local phone = util.extension("careerConvoy_phone")
+	if phone and type(phone.unregisterApp) == "function" then
+		phone.unregisterApp(id)
+	end
 end
 
 --== Keys ========================================================================

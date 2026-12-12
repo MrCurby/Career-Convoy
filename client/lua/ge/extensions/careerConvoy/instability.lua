@@ -45,10 +45,6 @@ local burst = nil -- {since, hits = {[game id] = {own, owner, playerVehicle, con
 -- game id -> {spawned, reset, placed}: when that last happened (clock)
 local recent = {}
 
-local function clock()
-	return os.clockhp()
-end
-
 local function finite(number)
 	return type(number) == "number" and number == number and number > -math.huge and number < math.huge
 end
@@ -128,7 +124,7 @@ local function makeSetPositionRotationVelocity(original)
 		local vehicle = be:getObjectByID(gameVehicleId)
 		if validPlacement(vehicle, positionData) then
 			recent[gameVehicleId] = recent[gameVehicleId] or {}
-			recent[gameVehicleId].placed = clock()
+			recent[gameVehicleId].placed = os.clockhp()
 			return original(gameVehicleId, positionData, ...)
 		end
 		drops.count = drops.count + 1
@@ -185,7 +181,7 @@ local function kindOf(vehicleId, vehicle)
 end
 
 local function contextOf(multiplayerVehicles, vehicleId, vehicle, serverId)
-	local now = clock()
+	local now = os.clockhp()
 	local times = recent[vehicleId] or {}
 	local velocity = finiteVector(call(vehicle, "getVelocity"))
 	local couplings = util.extension("careerConvoy_couplings")
@@ -329,7 +325,7 @@ function instability.onInstabilityDetected(vehicleId)
 	if not vehicle then
 		return
 	end
-	burst = burst or { since = clock(), hits = {} }
+	burst = burst or { since = os.clockhp(), hits = {} }
 	if burst.hits[vehicleId] then
 		return -- the game reports the same glitch more than once
 	end
@@ -363,7 +359,7 @@ end
 local function remember(vehicleId, what)
 	if vehicleId then
 		recent[vehicleId] = recent[vehicleId] or {}
-		recent[vehicleId][what] = clock()
+		recent[vehicleId][what] = os.clockhp()
 	end
 end
 
@@ -385,7 +381,7 @@ function instability.onVehicleDestroyed(vehicleId)
 end
 
 function instability.onUpdate(dtReal)
-	if burst and clock() - burst.since >= BURST then
+	if burst and os.clockhp() - burst.since >= BURST then
 		finishBurst()
 	end
 	sinceCheck = sinceCheck + (tonumber(dtReal) or 0)
@@ -395,7 +391,7 @@ function instability.onUpdate(dtReal)
 	sinceCheck = 0
 	if util.isMP() then
 		instability.ensurePatches()
-		logDrops(clock())
+		logDrops(os.clockhp())
 	end
 end
 

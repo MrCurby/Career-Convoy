@@ -17,7 +17,8 @@
 --   steps            the steps of a job in the Jobs app, e.g. {"Pick up", "Tow", "Paid"}; the last
 --                    one is reached when the pay arrives
 --   generate(tier)   makes up a job of this tier (1 easy .. 4 hard, see the server's levels.lua) on
---                    this map: {title, position, destination = {name, position}, length, pay, data}
+--                    this map: {title, position, destination, length, pay, data} (destination: see
+--                    jobs.destinationAt)
 --                    (position: where it starts; pay: at level 1; data: the type's own fields, the server passes them
 --                    on), or nil and why not
 --   iconOf(job)      optional: the icon of this job in the Jobs app (an icon of icons.svg, e.g. "pickup");
@@ -177,10 +178,9 @@ function jobs.roadLength(from, to)
 	return jobs.roundTo(jobs.driveDistance(from, to) or distance2D(from, to) * ROAD_FACTOR, 10)
 end
 
---- The speed of a vehicle (m/s), 0 if it has none.
-function jobs.speedOf(vehicle)
-	local velocity = vehicle and type(vehicle.getVelocity) == "function" and util.plainVector(vehicle:getVelocity())
-	return velocity and math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z) or 0
+--- The settings of `tier` in a job type's list of tiers (clamped to the list).
+function jobs.tierSettings(tiers, tier)
+	return tiers[math.max(1, math.min(#tiers, tonumber(tier) or 1))]
 end
 
 -- road nodes a place beside the road may be at: wide enough, on a normal road (cached per map)
@@ -391,7 +391,27 @@ function jobs.farFromVehicles(position, range)
 	return true
 end
 
---- A destination for a job starting at `from`: one of `places` ({name, position}) between `minimum` and `maximum` m
+--- A job's destination at `place` ({name, nameKey, position}); near: only near it ("Near ...").
+--- nameKey is the game's text key of the name, so every PC shows it in its own language.
+function jobs.destinationAt(place, near)
+	return {
+		name = near and ("Near " .. place.name) or place.name,
+		nameKey = place.nameKey,
+		near = near or nil,
+		position = place.position,
+	}
+end
+
+--- The name of a destination in this PC's language (the sender's name if the key has no text here).
+function jobs.destinationName(destination)
+	local translated = util.translate(destination.nameKey)
+	if not translated then
+		return destination.name
+	end
+	return destination.near and ("Near " .. translated) or translated
+end
+
+--- A destination for a job starting at `from`: one of `places` ({name, nameKey, position}) between `minimum` and `maximum` m
 --- away in a straight line; none there (a small map): the one nearest to that range, at least
 --- DEST_NEAREST m away. {place, distance} or nil.
 function jobs.pickDestination(places, from, minimum, maximum)
@@ -409,8 +429,8 @@ function jobs.pickDestination(places, from, minimum, maximum)
 	return #fitting > 0 and fitting[math.random(#fitting)] or nearest
 end
 
---- The map's facilities of these kinds ({"garages", ...}) as places {name, position (the middle of their
---- doors)}; the first kind that has any wins. All kinds without `kinds`.
+--- The map's facilities of these kinds ({"garages", ...}) as places {name, nameKey (the game's text key),
+--- position (the middle of their doors)}; the first kind that has any wins. All kinds without `kinds`.
 function jobs.facilityPlaces(kinds)
 	local data = util.facilities()
 	if not data then
@@ -433,6 +453,7 @@ function jobs.facilityPlaces(kinds)
 					name = util.translate(facility.name)
 						or (type(facility.name) == "string" and facility.name)
 						or tostring(facility.id),
+					nameKey = type(facility.name) == "string" and facility.name or nil,
 					position = doorPosition,
 				})
 			end
@@ -610,6 +631,11 @@ local function receiveJobs(data)
 	end
 	enabled = message.enabled == true
 	list = type(message.jobs) == "table" and message.jobs or {}
+	for _, job in pairs(list) do
+		if type(job) == "table" and type(job.destination) == "table" then
+			job.destination.name = jobs.destinationName(job.destination)
+		end
+	end
 	if type(message.levels) == "table" then
 		levels = message.levels
 	end

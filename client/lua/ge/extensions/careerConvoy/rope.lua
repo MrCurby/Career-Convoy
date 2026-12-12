@@ -40,8 +40,9 @@
 --             load, measured against its breaking load (ropeLoad): its own color while it is safe
 --             (a tow rope light, a strap yellow), yellow to orange when it gets high, red and
 --             trembling near breaking. A slack rope sags (a curve as long as the rope); it
---             straightens smoothly when it is pulled taut. The rope end follows the tie node every
---             frame (vehicle:getNodePosition), not only when the vehicle reports
+--             straightens smoothly when it is pulled taut. Both ends follow their nodes every
+--             frame (vehicle:getNodePosition), not only when the vehicle reports; drawn in
+--             onPreRender, after the frame's physics, so they don't lag behind at speed
 --             A tow rope running through the winch shows light marks that travel with it (towards
 --             the anchor when it is hauled in); their speed is the rope's own, so they stand still
 --             when the vehicle is stuck
@@ -240,20 +241,18 @@ function rope.vehicleOnRay(cameraPosition, viewDirection, accept)
 	return best
 end
 
+-- A vehicle's position now {x, y, z}, or nil.
+local function vehiclePosition(vehicle)
+	return vehicle and type(vehicle.getPosition) == "function" and util.plainVector(vehicle:getPosition()) or nil
+end
+
 -- A node's position now: the vehicle's position + getNodePosition (relative to it), or nil.
 function rope.nodePos(vehicle, node)
-	if
-		not (
-			vehicle
-			and node
-			and type(vehicle.getNodePosition) == "function"
-			and type(vehicle.getPosition) == "function"
-		)
-	then
+	if not (vehicle and node and type(vehicle.getNodePosition) == "function") then
 		return nil
 	end
 	local ok, rel = pcall(vehicle.getNodePosition, vehicle, node)
-	local base = util.plainVector(vehicle:getPosition())
+	local base = vehiclePosition(vehicle)
 	rel = ok and util.plainVector(rel)
 	if not (rel and base) then
 		return nil
@@ -439,7 +438,7 @@ local function askHookPoints(tiedRope, seconds)
 	for index = 0, count - 1 do
 		local vehicle = be:getObject(index)
 		local id = vehicle and type(vehicle.getID) == "function" and vehicle:getID()
-		local position = id and type(vehicle.getPosition) == "function" and util.plainVector(vehicle:getPosition())
+		local position = id and vehiclePosition(vehicle)
 		if
 			position
 			and rope.canHold(vehicle, id, tiedRope.vehicleId)
@@ -615,12 +614,20 @@ end
 
 --== Replies from the vehicles =======================================================
 
+-- The vehicle reported where the rope is tied: kept with where that is from the vehicle's position
+-- (gripFromVehicle), so rope.gripNow can tell where the report is now while the vehicle drives on.
+local function rememberGrip(tiedRope, gripX, gripY, gripZ)
+	tiedRope.grip = { x = gripX, y = gripY, z = gripZ }
+	local base = vehiclePosition(be:getObjectByID(tiedRope.vehicleId))
+	tiedRope.gripFromVehicle = base and { x = gripX - base.x, y = gripY - base.y, z = gripZ - base.z } or nil
+end
+
 function rope.onRopeTied(id, ropeId, tieDistance, gripX, gripY, gripZ, node)
 	local tiedRope = ropes[ropeId]
 	if not tiedRope or tiedRope.vehicleId ~= id then
 		return
 	end
-	tiedRope.grip = { x = gripX, y = gripY, z = gripZ }
+	rememberGrip(tiedRope, gripX, gripY, gripZ)
 	tiedRope.node = tonumber(node)
 	tiedRope.silent = 0
 	-- the loose end starts at the grip (rope slack) until it is moved or hooked on
@@ -639,7 +646,7 @@ function rope.onRopeState(id, ropeId, gripX, gripY, gripZ, strain, slack, length
 	if not tiedRope or tiedRope.vehicleId ~= id then
 		return
 	end
-	tiedRope.grip = { x = gripX, y = gripY, z = gripZ }
+	rememberGrip(tiedRope, gripX, gripY, gripZ)
 	tiedRope.silent = 0
 	-- the winch's load while it hauls in (1 = its limit) and the rope's (1 = it breaks)
 	tiedRope.strain = math.max(0, math.min(1, tonumber(strain) or 0))
@@ -1090,19 +1097,34 @@ local function winchMarks(from, to, sag, rgba, phase, visible)
 end
 
 -- Where the rope is tied, now: the tie node's position from the vehicle every frame
--- (vehicle:getNodePosition is relative to the vehicle's position), otherwise the last report. A
--- position far from the last report is not trusted (the vehicle reports 10 times per second).
+-- (vehicle:getNodePosition is relative to the vehicle's position), otherwise the last report,
+-- moved along with the vehicle. A node far from the report is not trusted (e.g. a new config). The
+-- report is compared where it is now: it comes only 10 times per second, and at 80 km/h the vehicle
+-- drives more than 2 m in that time.
 local NODE_TRUST = 3 -- m
 function rope.gripNow(tiedRope)
 	local reported = tiedRope and tiedRope.grip
 	if not reported then
 		return nil
 	end
-	local position = tiedRope.node and nodePos(be:getObjectByID(tiedRope.vehicleId), tiedRope.node)
+	local vehicle = be:getObjectByID(tiedRope.vehicleId)
+	local base = tiedRope.gripFromVehicle and vehiclePosition(vehicle)
+	if base then
+		local offset = tiedRope.gripFromVehicle
+		reported = { x = base.x + offset.x, y = base.y + offset.y, z = base.z + offset.z }
+	end
+	local position = tiedRope.node and nodePos(vehicle, tiedRope.node)
 	if not position or util.distance(position, reported) > NODE_TRUST then
 		return reported
 	end
 	return position
+end
+
+-- Where the anchor is, now: on a vehicle its node's position this frame, else where it was put.
+function rope.anchorNow(tiedRope)
+	local anchor = tiedRope.anchorOnVehicle
+	local anchorVehicle = anchor and be:getObjectByID(anchor.id)
+	return anchorVehicle and nodePos(anchorVehicle, anchor.node) or tiedRope.target
 end
 
 rope.ANCHOR_RESTING = { 1, 1, 1, 0.8 }
@@ -1189,7 +1211,7 @@ local function drawRope(tiedRope, seconds)
 	tiedRope.shownTaut = (tiedRope.shownTaut or taut) + (taut - (tiedRope.shownTaut or taut)) * fadeShare
 	local rgba = { rope.ropeColor(tiedRope.shownLoad, tiedRope.shownTaut, tiedRope.kind) }
 	local color = ColorF(rgba[1], rgba[2], rgba[3], rgba[4])
-	local from, to = rope.gripNow(tiedRope), tiedRope.target
+	local from, to = rope.gripNow(tiedRope), rope.anchorNow(tiedRope)
 	local offsetX, offsetY, offsetZ = to.x - from.x, to.y - from.y, to.z - from.z
 	local span = math.sqrt(offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ)
 	local want = tiedRope.slack
@@ -1285,6 +1307,11 @@ function rope.onUpdate(dtReal, simulationSeconds)
 	if util.isMP() then
 		pcall(updateProbe, seconds)
 	end
+end
+
+-- Drawn after the physics of this frame, just before it is shown: in onUpdate the vehicles are
+-- still where they were one frame before (at 130 km/h and 200 frames per second 20 cm behind).
+function rope.onPreRender(dtReal)
 	local ok, errorMessage = pcall(rope.draw, tonumber(dtReal) or 0)
 	if not ok and not drawErrorLogged then
 		drawErrorLogged = true

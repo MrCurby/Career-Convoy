@@ -139,15 +139,11 @@ local declined = {} -- job ids that called and weren't taken: they don't call ag
 
 --== Making up a job =============================================================
 
-local function tierOf(tier)
-	return TIERS[math.max(1, math.min(#TIERS, tonumber(tier) or 1))]
-end
-
 --- The pay for a ride of `length` m at level 1 (a VIP, a group and a higher tier pay more).
 function taxiJobs.payFor(length, vip, tier, passengers)
 	local group = 1 + PAY_PER_PASSENGER * (math.max(1, tonumber(passengers) or 1) - 1)
 	local pay = (PAY_BASE + PAY_PER_KM * length / 1000)
-		* tierOf(tier).pay
+		* jobs.tierSettings(TIERS, tier).pay
 		* (vip and PAY_VIP or 1)
 		* group
 		* jobs.payFactor()
@@ -187,9 +183,10 @@ local function streetEnd(from, inTown, minimum, maximum, places)
 					near, nearDistance = place, placeDistance
 				end
 			end
-			local name = near and ("Near " .. near.name)
-				or (jobs.inTown(spot.position) and "Street in town" or "Country road")
-			return { name = name, position = spot.position }
+			if near then
+				return jobs.destinationAt({ name = near.name, nameKey = near.nameKey, position = spot.position }, true)
+			end
+			return { name = jobs.inTown(spot.position) and "Street in town" or "Country road", position = spot.position }
 		end
 	end
 	return nil
@@ -197,7 +194,7 @@ end
 
 -- A taxi job from this roadside spot to `destination`.
 local function rideOf(spot, destination, tier)
-	local tierSettings = tierOf(tier)
+	local tierSettings = jobs.tierSettings(TIERS, tier)
 	local length = jobs.roadLength(spot.position, destination.position)
 	local vip = math.random() < tierSettings.vip
 	local passengers = taxiJobs.rollPassengers(tier)
@@ -219,7 +216,7 @@ end
 --- facility (STREET_SHARE) and in town or not (TOWN_END), as rolled. A spot with no place to go at
 --- the right distance: another spot; none at all (a small map): the nearest place from the first.
 function taxiJobs.generate(tier)
-	local tierSettings = tierOf(tier)
+	local tierSettings = jobs.tierSettings(TIERS, tier)
 	local places = jobs.facilityPlaces()
 	-- in town or not: only on a map with a town (else nil: anywhere)
 	local startInTown, endInTown = nil, nil
@@ -238,7 +235,7 @@ function taxiJobs.generate(tier)
 		return pick
 			and pick.distance >= tierSettings.destMin
 			and pick.distance <= tierSettings.destMax
-			and { name = pick.place.name, position = pick.place.position }
+			and jobs.destinationAt(pick.place)
 	end
 	local function street(from, inTown)
 		return streetEnd(from, inTown, tierSettings.destMin, tierSettings.destMax, places)
@@ -269,7 +266,7 @@ function taxiJobs.generate(tier)
 			local nearest = not fallback
 				and jobs.pickDestination(places, from, tierSettings.destMin, tierSettings.destMax)
 			if nearest then
-				fallback = rideOf(spot, { name = nearest.place.name, position = nearest.place.position }, tier)
+				fallback = rideOf(spot, jobs.destinationAt(nearest.place), tier)
 			end
 		end
 	end
@@ -520,7 +517,7 @@ local function watchSpeed(activeJob, taxi, seconds)
 	local position = util.plainVector(taxi:getPosition())
 	local roads = util.extension("careerConvoy_speedLimit")
 	local limit = position and roads and roads.limitAt(position)
-	if not limit or jobs.speedOf(taxi) <= limit * roads.TOLERANCE then
+	if not limit or util.speedOf(taxi) <= limit * roads.TOLERANCE then
 		activeJob.speedingFor = 0
 		return
 	end
@@ -577,7 +574,7 @@ function taxiJobs.step(activeJob, seconds)
 		local position = vehicle and util.plainVector(vehicle:getPosition())
 		local near = position
 			and jobs.distance2D(position, job.position) <= PICKUP_RADIUS
-			and jobs.speedOf(vehicle) <= STOP_SPEED
+			and util.speedOf(vehicle) <= STOP_SPEED
 		local seats = near and taxiJobs.seatsIn(id)
 		activeJob.tooFewSeats = near and seats and seats < taxiJobs.passengersOf(job) or false
 		activeJob.stillFor = near and not activeJob.tooFewSeats and activeJob.stillFor + seconds or 0
@@ -605,7 +602,7 @@ function taxiJobs.step(activeJob, seconds)
 	local inZone = id == activeJob.taxiId
 		and position
 		and jobs.distance2D(position, job.destination.position) <= DROP_RADIUS
-		and jobs.speedOf(taxi) <= STOP_SPEED
+		and util.speedOf(taxi) <= STOP_SPEED
 	activeJob.stillFor = inZone and activeJob.stillFor + seconds or 0
 	if activeJob.stillFor >= DROP_STILL then
 		local penalty = taxiJobs.penalty(activeJob)

@@ -118,12 +118,11 @@ function payouts.load()
 	for id, payout in pairs(value) do
 		local pay = type(payout) == "table" and tonumber(payout.pay)
 		if type(id) == "string" and pay and pay >= 0 and type(payout.profile) == "string" then
-			-- older versions only had towing jobs and called the title "vehicle"
 			payoutsById[id] = {
 				id = id,
 				job = tonumber(payout.job),
-				type = util.checkedWord(payout.type) or "tow",
-				title = util.checkedText(payout.title, TITLE_MAX) or util.checkedText(payout.vehicle, TITLE_MAX),
+				type = util.checkedWord(payout.type),
+				title = util.checkedText(payout.title, TITLE_MAX),
 				pay = pay,
 				deduction = tonumber(payout.deduction) or 0,
 				tip = tonumber(payout.tip) or 0,
