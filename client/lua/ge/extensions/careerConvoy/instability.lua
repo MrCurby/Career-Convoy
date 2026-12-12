@@ -55,7 +55,8 @@ end
 local tallies = newTallies()
 local sinceLoggedPlacements = 0
 local burst = nil -- {since, hits = {[game id] = {own, owner, playerVehicle, context}}}
--- game id -> {spawned, reset, placed}: when that last happened (clock)
+-- game id -> {spawned, reset, placed}: when that last happened (clock); placedDistance: how far
+-- (m) the last placement moved it
 local recent = {}
 
 local function finite(number)
@@ -136,17 +137,17 @@ local function validPlacement(vehicle, data)
 		and finiteVector(call(vehicle, "getDirectionVectorUp")) ~= nil
 end
 
--- true if the placement (already checked by validPlacement) moves the vehicle further than its
--- speed explains
-local function isJump(vehicle, positionData)
+-- how far the placement (already checked by validPlacement) moves the vehicle, and whether that
+-- is further than its speed explains; nil if the vehicle's position is not known
+local function placementDistance(vehicle, positionData)
 	local here = positionOf(vehicle)
 	if not here then
-		return false
+		return nil, false
 	end
-	local target = finiteVector(positionData.pos)
+	local distance = util.distance(here, finiteVector(positionData.pos))
 	local velocity = finiteVector(positionData.vel)
 	local speed = math.sqrt(velocity.x ^ 2 + velocity.y ^ 2 + velocity.z ^ 2)
-	return util.distance(here, target) > JUMP_DISTANCE + speed * JUMP_SECONDS
+	return distance, distance > JUMP_DISTANCE + speed * JUMP_SECONDS
 end
 
 -- puts the vehicle at the placement's position and rotation with a reset, like BeamMP's
@@ -175,9 +176,11 @@ local function makeSetPositionRotationVelocity(original)
 			countPlacement(tallies.invalid, gameVehicleId)
 			return
 		end
+		local distance, jump = placementDistance(vehicle, positionData)
 		recent[gameVehicleId] = recent[gameVehicleId] or {}
 		recent[gameVehicleId].placed = os.clockhp()
-		if isJump(vehicle, positionData) and resetAtPlacement(vehicle, positionData) then
+		recent[gameVehicleId].placedDistance = distance
+		if jump and resetAtPlacement(vehicle, positionData) then
 			countPlacement(tallies.jump, gameVehicleId)
 			return
 		end
@@ -261,6 +264,7 @@ local function contextOf(multiplayerVehicles, vehicleId, vehicle, serverId)
 		spawned = ago(times.spawned, now),
 		reset = ago(times.reset, now),
 		placed = ago(times.placed, now),
+		placedDistance = times.placedDistance and math.floor(times.placedDistance + 0.5) or nil,
 		coupled = coupled,
 	}
 	local here = positionOf(vehicle)
@@ -285,7 +289,7 @@ local function contextOf(multiplayerVehicles, vehicleId, vehicle, serverId)
 	return context
 end
 
--- "speed 12 km/h, reset 0.4 s ago, near Borian 2.1 m (hidden)"
+-- "speed 12 km/h, reset 0.4 s ago, placed 0 s ago over 312 m, near Borian 2.1 m (hidden)"
 local function describe(context)
 	local parts = {}
 	local function add(text)
@@ -299,7 +303,8 @@ local function describe(context)
 	end
 	for _, what in ipairs({ "spawned", "reset", "placed" }) do
 		if context[what] then
-			add(what .. " " .. context[what] .. " s ago")
+			local distance = what == "placed" and context.placedDistance
+			add(what .. " " .. context[what] .. " s ago" .. (distance and (" over " .. distance .. " m") or ""))
 		end
 	end
 	if context.coupled then
