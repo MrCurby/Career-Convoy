@@ -61,9 +61,9 @@ On the first start the mod creates its settings in `Resources/Server/CareerConvo
 
 | Command | What it does |
 |---|---|
-| `./server.sh start` | Start the server in the background |
+| `./server.sh start` | Start the server in the background. Then it says if GitHub has a newer version (see below) |
 | `./server.sh stop` | Stop it cleanly (SIGTERM, killed if it is not gone after 20 s) |
-| `./server.sh restart` | Stop and start |
+| `./server.sh restart` | Stop and start, with the same update hint |
 | `./server.sh status` | Is it running, and which Career-Convoy version is loaded |
 | `./server.sh console` | Open the live server console. Leave with **Ctrl+B, then D**. **Ctrl+C stops the server.** |
 | `./server.sh logs [n]` | Show the last *n* lines of `Server.log` (default 100) |
@@ -83,7 +83,10 @@ On the first start the mod creates its settings in `Resources/Server/CareerConvo
 REPO="MrCurby/Career-Convoy"   # where releases come from
 GITHUB_TOKEN=""               # only needed for a private repository (token with read access)
 BACKUPS_KEEP=5                # update backups to keep; 0 = keep all
+CHECK_ON_START=1              # start/restart say when an update is out; 0 = off
 ```
+
+After `start` and `restart`, the script asks GitHub for the newest release (on a test server with `CHANNEL="dev"`: the newest dev build). If it differs from the installed version, it prints one line such as `Update available: 0.17.0 (installed 0.16.2) – ./server.sh update`. It never installs anything by itself. Without a `REPO`, or when GitHub can't be reached within a few seconds, the start works as before.
 
 Without a `REPO`, `update` installs the newest `CareerConvoy-*.zip` it finds in the server folder, for example one you uploaded with `scp`.
 

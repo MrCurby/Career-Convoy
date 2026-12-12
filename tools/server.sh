@@ -4,9 +4,9 @@
 # Put this file into the server folder (where BeamMP-Server and ServerConfig.toml are),
 # make it executable once:   chmod +x server.sh
 #
-#   ./server.sh start          start the server in the background
+#   ./server.sh start          start the server in the background (and say if an update is out)
 #   ./server.sh stop           stop it cleanly (SIGTERM, killed if it hangs)
-#   ./server.sh restart        stop + start
+#   ./server.sh restart        stop + start (and say if an update is out)
 #   ./server.sh status         is it running? (with PID and Career-Convoy version)
 #   ./server.sh console        open the live console  –  leave with Ctrl+B, then D
 #                              (NOT Ctrl+C: that stops the server)
@@ -29,6 +29,7 @@
 #   BRANCH=""                  with CHANNEL="dev": only dev builds of this branch (empty = any)
 #   GITHUB_TOKEN=""            only needed for a private repository (token with read access)
 #   BACKUPS_KEEP=5             update backups to keep (careerconvoy-backup-*.tgz); 0 = keep all
+#   CHECK_ON_START=1           start/restart: say when GitHub has a newer version; 0 = off
 # Without REPO, "update" installs the newest CareerConvoy-*.zip in this folder.
 #
 # The tmux session is named after the folder (e.g. "sctest"), so several servers in
@@ -39,7 +40,7 @@ set -u
 # Raise with every change of this script (tools/version_check.sh checks it): an update only
 # replaces server.sh with one of a higher revision, so installing an older package (or a release
 # built before a fix of this script) never brings back an old server.sh.
-SCRIPT_REVISION=7
+SCRIPT_REVISION=8
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR" || exit 1
@@ -54,6 +55,7 @@ CHANNEL="release"
 BRANCH=""
 DEV_PREFIX="build-"   # tag of a branch's dev build: build-<branch>, a GitHub pre-release (dev-build.yml)
 BACKUPS_KEEP=5
+CHECK_ON_START=1
 PLUGIN="Resources/Server/CareerConvoy"          # the server plugin (main.lua, modules in lua/, settings in config/)
 CLIENT_ZIP="Resources/Client/CareerConvoy.zip"  # the client mod BeamMP sends to the players
 # shellcheck disable=SC1091
@@ -237,9 +239,9 @@ gh_curl() {
 }
 
 # GET from the GitHub API; prints the JSON (curl's own error message is hidden, the callers say
-# what went wrong).
+# what went wrong). The answers are small: a slow or missing network gives up after a few seconds.
 api_get() {
-	gh_curl -H "Accept: application/vnd.github+json" "$1" 2>/dev/null
+	gh_curl --connect-timeout 5 --max-time 10 -H "Accept: application/vnd.github+json" "$1" 2>/dev/null
 }
 
 # The tag of a branch's dev build: build-<branch>, every character other than A-Z a-z 0-9 . _ -
@@ -314,6 +316,20 @@ run_check() {
 	fi
 	[ "$CHANNEL" != dev ] && [ -n "$dev" ] && [ "$have" != "$dev" ] && info "Dev build for testing: ./server.sh update --dev"
 	return 0
+}
+
+# After start/restart: one line if GitHub has a newer package for CHANNEL than the installed one.
+# Installs nothing and never stops the script: skipped without REPO, curl or network.
+show_update_hint() {
+	[ "$CHECK_ON_START" = 0 ] || [ -z "$REPO" ] && return 0
+	command -v curl >/dev/null 2>&1 || return 0
+	if ! fetch_remote "$CHANNEL" "$BRANCH" quiet; then
+		info "Update check skipped (nothing from GitHub)."
+		return 0
+	fi
+	local have; have="$(installed_version)"
+	[ "$have" = "$REMOTE_VERSION" ] && return 0
+	green "Update available: $REMOTE_VERSION (installed ${have:-none}) – ./server.sh update"
 }
 
 # Keeps the newest BACKUPS_KEEP update backups and deletes older ones (0 = keep all).
@@ -421,14 +437,15 @@ run_update() {
 }
 
 usage() {
-	sed -n '2,35p' "$DIR/server.sh" | sed 's/^# \{0,1\}//'
+	# the header comment: from line 2 to the first line that is not a comment
+	sed -n '2,${/^#/!q;s/^# \{0,1\}//;p}' "$DIR/server.sh"
 }
 
 main() {
 	case "${1:-}" in
-		start)   run_start ;;
+		start)   run_start; show_update_hint ;;
 		stop)    run_stop ;;
-		restart) run_stop; sleep 1; run_start ;;
+		restart) run_stop; sleep 1; run_start; show_update_hint ;;
 		status)  run_status ;;
 		console) run_console ;;
 		logs)    run_logs "${2:-100}" ;;
