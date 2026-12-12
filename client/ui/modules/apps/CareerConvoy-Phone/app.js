@@ -616,6 +616,13 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		var deg = Math.round(360 * Math.max(0, Math.min(1, Number(level && level.share) || 0)));
 		return 'conic-gradient(var(--convoy-phone-info) ' + deg + 'deg, var(--convoy-phone-control) ' + deg + 'deg)';
 	};
+	// the levels you can't take yet are folded into one row each; a click opens one (by job type and level)
+	var lockedLevelsOpen = {};
+	$scope.lockedLevelOpen = function (type, minLevel) { return lockedLevelsOpen[type + ':' + minLevel] === true; };
+	$scope.toggleLockedLevel = function (type, minLevel) {
+		lockedLevelsOpen[type + ':' + minLevel] = !$scope.lockedLevelOpen(type, minLevel);
+	};
+	$scope.jobCountText = function (count) { return count + (count === 1 ? ' job' : ' jobs'); };
 	// a job's tags in one line, for the list ("Engine failure · Flat tire")
 	$scope.tagLine = function (job) {
 		return job.tags.map(function (tag) { return tag.text; }).join(' · ');

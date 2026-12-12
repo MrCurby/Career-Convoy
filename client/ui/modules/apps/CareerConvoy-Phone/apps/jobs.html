@@ -104,7 +104,7 @@
 
 		<!-- the job type's section: your level in it (a ring that fills up to the next level), then its
 		     jobs by the level they need – yours first (the hardest at the top), then the ones you can't
-		     take yet, with a lock -->
+		     take yet, each level folded into one row with a lock that opens with a click -->
 		<div class="convoy-phone-stack" ng-repeat="section in jobs.sections track by section.type"
 			ng-if="jobs.enabled && section.type === jobsType">
 			<div class="convoy-phone-card convoy-phone-item">
@@ -118,11 +118,17 @@
 			</div>
 			<div class="convoy-phone-stack" ng-repeat="group in section.groups track by (group.minLevel + (group.locked ? 'L' : ''))">
 				<h2 class="convoy-phone-section-title" ng-class="{'convoy-phone-locked': group.locked}">
-					<convoy-phone-icon ng-if="group.locked" name="lock"></convoy-phone-icon>
-					<span ng-bind="'Level ' + group.minLevel"></span>
-					<span class="convoy-phone-section-end" ng-bind="group.locked ? 'Locked' : group.open + ' open'"></span>
+					<span ng-if="!group.locked" ng-bind="'Level ' + group.minLevel"></span>
+					<span class="convoy-phone-section-end" ng-if="!group.locked" ng-bind="group.open + ' open'"></span>
+					<button class="convoy-phone-level-toggle" ng-if="group.locked" ng-click="toggleLockedLevel(section.type, group.minLevel)"
+						aria-expanded="{{ lockedLevelOpen(section.type, group.minLevel) }}">
+						<convoy-phone-icon name="lock"></convoy-phone-icon>
+						<span ng-bind="'Level ' + group.minLevel + ' · ' + jobCountText(group.jobs.length)"></span>
+						<convoy-phone-icon class="convoy-phone-section-end"
+							name="{{ lockedLevelOpen(section.type, group.minLevel) ? 'chevron-up' : 'chevron-down' }}"></convoy-phone-icon>
+					</button>
 				</h2>
-				<ul class="convoy-phone-list" role="list">
+				<ul class="convoy-phone-list" role="list" ng-if="!group.locked || lockedLevelOpen(section.type, group.minLevel)">
 					<li class="convoy-phone-card convoy-phone-job" ng-repeat="job in group.jobs track by job.id"
 						ng-class="{'convoy-phone-job-taken': job.state === 'taken', 'convoy-phone-locked': job.locked || jobLicenseMissing()}">
 						<div class="convoy-phone-item">
