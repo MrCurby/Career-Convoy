@@ -34,16 +34,14 @@
 	<div class="convoy-phone-stack" ng-if="tow.attached">
 		<div class="convoy-phone-tow-head">
 			<span class="convoy-phone-tow-name" ng-bind="tow.vehicle"></span>
+			<!-- on its side or roof: a button to put it on its wheels, orange so it is seen -->
+			<button class="convoy-phone-btn convoy-phone-btn-icon convoy-phone-btn-primary convoy-phone-appear" ng-if="tow.flip"
+				ng-click="towCall('uiFlipUpright()')" title="Put it on its wheels (free)"><convoy-phone-icon name="flip"></convoy-phone-icon></button>
 			<button class="convoy-phone-btn convoy-phone-btn-icon convoy-phone-btn-road" ng-if="tow.towToRoad" ng-click="towCall('uiTowToRoad()')"
 				title="Put it back on the road (free)"><convoy-phone-icon name="road"></convoy-phone-icon></button>
 			<button class="convoy-phone-btn convoy-phone-btn-icon convoy-phone-btn-remove" ng-click="towCall('uiRelease()')"
 				title="Remove the rope"><convoy-phone-icon name="cut"></convoy-phone-icon></button>
 		</div>
-
-		<button class="convoy-phone-btn convoy-phone-btn-block convoy-phone-appear" ng-if="tow.flip" ng-click="towCall('uiFlipUpright()')"
-			title="Put it on its wheels (free)">
-			<convoy-phone-icon name="flip"></convoy-phone-icon>Flip upright
-		</button>
 
 		<!-- the rope: vehicle – rope (sags when slack, colored by its load, marks run while the winch
 		     turns) – anchor -->

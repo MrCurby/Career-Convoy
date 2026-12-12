@@ -6,9 +6,9 @@
 	<div class="convoy-phone-section-title">Wallpaper</div>
 	<div class="convoy-phone-wallpapers" role="radiogroup">
 		<button class="convoy-phone-option" ng-repeat="wallpaper in WALLPAPERS track by wallpaper.id" ng-click="setWallpaper(wallpaper.id)"
-			ng-class="{'convoy-phone-option-on': look.wallpaper === wallpaper.id}" role="radio" aria-checked="{{ look.wallpaper === wallpaper.id }}">
+			ng-class="{'convoy-phone-option-on': look.wallpaper === wallpaper.id}" role="radio" aria-checked="{{ look.wallpaper === wallpaper.id }}"
+			title="{{ wallpaper.name }}" aria-label="{{ wallpaper.name }}">
 			<span class="convoy-phone-wallpaper-thumb" ng-style="wallpaperStyle(wallpaper.id)"></span>
-			<span ng-bind="wallpaper.name"></span>
 		</button>
 	</div>
 
