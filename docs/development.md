@@ -156,7 +156,7 @@ Every file in `client/lua/ge/extensions/careerConvoy/` is a BeamNG extension (`e
 3. its own functions, in sections (`--== The shop ===`);
 4. after `--== Hooks ===`, the game's hooks it uses (`onUpdate`, `onCareerActive`, `onBeamMPServerLeave` …; a hook that only serves one part of the file may stay with that part), then `onExtensionLoaded` (looks up `util` and the other extensions, registers its messages with `util.on`) and last `onInit` (`setExtensionUnloadMode(<name>, "manual")`).
 
-Helpers every extension uses are in `util.lua` (logging, messages to the server, toasts, `util.extension(name)` to look up another extension without loading it, replacing game functions safely). The same naming rule as on the server: no one-letter names or short forms, `tests/naming_check.py` checks it.
+Helpers every extension uses are in `util.lua` (logging, messages to the server, toasts, `util.extension(name)` to look up another extension without loading it, phone apps, vehicle speed and BeamMP ids, replacing game functions safely). The same naming rule as on the server: no one-letter names or short forms, `tests/naming_check.py` checks it.
 
 ### What the mod fixes, and where
 

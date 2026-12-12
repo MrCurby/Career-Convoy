@@ -502,12 +502,8 @@ function straps.uiRemoveRope()
 end
 
 local function registerPhoneApp()
-	local phone = util.extension("careerConvoy_phone")
-	if not phone or type(phone.registerApp) ~= "function" then
-		return
-	end
 	if rope.allowed() then
-		phone.registerApp({
+		util.registerPhoneApp({
 			id = "straps",
 			title = "Straps",
 			icon = "straps",
@@ -521,7 +517,7 @@ local function registerPhoneApp()
 			end,
 		})
 	else
-		phone.unregisterApp("straps")
+		util.unregisterPhoneApp("straps")
 		straps.setAppOpen(false)
 	end
 end

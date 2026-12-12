@@ -277,10 +277,6 @@ local function pickVehicle(tierSettings)
 	return { model = model, name = modelName(model), kind = towJobs.vehicleKind(model) }
 end
 
-local function tierOf(tier)
-	return TIERS[math.max(1, math.min(#TIERS, tonumber(tier) or 1))]
-end
-
 local function crashOf(kind)
 	for _, crash in ipairs(CRASHES) do
 		if crash.kind == kind then
@@ -329,7 +325,7 @@ end
 --- The pay for a tow of `length` m at level 1 (a flat tire and a higher tier pay more).
 function towJobs.payFor(length, flatTire, tier)
 	local pay = (PAY_BASE + PAY_PER_KM * length / 1000)
-		* tierOf(tier).pay
+		* jobs.tierSettings(TIERS, tier).pay
 		* (flatTire and PAY_FLAT or 1)
 		* jobs.payFactor()
 	return jobs.roundTo(pay, 10)
@@ -337,7 +333,7 @@ end
 
 --- Makes up a towing job of a tier on this map, or returns nil and why not.
 function towJobs.generate(tier)
-	local tierSettings = tierOf(tier)
+	local tierSettings = jobs.tierSettings(TIERS, tier)
 	-- the repair shops: the map's garages (dealerships if there are none)
 	local shops = jobs.facilityPlaces({ "garages", "dealerships" })
 	if #shops == 0 then
@@ -538,7 +534,7 @@ end
 -- damage against the pay). Landed too far away: removed, it comes back as a plain breakdown.
 local function settle(activeJob, vehicle, seconds)
 	local position = util.plainVector(vehicle:getPosition())
-	activeJob.crashing.still = jobs.speedOf(vehicle) <= DROP_SPEED and activeJob.crashing.still + seconds or 0
+	activeJob.crashing.still = util.speedOf(vehicle) <= DROP_SPEED and activeJob.crashing.still + seconds or 0
 	if activeJob.crashing.still < CRASH_STILL and clock - activeJob.crashing.since < CRASH_WAIT then
 		return
 	end
@@ -622,7 +618,7 @@ function towJobs.step(activeJob, seconds)
 	end
 	local inZone = position
 		and jobs.distance2D(position, job.destination.position) <= DROP_RADIUS
-		and jobs.speedOf(vehicle) <= DROP_SPEED
+		and util.speedOf(vehicle) <= DROP_SPEED
 		and be:getPlayerVehicleID(0) ~= activeJob.vehicleId
 	if activeJob.checkingSince then
 		if activeJob.damageNow or clock - activeJob.checkingSince >= DAMAGE_WAIT then

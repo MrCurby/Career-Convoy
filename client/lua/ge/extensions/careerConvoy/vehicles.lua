@@ -270,15 +270,6 @@ end
 -- The setup runs once per second (prepareRemoteVehicles).
 -- We search the list itself instead of using getServerVehicleID: that logs an error with
 -- a stack trace for every car it doesn't know yet.
-local function serverIdOf(multiplayerVehicles, gameId)
-	for serverId, entry in pairs(multiplayerVehicles.getVehicles()) do
-		if entry.gameVehicleID == gameId then
-			return serverId, entry
-		end
-	end
-	return nil
-end
-
 local function prepareRemoteVehicles()
 	local multiplayerVehicles = util.multiplayerVehicles()
 	if not multiplayerVehicles then
@@ -338,7 +329,7 @@ function vehicles.onVehicleActiveChanged(gameId, active)
 	end
 	-- A remote car changed here without the server wanting it
 	-- (e.g. our own career hid it): restore the server state.
-	local serverId = serverIdOf(multiplayerVehicles, gameId)
+	local serverId = util.serverIdOf(multiplayerVehicles, gameId)
 	local state = serverId and states[serverId]
 	if state and (state.active ~= false) ~= (active and true or false) then
 		applyState(serverId)

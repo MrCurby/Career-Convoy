@@ -177,10 +177,9 @@ function jobs.roadLength(from, to)
 	return jobs.roundTo(jobs.driveDistance(from, to) or distance2D(from, to) * ROAD_FACTOR, 10)
 end
 
---- The speed of a vehicle (m/s), 0 if it has none.
-function jobs.speedOf(vehicle)
-	local velocity = vehicle and type(vehicle.getVelocity) == "function" and util.plainVector(vehicle:getVelocity())
-	return velocity and math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z) or 0
+--- The settings of `tier` in a job type's list of tiers (clamped to the list).
+function jobs.tierSettings(tiers, tier)
+	return tiers[math.max(1, math.min(#tiers, tonumber(tier) or 1))]
 end
 
 -- road nodes a place beside the road may be at: wide enough, on a normal road (cached per map)

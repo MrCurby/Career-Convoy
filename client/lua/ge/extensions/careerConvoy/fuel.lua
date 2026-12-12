@@ -504,10 +504,7 @@ end
 -- gets the data with "CareerConvoyState" (menu.lua -> fuel.overview, only while the app is open).
 -- The prices at the pumps and on the signs are set by fuel.apply above, independent of the app.
 local function registerPhoneApp()
-	local phone = util.extension("careerConvoy_phone")
-	if phone and type(phone.registerApp) == "function" then
-		phone.registerApp({ id = "fuel", title = "Fuel", icon = "fuel", color = "#2a9d55", order = 20 })
-	end
+	util.registerPhoneApp({ id = "fuel", title = "Fuel", icon = "fuel", color = "#2a9d55", order = 20 })
 end
 
 function fuel.onCareerActive(active)

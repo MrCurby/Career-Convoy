@@ -443,7 +443,7 @@ function jobs.events.convoy_jobTake(player_id, data)
 end
 
 function jobs.events.convoy_jobGiveUp(player_id, data)
-	local message = util.decodeTable(data)
+	local _, message = players.readFromPlaying(player_id, data)
 	local job = message and jobsById[tonumber(message.id)]
 	if not job or job.takenBy ~= player_id then
 		return
@@ -458,10 +458,9 @@ end
 -- share of the pay, at most TIP_MAX. Paid once: that share of the taker's pay (with the level
 -- bonus) and the tip; the taker gets the XP of the share.
 function jobs.events.convoy_jobDone(player_id, data)
-	local entry = players.byId[player_id]
-	local message = util.decodeTable(data)
+	local _, message = players.readFromPlaying(player_id, data)
 	local job = message and jobsById[tonumber(message.id)]
-	if not entry or not job or job.takenBy ~= player_id then
+	if not job or job.takenBy ~= player_id then
 		return
 	end
 	local share = tonumber(message.share)

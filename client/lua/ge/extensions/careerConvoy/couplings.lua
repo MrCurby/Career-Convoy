@@ -40,15 +40,6 @@ local tries = {}
 local sentKey = nil -- the own list sent last, as one string
 local changed = false -- a coupling of an own vehicle changed: report on the next check
 
-local function serverIdOf(multiplayerVehicles, gameId)
-	for serverId, entry in pairs(multiplayerVehicles.getVehicles()) do
-		if entry.gameVehicleID == gameId then
-			return serverId
-		end
-	end
-	return nil
-end
-
 local function gameIdOf(multiplayerVehicles, serverId)
 	local entry = multiplayerVehicles.getVehicles()[serverId]
 	local gameId = entry and entry.gameVehicleID
@@ -86,7 +77,7 @@ function couplings.onCouplerAttached(objId1, objId2, nodeId, obj2nodeId)
 	if not multiplayerVehicles or not util.isMP() then
 		return
 	end
-	local firstId, secondId = serverIdOf(multiplayerVehicles, objId1), serverIdOf(multiplayerVehicles, objId2)
+	local firstId, secondId = util.serverIdOf(multiplayerVehicles, objId1), util.serverIdOf(multiplayerVehicles, objId2)
 	if not firstId or not secondId or not nodeId or not obj2nodeId then
 		return
 	end
@@ -103,7 +94,7 @@ function couplings.onCouplerDetached(objId1, objId2, nodeId, obj2nodeId)
 	if not multiplayerVehicles or not util.isMP() then
 		return
 	end
-	local firstId, secondId = serverIdOf(multiplayerVehicles, objId1), serverIdOf(multiplayerVehicles, objId2)
+	local firstId, secondId = util.serverIdOf(multiplayerVehicles, objId1), util.serverIdOf(multiplayerVehicles, objId2)
 	if not firstId or not secondId or not nodeId or not obj2nodeId then
 		return
 	end
@@ -281,7 +272,7 @@ end
 -- report the detach)
 local function forgetVehicle(gameId)
 	local multiplayerVehicles = util.multiplayerVehicles()
-	local serverId = multiplayerVehicles and serverIdOf(multiplayerVehicles, gameId)
+	local serverId = multiplayerVehicles and util.serverIdOf(multiplayerVehicles, gameId)
 	if not serverId then
 		return
 	end
