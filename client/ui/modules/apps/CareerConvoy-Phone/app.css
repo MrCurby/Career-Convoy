@@ -593,8 +593,9 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-station-top { display: flex; justify-content: space-between; gap: var(--convoy-phone-space-2); font-size: var(--convoy-phone-fs-l); }
 .convoy-phone-station-name { min-width: 0; }
 .convoy-phone-station-bottom { display: flex; align-items: center; gap: var(--convoy-phone-space-3); margin-top: var(--convoy-phone-space-1); }
-.convoy-phone-price { display: inline-flex; align-items: baseline; gap: 2px; white-space: nowrap; color: var(--convoy-phone-text-dim); }
-.convoy-phone-price-main { font-weight: 700; color: var(--convoy-phone-text); }
+/* the price of the chosen fuel large, the other one small with its name; green where it is cheaper */
+.convoy-phone-price { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; font-size: var(--convoy-phone-fs-s); color: var(--convoy-phone-text-dim); }
+.convoy-phone-price-main { font-size: var(--convoy-phone-fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--convoy-phone-text); }
 .convoy-phone-price-off { color: var(--convoy-phone-ok-text); }
 .convoy-phone-price-small { font-size: var(--convoy-phone-fs-xs); font-weight: 400; }
 .convoy-phone-station-go { margin-left: auto; }

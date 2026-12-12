@@ -406,8 +406,13 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		$scope.fuelSort = sortId;
 		try { window.localStorage.setItem(SORT_KEY, sortId); } catch (error) {}
 	};
-	// fuel type whose price is highlighted (gasoline for "Nearest")
+	// the fuel whose price is large (gasoline for "Nearest"), and the other one, small with its name
 	$scope.mainFuel = function () { return $scope.fuelSort === 'diesel' ? 'diesel' : 'gasoline'; };
+	$scope.otherFuel = function () { return $scope.mainFuel() === 'diesel' ? 'gasoline' : 'diesel'; };
+	$scope.fuelName = function (fuelType) {
+		for (var index = 0; index < $scope.fuelSorts.length; index++) if ($scope.fuelSorts[index].id === fuelType) return $scope.fuelSorts[index].name;
+		return fuelType;
+	};
 	$scope.stations = function () {
 		var fuel = $scope.fuel;
 		if (!fuel || !fuel.stations) return [];
