@@ -93,6 +93,20 @@ function util.checkedText(value, maxLength)
 	return value:sub(1, maxLength)
 end
 
+-- A number from a client between `low` and `high`, or `default` when it is none.
+function util.checkedNumber(value, low, high, default)
+	local number = tonumber(value)
+	if not number or number ~= number then
+		return default
+	end
+	return math.max(low, math.min(high, number))
+end
+
+-- An amount of money for the log: "$500", "-$500".
+function util.dollars(amount)
+	return (amount < 0 and "-$" or "$") .. string.format("%d", math.abs(amount))
+end
+
 function util.clampInt(value, low, high)
 	local number = tonumber(value)
 	if not number or number ~= number then

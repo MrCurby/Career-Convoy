@@ -970,7 +970,7 @@ do
 			.. ")"
 	)
 	-- taxi rides: a tip on top of the pay (at most 25 %), a smaller level bonus (3 % per level)
-	local function finishTaxi(share, tip)
+	local function finishTaxi(share, tip, fine)
 		onConsoleInput("convoy jobs reset")
 		convoy_jobOffer(
 			0,
@@ -991,7 +991,7 @@ do
 			end
 		end
 		convoy_jobTake(1, json.encode({ id = ride.id }))
-		convoy_jobDone(1, json.encode({ id = ride.id, share = share, tip = tip }))
+		convoy_jobDone(1, json.encode({ id = ride.id, share = share, tip = tip, fine = fine }))
 		local taxiPaid = lastTo(1, "convoy_jobPaid")
 		convoy_jobPaidAck(1, json.encode({ payout = taxiPaid.payout }))
 		return taxiPaid
@@ -1010,8 +1010,103 @@ do
 	)
 	taxiPaid = finishTaxi(1)
 	check(taxiPaid.pay == 1030, "taxi level 2: 3 % more pay (towing: 5 % per level)")
+	taxiPaid = finishTaxi(1, 0, 500)
+	check(taxiPaid.pay == 1030 and taxiPaid.deduction == 0, "a fine on a job type without fineMax is ignored")
+	-- cash transport: a fine for robbed cash (the pay can go below 0), XP by the share delivered,
+	-- three levels at fixed XP and no level bonus
+	local function offerCash(tier)
+		convoy_jobOffer(
+			0,
+			json.encode({
+				type = "cash",
+				tier = tier,
+				title = "Cash run",
+				position = { x = 1, y = 2, z = 3 },
+				destination = { name = "Vault", position = { x = 4, y = 5, z = 6 } },
+				length = 3000,
+				pay = 2000,
+				data = { stops = {} },
+			})
+		)
+		for _, job in ipairs(jobsOf(1).jobs) do
+			if job.type == "cash" and job.tier == tier then
+				return job
+			end
+		end
+	end
+	local function finishCash(share, fine, xpShare)
+		onConsoleInput("convoy jobs reset")
+		local run = offerCash(1)
+		convoy_jobTake(1, json.encode({ id = run.id }))
+		convoy_jobDone(1, json.encode({ id = run.id, share = share, fine = fine, xpShare = xpShare }))
+		return lastTo(1, "convoy_jobPaid")
+	end
+	onConsoleInput("convoy jobs reset")
+	local run = offerCash(1)
+	convoy_jobTake(1, json.encode({ id = run.id }))
+	check(
+		jobsOf(1).jobs[1].state == "open" and lastChat(1):find("Needs the Cash Transport License") ~= nil,
+		"without the Cash Transport License: Ben can't take a cash run"
+	)
+	giveLicense(1, "cashTransport")
+	local cashPaid = finishCash(1, 0)
+	convoy_jobPaidAck(1, json.encode({ payout = cashPaid.payout }))
+	check(
+		cashPaid.pay == 2000 and cashPaid.deduction == 0 and cashPaid.xp == 100,
+		"a cash run, nothing robbed: all the pay, 100 XP"
+	)
+	cashPaid = finishCash(1, 1000, 0.875)
+	convoy_jobPaidAck(1, json.encode({ payout = cashPaid.payout }))
+	check(
+		cashPaid.pay == 1000 and cashPaid.deduction == 1000 and cashPaid.xp == 88,
+		"$10,000 of $80,000 robbed: a fine of $1,000, XP by the share delivered"
+	)
+	cashPaid = finishCash(0, 5000, 0)
+	check(
+		cashPaid.pay == -5000 and cashPaid.deduction == 7000 and cashPaid.xp == 0,
+		"everything robbed: no pay, a fine of $5,000 (Ben pays), no XP"
+	)
+	local file = assert(io.open(payoutsFile))
+	local storedPayouts = json.decode(file:read("*a"))
+	file:close()
+	check(storedPayouts[cashPaid.payout].pay == -5000, "payouts.json keeps a payout below 0")
+	local payouts = require("careerConvoy.payouts")
+	local sentBefore = countTo(1, "convoy_jobPaid")
+	payouts.load()
+	payouts.tick()
+	check(
+		countTo(1, "convoy_jobPaid") == sentBefore + 1 and lastTo(1, "convoy_jobPaid").pay == -5000,
+		"a payout below 0 survives a restart and is sent again"
+	)
+	convoy_jobPaidAck(1, json.encode({ payout = cashPaid.payout }))
+	cashPaid = finishCash(1, 99999, 1)
+	convoy_jobPaidAck(1, json.encode({ payout = cashPaid.payout }))
+	check(cashPaid.pay == -3000 and cashPaid.xp == 100, "the fine is at most $5,000")
+	check(
+		jobsOf(1).levels.cash.level == 1 and jobsOf(1).levels.cash.to == 1000,
+		"288 XP: still level 1, level 2 at 1,000 XP"
+	)
+	for _ = 1, 8 do
+		convoy_jobPaidAck(1, json.encode({ payout = finishCash(1, 0).payout }))
+	end
+	local cashLevel = jobsOf(1).levels.cash
+	check(
+		cashLevel.level == 2 and cashLevel.xp == 1088 and cashLevel.from == 1000 and cashLevel.to == 5000,
+		"1,088 XP: level 2 of cash transport, level 3 at 5,000 XP"
+	)
+	onConsoleInput("convoy jobs reset")
+	local tierTwo, tierThree = offerCash(2), offerCash(3)
+	check(
+		tierTwo
+			and not tierTwo.locked
+			and tierTwo.pay == 2000
+			and tierThree
+			and tierThree.locked
+			and tierThree.minLevel == 3,
+		"level 2 opens the tier-2 runs (no level bonus on the pay); tier 3 needs level 3"
+	)
 	-- the levels survive a restart of the server
-	local file = assert(io.open(progressFile))
+	file = assert(io.open(progressFile))
 	local stored = json.decode(file:read("*a"))
 	file:close()
 	check(

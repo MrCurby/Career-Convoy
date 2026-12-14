@@ -4,8 +4,8 @@
 -- in config/payouts.json and sent until that player's client confirms that it credited and saved
 -- it: every RESEND s while they play, and at once on their next career start. So a crash, a lost
 -- connection or a loading screen never costs the pay; the client credits each payout id only once.
--- payout = {id (string, unique across server restarts), job (job id), type, title, pay (with the tip),
---           deduction, tip, xp, profile, sentAt}
+-- payout = {id (string, unique across server restarts), job (job id), type, title, pay (with the tip;
+--           below 0 after a fine: the client debits it), deduction, tip, xp, profile, sentAt}
 --
 -- MESSAGES  (in: from a client, out: to a client)
 --   out  convoy_jobPaid     {payout, job, type, title, pay, deduction, tip, xp}  credit this (again
@@ -97,8 +97,8 @@ function payouts.lines()
 		table.insert(
 			lines,
 			string.format(
-				"  payout $%d for %s to save %s – not confirmed yet",
-				payout.pay,
+				"  payout %s for %s to save %s – not confirmed yet",
+				util.dollars(payout.pay),
 				tostring(payout.title),
 				payout.profile
 			)
@@ -117,7 +117,7 @@ function payouts.load()
 	payoutsById = {}
 	for id, payout in pairs(value) do
 		local pay = type(payout) == "table" and tonumber(payout.pay)
-		if type(id) == "string" and pay and pay >= 0 and type(payout.profile) == "string" then
+		if type(id) == "string" and pay and pay == pay and type(payout.profile) == "string" then
 			payoutsById[id] = {
 				id = id,
 				job = tonumber(payout.job),
@@ -164,7 +164,9 @@ function payouts.events.convoy_jobPaidAck(player_id, data)
 	end
 	payoutsById[payout.id] = nil
 	save()
-	util.log(string.format("%s received $%d for job %s", players.name(player_id), payout.pay, tostring(payout.job)))
+	util.log(
+		string.format("%s received %s for job %s", players.name(player_id), util.dollars(payout.pay), tostring(payout.job))
+	)
 end
 
 return payouts

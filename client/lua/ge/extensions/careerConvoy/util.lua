@@ -221,6 +221,33 @@ function util.modelOf(vehicle)
 	return model
 end
 
+--- The vehicle you sit in and its id, if it is yours; else nil (on foot, none, or another player's
+--- vehicle you watch).
+function util.ownVehicle()
+	local id = be:getPlayerVehicleID(0)
+	local vehicle = id and id >= 0 and be:getObjectByID(id)
+	if not vehicle or util.modelOf(vehicle) == "unicycle" or not util.isOwnVehicle(id) then
+		return nil
+	end
+	return vehicle, id
+end
+
+--- Where you walk: your position on foot (the unicycle) {x, y, z}, or nil in a vehicle.
+function util.walkingPosition()
+	local id = be:getPlayerVehicleID(0)
+	local walker = id and id >= 0 and be:getObjectByID(id)
+	if not walker or util.modelOf(walker) ~= "unicycle" then
+		return nil
+	end
+	return util.plainVector(walker:getPosition())
+end
+
+--- An amount of money for the player: "$12,500", "-$5,000".
+function util.dollars(amount)
+	local digits = tostring(math.floor(math.abs(amount) + 0.5)):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (amount < 0 and "-$" or "$") .. digits:gsub("^,", "")
+end
+
 --- Your career money, or nil without a running career.
 function util.money()
 	local attrs = rawget(_G, "career_modules_playerAttributes")

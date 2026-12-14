@@ -295,17 +295,6 @@ local function isVip(activeJob)
 	return type(activeJob.job.data) == "table" and activeJob.job.data.vip == true
 end
 
--- The vehicle you sit in and its id, if it is yours; else nil (on foot, none, or another player's
--- vehicle you watch).
-local function myVehicle()
-	local id = be:getPlayerVehicleID(0)
-	local vehicle = id and id >= 0 and be:getObjectByID(id)
-	if not vehicle or util.modelOf(vehicle) == "unicycle" or not util.isOwnVehicle(id) then
-		return nil
-	end
-	return vehicle, id
-end
-
 -- The damage of a vehicle so far (the game's map of objects: beamstate.damage), or nil.
 local function damageOf(id)
 	local ok, damage = pcall(function()
@@ -568,7 +557,7 @@ end
 
 function taxiJobs.step(activeJob, seconds)
 	local job = activeJob.job
-	local vehicle, id = myVehicle()
+	local vehicle, id = util.ownVehicle()
 	if activeJob.phase == "toPassenger" then
 		showFigures(activeJob)
 		local position = vehicle and util.plainVector(vehicle:getPosition())
@@ -631,7 +620,7 @@ function taxiJobs.status(activeJob)
 	if activeJob.phase == "toDestination" then
 		local taxi = activeJob.taxiId and be:getObjectByID(activeJob.taxiId)
 		local taxiPos = taxi and util.plainVector(taxi:getPosition()) or nil
-		local _, id = myVehicle()
+		local _, id = util.ownVehicle()
 		local penalty = taxiJobs.penalty(activeJob)
 		if taxiPos and id ~= activeJob.taxiId then
 			return {
@@ -659,7 +648,7 @@ function taxiJobs.status(activeJob)
 	local hint = "Pick them up in a car."
 	if activeJob.tooFewSeats then
 		hint = "Too few seats. Take a bigger car."
-	elseif myVehicle() then
+	elseif util.ownVehicle() then
 		hint = "Stop next to them."
 	end
 	return {
@@ -786,7 +775,7 @@ local function checkCalls()
 	if clock < nextCallAt or jobs.getActive() or not util.careerActive() or not (licenses and licenses.has("taxi")) then
 		return
 	end
-	local vehicle, id = myVehicle()
+	local vehicle, id = util.ownVehicle()
 	local me = vehicle and util.plainVector(vehicle:getPosition())
 	if not me then
 		return

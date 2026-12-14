@@ -151,6 +151,19 @@
 						ng-click="buy(item)">Buy</button>
 				</li>
 			</ul>
+			<!-- the cash bag (cashJobs.lua): every bundle is dragged from the left onto the right -->
+			<div class="convoy-menu-bag" ng-if="dialog.bag">
+				<div class="convoy-menu-bag-side convoy-menu-bag-from">
+					<svg class="convoy-menu-bag-item" ng-repeat="tile in bagTiles() track by $index" ng-mousedown="grab($event)"
+						aria-hidden="true"><use href="#convoy-icon-bundle"/></svg>
+					<span class="convoy-menu-bag-count" ng-if="dialog.bag.left > bagTiles().length" ng-bind="'× ' + dialog.bag.left"></span>
+				</div>
+				<div class="convoy-menu-bag-side convoy-menu-bag-to">
+					<svg class="convoy-menu-bag-target" aria-hidden="true"><use ng-attr-href="{{ '#convoy-icon-' + dialog.bag.to }}"/></svg>
+					<span class="convoy-menu-bag-count" ng-bind="dialog.bag.moved"></span>
+				</div>
+			</div>
+			<div class="convoy-menu-dialog-text convoy-menu-dialog-muted" ng-if="dialog.bag" ng-bind="dialog.bag.hint"></div>
 			<div class="convoy-menu-dialog-text convoy-menu-dialog-muted" ng-if="dialog.outro" ng-bind="dialog.outro"></div>
 			<div class="convoy-menu-dialog-buttons">
 				<button class="convoy-menu-btn convoy-menu-dialog-btn" ng-repeat="button in dialog.buttons" ng-class="{'convoy-menu-on': button.primary}"

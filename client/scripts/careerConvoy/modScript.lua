@@ -30,6 +30,8 @@
 --   jobs           jobs: the shared job list and the Jobs app, for every job type (server.jobs)
 --   towJobs        the towing jobs, a job type: broken-down cars towed to a repair shop
 --   taxiJobs       the taxi jobs, a job type: a passenger driven to a place on the map
+--   cashJobs       the cash transport jobs, a job type: cash from several stops to the vault,
+--                  robbers on the way; the cash bag (key F)
 --   speedLimit     the speed limit of the road you drive on, as a sign (bottom right)
 --   buildingSigns  signs on buildings of a map (the casino sign on West Coast USA)
 --   signLights     lights on those signs: running, blinking bulbs around the edge
@@ -84,6 +86,7 @@ loadPersistent("careerConvoy/phone")
 loadPersistent("careerConvoy/jobs")
 loadPersistent("careerConvoy/towJobs")
 loadPersistent("careerConvoy/taxiJobs")
+loadPersistent("careerConvoy/cashJobs")
 loadPersistent("careerConvoy/speedLimit")
 loadPersistent("careerConvoy/buildingSigns")
 loadPersistent("careerConvoy/signLights")

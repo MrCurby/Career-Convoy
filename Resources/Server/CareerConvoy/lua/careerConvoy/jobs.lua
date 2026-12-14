@@ -26,7 +26,7 @@
 --   in   convoy_jobOffer     {type, tier, title, position, destination, length, pay, data}  a new job
 --   in   convoy_jobTake      {id}
 --   in   convoy_jobGiveUp    {id}
---   in   convoy_jobDone      {id, share, tip}  done (the pay: payouts.lua)
+--   in   convoy_jobDone      {id, share, tip, fine, xpShare}  done (the pay: payouts.lua)
 
 local util = require("careerConvoy.util")
 local config = require("careerConvoy.config")
@@ -458,28 +458,37 @@ function jobs.events.convoy_jobGiveUp(player_id, data)
 end
 
 -- share: how much of the pay was earned, 0..1 – less after new damage; tip: a tip on top, as a
--- share of the pay, at most TIP_MAX. Paid once: that share of the taker's pay (with the level
--- bonus) and the tip; the taker gets the XP of the share.
+-- share of the pay, at most TIP_MAX; fine: $ the job costs on top (cash lost), at most the job
+-- type's fineMax (levels.lua; 0 for most); xpShare: how much of the XP was earned, 0..1 (default:
+-- share). Paid once: that share of the taker's pay (with the level bonus) and the tip, less the
+-- fine – below 0 the taker pays.
 function jobs.events.convoy_jobDone(player_id, data)
 	local _, message = players.readFromPlaying(player_id, data)
 	local job = message and jobsById[tonumber(message.id)]
 	if not job or job.takenBy ~= player_id then
 		return
 	end
-	local share = tonumber(message.share)
-	share = share and share == share and math.max(0, math.min(1, share)) or 1
-	local tip = tonumber(message.tip)
-	tip = tip and tip == tip and math.max(0, math.min(TIP_MAX, tip)) or 0
+	local share = util.checkedNumber(message.share, 0, 1, 1)
+	local tip = util.checkedNumber(message.tip, 0, TIP_MAX, 0)
+	local fine = math.floor(util.checkedNumber(message.fine, 0, levels.fineMax(job.type), 0) + 0.5)
+	local xpShare = util.checkedNumber(message.xpShare, 0, 1, share)
 	local full = levels.payAt(job, levels.levelFor(player_id, job.type))
 	local earned = math.floor(full * share + 0.5)
-	local deduction = full - earned
+	local deduction = full - earned + fine
 	tip = math.floor(full * tip + 0.5)
-	local pay = earned + tip
+	local pay = earned + tip - fine
 	jobsById[job.id] = nil
-	local xp, level, levelUp, newTier = levels.addJobXp(player_id, job, share, pay, deduction)
+	local xp, level, levelUp, newTier = levels.addJobXp(player_id, job, xpShare, pay, deduction)
 	local payout = payouts.add(player_id, job, pay, deduction, tip, xp)
 	util.log(
-		string.format("%s finished job %d: $%d, %d XP (level %d)", players.name(player_id), job.id, pay, xp, level)
+		string.format(
+			"%s finished job %d: %s, %d XP (level %d)",
+			players.name(player_id),
+			job.id,
+			util.dollars(pay),
+			xp,
+			level
+		)
 	)
 	jobs.sendToPlaying() -- the new level first, so the client's save copy has it when the pay is saved
 	payouts.send(player_id, payout)

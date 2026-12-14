@@ -121,6 +121,21 @@
 .convoy-menu .convoy-menu-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .convoy-menu .convoy-menu-dialog-btn { height: auto; font-size: 13px; padding: 6px 14px; line-height: 1.2; }
 
+/* the cash bag: bundles on the left, dragged onto the bag (or the vault) on the right */
+.convoy-menu .convoy-menu-bag { display: flex; gap: 14px; margin: 10px 0 4px; }
+.convoy-menu .convoy-menu-bag-side {
+	flex: 1; min-height: 150px; box-sizing: border-box; padding: 8px; border-radius: 6px;
+	background: rgba(255, 255, 255, 0.05); border: 1px dashed rgba(255, 255, 255, 0.22);
+}
+.convoy-menu .convoy-menu-bag-from { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 6px; }
+.convoy-menu .convoy-menu-bag-to {
+	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-color: var(--accent);
+}
+.convoy-menu .convoy-menu-bag-item { width: 40px; height: 40px; color: #5fd38a; cursor: grab; }
+.convoy-menu .convoy-menu-bag-ghost { position: fixed; z-index: 100001; pointer-events: none; transform: translate(-50%, -50%); cursor: grabbing; }
+.convoy-menu .convoy-menu-bag-target { width: 76px; height: 76px; color: #c9971c; }
+.convoy-menu .convoy-menu-bag-count { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
 .convoy-menu .convoy-menu-tab {
 	width: 22px; min-height: 72px; margin-left: 3px; display: flex; flex-direction: column;
 	align-items: center; justify-content: center; gap: 6px; cursor: pointer;

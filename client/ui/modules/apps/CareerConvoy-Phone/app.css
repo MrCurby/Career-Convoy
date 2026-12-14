@@ -437,7 +437,8 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 
 /*== Jobs app (apps/jobs.html) ==*/
 /* start page: a card per job type, painted in its vehicle's livery (towing: amber with hazard
-   chevrons, taxi: yellow with checkers; a new job type: blue). Its icon is drawn large behind the text. */
+   chevrons, taxi: yellow with checkers, cash transport: green with gold bars; a new job type: blue). Its icon is
+   drawn large behind the text. */
 .convoy-phone-jobtypes { animation: convoy-phone-from-left 0.18s ease-out; }
 .convoy-phone-jobtype {
 	--livery: #3f6fe0; --livery-deep: #2b4fb8; --ink: var(--convoy-phone-white); --band: none; --livery-pill: rgba(0, 0, 0, 0.16);
@@ -457,6 +458,10 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-jobtype-taxi {
 	--livery: #ffd21f; --livery-deep: #f0b400; --ink: #221a00;
 	--band: repeating-conic-gradient(#221a00 0 25%, #ffd21f 0 50%) 0 0 / 8px 8px;
+}
+.convoy-phone-jobtype-cash {
+	--livery: #3c8f5a; --livery-deep: #1f5a37; --ink: var(--convoy-phone-white);
+	--band: repeating-linear-gradient(90deg, #c9a227 0 14px, #1f5a37 14px 18px);
 }
 /* the icon, large and faint, cut off by the card's right edge */
 .convoy-phone-jobtype-art {

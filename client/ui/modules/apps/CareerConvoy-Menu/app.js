@@ -172,6 +172,52 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 			JSON.stringify(String(item.buy)) + ') end');
 	};
 
+	// cash bag (cashJobs.lua): a bundle is grabbed with the mouse and dropped onto the right side;
+	// each one dropped there goes to Lua, which sends the bag again (or closes it when it is done)
+	var BAG_TILES_MAX = 20; // bundles shown at once; more: a count next to them
+	$scope.bagTiles = function () {
+		var bag = $scope.dialog && $scope.dialog.bag;
+		return new Array(Math.max(0, Math.min(bag ? bag.left : 0, BAG_TILES_MAX)));
+	};
+	var dragged = null; // {ghost, overlay}
+	function moveGhost(event) {
+		if (!dragged) return;
+		dragged.ghost.style.left = event.clientX + 'px';
+		dragged.ghost.style.top = event.clientY + 'px';
+	}
+	function dropBundle(event) {
+		document.removeEventListener('mousemove', moveGhost);
+		document.removeEventListener('mouseup', dropBundle);
+		if (!dragged) return;
+		var overlay = dragged.overlay;
+		if (dragged.ghost.parentNode) dragged.ghost.parentNode.removeChild(dragged.ghost);
+		dragged = null;
+		var target = overlay && overlay.querySelector('.convoy-menu-bag-to');
+		var rect = target && target.getBoundingClientRect();
+		if (!rect || event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return;
+		$scope.$evalAsync(function () {
+			var bag = $scope.dialog && $scope.dialog.bag;
+			if (bag && bag.left > 0) bag.left -= 1;
+		});
+		bngApi.engineLua('if careerConvoy_cashJobs then careerConvoy_cashJobs.uiBagBundle() end');
+	}
+	$scope.grab = function (event) {
+		if (event.button !== 0 || dragged) return;
+		event.preventDefault();
+		var overlay = event.currentTarget.closest('.convoy-menu-overlay');
+		var ghost = event.currentTarget.cloneNode(true);
+		ghost.setAttribute('class', 'convoy-menu-bag-item convoy-menu-bag-ghost');
+		(overlay || document.body).appendChild(ghost);
+		dragged = {ghost: ghost, overlay: overlay};
+		moveGhost(event);
+		document.addEventListener('mousemove', moveGhost);
+		document.addEventListener('mouseup', dropBundle);
+	};
+	$scope.$on('$destroy', function () {
+		document.removeEventListener('mousemove', moveGhost);
+		document.removeEventListener('mouseup', dropBundle);
+	});
+
 	// click on the steering-wheel logo: show the welcome dialog again
 	$scope.showWelcome = function () {
 		bngApi.engineLua('if careerConvoy_welcome then careerConvoy_welcome.show(true) end');

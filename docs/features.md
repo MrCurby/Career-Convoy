@@ -16,6 +16,7 @@ Everything players see and use in the game. All texts in the game are in English
 - [Strapping a car down (straps)](#strapping-a-car-down-straps)
 - [Towing jobs](#towing-jobs)
 - [Taxi jobs](#taxi-jobs)
+- [Cash transport jobs](#cash-transport-jobs)
 - [Speed limit sign](#speed-limit-sign)
 - [Phone](#phone)
 - [Sending money](#sending-money)
@@ -236,7 +237,7 @@ Good to know:
 
 Cars break down at the roadside, and somebody has to tow them to a repair shop. There is **one list for everyone** on the server: whoever takes a job first gets it.
 
-**License needed:** towing jobs need the **Towing License** ($5,000). Buy it at the **License Office** (a marker on the map). Without it, the Jobs app shows the jobs grey, with a bar on top: **Route** there leads you to the office. The **Taxi License** ($5,000) is for [taxi jobs](#taxi-jobs).
+**License needed:** towing jobs need the **Towing License** ($5,000). Buy it at the **License Office** (a marker on the map). Without it, the Jobs app shows the jobs grey, with a bar on top: **Route** there leads you to the office. The **Taxi License** ($5,000) is for [taxi jobs](#taxi-jobs), the **Cash Transport License** ($20,000) for [cash transport jobs](#cash-transport-jobs).
 
 1. **Find a job:** phone (**F4**) → **Jobs** → **Towing**. The Jobs app opens on a card per kind of job; **‹ Jobs** at the top left leads back. Every job shows the vehicle (its icon tells the kind: car, SUV, pickup, van, bus or truck), what's wrong (engine failure, broken clutch or gearbox, broken radiator, oil leak, broken windshield or taillights, sometimes a flat tire), how far you have to drive to it, the repair shop, the length of the tow (both by road), your pay and the XP you get under it. The jobs are sorted by the level they need, see [Levels](#levels).
 2. **Take it:** the route leads you to the breakdown. A marker floats above the car when you are close. It's yours now: the others see the job as taken.
@@ -298,6 +299,29 @@ People wait at the roadside for a ride to a place on the map (a garage, a dealer
 
   Even at the highest level many rides are for one or two passengers.
 
+## Cash transport jobs
+
+Pick up cash at several stops (the casino, the jewelry store, gas stations, dealerships) and bring it to the **vault**. Robbers may try to take it on the way. As with the other jobs, there is **one list for everyone**. Only on West Coast USA (the only map with a vault).
+
+**License needed:** cash transport jobs need the **Cash Transport License** ($20,000) from the **License Office**.
+
+1. **Find a run:** phone (**F4**) → **Jobs** → **Cash transport**. Every run shows how many stops it has, your pay and the XP.
+2. **Load the cash:** the route leads you to each stop in turn; a green marker and a ring on the ground show the spot. Park your vehicle within 25 m of the ring, get out and walk into it, then press **F** (can be changed under Options → Controls → BeamMP). The cash bag opens: drag every bundle into the bag ($1,000 each, $20,000 per stop). **Later** closes the bag; what is in it stays. The vehicle you came with is your van now.
+3. **To the vault:** after the last stop the route leads to the vault. Park, walk into the ring, press **F** and drag the bundles from the bag into the vault.
+
+- **Robbers:** with $40,000 or more on board, robbers may come (at most twice a run): one or two SUVs chasing your van. If your van stands still for 10 seconds with a robber next to it (5 m), they take $10,000, and again every 10 seconds. Keep moving! They give up once you are more than 300 m away from them for 20 seconds, or when you reach the vault. If your van disappears, the cash in it is lost too.
+- **Pay:** set by the run's level (no bonus per level). Cash lost to robbers costs 10 % of the lost amount, at most $5,000. Losing **all** of it costs $5,000 and pays nothing: you pay for it. The message shows the total, e.g. *Job done: +$1,200 · Robbed*.
+- **XP:** about 100 for a run, less by the share of the cash that was robbed, none if all of it was.
+- **Levels:** cash transport has three levels of its own:
+
+  | Level | From | Runs | Pay |
+  |---|---|---|---|
+  | 1 | 0 XP | 2–3 stops | $1,500–2,000 |
+  | 2 | 1,000 XP | 3–4 stops | $2,000–3,000 |
+  | 3 | 5,000 XP | 4–6 stops | $3,000–5,000 |
+
+- Giving up, the 30 minutes and new jobs work as for towing jobs.
+
 ## Speed limit sign
 
 A road sign at the bottom right shows the speed limit of the road you drive on: a round sign with a red ring in km/h, a US *SPEED LIMIT* sign in mph. The unit is the game's (its setting for units: metric or imperial), or the one you pick in the phone's **Settings** app (**Unit**: BeamNG, km/h or mph). It pulses red while you drive more than 10 % too fast, the point where taxi passengers start to complain.
@@ -317,7 +341,7 @@ The phone goes away when you open a game menu (pause menu, map, garage, ...); th
 
 Apps:
 
-- **Jobs:** towing and taxi jobs, see [Towing jobs](#towing-jobs) and [Taxi jobs](#taxi-jobs).
+- **Jobs:** towing, taxi and cash transport jobs, see [Towing jobs](#towing-jobs), [Taxi jobs](#taxi-jobs) and [Cash transport jobs](#cash-transport-jobs).
 - **Tow:** rope and winch as a remote control, see [Moving your vehicles by hand](#moving-your-vehicles-by-hand-rope-and-winch).
 - **Straps:** strap a car down on a truck or trailer, see [Strapping a car down](#strapping-a-car-down-straps).
 - **Fuel:** gas station prices, see [Fuel app on the phone](#fuel-app-on-the-phone).
