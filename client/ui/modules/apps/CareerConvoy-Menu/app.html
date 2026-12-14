@@ -151,11 +151,14 @@
 						ng-click="buy(item)">Buy</button>
 				</li>
 			</ul>
-			<!-- the cash bag (cashJobs.lua): every bundle is dragged from the left onto the right -->
+			<!-- the cash bag (cashJobs.lua): every bundle (at the vault: every bag, with its amount) is
+			     dragged from the left onto the right -->
 			<div class="convoy-menu-bag" ng-if="dialog.bag">
 				<div class="convoy-menu-bag-side convoy-menu-bag-from">
-					<svg class="convoy-menu-bag-item" ng-repeat="tile in bagTiles() track by $index" ng-mousedown="grab($event)"
-						aria-hidden="true"><use href="#convoy-icon-bundle"/></svg>
+					<div class="convoy-menu-bag-item" ng-repeat="amount in bagTiles() track by $index" ng-mousedown="grab($event)">
+						<svg class="convoy-menu-bag-icon" aria-hidden="true"><use ng-attr-href="{{ '#convoy-icon-' + dialog.bag.from }}"/></svg>
+						<span class="convoy-menu-bag-amount" ng-if="amount" ng-bind="amount"></span>
+					</div>
 					<span class="convoy-menu-bag-count" ng-if="dialog.bag.left > bagTiles().length" ng-bind="'× ' + dialog.bag.left"></span>
 				</div>
 				<div class="convoy-menu-bag-side convoy-menu-bag-to">

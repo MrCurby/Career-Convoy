@@ -17,11 +17,12 @@
 --        field (a ring on the ground, FIELD_RADIUS m), get out, walk into the field and press the
 --        cash key (KEY, default F): the cash bag opens (a dialog of the menu window, welcome.lua).
 --        Each bundle dragged into the bag puts BUNDLE $ into the van; CASH_PER_STOP $ finish the
---        stop. The bag may be closed and opened again: what is in it stays. The van: the vehicle
---        of yours you sat in last when the first bundle of a stop goes in (and nothing is on board)
---     2. after the last stop the route leads to the vault: the same the other way round, every
---        bundle dragged into the vault is delivered. Nothing left on board (all robbed): the run
---        ends as soon as you walk into the field
+--        stop. Every stop fills a bag of its own. The bag may be closed and opened again: what is
+--        in it stays. The van: the vehicle of yours you sat in last when the first bundle of a stop
+--        goes in (and nothing is on board)
+--     2. after the last stop the route leads to the vault: there the bags (each with what is left
+--        in it) are dragged into the vault, every one is delivered. Nothing left on board (all
+--        robbed): the run ends as soon as you walk into the field
 --     3. handed over (jobs.handOver): nothing robbed – all of the pay and XP; some robbed – the pay
 --        less a fine of FINE_SHARE of the robbed cash (at most FINE_MAX), the XP by the share
 --        delivered; nothing delivered – no pay, a fine of FINE_MAX, no XP
@@ -30,7 +31,8 @@
 --   most ATTACKS_MAX times a run: ROBBER_MODEL cars spawned on a road ROBBER_SPAWN_MIN..ROBBER_SPAWN_MAX
 --   m from the van, out of its sight where there is such a road, chasing it (the game's AI, mode
 --   "chase"). The van standing still (slower than STILL_SPEED) for ROB_AFTER s with a robber within
---   ROB_RANGE m: ROB_AMOUNT $ are gone, then again after the next ROB_AFTER s. They give up once the
+--   ROB_RANGE m: ROB_AMOUNT $ are gone (out of the bag loaded last, the rest from the one before),
+--   then again after the next ROB_AFTER s. They give up once the
 --   van is more than GIVE_UP_DISTANCE m from all of them for GIVE_UP_AFTER s, or at the vault; then
 --   each one drives off and goes as soon as you can't see it (or it is HIDE_DISTANCE m away). Every
 --   robber goes when the job ends. The van gone (deleted): what was on board is lost (robbed).
@@ -235,6 +237,35 @@ local function inSight(from, to)
 	return util.castRay(start, offset / length, length) == nil
 end
 
+-- The cash on board is in bags, one per stop (activeJob.bags[stop], $); activeJob.cargo is their sum.
+-- Cash goes into the bag of the stop where it is loaded.
+local function putInBag(activeJob, stop, amount)
+	activeJob.bags[stop] = (activeJob.bags[stop] or 0) + amount
+	activeJob.cargo = activeJob.cargo + amount
+end
+
+-- Takes up to `amount` $ out of the bags, the last loaded first; returns what was taken.
+local function takeFromBags(activeJob, amount)
+	local taken = 0
+	for stop = #activeJob.bags, 1, -1 do
+		local fromThis = math.min(amount - taken, activeJob.bags[stop])
+		activeJob.bags[stop], taken = activeJob.bags[stop] - fromThis, taken + fromThis
+	end
+	activeJob.cargo = activeJob.cargo - taken
+	return taken
+end
+
+-- The bags with cash in them, the last loaded first: {{stop, amount}, ...}.
+local function fullBags(activeJob)
+	local list = {}
+	for stop = #activeJob.bags, 1, -1 do
+		if activeJob.bags[stop] > 0 then
+			table.insert(list, { stop = stop, amount = activeJob.bags[stop] })
+		end
+	end
+	return list
+end
+
 -- The cash lost so far (robbed), and the pay's share as it is now (with the fine).
 local function lostAndShare(activeJob)
 	local robbed = activeJob.loaded - activeJob.cargo - activeJob.delivered
@@ -378,8 +409,8 @@ local function watchRobbers(activeJob, seconds, vanPosition, van)
 		local robbing = util.speedOf(van) < STILL_SPEED and nearest <= ROB_RANGE and activeJob.cargo > 0
 		activeJob.robFor = robbing and activeJob.robFor + seconds or 0
 		if activeJob.robFor >= ROB_AFTER then
-			local taken = math.min(ROB_AMOUNT, activeJob.cargo)
-			activeJob.cargo, activeJob.robFor = activeJob.cargo - taken, 0
+			local taken = takeFromBags(activeJob, ROB_AMOUNT)
+			activeJob.robFor = 0
 			util.toast("error", "Robbed! " .. util.dollars(-taken), 5)
 		end
 		activeJob.farFor = nearest > GIVE_UP_DISTANCE and activeJob.farFor + seconds or 0
@@ -402,21 +433,26 @@ end
 
 --== The cash bag ===================================================================
 
--- The bag as a dialog of the menu window: bundles to drag from one side to the other.
+-- The bag as a dialog of the menu window: at a stop the bundles to drag into the bag, at the
+-- vault the bags (each with its amount) to drag into the vault.
 local function bagDialog(activeJob)
-	local unloading = activeJob.phase == "vault"
-	local left = unloading and activeJob.cargo or CASH_PER_STOP - activeJob.loadedHere
-	local moved = unloading and activeJob.delivered or activeJob.loadedHere
+	local bag
+	if activeJob.phase == "vault" then
+		local amounts = {}
+		for _, fullBag in ipairs(fullBags(activeJob)) do
+			table.insert(amounts, util.dollars(fullBag.amount))
+		end
+		bag = { from = "moneybag", to = "vault", left = #amounts, amounts = amounts }
+		bag.moved = util.dollars(activeJob.delivered)
+	else
+		bag = { from = "bundle", to = "moneybag", left = math.floor((CASH_PER_STOP - activeJob.loadedHere) / BUNDLE) }
+		bag.moved = util.dollars(activeJob.loadedHere)
+	end
+	bag.hint = "Drag the cash across."
 	return {
 		kind = BAG,
-		title = unloading and "Fill the vault" or "Fill the bag",
-		bag = {
-			from = unloading and "moneybag" or "bundle",
-			to = unloading and "vault" or "moneybag",
-			left = math.floor(left / BUNDLE),
-			moved = util.dollars(moved),
-			hint = "Drag the cash across.",
-		},
+		title = activeJob.phase == "vault" and "Fill the vault" or "Fill the bag",
+		bag = bag,
 		buttons = { { label = "Later", action = "close" } },
 	}
 end
@@ -483,15 +519,18 @@ local function myCashJob()
 	return nil
 end
 
---- From the bag's window: one bundle dragged across.
-function cashJobs.uiBagBundle()
+--- From the bag's window: one bundle (at a stop) or one bag (at the vault) dragged across.
+function cashJobs.uiBagDragged()
 	local activeJob = myCashJob()
 	if not activeJob or not activeJob.bagOpen or not activeJob.ready then
 		return
 	end
 	if activeJob.phase == "vault" then
-		local bundle = math.min(BUNDLE, activeJob.cargo)
-		activeJob.cargo, activeJob.delivered = activeJob.cargo - bundle, activeJob.delivered + bundle
+		local fullBag = fullBags(activeJob)[1]
+		if fullBag then
+			activeJob.bags[fullBag.stop] = 0
+			activeJob.cargo, activeJob.delivered = activeJob.cargo - fullBag.amount, activeJob.delivered + fullBag.amount
+		end
 		if activeJob.cargo <= 0 then
 			finish(activeJob)
 			return
@@ -500,8 +539,8 @@ function cashJobs.uiBagBundle()
 		if activeJob.cargo == 0 then
 			activeJob.vanId = activeJob.lastVehicleId
 		end
-		activeJob.loadedHere, activeJob.cargo, activeJob.loaded =
-			activeJob.loadedHere + BUNDLE, activeJob.cargo + BUNDLE, activeJob.loaded + BUNDLE
+		putInBag(activeJob, activeJob.stop, BUNDLE)
+		activeJob.loadedHere, activeJob.loaded = activeJob.loadedHere + BUNDLE, activeJob.loaded + BUNDLE
 		if activeJob.loadedHere >= CASH_PER_STOP then
 			nextPlace(activeJob)
 			return
@@ -535,7 +574,7 @@ end
 
 function cashJobs.start(activeJob)
 	activeJob.phase, activeJob.stop, activeJob.loadedHere = "stops", 1, 0
-	activeJob.cargo, activeJob.loaded, activeJob.delivered = 0, 0, 0
+	activeJob.bags, activeJob.cargo, activeJob.loaded, activeJob.delivered = {}, 0, 0, 0
 	activeJob.robbers, activeJob.attacks, activeJob.sinceRoll, activeJob.robFor, activeJob.farFor = {}, 0, 0, 0, 0
 	activeJob.ready, activeJob.bagOpen = false, false
 	util.toast("info", "Route set: drive to the first stop", 6)
@@ -551,7 +590,7 @@ function cashJobs.step(activeJob, seconds)
 	if activeJob.cargo > 0 and not vanPosition then
 		util.log("W", "jobs", "the van of job " .. tostring(activeJob.id) .. " is gone")
 		util.toast("error", "Van gone – cash lost", 6)
-		activeJob.cargo, activeJob.vanId = 0, nil
+		activeJob.bags, activeJob.cargo, activeJob.vanId = {}, 0, nil
 	end
 	watchRobbers(activeJob, seconds, vanPosition, van)
 	-- the field: you on foot in it, the van parked close by

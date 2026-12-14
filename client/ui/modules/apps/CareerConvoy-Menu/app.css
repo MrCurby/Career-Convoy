@@ -131,7 +131,9 @@
 .convoy-menu .convoy-menu-bag-to {
 	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-color: var(--accent);
 }
-.convoy-menu .convoy-menu-bag-item { width: 40px; height: 40px; color: #5fd38a; cursor: grab; }
+.convoy-menu .convoy-menu-bag-item { display: flex; flex-direction: column; align-items: center; color: #5fd38a; cursor: grab; }
+.convoy-menu .convoy-menu-bag-icon { width: 40px; height: 40px; }
+.convoy-menu .convoy-menu-bag-amount { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; }
 .convoy-menu .convoy-menu-bag-ghost { position: fixed; z-index: 100001; pointer-events: none; transform: translate(-50%, -50%); cursor: grabbing; }
 .convoy-menu .convoy-menu-bag-target { width: 76px; height: 76px; color: #c9971c; }
 .convoy-menu .convoy-menu-bag-count { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }

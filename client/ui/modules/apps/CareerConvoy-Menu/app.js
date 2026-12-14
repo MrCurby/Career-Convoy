@@ -172,12 +172,15 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 			JSON.stringify(String(item.buy)) + ') end');
 	};
 
-	// cash bag (cashJobs.lua): a bundle is grabbed with the mouse and dropped onto the right side;
-	// each one dropped there goes to Lua, which sends the bag again (or closes it when it is done)
-	var BAG_TILES_MAX = 20; // bundles shown at once; more: a count next to them
+	// cash bag (cashJobs.lua): a bundle (at the vault: a bag, with its amount) is grabbed with the
+	// mouse and dropped onto the right side; each one dropped there goes to Lua, which sends the bag
+	// again (or closes it when it is done)
+	var BAG_TILES_MAX = 20; // tiles shown at once; more: a count next to them
 	$scope.bagTiles = function () {
 		var bag = $scope.dialog && $scope.dialog.bag;
-		return new Array(Math.max(0, Math.min(bag ? bag.left : 0, BAG_TILES_MAX)));
+		if (!bag) return [];
+		if (bag.amounts) return bag.amounts.slice(0, BAG_TILES_MAX);
+		return new Array(Math.max(0, Math.min(bag.left, BAG_TILES_MAX)));
 	};
 	var dragged = null; // {ghost, overlay}
 	function moveGhost(event) {
@@ -198,8 +201,9 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 		$scope.$evalAsync(function () {
 			var bag = $scope.dialog && $scope.dialog.bag;
 			if (bag && bag.left > 0) bag.left -= 1;
+			if (bag && bag.amounts) bag.amounts.shift();
 		});
-		bngApi.engineLua('if careerConvoy_cashJobs then careerConvoy_cashJobs.uiBagBundle() end');
+		bngApi.engineLua('if careerConvoy_cashJobs then careerConvoy_cashJobs.uiBagDragged() end');
 	}
 	$scope.grab = function (event) {
 		if (event.button !== 0 || dragged) return;
