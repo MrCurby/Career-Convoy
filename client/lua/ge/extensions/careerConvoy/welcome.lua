@@ -21,6 +21,7 @@ local DELAY = 3 -- seconds after the career has finished loading
 
 local shownThisJoin = false
 local pending = nil -- dialog that is still waiting for a button press (see openDialog)
+local buttonHandlers = {} -- dialog kind -> onButton(action) of the extension that opened it (welcome.open)
 local waitTime = 0 -- seconds since "career finished loading" while the dialog is pending
 
 welcome.TITLE = "Welcome to Career-Convoy"
@@ -74,8 +75,10 @@ function welcome.show(force)
 	return openDialog(welcome.content())
 end
 
---- Shows a dialog of another extension (e.g. the license shop).
-function welcome.open(dialog)
+--- Shows a dialog of another extension (e.g. the license shop, the cash bag). onButton(action):
+--- optional, called when a button of it is pressed.
+function welcome.open(dialog, onButton)
+	buttonHandlers[dialog.kind] = onButton
 	return openDialog(dialog)
 end
 
@@ -84,11 +87,27 @@ function welcome.isOpen(kind)
 	return pending ~= nil and pending.kind == kind
 end
 
+--- Closes the dialog of this kind, if it is open.
+function welcome.close(kind)
+	if not welcome.isOpen(kind) then
+		return
+	end
+	pending, buttonHandlers[kind] = nil, nil
+	if guihooks and type(guihooks.trigger) == "function" then
+		guihooks.trigger("CareerConvoyDialog", nil)
+	end
+end
+
 --- From the window: a button in the dialog was pressed.
 function welcome.uiDialogButton(kind, action)
 	pending = nil
 	if kind == "welcome" and action == "never" then
 		welcome.uiShowAtStart(false)
+	end
+	local onButton = buttonHandlers[kind]
+	buttonHandlers[kind] = nil
+	if onButton then
+		onButton(action)
 	end
 end
 
@@ -213,7 +232,7 @@ function welcome.onUpdate(dtReal)
 end
 
 function welcome.onBeamMPServerLeave()
-	shownThisJoin, waitTime, pending = false, 0, nil
+	shownThisJoin, waitTime, pending, buttonHandlers = false, 0, nil, {}
 end
 
 function welcome.onExtensionLoaded()

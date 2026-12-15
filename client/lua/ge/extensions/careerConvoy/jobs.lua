@@ -26,10 +26,13 @@
 --   tags(job)        short labels for the job in the app: {{text, kind}} (kind picks the color)
 --   start(activeJob) the job is yours: activeJob = {id, job}; the type keeps its own state in it
 --   step(activeJob, seconds)  every CHECK_EVERY s until it is handed over; calls
---                    jobs.handOver(activeJob, share, tip)
+--                    jobs.handOver(activeJob, share, tip, fine, xpShare)
 --                    when the job is done (share: how much of the pay was earned, 0..1 – less after
---                    damage, for example; tip: optional, a tip on top as a share of the pay; the
---                    server turns it into money and XP)
+--                    damage, for example; tip: optional, a tip on top as a share of the pay; fine:
+--                    optional, $ the job costs on top, up to the job type's fineMax on the server –
+--                    the pay can go below 0; xpShare: optional, the share of the XP, default share;
+--                    the server turns it into money and XP); or jobs.giveUp(activeJob, message)
+--                    when the job can't go on (no pay, open again for everyone)
 --   status(activeJob)  {step (0-based index into steps), text (Jobs app), short (the job strip),
 --                    target (position: the route and the distance in the app), from (position the distance
 --                    is measured from; default: you), hint (optional), inZone (optional),
@@ -62,13 +65,14 @@
 --   taking         convoy_jobTake, the server gives it to the first one; then the type's start() and
 --                  the route to its status target (updated whenever the target changes)
 --   giving up      convoy_jobGiveUp; a job the server takes away (out of time, switched off) ends too
---   handing over   handOver -> convoy_jobDone with the share and tip; without the server's answer within
---                  PAID_WAIT s the job ends here (a pay the server did book still arrives later)
---   the pay        convoy_jobPaid: credited to the career (playerAttributes), the career is saved and
---                  the server gets convoy_jobPaidAck; until then it sends the pay again (also after a
---                  crash or reconnect, see the server's payouts.lua). Each payout is credited once, with
---                  the job's XP also as the game's BeamXP (and branch XP). The type's stop()
---                  follows REMOVE_AFTER s later
+--   handing over   handOver -> convoy_jobDone with the share, tip, fine and xpShare; without the
+--                  server's answer within PAID_WAIT s the job ends here (a pay the server did book
+--                  still arrives later)
+--   the pay        convoy_jobPaid: credited to the career (playerAttributes; below 0: debited), the
+--                  career is saved and the server gets convoy_jobPaidAck; until then it sends the
+--                  pay again (also after a crash or reconnect, see the server's payouts.lua). Each
+--                  payout is credited once, with the job's XP also as the game's BeamXP (and branch
+--                  XP). The type's stop() follows REMOVE_AFTER s later
 --
 -- Settings: server.jobs (on/off, also the Jobs app), server.jobsOpen, server.jobTimeoutMinutes,
 -- server.jobPayMax (server); client.jobPay (factor on the pay, payFactor).
@@ -376,6 +380,20 @@ function jobs.randomRoadside(town)
 	return roadside(network, names[math.random(#names)])
 end
 
+--- The points on normal roads (road nodes, wide enough, drivable) between `minimum` and `maximum` m
+--- from `from` in a straight line: {{x, y, z}, ...}, empty without a road network.
+function jobs.roadPointsBetween(from, minimum, maximum)
+	local network, points = mapRoads(), {}
+	for _, name in ipairs(network and network.names or {}) do
+		local position = util.plainVector(network.nodes[name].pos)
+		local distance = position and distance2D(position, from)
+		if distance and distance >= minimum and distance <= maximum then
+			table.insert(points, position)
+		end
+	end
+	return points
+end
+
 --- Whether no vehicle is within `range` m of `position`.
 function jobs.farFromVehicles(position, range)
 	local count = type(be.getObjectCount) == "function" and be:getObjectCount() or 0
@@ -570,17 +588,22 @@ local function startActive(job)
 end
 
 --- The job type: the job is done, and this share of the pay was earned (0..1), plus a tip (a share
---- of the pay on top, default none). Sends it to the server once; the server works out your pay
---- (with your level bonus), the tip and the XP.
-function jobs.handOver(activeJob, share, tip)
+--- of the pay on top, default none). Optional: a fine ($ the job costs on top, as far as the
+--- server's rules for the job type allow) and xpShare (the share of the XP earned, 0..1; default:
+--- share). Sends it to the server once; the server works out your pay (with your level bonus), the
+--- tip, the fine and the XP.
+function jobs.handOver(activeJob, share, tip, fine, xpShare)
 	if activeJob ~= active or activeJob.doneSent then
 		return
 	end
 	activeJob.doneSent, activeJob.doneAt = true, clock
+	share = math.max(0, math.min(1, tonumber(share) or 1))
 	util.send("convoy_jobDone", {
 		id = activeJob.id,
-		share = math.max(0, math.min(1, tonumber(share) or 1)),
+		share = share,
 		tip = math.max(0, tonumber(tip) or 0),
+		fine = math.max(0, tonumber(fine) or 0),
+		xpShare = math.max(0, math.min(1, tonumber(xpShare) or share)),
 	})
 end
 
@@ -699,7 +722,8 @@ end
 local function receivePaid(data)
 	local message = util.decode(data)
 	local pay = message and tonumber(message.pay)
-	if not message or type(message.payout) ~= "string" or not pay or pay < 0 then
+	-- below 0 after a fine: debited
+	if not message or type(message.payout) ~= "string" or not pay or pay ~= pay then
 		return
 	end
 	if creditedPayouts[message.payout] then
@@ -732,7 +756,7 @@ local function receivePaid(data)
 			change[key] = xp
 		end
 	end
-	if pay > 0 or xp > 0 then
+	if pay ~= 0 or xp > 0 then
 		local ok, errorMessage = pcall(attributes.addAttributes, change, { tags = { "gameplay" }, label = label })
 		if not ok then
 			util.log(
@@ -756,8 +780,8 @@ local function receivePaid(data)
 		hint = jobType and jobType.deduction or "Damage"
 	end
 	util.toast(
-		"success",
-		string.format("Job done: +$%d", pay)
+		pay < 0 and "warning" or "success",
+		"Job done: " .. (pay < 0 and "" or "+") .. util.dollars(pay)
 			.. (xp > 0 and string.format(" · +%d XP", xp) or "")
 			.. (hint and " · " .. hint or ""),
 		8
@@ -1045,14 +1069,20 @@ function jobs.uiTake(id)
 	util.send("convoy_jobTake", { id = tonumber(id) })
 end
 
-function jobs.uiGiveUp()
-	if not active or active.doneSent then
+--- Gives the job up: open again for everyone, no pay. The player's Give up, or the job type when
+--- the job can't go on (message: the toast, default "Job given up").
+function jobs.giveUp(activeJob, message)
+	if not activeJob or activeJob ~= active or active.doneSent then
 		return
 	end
 	util.send("convoy_jobGiveUp", { id = active.id })
 	endActive()
-	util.toast("info", "Job given up", 4)
+	util.toast("info", message or "Job given up", 4)
 	pushApp()
+end
+
+function jobs.uiGiveUp()
+	jobs.giveUp(active)
 end
 
 function jobs.uiNavigate()
@@ -1167,9 +1197,10 @@ local function columnStrength(center, radius)
 end
 
 --- The drop-off zone at `center`, within MARKER_RANGE of you: a column of light of `radius` m standing on the
---- ground and fading out upwards (a bright ring at its foot) with a sign, blue;
---- green while you stand in it, the sign counting down the s still to wait (waitLeft).
-function jobs.drawDropOff(center, radius, name, waitLeft)
+--- ground and fading out upwards (a bright ring at its foot) with a sign ("<title> · <name>", title
+--- default "Drop-off"), blue; green while you stand in it, the sign counting down the s still to
+--- wait (waitLeft; true: green without a count).
+function jobs.drawDropOff(center, radius, name, waitLeft, title)
 	local me = util.myPosition()
 	if not (debugDrawer and ColorF and vec3) or not me or distance2D(me, center) > MARKER_RANGE then
 		return
@@ -1199,8 +1230,11 @@ function jobs.drawDropOff(center, radius, name, waitLeft)
 		0.08,
 		ColorF(red, green, blue, 0.7)
 	)
-	local label = waitLeft and string.format("Drop-off \194\183 %d s", math.max(1, math.ceil(waitLeft)))
-		or ("Drop-off \194\183 " .. name)
+	title = title or "Drop-off"
+	local label = title .. " \194\183 " .. name
+	if tonumber(waitLeft) then
+		label = string.format("%s \194\183 %d s", title, math.max(1, math.ceil(waitLeft)))
+	end
 	debugDrawer:drawTextAdvanced(
 		vec3(center.x, center.y, center.z + 4.4),
 		String and String(label) or label,

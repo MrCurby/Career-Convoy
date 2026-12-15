@@ -66,11 +66,6 @@ end
 
 --== The shop ======================================================================
 
-local function money(amount)
-	local text = tostring(math.floor(amount)):reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return "$" .. text:gsub("^,", "")
-end
-
 --- The shop as a dialog of the menu window.
 function licenses.shopDialog()
 	local items = {}
@@ -82,7 +77,7 @@ function licenses.shopDialog()
 		elseif license.buying then
 			item.text = "Buying…"
 		else
-			item.text, item.buy = money(license.price), license.id
+			item.text, item.buy = util.dollars(license.price), license.id
 			item.disabled = cash ~= nil and cash < license.price
 		end
 		table.insert(items, item)

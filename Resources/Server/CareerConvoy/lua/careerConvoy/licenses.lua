@@ -28,6 +28,7 @@ local FILE = "licenses.json"
 local FOR_SALE = {
 	{ id = "towing", name = "Towing License", price = 5000, jobType = "tow" },
 	{ id = "taxi", name = "Taxi License", price = 5000, jobType = "taxi" },
+	{ id = "cashTransport", name = "Cash Transport License", price = 20000, jobType = "cash" },
 }
 local PURCHASE_TIMEOUT = 30
 local owned = {}

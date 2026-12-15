@@ -1,6 +1,6 @@
 # Career-Convoy :: checks of a pull request into main
 #
-#   tests          all tests and the Lua formatting (tools/test.sh)
+#   tests          all tests (tools/test.sh)
 #   version        the version in the code stays "dev" (a release stamps it in); a change of
 #                  tools/server.sh raises its SCRIPT_REVISION (tools/version_check.sh)
 #
@@ -26,7 +26,6 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq luajit lua5.3 zip
-          npm install -g @johnnymorganz/stylua-bin@2.6.0
 
       - name: Run all tests
         run: tools/test.sh

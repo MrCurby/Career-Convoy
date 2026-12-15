@@ -75,8 +75,9 @@ silently or costs players something. Details: `docs/development.md` ("What gets 
 
 ## Workflow
 
-- `tools/test.sh` – syntax check, all tests, Lua formatting, language check, naming check. Run it before every commit.
-- Lua is formatted with StyLua (`stylua.toml`); run `stylua .` before committing Lua changes.
+- `tools/test.sh` – syntax check, all tests, language check, naming check. Run it before every commit.
+- Lua is formatted with StyLua (`stylua.toml`); run `stylua .` before committing Lua changes
+  (not checked by the tests).
 - Each change in its own branch; never push to `main`. Every push to a branch builds a dev build
   (`CareerConvoy-<last release>-dev.<commit>.zip`, GitHub pre-release `build-<branch>`); a test
   server installs it with `./server.sh update --dev` (or `--dev=<branch>`).

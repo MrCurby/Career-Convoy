@@ -9,7 +9,9 @@
 --   bonus      the job's pay + bonus per level above 1: everyone sees their own pay
 --   tierXp     tierXp[tier] x the share of the pay that was earned (new damage costs XP too);
 --              lowTierXp of it for a job two or more tiers below the highest one you can take
---   level      follows from the XP (levelXp: xpBase x (level - 1)^1.5), at most maxLevel
+--   level      follows from the XP (levelXp: xpBase x (level - 1)^1.5, or the job type's own list
+--              levelXps: the XP each level starts at), at most maxLevel
+--   fineMax    the most a job may cost its taker ($, the fine of convoy_jobDone); 0: never
 -- progress[profile][type] = {xp, level, stats = {done, givenUp, earned, deducted, bestTier},
 --                            history = {{at, job, tier, pay, deduction, xp, levelAfter}, ...}}
 --                            (the last HISTORY_MAX jobs, newest first)
@@ -29,11 +31,22 @@ local RULES = {
 	xpBase = 100,
 	bonus = 0.05,
 	lowTierXp = 0.5,
+	fineMax = 0,
 }
 -- job type -> the rules that differ from RULES, e.g. delivery = {tierLevel = {1, 4, 7}, tierXp = {50, 90, 140}}
 levels.RULES_BY_TYPE = {
 	-- a taxi ride is easier than a tow, and a smooth one earns a tip: a smaller level bonus
 	taxi = { bonus = 0.03 },
+	-- cash transport: three levels at fixed XP, one tier each; the tier sets the pay (no level
+	-- bonus), and cash lost to robbers costs up to $5,000
+	cash = {
+		levelXps = { 0, 1000, 5000 },
+		maxLevel = 3,
+		tierLevel = { 1, 2, 3 },
+		tierXp = { 100, 100, 100 },
+		bonus = 0,
+		fineMax = 5000,
+	},
 }
 local HISTORY_MAX = 20
 
@@ -49,13 +62,19 @@ local function rulesOf(kind)
 	end
 	local rules = {}
 	for key, value in pairs(RULES) do
-		rules[key] = own[key] ~= nil and own[key] or value
+		rules[key] = value
+	end
+	for key, value in pairs(own) do
+		rules[key] = value
 	end
 	return rules
 end
 
 -- The XP a level needs.
 local function levelXp(rules, level)
+	if rules.levelXps then
+		return rules.levelXps[level] or math.huge
+	end
 	return math.floor(rules.xpBase * (level - 1) ^ 1.5 + 0.5)
 end
 
@@ -108,6 +127,11 @@ function levels.topTierFor(player_id, kind)
 	return topTier(rulesOf(kind), levels.levelFor(player_id, kind))
 end
 
+-- The most a job of this type may cost its taker ($).
+function levels.fineMax(kind)
+	return rulesOf(kind).fineMax
+end
+
 -- The pay of a job for a player of this level.
 function levels.payAt(job, level)
 	local pay = job.pay * (1 + rulesOf(job.type).bonus * (level - 1))
@@ -144,8 +168,8 @@ function levels.levelsFor(player_id)
 	return out
 end
 
--- A finished job (share: of the pay earned, 0..1): XP and stats for the taker. Returns the XP, the level, whether it rose and
--- whether a new tier opened.
+-- A finished job (share: of the XP earned, 0..1; pay: what the taker got, below 0 after a fine): XP
+-- and stats for the taker. Returns the XP, the level, whether it rose and whether a new tier opened.
 function levels.addJobXp(player_id, job, share, pay, deduction)
 	local kind = job.type
 	local typeProgress = progressOf(profiles.ofPlayer(player_id), kind, true)
