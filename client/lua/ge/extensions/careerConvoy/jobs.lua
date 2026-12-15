@@ -31,7 +31,8 @@
 --                    damage, for example; tip: optional, a tip on top as a share of the pay; fine:
 --                    optional, $ the job costs on top, up to the job type's fineMax on the server –
 --                    the pay can go below 0; xpShare: optional, the share of the XP, default share;
---                    the server turns it into money and XP)
+--                    the server turns it into money and XP); or jobs.giveUp(activeJob, message)
+--                    when the job can't go on (no pay, open again for everyone)
 --   status(activeJob)  {step (0-based index into steps), text (Jobs app), short (the job strip),
 --                    target (position: the route and the distance in the app), from (position the distance
 --                    is measured from; default: you), hint (optional), inZone (optional),
@@ -1068,14 +1069,20 @@ function jobs.uiTake(id)
 	util.send("convoy_jobTake", { id = tonumber(id) })
 end
 
-function jobs.uiGiveUp()
-	if not active or active.doneSent then
+--- Gives the job up: open again for everyone, no pay. The player's Give up, or the job type when
+--- the job can't go on (message: the toast, default "Job given up").
+function jobs.giveUp(activeJob, message)
+	if not activeJob or activeJob ~= active or active.doneSent then
 		return
 	end
 	util.send("convoy_jobGiveUp", { id = active.id })
 	endActive()
-	util.toast("info", "Job given up", 4)
+	util.toast("info", message or "Job given up", 4)
 	pushApp()
+end
+
+function jobs.uiGiveUp()
+	jobs.giveUp(active)
 end
 
 function jobs.uiNavigate()

@@ -305,12 +305,12 @@ Pick up cash at several stops (the casino, the jewelry store, gas stations, deal
 
 **License needed:** cash transport jobs need the **Cash Transport License** ($20,000) from the **License Office**.
 
-1. **Find a run:** phone (**F4**) → **Jobs** → **Cash transport**. Every run shows how many stops it has, your pay and the XP.
-2. **Load the cash:** the route leads you to each stop in turn; a green marker and a ring on the ground show the spot. Park your vehicle within 25 m of the ring, get out and walk into it, then press **F** (can be changed under Options → Controls → BeamMP). The cash bag opens: drag every bundle into the bag ($1,000 each, $20,000 per stop). **Later** closes the bag; what is in it stays. The vehicle you came with is your van now.
+1. **Find a run:** phone (**F4**) → **Jobs** → **Cash transport**. Every run shows how many stops it has, your pay and the XP. **The vehicle you sit in when you take the run is your van** (on foot: the next one of yours you get into). Keep it and don't store it in the garage: other vehicles don't count.
+2. **Load the cash:** the route leads you to each stop in turn; a green marker and a ring on the ground show the spot. Park your van within 25 m of the ring, get out and walk into it: a message says *Press F to open the bag.* Press **F** (can be changed under Options → Controls → BeamMP). The cash bag opens: drag every bundle into the bag ($1,000 each, $20,000 per stop). **Later** closes the bag; what is in it stays.
 3. **To the vault:** after the last stop the route leads to the vault. Park, walk into the ring, press **F** and drag your bags into the vault, one for every stop.
 
-- **Robbers:** with $40,000 or more on board, robbers may come (at most twice a run): one or two SUVs chasing your van. If your van stands still for 10 seconds with a robber next to it (5 m), they take $10,000 out of the bag you loaded last, and again every 10 seconds. Keep moving! They give up once you are more than 300 m away from them for 20 seconds, or when you reach the vault. If your van disappears, the cash in it is lost too.
-- **Pay:** set by the run's level (no bonus per level). Cash lost to robbers costs 10 % of the lost amount, at most $5,000. Losing **all** of it costs $5,000 and pays nothing: you pay for it. The message shows the total, e.g. *Job done: +$1,200 · Robbed*.
+- **Robbers:** with $40,000 or more on board, robbers may come (at most twice a run): one or two SUVs chasing your van. If your van stands still for 10 seconds with a robber next to it (5 m), they take $10,000 out of the bag you loaded last, and again every 10 seconds. Keep moving! They give up once you are more than 300 m away from them for 20 seconds, or when you reach the vault. If they take all the cash, the run fails at once.
+- **Pay:** set by the run's level (no bonus per level). Cash lost to robbers costs 10 % of the lost amount, at most $5,000. Losing **all** of it costs $5,000 and pays nothing: you pay for it. If your van is gone (deleted or stored) with cash on board, that cash is lost and the run ends at once; before the first bundle the run is just given up, free. The message shows the total, e.g. *Job done: +$1,200 · Robbed*.
 - **XP:** about 100 for a run, less by the share of the cash that was robbed, none if all of it was.
 - **Levels:** cash transport has three levels of its own:
 

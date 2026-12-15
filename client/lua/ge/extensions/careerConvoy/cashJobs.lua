@@ -18,11 +18,11 @@
 --        cash key (KEY, default F): the cash bag opens (a dialog of the menu window, welcome.lua).
 --        Each bundle dragged into the bag puts BUNDLE $ into the van; CASH_PER_STOP $ finish the
 --        stop. Every stop fills a bag of its own. The bag may be closed and opened again: what is
---        in it stays. The van: the vehicle of yours you sat in last when the first bundle of a stop
---        goes in (and nothing is on board)
+--        in it stays. The van: the vehicle of yours you sit in when you take the job (on foot: the
+--        next one of yours you get into); a toast says to keep it. Walking into the field shows
+--        one hint (press the key, or park the van closer)
 --     2. after the last stop the route leads to the vault: there the bags (each with what is left
---        in it) are dragged into the vault, every one is delivered. Nothing left on board (all
---        robbed): the run ends as soon as you walk into the field
+--        in it) are dragged into the vault, every one is delivered
 --     3. handed over (jobs.handOver): nothing robbed – all of the pay and XP; some robbed – the pay
 --        less a fine of FINE_SHARE of the robbed cash (at most FINE_MAX), the XP by the share
 --        delivered; nothing delivered – no pay, a fine of FINE_MAX, no XP
@@ -35,7 +35,10 @@
 --   then again after the next ROB_AFTER s. They give up once the
 --   van is more than GIVE_UP_DISTANCE m from all of them for GIVE_UP_AFTER s, or at the vault; then
 --   each one drives off and goes as soon as you can't see it (or it is HIDE_DISTANCE m away). Every
---   robber goes when the job ends. The van gone (deleted): what was on board is lost (robbed).
+--   robber goes when the job ends.
+--   The run fails at once (handed over as in 3.) when all the cash on board is robbed, or when the
+--   van is gone (deleted, stored) with cash on board: that cash is lost. The van gone before any
+--   cash is on board: the job is given up (jobs.giveUp), no cost.
 --   The robbers are cars of yours: BeamMP shows them to everyone, and they count towards the
 --   server's car limit (MaxCars).
 
@@ -269,9 +272,6 @@ end
 -- The cash lost so far (robbed), and the pay's share as it is now (with the fine).
 local function lostAndShare(activeJob)
 	local robbed = activeJob.loaded - activeJob.cargo - activeJob.delivered
-	if robbed > 0 and activeJob.cargo + activeJob.delivered == 0 and activeJob.phase == "vault" then
-		return robbed, 0
-	end
 	local pay = math.max(1, tonumber(activeJob.job.pay) or 1)
 	return robbed, math.max(0, 1 - math.min(FINE_MAX, robbed * FINE_SHARE) / pay)
 end
@@ -536,9 +536,6 @@ function cashJobs.uiBagDragged()
 			return
 		end
 	else
-		if activeJob.cargo == 0 then
-			activeJob.vanId = activeJob.lastVehicleId
-		end
 		putInBag(activeJob, activeJob.stop, BUNDLE)
 		activeJob.loadedHere, activeJob.loaded = activeJob.loadedHere + BUNDLE, activeJob.loaded + BUNDLE
 		if activeJob.loadedHere >= CASH_PER_STOP then
@@ -576,33 +573,48 @@ function cashJobs.start(activeJob)
 	activeJob.phase, activeJob.stop, activeJob.loadedHere = "stops", 1, 0
 	activeJob.bags, activeJob.cargo, activeJob.loaded, activeJob.delivered = {}, 0, 0, 0
 	activeJob.robbers, activeJob.attacks, activeJob.sinceRoll, activeJob.robFor, activeJob.farFor = {}, 0, 0, 0, 0
-	activeJob.ready, activeJob.bagOpen = false, false
-	util.toast("info", "Route set: drive to the first stop", 6)
+	activeJob.ready, activeJob.bagOpen, activeJob.inField = false, false, false
+	-- the van: the vehicle you sit in now (on foot: the next one of yours you get into)
+	local _, ownId = util.ownVehicle()
+	activeJob.vanId = ownId
+	util.toast("warning", "Keep this vehicle – don't store it!", 8)
 end
 
 function cashJobs.step(activeJob, seconds)
-	local _, ownId = util.ownVehicle()
-	if ownId and (activeJob.cargo == 0 or not activeJob.vanId) then
-		activeJob.lastVehicleId = ownId
+	if not activeJob.vanId then
+		local _, ownId = util.ownVehicle()
+		activeJob.vanId = ownId
 	end
-	local vanId = activeJob.cargo > 0 and activeJob.vanId or activeJob.lastVehicleId
-	local vanPosition, van = vehiclePosition(vanId)
-	if activeJob.cargo > 0 and not vanPosition then
+	local vanPosition, van = vehiclePosition(activeJob.vanId)
+	-- the van gone (deleted, stored): no cash on board – the job is given up; else the run fails
+	if activeJob.vanId and not vanPosition then
 		util.log("W", "jobs", "the van of job " .. tostring(activeJob.id) .. " is gone")
-		util.toast("error", "Van gone – cash lost", 6)
-		activeJob.bags, activeJob.cargo, activeJob.vanId = {}, 0, nil
+		if activeJob.cargo == 0 then
+			jobs.giveUp(activeJob, "Van lost – job given up")
+			return
+		end
+		activeJob.bags, activeJob.cargo = {}, 0
+		util.toast("error", "Van lost – run failed", 6)
+		finish(activeJob)
+		return
 	end
 	watchRobbers(activeJob, seconds, vanPosition, van)
-	-- the field: you on foot in it, the van parked close by
+	if activeJob.loaded > 0 and activeJob.cargo == 0 then
+		util.toast("error", "All cash robbed – run failed", 6)
+		finish(activeJob)
+		return
+	end
+	-- the field: you on foot in it, the van parked close by; one hint as you walk in
 	local place, walking = currentPlace(activeJob), util.walkingPosition()
+	local wasInField = activeJob.inField
 	activeJob.inField = walking ~= nil and jobs.distance2D(walking, place.position) <= FIELD_RADIUS
 	activeJob.vanClose = vanPosition ~= nil and jobs.distance2D(vanPosition, place.position) <= PARK_RADIUS
-	activeJob.ready = activeJob.inField and (activeJob.vanClose or activeJob.phase == "vault" and activeJob.cargo == 0)
+	activeJob.ready = activeJob.inField and activeJob.vanClose
+	if activeJob.inField and not wasInField then
+		util.toast("info", activeJob.ready and "Press F to open the bag." or "Park your van closer.", 4)
+	end
 	if activeJob.bagOpen and not activeJob.ready then
 		closeBag(activeJob)
-	end
-	if activeJob.ready and activeJob.phase == "vault" and activeJob.cargo == 0 then
-		finish(activeJob)
 	end
 end
 
