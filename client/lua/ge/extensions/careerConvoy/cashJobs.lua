@@ -220,8 +220,15 @@ local function currentPlace(activeJob)
 	if activeJob.phase == "vault" then
 		return { name = activeJob.job.destination.name, position = activeJob.job.destination.position }
 	end
-	local stop = stopsOf(activeJob.job)[activeJob.stop]
-	return { name = jobs.destinationName(stop), position = util.plainVector(stop.position) }
+	-- made once per stop: jobs.lua sets the route again whenever the target is another table
+	activeJob.stopPlaces = activeJob.stopPlaces or {}
+	local place = activeJob.stopPlaces[activeJob.stop]
+	if not place then
+		local stop = stopsOf(activeJob.job)[activeJob.stop]
+		place = { name = jobs.destinationName(stop), position = util.plainVector(stop.position) }
+		activeJob.stopPlaces[activeJob.stop] = place
+	end
+	return place
 end
 
 local function vehiclePosition(id)
