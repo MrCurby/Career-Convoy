@@ -45,7 +45,7 @@ stylua.toml                      Lua formatting (StyLua)
 You need `luajit`, `lua5.3`, `python3` and `zip`. On Fedora: `sudo dnf install luajit lua5.3 python3 zip`. On Debian/Ubuntu: `sudo apt install luajit lua5.3 python3 zip`.
 
 ```bash
-tools/test.sh      # syntax check, all tests, Lua formatting the English-only language check and the naming check
+tools/test.sh      # syntax check, all tests, the English-only language check and the naming check
 tools/build.sh     # build Resources/Client/CareerConvoy.zip from client/
 tools/package.sh 0.35.0  # tests + build + release package CareerConvoy-0.35.0.zip
 tools/package.sh --dev   # the same as a dev build, CareerConvoy-<last release>-dev.<commit>.zip
@@ -69,7 +69,7 @@ that fails after an intended change is changed or deleted.
 
 All Lua code is formatted with [StyLua](https://github.com/JohnnyMorganz/StyLua) as set in `stylua.toml` (tabs, lines up to 120 characters, double quotes). In VS Code, install the recommended "StyLua" extension: `.vscode/settings.json` makes it format a Lua file on save. Without VS Code: `stylua .` formats everything.
 
-`tools/test.sh` checks it with `stylua --check .` when `stylua` is installed (`cargo install stylua` or `npm install -g @johnnymorganz/stylua-bin`), and skips it with a note otherwise. The pull request check always runs it, with the StyLua version pinned in `.github/workflows/tests.yml`.
+Neither `tools/test.sh` nor the pull request check tests the formatting.
 
 StyLua puts only one space before a comment at the end of a line, so comments are not lined up in columns. To keep a hand-made layout (a table laid out as a grid, for example), put `-- stylua: ignore start` and `-- stylua: ignore end` around it.
 
