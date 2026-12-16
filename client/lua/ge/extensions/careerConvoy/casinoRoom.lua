@@ -23,11 +23,13 @@ local MODEL = "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino
 local OBJECT_NAME = "careerConvoyCasinoRoom"
 local LEVEL = "west_coast_usa"
 
-local DOOR = { x = -507.005, y = 255.681, z = 102.587 } -- the casino's entrance
+-- the casino's entrance: the glass wall at the back of the recess under the sign (z: the ground)
+local DOOR = { x = -508.147, y = 256.959, z = 102.587 }
 local FACING = 133.2 -- degrees the building's front faces (0 north, 90 east, 180 south)
--- the middle of the room's floor: 1.5 m behind the front, halfway between the side walls; high
--- enough that the ground under the building (it rises to the back) stays below the floor
-local MIDDLE = { x = -512.253, y = 263.275, z = 103.3 }
+-- the middle of the room's floor: its front wall 0.3 m behind the entrance's glass wall, halfway
+-- between the building's side walls; high enough that the ground under the building (it rises
+-- to the back) stays below the floor
+local MIDDLE = { x = -513.116, y = 264.085, z = 103.3 }
 local ENTRANCE_OUT = 1.5 -- m in front of the door: the middle of the column to walk into
 local ARRIVE_OUT = 3.5 -- m in front of the door: where you come out
 local ZONE_RADIUS = 0.9 -- m: the column outside and the ring inside
