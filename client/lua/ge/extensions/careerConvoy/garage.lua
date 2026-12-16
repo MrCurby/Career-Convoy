@@ -35,7 +35,7 @@ local SELLER_LISTS = { "dealerships", "privateSellers" } -- the map's facilities
 local UPDATE_EVERY = 1 -- s between updates (the market, the route, the app's state)
 local ARRIVED = 15 -- m from the car you look for: the route ends
 local SLOTS = "slotAmount" -- the inventory's local for the cars you may own
-local MAX_SLOTS = 1000 -- more spaces than this are no number of the game's (or the server's): ignored
+local MAX_SLOTS = 100000 -- more spaces than this are no number of the game's (or the server's): ignored
 
 local appOpen = false
 local sinceUpdate = 0
@@ -43,8 +43,8 @@ local findingId = nil -- the inventory id of the car the route leads to
 -- seller (the game's facility table) -> {own = its own multiplier, nil if it has none}, while the
 -- license changes it; weak keys, so the facilities of a map the game threw away are forgotten
 local changedSellers = setmetatable({}, { __mode = "k" })
--- the spaces from the server (convoy_garage): {extraSpaces, maxExtraSpaces, next = {step, spaces,
--- price} | nil, buying}; nil until it sent them
+-- the spaces from the server (convoy_garage): {extraSpaces, next = {step, spaces, price} | nil,
+-- buying}; nil until it sent them
 local spacesForSale = nil
 -- getNumberOfFreeSlots (one per load of the inventory module) -> the game's own slotAmount; weak
 -- keys, so a module the game loaded again is forgotten
@@ -204,7 +204,6 @@ local function receiveSpaces(data)
 	end
 	spacesForSale = {
 		extraSpaces = validCount(message.extraSpaces) and message.extraSpaces or 0,
-		maxExtraSpaces = validCount(message.maxExtraSpaces) and message.maxExtraSpaces or nil,
 		next = nextStep and { step = nextStep.step, spaces = nextStep.spaces, price = nextStep.price },
 		buying = message.buying == true,
 	}
@@ -307,8 +306,8 @@ local function carList(inventoryModule)
 end
 
 --- How many cars you own and may own: {used, total, own (the game's own number), bought, working
---- (the game counts the bought ones), next = {step, spaces, price} (for sale), buying, max (with all
---- bought)}, or nil without the game's inventory.
+--- (the game counts the bought ones), next = {step, spaces, price} (for sale), buying}, or nil
+--- without the game's inventory.
 local function spacesOf(inventoryModule)
 	if type(inventoryModule.getNumberOfFreeSlots) ~= "function" then
 		return nil
@@ -331,7 +330,6 @@ local function spacesOf(inventoryModule)
 	if spacesForSale then
 		spaces.next = spacesForSale.next
 		spaces.buying = spacesForSale.buying
-		spaces.max = spaces.own and spacesForSale.maxExtraSpaces and spaces.own + spacesForSale.maxExtraSpaces
 	end
 	return spaces
 end

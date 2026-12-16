@@ -1,19 +1,19 @@
 -- Career-Convoy :: garage: the garage spaces players bought (server)
 --
 -- The career has room for 20 cars. In the Garage app (the client's garage.lua) players buy more,
--- in STEPS: each step adds its spaces, for a price that goes up. The server keeps the prices and
--- how many steps each profile bought (config/garage.json), so a client can't make up spaces or pay
--- less; the client adds the spaces to the career's inventory. Paid like every purchase from the
+-- SPACES_PER_STEP at a time, as often as they like. Each step costs PRICE_RISE more than the one
+-- before, from FIRST_PRICE up to HIGHEST_PRICE; from then on every step costs HIGHEST_PRICE. The
+-- server keeps the prices and how many steps each profile bought (config/garage.json), so a client
+-- can't make up spaces or pay less; the client adds the spaces to the career's inventory. Paid like every purchase from the
 -- server (purchases.lua): exactly once, from the buyer's save.
 --
 -- garage.json: {version = 1, profiles = {[profile] = {steps}}}
---   steps  how many STEPS the profile bought, in order
+--   steps  how many steps the profile bought
 --
 -- MESSAGES  (in: from a client, out: to a client)
 --   in   convoy_garageRequest     the spaces again
 --   in   convoy_garageSpacesBuy   {step}  buy this step (the next one; paid: purchases.lua)
---   out  convoy_garage            {extraSpaces, maxExtraSpaces, next = {step, spaces, price} | nil,
---                                 buying, message}
+--   out  convoy_garage            {extraSpaces, next = {step, spaces, price}, buying, message}
 
 local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
@@ -24,12 +24,11 @@ local garage = {}
 
 local FILE = "garage.json"
 local KIND = "garage" -- of its purchases (purchases.lua)
--- the spaces for sale, bought one step after the other; price in $
-local STEPS = {
-	{ spaces = 5, price = 10000 },
-	{ spaces = 5, price = 20000 },
-	{ spaces = 5, price = 40000 },
-}
+local SPACES_PER_STEP = 5 -- spaces one purchase adds
+local FIRST_PRICE = 10000 -- $ for the first step
+local PRICE_RISE = 10000 -- $ each step costs more than the one before ...
+local HIGHEST_PRICE = 50000 -- ... up to this; every step after it costs the same
+local MOST_STEPS = 10000 -- steps a profile can have (only against broken files)
 local bought = {} -- profile -> steps bought
 
 local function save()
@@ -44,25 +43,21 @@ local function stepsOf(profile)
 	return profile and bought[profile] or 0
 end
 
-local function extraSpaces(steps)
-	local spaces = 0
-	for step = 1, steps do
-		spaces = spaces + STEPS[step].spaces
-	end
-	return spaces
+-- The price of step `step` (1 = the first one bought).
+local function priceOf(step)
+	return math.min(FIRST_PRICE + (step - 1) * PRICE_RISE, HIGHEST_PRICE)
 end
 
--- The spaces of this player: {extraSpaces, maxExtraSpaces (with all steps), next = {step, spaces, price}
--- | nil, buying, message}
+-- The spaces of this player: {extraSpaces, next = {step, spaces, price} (nil only at MOST_STEPS),
+-- buying, message}
 function garage.send(player_id, note)
 	local profile = profiles.ofPlayer(player_id)
 	local steps = stepsOf(profile)
-	local nextStep = STEPS[steps + 1]
+	local nextStep = steps < MOST_STEPS and steps + 1 or nil
 	local pending = purchases.openOf(profile)
 	util.send(player_id, "convoy_garage", {
-		extraSpaces = extraSpaces(steps),
-		maxExtraSpaces = extraSpaces(#STEPS),
-		next = nextStep and { step = steps + 1, spaces = nextStep.spaces, price = nextStep.price } or nil,
+		extraSpaces = steps * SPACES_PER_STEP,
+		next = nextStep and { step = nextStep, spaces = SPACES_PER_STEP, price = priceOf(nextStep) } or nil,
 		buying = pending ~= nil and pending.kind == KIND,
 		message = note,
 	})
@@ -81,7 +76,7 @@ function garage.load()
 	for profile, entry in pairs(value.profiles) do
 		local steps = type(entry) == "table" and tonumber(entry.steps)
 		if type(profile) == "string" and steps then
-			bought[profile] = util.clampInt(steps, 0, #STEPS)
+			bought[profile] = util.clampInt(steps, 0, MOST_STEPS)
 		end
 	end
 end
@@ -106,12 +101,12 @@ function garage.events.convoy_garageSpacesBuy(player_id, data)
 		return
 	end
 	local step = stepsOf(profiles.ofPlayer(player_id)) + 1
-	if message.step ~= step or not STEPS[step] then
+	if message.step ~= step or step > MOST_STEPS then
 		garage.send(player_id)
 		return
 	end
-	local name = string.format("%d garage spaces", STEPS[step].spaces)
-	if not purchases.start(player_id, KIND, step, name, STEPS[step].price) then
+	local name = string.format("%d garage spaces", SPACES_PER_STEP)
+	if not purchases.start(player_id, KIND, step, name, priceOf(step)) then
 		garage.send(player_id, "Your last purchase is still going.")
 		return
 	end
@@ -120,10 +115,10 @@ end
 
 -- The client paid for a step (or refused): see purchases.lua.
 purchases.register(KIND, function(player_id, profile, purchase, ok, reason)
-	if ok and purchase.item == stepsOf(profile) + 1 and STEPS[purchase.item] then
+	if ok and purchase.item == stepsOf(profile) + 1 and purchase.item <= MOST_STEPS then
 		bought[profile] = purchase.item
 		save()
-		util.notify(player_id, string.format("+%d garage spaces!", STEPS[purchase.item].spaces), "check")
+		util.notify(player_id, string.format("+%d garage spaces!", SPACES_PER_STEP), "check")
 	end
 	garage.send(player_id, reason)
 end)

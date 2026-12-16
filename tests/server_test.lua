@@ -622,12 +622,8 @@ do
 	-- garage spaces: one step after the other, each for its price
 	local spaces = garageOf(1)
 	check(
-		spaces.extraSpaces == 0
-			and spaces.maxExtraSpaces == 15
-			and spaces.next.step == 1
-			and spaces.next.spaces == 5
-			and spaces.next.price == 10000,
-		"garage: no extra spaces, the first 5 for $10,000, 15 at most"
+		spaces.extraSpaces == 0 and spaces.next.step == 1 and spaces.next.spaces == 5 and spaces.next.price == 10000,
+		"garage: no extra spaces, the first 5 for $10,000"
 	)
 	convoy_garageSpacesBuy(1, json.encode({ step = 2 }))
 	check(lastTo(1, "convoy_purchaseCharge").id == refused.id, "garage: only the next step can be bought")
@@ -646,14 +642,23 @@ do
 	local paidCharges = countTo(1, "convoy_purchaseCharge")
 	convoy_garageSpacesBuy(1, json.encode({ step = 1 }))
 	check(countTo(1, "convoy_purchaseCharge") == paidCharges, "garage: a second click doesn't buy again")
-	convoy_garageSpacesBuy(1, json.encode({ step = 2 }))
-	pay(1, true)
-	convoy_garageSpacesBuy(1, json.encode({ step = 3 }))
-	check(lastTo(1, "convoy_purchaseCharge").price == 40000, "garage: the third step costs $40,000")
-	pay(1, true)
+	-- each step $10,000 more, up to $50,000; after that always $50,000, as often as you like
+	local prices = {}
+	for step = 2, 7 do
+		convoy_garageSpacesBuy(1, json.encode({ step = step }))
+		table.insert(prices, lastTo(1, "convoy_purchaseCharge").price)
+		pay(1, true)
+	end
+	check(
+		table.concat(prices, ",") == "20000,30000,40000,50000,50000,50000",
+		"garage: the price rises to $50,000 and stays there: " .. table.concat(prices, ",")
+	)
 	onInit()
 	spaces = garageOf(1)
-	check(spaces.extraSpaces == 15 and spaces.next == nil, "garage: all steps bought, kept after a restart")
+	check(
+		spaces.extraSpaces == 35 and spaces.next.step == 8 and spaces.next.price == 50000,
+		"garage: 35 spaces bought, kept after a restart, more for sale"
+	)
 	check(garageOf(2).extraSpaces == 0, "garage: the spaces are Ben's alone")
 end
 
