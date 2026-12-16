@@ -191,10 +191,10 @@ local function update(seconds)
 	elseif not inside and #lights > 0 then
 		lightsOff()
 	end
-	local zone, label, action
+	local zone, label, action, ceiling
 	if inside then
 		local exit = room.layout.exit
-		zone, label, action = toWorld(exit[1], exit[2], 0), "Leave", goOut
+		zone, label, action, ceiling = toWorld(exit[1], exit[2], 0), "Leave", goOut, room.layout.size[3]
 	elseif walking and mayEnter() then
 		zone, label, action = outside(ENTRANCE_OUT), "Walk in", goIn
 	else
@@ -207,7 +207,7 @@ local function update(seconds)
 	standing = inZone and standing + seconds or 0
 	local jobs = util.extension("careerConvoy_jobs")
 	if jobs then
-		jobs.drawDropOff(zone, ZONE_RADIUS, label, inZone and math.max(0, WAIT - standing) or nil, "Casino")
+		jobs.drawDropOff(zone, ZONE_RADIUS, label, inZone and math.max(0, WAIT - standing) or nil, "Casino", ceiling)
 	end
 	if standing >= WAIT then
 		standing = 0
