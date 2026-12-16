@@ -46,6 +46,10 @@ COLORS = {
     "white": ((250, 250, 250), FURNITURE),
     "felt": ((15, 90, 50), FURNITURE),
     "plant": ((31, 90, 42), FURNITURE),
+    "plant light": ((62, 130, 52), FURNITURE),
+    "trunk": ((92, 66, 40), FURNITURE),
+    "soil": ((38, 26, 18), FURNITURE),
+    "pot": ((18, 26, 30), FURNITURE),
     "shade": ((42, 20, 8), FURNITURE),
     "rope": ((138, 15, 30), FURNITURE),
     "glass": ((170, 212, 255), FURNITURE),
@@ -61,6 +65,7 @@ COLORS = {
     "chrome": ((221, 221, 221), METAL),
     "steel": ((58, 61, 66), METAL),
     "lamp": ((255, 217, 160), GLOW),
+    "lamp shade": ((40, 170, 90), GLOW),
     "bulb": ((255, 240, 192), GLOW),
     "arch": ((255, 32, 64), GLOW),
     "strip": ((255, 0, 255), GLOW),
@@ -475,6 +480,9 @@ def add_pictures(atlas):
     atlas.add("belly", draw_belly())
     atlas.add("display", draw_sign(0.44, 0.1, "PLAY", (120, 220, 255), (0, 0, 0), "mono"))
     atlas.add("cashier sign", draw_sign(1.6, 0.3, "CASHIER", (255, 207, 106), (20, 4, 10)))
+    for window in range(1, 4):
+        atlas.add("window %d" % window, draw_sign(0.14, 0.1, str(window), (255, 207, 106), (20, 4, 10)))
+    atlas.add("table sign", draw_sign(0.16, 0.09, "21", (255, 207, 106), (20, 4, 10)))
     atlas.add("exit sign", draw_sign(0.46, 0.16, "EXIT", (255, 255, 255), (20, 150, 70), "sans"))
     atlas.add("exchange", draw_exchange_screen())
     atlas.add("rug", draw_rug())
@@ -530,11 +538,26 @@ class Builder:
         away = game_models.normalized([position[0] - facing[0], position[1] - facing[1], 0])
         faces += moved(own, math.atan2(-away[0], away[1]), (position[0], position[1], 0))
 
+    def ring(self, faces, color, outline, height, radius):
+        """A thin closed tube along `outline` at `height`: trims, piping, inlays."""
+        tube(faces, self.paint(color), [list(point) + [height] for point in outline], radius, closed=True, sides=6)
+
     def table_top(self, faces, base, top, felt, felt_picture):
-        """The dark under part, the wooden top and the felt on it (outlines)."""
+        """The dark under part, the wooden top and the felt on it (outlines), with gold trims along
+        the under part, the top's lower edge and around the felt."""
         prism(faces, self.paint("dark wood"), base, 0.7, 0.83)
         prism(faces, self.paint("wood"), top, 0.81, TABLE_TOP)
         prism(faces, self.paint("felt"), felt, TABLE_TOP, TABLE_TOP + 0.032, top_picture=self.picture_of(felt_picture, felt))
+        self.table_trims(faces, base, top, felt, TABLE_TOP + 0.032)
+
+    def table_trims(self, faces, base, top, felt, felt_top):
+        self.ring(faces, "gold", base, 0.705, 0.006)
+        self.ring(faces, "gold", top, 0.83, 0.006)
+        self.ring(faces, "gold", felt, felt_top, 0.004)
+
+    def cup_holder(self, faces, position, height):
+        """A chrome ring in the table's wooden edge."""
+        lathe(faces, self.paint("chrome"), [(0, 0), (0.038, 0), (0.038, 0.006), (0.03, 0.006), (0.03, 0.002), (0, 0.002)], (position[0], position[1], height), segments=16)
 
 
 WHEEL_X = -1.12  # m from the roulette table's middle
@@ -549,9 +572,19 @@ def roulette(builder):
             profile = [(0, 0), (0.055, 0), (0.055, 0.035), (0.032, 0.06), (0.026, 0.25), (0.045, 0.33), (0.045, 0.37), (0.026, 0.45), (0.03, 0.62), (0.05, 0.66), (0.05, 0.72), (0, 0.72)]
             lathe(faces, paint("wood"), profile, (leg_x, leg_y, 0), segments=12)
             lathe(faces, paint("gold"), cylinder(0.058, 0.02), (leg_x, leg_y, 0), segments=12)
+            lathe(faces, paint("gold"), cylinder(0.047, 0.012), (leg_x, leg_y, 0.344), segments=12)
+    # a foot rail between the legs
+    for leg_y in (-0.48, 0.48):
+        rod(faces, paint("chrome"), (-1.3, leg_y, 0.2), (1.3, leg_y, 0.2), 0.014, sides=8)
     builder.table_top(faces, rounded_rectangle(3.0, 1.15, 0.22), rounded_rectangle(3.25, 1.4, 0.3), rounded_rectangle(3.02, 1.17, 0.2), "felt roulette")
-    tube(faces, paint("leather"), [list(point) + [0.97] for point in rounded_rectangle(3.13, 1.28, 0.26)], 0.055, closed=True)
+    rail = rounded_rectangle(3.13, 1.28, 0.26)
+    tube(faces, paint("leather"), [list(point) + [0.97] for point in rail], 0.055, closed=True)
+    builder.ring(faces, "gold", rail, 0.913, 0.012)
     felt_top = TABLE_TOP + 0.032
+    # the croupier's rake and the marker on the last winning number
+    rod(faces, paint("light wood"), (-0.1, 0.42, felt_top + 0.008), (0.75, 0.42, felt_top + 0.008), 0.007, sides=6)
+    box(faces, paint("black"), (0.025, 0.13, 0.012), (0.76, 0.42, felt_top + 0.006))
+    lathe(faces, paint("chrome"), [(0, 0), (0.018, 0), (0.018, 0.012), (0.006, 0.02), (0.006, 0.05), (0.012, 0.058), (0, 0.062)], (0.83, -0.08, felt_top), segments=12)
     for position, count, color in (((0.33, 0.3), 4, "chip red"), ((0.63, 0.15), 6, "chip blue"), ((0.48, -0.05), 3, "chip green"), ((1.03, -0.15), 5, "chip black")):
         builder.chip_stack(faces, position, felt_top, count, color)
     for stool_x in (-0.1, 0.55, 1.2):
@@ -597,17 +630,29 @@ def roulette_wheel(builder):
 def blackjack(builder):
     """(the table, its stools), built with the players at +y; turned so they face the room."""
     faces, stools = [], []
-    paint = builder.paint
+    paint, atlas = builder.paint, builder.atlas
     for pedestal_x in (-0.55, 0.55):
         lathe(faces, paint("wood"), [(0, 0), (0.3, 0), (0.3, 0.03), (0.12, 0.06), (0.09, 0.1), (0.08, 0.7), (0.14, 0.76), (0, 0.76)], (pedestal_x, 0.7, 0), segments=20)
+        for band_z in (0.1, 0.62):
+            lathe(faces, paint("gold"), cylinder(0.092, 0.02), (pedestal_x, 0.7, band_z), segments=16)
+    # a chrome foot ring along the players' side
+    foot = [[math.cos(angle) * 1.1, math.sin(angle) * 1.1, 0.22] for angle in (math.radians(28 + step * 124 / 24) for step in range(25))]
+    tube(faces, paint("chrome"), foot, 0.015, sides=8)
+    for post in (foot[0], foot[12], foot[-1]):
+        rod(faces, paint("chrome"), (post[0], post[1], 0), (post[0], post[1], 0.22), 0.012, sides=6)
     builder.table_top(faces, kidney(1.25, 2.0), kidney(1.36, 1.97), kidney(1.25, 2.06), "felt blackjack")
     corner_x, corner_y = kidney_corner(1.31, 1.98)
     start = math.atan2(corner_y, corner_x)
     rail = [[math.cos(angle) * 1.31, math.sin(angle) * 1.31, 0.97] for angle in (start + (math.pi - 2 * start) * step / 64 for step in range(65))]
     tube(faces, paint("leather"), rail, 0.055)
+    tube(faces, paint("gold"), [[point_x, point_y, 0.913] for point_x, point_y, _ in rail], 0.012, sides=6)
     for end in (rail[0], rail[-1]):
         ellipsoid(faces, paint("leather"), end, (0.055, 0.055, 0.055), segments=10)
     felt_top = TABLE_TOP + 0.032
+    # the table's sign on the dealer's side
+    box(faces, paint("gold"), (0.05, 0.03, 0.02), (0.36, 0.36, felt_top + 0.01))
+    box(faces, paint("black"), (0.18, 0.012, 0.11), (0.36, 0.36, felt_top + 0.075))
+    panel(faces, GLOW, atlas.corners("table sign"), (0.36, 0.367, felt_top + 0.075), (-1, 0, 0), (0, 0, 1), 0.16, 0.09)
     # the dealer's chip tray
     box(faces, paint("black"), (0.66, 0.17, 0.03), (0, 0.43, TABLE_TOP + 0.045))
     for index, color in enumerate(["chip white", "chip red", "chip blue", "chip green", "chip black", "chip purple", "gold", "chip red"]):
@@ -646,8 +691,18 @@ def poker(builder):
     prism(faces, paint("light wood"), stadium(2.74, 1.34), TABLE_TOP, TABLE_TOP + 0.031)
     felt = stadium(2.56, 1.16)
     prism(faces, paint("felt"), felt, TABLE_TOP, TABLE_TOP + 0.033, top_picture=builder.picture_of("felt poker", felt))
-    tube(faces, paint("leather"), [list(point) + [0.97] for point in stadium(2.9, 1.5)], 0.055, closed=True)
     felt_top = TABLE_TOP + 0.033
+    builder.table_trims(faces, stadium(2.85, 1.45), stadium(3.05, 1.65), felt, felt_top)
+    builder.ring(faces, "gold", stadium(2.74, 1.34), TABLE_TOP + 0.031, 0.004)
+    rail = stadium(2.9, 1.5)
+    tube(faces, paint("leather"), [list(point) + [0.97] for point in rail], 0.055, closed=True)
+    builder.ring(faces, "gold", rail, 0.913, 0.012)
+    for pedestal_x in (-0.75, 0.75):
+        for band_z in (0.1, 0.6):
+            lathe(faces, paint("gold"), cylinder(0.1, 0.02), (pedestal_x, 0, band_z), segments=16)
+    # the dealer's card shuffler
+    box(faces, paint("black"), (0.16, 0.2, 0.09), (0.42, 0.5, felt_top + 0.045))
+    box(faces, paint("button blue"), (0.1, 0.004, 0.012), (0.42, 0.398, felt_top + 0.06))
     for slot, card in enumerate(CARDS[:5]):
         builder.card(faces, (-0.19 + slot * 0.095, 0.052), felt_top + 0.001, 0, card)
     for position, count, color in (((-0.05, 0.25), 7, "chip red"), ((0.0, 0.27), 5, "chip black"), ((0.05, 0.24), 9, "chip blue")):
@@ -661,6 +716,7 @@ def poker(builder):
         chip_point = stadium_point(2.1, 0.7, seat / 10)
         hand_point = stadium_point(2.36, 0.96, seat / 10)
         builder.stool(stools, seat_point, (0, 0))
+        builder.cup_holder(faces, stadium_point(2.65, 1.25, seat / 10 + 0.035), TABLE_TOP + 0.031)
         builder.chip_stack(faces, chip_point, felt_top, 3 + (seat * 5) % 7, seat_colors[seat])
         if seat % 3:
             # two cards face down, their tops towards the middle
@@ -714,6 +770,27 @@ def slot_machine(builder, machine):
         ellipsoid(faces, paint("bulb"), (math.cos(angle) * 0.27, -0.135, 2.06 + math.sin(angle) * 0.27), (0.016, 0.016, 0.016), segments=8)
     for side in (-1, 1):
         box(faces, paint("strip"), (0.02, 0.02, 1.0), (side * 0.315, -0.175, 1.28))
+    # trims: a chrome kick plate, frames around the belly and the jackpot sign
+    box(faces, paint("chrome"), (0.6, 0.004, 0.04), (0, -0.287, 0.035))
+    frame(faces, paint("chrome"), (0, -0.282, 0.6), 0.56, 0.24, 0.025, 0.01)
+    frame(faces, paint("gold"), (0, -0.137, 1.92), 0.6, 0.27, 0.02, 0.01)
+    # two speakers under the belly
+    for side in (-1, 1):
+        speaker_x = side * 0.17
+        box(faces, paint("black"), (0.14, 0.006, 0.14), (speaker_x, -0.278, 0.2))
+        tube(faces, paint("chrome"), [[speaker_x + math.cos(angle) * 0.065, -0.282, 0.2 + math.sin(angle) * 0.065] for angle in (2 * math.pi * step / 20 for step in range(20))], 0.006, closed=True, sides=6)
+        for line_z in (0.17, 0.2, 0.23):
+            rod(faces, paint("steel"), (speaker_x - 0.05, -0.283, line_z), (speaker_x + 0.05, -0.283, line_z), 0.004, sides=4)
+    # a bill slot and a card reader over the buttons
+    box(faces, paint("black"), (0.12, 0.03, 0.07), (0.17, -0.19, 0.93))
+    box(faces, paint("button green"), (0.08, 0.004, 0.008), (0.17, -0.206, 0.94))
+    box(faces, paint("chrome"), (0.09, 0.03, 0.06), (-0.17, -0.19, 0.93))
+    box(faces, paint("button blue"), (0.06, 0.004, 0.006), (-0.17, -0.206, 0.935))
+    # the candle that lights up on a win
+    rod(faces, paint("chrome"), (0.24, 0.2, 2.08), (0.24, 0.2, 2.36), 0.012, sides=8)
+    lathe(faces, paint("arch"), cylinder(0.035, 0.07), (0.24, 0.2, 2.36), segments=12)
+    lathe(faces, paint("bulb"), cylinder(0.035, 0.07), (0.24, 0.2, 2.43), segments=12)
+    lathe(faces, paint("chrome"), [(0, 0), (0.038, 0), (0.038, 0.01), (0.02, 0.025), (0, 0.03)], (0.24, 0.2, 2.5), segments=12)
     # the lever
     rod(faces, paint("chrome"), (0.31, 0, 1.15), (0.36, 0, 1.15), 0.035)
     rod(faces, paint("chrome"), (0.385, 0, 1.15), (0.385, 0, 1.5), 0.012, sides=8)
@@ -730,7 +807,15 @@ def cashier(builder):
     box(faces, paint("wood"), (2.8, 0.5, 1.0), (0, -1.05, 0.5))
     for panel_x in windows:
         frame(faces, paint("dark wood"), (panel_x, -1.31, 0.52), 0.78, 0.72, 0.04, 0.02)
+        box(faces, paint("dark wood"), (0.62, 0.012, 0.56), (panel_x, -1.306, 0.52))
+        frame(faces, paint("gold"), (panel_x, -1.314, 0.52), 0.6, 0.54, 0.008, 0.008)
+        ellipsoid(faces, paint("gold"), (panel_x, -1.314, 0.52), (0.045, 0.012, 0.045), segments=12)
+    for pilaster_x in (-1.35, -0.45, 0.45, 1.35):
+        box(faces, paint("dark wood"), (0.06, 0.03, 0.86), (pilaster_x, -1.315, 0.52))
+        for cap_z in (0.1, 0.94):
+            box(faces, paint("gold"), (0.08, 0.036, 0.025), (pilaster_x, -1.317, cap_z))
     box(faces, paint("gold"), (2.8, 0.04, 0.06), (0, -1.31, 0.05))
+    box(faces, paint("gold"), (2.84, 0.03, 0.025), (0, -1.32, 0.985))
     box(faces, paint("cream"), (2.9, 0.6, 0.05), (0, -1.05, 1.025))
     panel(faces, FURNITURE, atlas.corners("marble"), (0, -1.05, 1.051), (1, 0, 0), (0, 1, 0), 2.9, 0.6)
     rod(faces, paint("gold"), (-1.35, -1.45, 0.18), (1.35, -1.45, 0.18), 0.02)
@@ -753,7 +838,9 @@ def cashier(builder):
         bar_x += 0.08
     for rail_z in (1.07, 1.72, 2.45):
         rod(faces, paint("gold"), (-1.4, -0.86, rail_z), (1.4, -0.86, rail_z), 0.014, sides=8)
-    for window_x in windows:
+    for number, window_x in enumerate(windows, 1):
+        box(faces, paint("black"), (0.16, 0.012, 0.12), (window_x, -0.875, 2.2))
+        panel(faces, GLOW, atlas.corners("window %d" % number), (window_x, -0.882, 2.2), (1, 0, 0), (0, 0, 1), 0.14, 0.1)
         tube(faces, paint("gold"), [[window_x + math.cos(math.pi * step / 16) * 0.23, -0.86, 1.72 + math.sin(math.pi * step / 16) * 0.23] for step in range(17)], 0.014, sides=8)
         box(faces, paint("black"), (0.05, 0.05, 0.18), (window_x, -0.68, 1.14))
         box(faces, paint("black"), (0.28, 0.03, 0.19), (window_x, -0.68, 1.32))
@@ -762,6 +849,15 @@ def cashier(builder):
         for index, color in enumerate(["chip red", "chip blue", "chip green"]):
             builder.chip_stack(faces, (window_x - 0.06 + index * 0.06, -1.15), 1.07, 3 + index * 2, color)
     lathe(faces, paint("gold"), [(0, 0), (0.04, 0), (0.04, 0.006), (0.035, 0.02), (0.02, 0.035), (0, 0.04)], (1.28, -1.12, 1.05), segments=16)
+    # green desk lamps between the windows, behind the bars
+    for lamp_x in (-0.45, 0.45):
+        lathe(faces, paint("gold"), [(0, 0), (0.06, 0), (0.06, 0.012), (0.02, 0.025), (0, 0.03)], (lamp_x, -0.76, 1.05), segments=12)
+        rod(faces, paint("gold"), (lamp_x, -0.76, 1.07), (lamp_x, -0.76, 1.3), 0.008, sides=6)
+        ellipsoid(faces, paint("lamp shade"), (lamp_x, -0.78, 1.32), (0.13, 0.06, 0.035), segments=12)
+    # wooden panels on the wall behind
+    box(faces, paint("dark wood"), (2.8, 0.02, 1.5), (0, -0.012, 1.7))
+    for panel_x in windows:
+        frame(faces, paint("gold"), (panel_x, -0.026, 1.7), 0.8, 1.3, 0.015, 0.008)
     # behind the counter: a back counter with chip racks, shelves and a safe
     box(faces, paint("dark wood"), (1.75, 0.4, 0.9), (-0.45, -0.2, 0.45))
     box(faces, paint("cream"), (1.8, 0.42, 0.03), (-0.45, -0.2, 0.915))
@@ -879,15 +975,58 @@ def painting(builder, name, width, height):
 
 
 def plant(builder, position):
+    """A palm in a dark urn with gold bands: three stems, arching fronds of thin leaflets."""
     faces = []
-    lathe(faces, builder.paint("gold"), [(0, 0), (0.2, 0), (0.26, 0.45), (0.28, 0.48), (0.24, 0.5), (0, 0.5)], segments=20)
-    for leaf in range(11):
-        angle, tilt = leaf * 2.4, 0.35 + (leaf % 3) * 0.25
-        blade = []
-        ellipsoid(blade, builder.paint("plant"), (0, 0, 0), (0.08, 0.015, 0.375), segments=10)
-        direction = (math.cos(angle), math.sin(angle))
-        faces += moved(blade, math.atan2(-direction[0], direction[1]), (direction[0] * 0.22, direction[1] * 0.22, 0.85 + (leaf % 3) * 0.12), tilt=-tilt)
+    paint = builder.paint
+    urn = [(0, 0), (0.16, 0), (0.16, 0.04), (0.11, 0.08), (0.19, 0.16), (0.26, 0.3), (0.27, 0.4), (0.23, 0.47), (0.26, 0.5), (0.28, 0.53), (0.26, 0.55), (0, 0.55)]
+    lathe(faces, paint("pot"), urn, segments=24)
+    lathe(faces, paint("gold"), cylinder(0.165, 0.025), segments=24)
+    for band_z, radius in ((0.3, 0.262), (0.4, 0.272), (0.53, 0.282)):
+        tube(faces, paint("gold"), circle(radius, band_z, 20), 0.01, closed=True, sides=5)
+    lathe(faces, paint("soil"), [(0, 0.55), (0.25, 0.55), (0.2, 0.57), (0, 0.58)], segments=20)
+    choice = random.Random(round(position[0] * 10 + position[1] * 100))
+    for stem in range(3):
+        angle = stem * 2 * math.pi / 3 + choice.uniform(-0.3, 0.3)
+        height = 1.0 + stem * 0.15
+        lean = (math.cos(angle) * 0.08, math.sin(angle) * 0.08)
+        points = [[lean[0] * share * share, lean[1] * share * share, 0.56 + (height - 0.56) * share] for share in (step / 6 for step in range(7))]
+        tube(faces, paint("trunk"), points, 0.022, sides=8)
+        for frond in range(6):
+            frond_angle = angle + frond * 2 * math.pi / 6 + choice.uniform(-0.25, 0.25)
+            palm_frond(builder, faces, points[-1], frond_angle, choice.uniform(0.42, 0.55), choice.uniform(0.5, 0.9))
+        # young fronds in the middle, still standing up
+        for frond in range(2):
+            palm_frond(builder, faces, points[-1], angle + frond * math.pi, 0.3, 2.2)
     return moved(faces, 0, (position[0], position[1], 0))
+
+
+def palm_frond(builder, faces, start, angle, length, rise):
+    """One frond from `start`, out towards `angle`, first up (`rise`) and then drooping: a thin rib
+    with leaflets on both sides, each drawn from both sides."""
+    outward = (math.cos(angle), math.sin(angle), 0)
+    across = (-outward[1], outward[0], 0)
+
+    def rib_point(share):
+        return [start[0] + outward[0] * length * share, start[1] + outward[1] * length * share, start[2] + length * (rise * share - 1.1 * share * share)]
+
+    tube(faces, builder.paint("trunk"), [rib_point(step / 4) for step in range(5)], 0.006, sides=3)
+    for leaflet in range(11):
+        share = 0.1 + 0.88 * leaflet / 10
+        base = rib_point(share)
+        ahead = rib_point(min(share + 0.06, 1.0))
+        forward = game_models.normalized(game_models.subtract(ahead, base))
+        size = 0.24 * (1 - 0.6 * share)
+        paint = builder.paint("plant light" if leaflet % 2 else "plant")
+        for side in (-1, 1):
+            tip = [base[index] + across[index] * side * size + forward[index] * size * 0.45 for index in range(3)]
+            tip[2] -= size * 0.35
+            middle = [(base[index] + tip[index]) / 2 for index in range(3)]
+            front = [middle[index] + forward[index] * 0.02 for index in range(3)]
+            back = [middle[index] - forward[index] * 0.02 for index in range(3)]
+            corners = [base, back, tip, front]
+            normal = game_models.normalized(game_models.cross(game_models.subtract(tip, base), forward))
+            for facing in (normal, [-value for value in normal]):
+                game_models.add_face(faces, paint[0], corners, [facing] * 4, [paint[1]] * 4)
 
 
 def ceiling_lamp(builder, position):
