@@ -3,7 +3,8 @@
      you bought (a warning if the game doesn't count them); more spaces for sale (Buy, the next step
      only, with the number you have then), the Dealer License (more cars at every dealer: Buy, or Owned) and your cars,
      the one you drive first, then the nearest: where each one is, Find for the route to one that is
-     out. -->
+     out, Call (with its price) to have it brought to you; the one on its way has a ring that fills
+     and Cancel. -->
 <div class="convoy-phone-appbody">
 	<div class="convoy-phone-stack">
 		<div class="convoy-phone-card convoy-phone-garage-spaces" ng-if="garage.spaces"
@@ -56,17 +57,24 @@
 		<ul class="convoy-phone-list" role="list">
 			<li class="convoy-phone-card convoy-phone-item convoy-phone-garage-car" ng-repeat="car in garage.cars track by car.id"
 				ng-class="{'convoy-phone-card-accent': car.state === 'driving'}">
-				<span class="convoy-phone-item-icon"><convoy-phone-icon name="car"></convoy-phone-icon></span>
+				<span class="convoy-phone-ring" ng-if="car.calling" ng-style="{'background': ringFill(callShare(car))}">
+					<span><convoy-phone-icon name="car"></convoy-phone-icon></span>
+				</span>
+				<span class="convoy-phone-item-icon" ng-if="!car.calling"><convoy-phone-icon name="car"></convoy-phone-icon></span>
 				<div class="convoy-phone-item-text">
 					<b ng-bind="car.name" title="{{ car.name }}"></b>
 					<span ng-bind="carPlace(car)"></span>
 				</div>
 				<span class="convoy-phone-pill convoy-phone-pill-warn" ng-if="car.damaged">Repair</span>
 				<span class="convoy-phone-pill convoy-phone-pill-info" ng-if="car.loaned">Loaned</span>
-				<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="car.state === 'out' && !car.finding"
+				<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="car.state === 'out' && !car.finding && !car.calling"
 					ng-click="findCar(car)" title="Route to this car">Find</button>
 				<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary" ng-if="car.state === 'out' && car.finding"
 					ng-click="stopFindCar()" title="Stop the route">Stop</button>
+				<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="car.callPrice && !garage.calling && !car.damaged"
+					ng-click="callCar(car)" ng-bind="'Call ' + money(car.callPrice)" title="Bring this car to you"></button>
+				<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="car.calling"
+					ng-click="cancelCall()" title="The car stays where it is">Cancel</button>
 			</li>
 		</ul>
 	</div>

@@ -108,7 +108,7 @@
 		<div class="convoy-phone-stack" ng-repeat="section in jobs.sections track by section.type"
 			ng-if="jobs.enabled && section.type === jobsType">
 			<div class="convoy-phone-card convoy-phone-item">
-				<span class="convoy-phone-level-ring" ng-style="{'background': levelRing(section.level)}">
+				<span class="convoy-phone-ring" ng-style="{'background': ringFill(section.level && section.level.share)}">
 					<span ng-bind="section.level ? section.level.level : '–'"></span>
 				</span>
 				<span class="convoy-phone-item-text">

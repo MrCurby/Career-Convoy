@@ -296,6 +296,18 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 /* a share as a bar (a loan paid back, the garage spaces taken): <span class="convoy-phone-bar"><i style="width: …%"></i></span> */
 .convoy-phone-bar { display: block; height: 6px; margin: 2px 0; border-radius: 3px; overflow: hidden; background: var(--convoy-phone-control); }
 .convoy-phone-bar i { display: block; height: 100%; border-radius: 3px; background: var(--convoy-phone-ok); }
+/* a share as a ring that fills (your level, a car on its way): <span class="convoy-phone-ring"
+   style="background: ringFill(share)"><span>…</span></span>; its size: --convoy-phone-ring-size */
+.convoy-phone-ring {
+	--convoy-phone-ring-size: 38px;
+	flex: none; width: var(--convoy-phone-ring-size); height: var(--convoy-phone-ring-size); border-radius: 50%;
+	display: flex; align-items: center; justify-content: center;
+}
+.convoy-phone-ring > span {
+	width: calc(var(--convoy-phone-ring-size) - 8px); height: calc(var(--convoy-phone-ring-size) - 8px); border-radius: 50%;
+	display: flex; align-items: center; justify-content: center;
+	font-size: var(--convoy-phone-fs-l); font-weight: 700; background: var(--convoy-phone-bg);
+}
 
 /* a load as a colored dot: grey slack, green, amber, red near breaking */
 .convoy-phone-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
@@ -536,12 +548,7 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-myjob-what { min-width: 0; }
 .convoy-phone-myjob-buttons { display: grid; grid-template-columns: 1fr auto; gap: var(--convoy-phone-space-2); margin-top: 10px; }
 
-/* the jobs of a job type: your level in it (a ring that fills up to the next level), the jobs by level */
-.convoy-phone-level-ring { flex: none; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-.convoy-phone-level-ring span {
-	width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-	font-size: var(--convoy-phone-fs-l); font-weight: 700; background: var(--convoy-phone-bg);
-}
+/* the jobs of a job type: your level in it (a ring that fills up to the next level, .convoy-phone-ring), the jobs by level */
 /* a level you can't take yet, folded into one row (in the look of a level's title); a click opens it */
 .convoy-phone-level-toggle {
 	display: flex; align-items: center; gap: var(--convoy-phone-space-1); width: 100%; min-height: 32px; padding: 0 var(--convoy-phone-space-3) 0 10px;
@@ -673,8 +680,11 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-garage-spaces { display: flex; flex-direction: column; gap: 2px; }
 .convoy-phone-garage-full .convoy-phone-bar i { background: var(--convoy-phone-warn); }
 .convoy-phone-garage-total { font-size: 1.3em; line-height: 1; }
-/* a car: its name, where it is below it, tags (Repair, Loaned) and Find at the end */
+/* a car: its name, where it is below it, tags (Repair, Loaned), Find and Call at the end; on its way to
+   you a ring that fills instead of its icon */
 .convoy-phone-garage-car { padding: var(--convoy-phone-space-3) 10px; }
+.convoy-phone-garage-car .convoy-phone-ring { --convoy-phone-ring-size: 32px; }
+.convoy-phone-garage-car .convoy-phone-ring .convoy-phone-icon { width: var(--convoy-phone-icon-s); height: var(--convoy-phone-icon-s); }
 
 /*== Settings app (apps/settings.html): a section per topic, in it a card with a row per setting ==*/
 .convoy-phone-settings { gap: var(--convoy-phone-space-4); }

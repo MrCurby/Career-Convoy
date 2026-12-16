@@ -1,7 +1,8 @@
 -- Career-Convoy :: settings for the players, and changing them live (server)
 --
 -- What a client gets (convoy_config on join, convoy_configUpdate on changes): all client.* settings, its
--- traffic share, and under "ui" the server values that the Career-Convoy menu shows.
+-- traffic share, the car limit (carLimit, MaxCars), and under "ui" the server values that the
+-- Career-Convoy menu shows.
 -- A setting changes with "convoy set" on the console or, for the few settings in MENU_SETTINGS,
 -- from the Career-Convoy menu (convoy_setSetting); it is saved and applies to everyone at once.
 -- The settings themselves and config.json: config.lua.
@@ -45,6 +46,7 @@ function settings.forPlayer(player_id)
 		playerSettings[key] = value
 	end
 	playerSettings.trafficShare = traffic.shareFor(player_id)
+	playerSettings.carLimit = traffic.carLimit() -- MaxCars: a car called in the Garage app must fit
 	playerSettings.serverVersion = util.VERSION
 	local entry = players.byId[player_id]
 	if entry then

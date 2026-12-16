@@ -21,7 +21,7 @@ local BOOKED_MAX = 200 -- ids kept per save (the newest)
 
 -- kind -> id -> true (booked) | false (refused)
 local function noIds()
-	return { debit = {}, credit = {}, loan = {}, purchase = {} }
+	return { debit = {}, credit = {}, loan = {}, purchase = {}, delivery = {} }
 end
 local booked = noIds()
 local order = {} -- {kind, id} in the order they came, oldest first
@@ -56,9 +56,9 @@ local function answered(kind, message, event)
 	return true
 end
 
---- Books a change of money the server sends (below 0: taken from the save) once per id; `kind`
---- keeps its own ids ("debit", "credit", "loan", "purchase"). They are written with the career save, so a
---- message that comes again is only answered. With needsMoney it is refused – for good – without
+--- Books a change of money (below 0: taken from the save) once per id; `kind` keeps its own ids
+--- ("debit", "credit", "loan", "purchase" from the server; "delivery": a car you called, garage.lua).
+--- They are written with the career save, so a message that comes again is only answered. With needsMoney it is refused – for good – without
 --- enough money. Returns:
 ---   true, nil, isNew   booked (isNew: just now, not before)
 ---   false, reason      refused, now or before

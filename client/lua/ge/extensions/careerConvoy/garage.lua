@@ -3,7 +3,8 @@
 -- Your cars and the market in one place:
 --   cars    every car of your career (the game's inventory, career_modules_inventory): where it is
 --           (you drive it, out in the world with its distance, stored, on its way after buying it,
---           at the repair shop) and "Find": the route to a car that is out
+--           at the repair shop), "Find": the route to a car that is out, and "Call": the car comes
+--           to you (see "Calling a car" below)
 --   spaces  how many cars you own and how many you may own; more spaces are for sale (the server's
 --           garage.lua keeps the prices and how many you bought)
 --   market  the Dealer License (licenses.lua; the server keeps who owns it): with it every dealer and
@@ -149,8 +150,8 @@ local function applySpaces()
 end
 
 -- Runs one step of the update; a step that fails never holds up the others (logged once per step).
-local function runStep(name, step)
-	local ok, errorMessage = pcall(step)
+local function runStep(name, step, ...)
+	local ok, errorMessage = pcall(step, ...)
 	if not ok and not failedSteps[name] then
 		failedSteps[name] = true
 		util.log("E", "garage", name .. " failed: " .. tostring(errorMessage))
@@ -244,14 +245,212 @@ end
 
 local STATE_ORDER = { driving = 1, out = 2, delivery = 3, repair = 4, stored = 5 }
 
+--== Calling a car =================================================================
+-- "Call" brings one of your cars to you. It comes after CALL_WAIT s plus CALL_WAIT_PER_KM s per km
+-- (at most CALL_WAIT_MAX) and stands at the nearest free roadside CALL_NEAREST..CALL_FARTHEST m
+-- from you (jobs.roadsideNear, no other vehicle within CALL_CLEAR m). A car that is out is moved
+-- there (spawn.safeTeleport, its damage kept); a stored one is taken out first, like "Retrieve" at
+-- the garage computer (the inventory's spawnVehicle), if the server's car limit (carLimit, BeamMP's
+-- MaxCars) has room for it. It costs CALL_BASE $ plus CALL_PER_KM $ per km from where the car is (a
+-- stored one: from the garage nearest to you), checked when you call and paid once it is there
+-- (money.book, once). One call at a time; cancelling is free. Not with a car that needs a repair,
+-- nor during a mission, a police chase, a test drive or a job. When there is no free roadside or
+-- one of those starts while it is on its way, the car waits; after CALL_GIVE_UP s the call ends.
+
+local CALL_BASE = 100 -- $ for every call
+local CALL_PER_KM = 3 -- $ per km the car comes
+local CALL_WAIT = 30 -- s every call takes
+local CALL_WAIT_PER_KM = 10 -- s per km the car comes
+local CALL_WAIT_MAX = 180 -- s a call takes at most
+local CALL_NEAREST = 12 -- m from you the car stands at least ...
+local CALL_FARTHEST = 150 -- ... and at most
+local CALL_TRIES = 40 -- roadside spots looked at (each casts rays), nearest first
+local CALL_CLEAR = 6 -- m from the spot to the next vehicle
+local CALL_GIVE_UP = 60 -- s a car that is due waits for a spot (or for a chase to end)
+local STORED_FROM = 2000 -- m a stored car comes when the garage nearest to you isn't known
+
+-- the call that runs: {id, name, price, wait, left (s until it is due; below 0: overdue), booking}
+local calling = nil
+local callCounter = 0
+
+local function jobsModule()
+	return util.extension("careerConvoy_jobs")
+end
+
+-- How far a stored car comes (m): from the garage nearest to you, or nil.
+local function garageDistance(inventoryModule, myPosition)
+	if not myPosition or type(inventoryModule.getClosestGarage) ~= "function" then
+		return nil
+	end
+	local ok, garageFacility = pcall(inventoryModule.getClosestGarage, vec3(myPosition.x, myPosition.y, myPosition.z))
+	local door = ok and type(garageFacility) == "table" and util.facilityDoor(garageFacility)
+	return door and util.distance(myPosition, door) or nil
+end
+
+-- What calling a car costs ($) and how long it takes (s), for the distance it comes (m).
+local function callTerms(distance)
+	local kilometers = (distance or STORED_FROM) / 1000
+	local price = math.floor(CALL_BASE + CALL_PER_KM * kilometers + 0.5)
+	return price, math.floor(math.min(CALL_WAIT + CALL_WAIT_PER_KM * kilometers, CALL_WAIT_MAX))
+end
+
+-- Why no car can come right now (a short line for the player), or nil.
+local function callBlockedNow()
+	if not util.isMP() or not util.careerActive() then
+		return "Not now."
+	end
+	local playerDriving = rawget(_G, "career_modules_playerDriving")
+	if playerDriving and type(playerDriving.playerPursuitActive) == "function" then
+		local ok, chased = pcall(playerDriving.playerPursuitActive)
+		if ok and chased then
+			return "Not during a police chase."
+		end
+	end
+	local playersModule = util.extension("careerConvoy_players")
+	if playersModule and playersModule.currentStatus() == "mission" then
+		return "Not during a mission."
+	end
+	local testDrive = rawget(_G, "career_modules_testDrive")
+	if testDrive and type(testDrive.isActive) == "function" then
+		local ok, driving = pcall(testDrive.isActive)
+		if ok and driving then
+			return "Not during a test drive."
+		end
+	end
+	local jobs = jobsModule()
+	if jobs and jobs.getActive() then
+		return "Not during a job."
+	end
+	return nil
+end
+
+-- Whether the server's car limit has room for one more car of yours (unknown: yes).
+local function roomForCar()
+	local config = util.config()
+	local limit = config and tonumber(config.carLimit)
+	local multiplayerVehicles = util.multiplayerVehicles()
+	if not limit or not multiplayerVehicles then
+		return true
+	end
+	local ok, list = pcall(multiplayerVehicles.getVehicles)
+	if not ok or type(list) ~= "table" then
+		return true
+	end
+	local count = 0
+	for _, entry in pairs(list) do
+		if type(entry) == "table" and entry.gameVehicleID and util.isOwnVehicle(entry.gameVehicleID) then
+			count = count + 1
+		end
+	end
+	return count < limit
+end
+
+-- Why this car can't come (a short line for the player), or nil.
+local function carBlocked(car)
+	if car.damaged then
+		return "Repair first."
+	end
+	if car.state == "stored" and not roomForCar() then
+		return "Too many cars out."
+	end
+	return nil
+end
+
+local function endCall(message)
+	calling = nil
+	if message then
+		util.toast("warning", message)
+	end
+end
+
+-- Puts a car at a roadside place, facing along the road, with its damage.
+local function putAt(object, place)
+	local position = vec3(place.position.x, place.position.y, place.position.z)
+	local rotation = quatFromDir(vec3(place.direction.x, place.direction.y, 0), vec3(0, 0, 1))
+	spawn.safeTeleport(object, position, rotation, nil, nil, nil, nil, false)
+end
+
+-- The car is due: it comes now if it can; otherwise it waits and this runs again next time.
+local function deliver(inventoryModule)
+	local vehicles = inventoryModule.getVehicles()
+	local vehicle = type(vehicles) == "table" and vehicles[calling.id]
+	if type(vehicle) ~= "table" or (tonumber(vehicle.timeToAccess) or 0) > 0 then
+		return endCall("Call cancelled.")
+	end
+	local object = objectOf(inventoryModule, calling.id)
+	if object and be:getPlayerVehicleID(0) == object:getID() then
+		return endCall() -- you got in on your own
+	end
+	local blocked = callBlockedNow() or (not object and not roomForCar() and "Too many cars out.")
+	local myPosition = util.myPosition()
+	local jobs = jobsModule()
+	local place = not blocked
+		and myPosition
+		and jobs
+		and jobs.roadsideNear(myPosition, CALL_NEAREST, CALL_FARTHEST, function(candidate)
+			return jobs.farFromVehicles(candidate.position, CALL_CLEAR)
+		end, CALL_TRIES)
+	if not place then
+		if -calling.left >= CALL_GIVE_UP then
+			endCall(blocked or "No space nearby.")
+		end
+		return
+	end
+	if not object then
+		object = inventoryModule.spawnVehicle(calling.id)
+		if not object then
+			return endCall("Call failed.")
+		end
+		-- like "Retrieve" at the garage computer
+		pcall(inventoryModule.setVehicleDirty, calling.id)
+		local fuel = rawget(_G, "career_modules_fuel")
+		if fuel and type(fuel.minimumRefuelingCheck) == "function" then
+			pcall(fuel.minimumRefuelingCheck, object:getID())
+		end
+	end
+	putAt(object, place)
+	local moneyModule = util.extension("careerConvoy_money")
+	if moneyModule then
+		moneyModule.book("delivery", calling.booking, -calling.price, "Car delivery: " .. calling.name, false)
+	end
+	util.log("I", "garage", string.format("%s called for %s", calling.name, util.dollars(calling.price)))
+	if util.setRoute("garage", place.position) then
+		findingId = calling.id
+	end
+	calling = nil
+	util.toast("success", "Your car is here.")
+end
+
+-- Once a second: the call counts down; once due, the car comes.
+local function followCall(elapsed)
+	if not calling then
+		return
+	end
+	local inventoryModule = inventory()
+	if not inventoryModule or not util.isMP() or not util.careerActive() then
+		calling = nil
+		return
+	end
+	calling.left = calling.left - elapsed
+	if calling.left > 0 then
+		return
+	end
+	if -calling.left > CALL_GIVE_UP + UPDATE_EVERY then
+		return endCall("Call failed.") -- deliver keeps failing (logged by runStep)
+	end
+	deliver(inventoryModule)
+end
+
 --- Your cars, the one you drive first, then the nearest: [{id, name, plate, value, state, distance,
---- seconds, damaged, loaned, finding}].
+--- seconds, damaged, loaned, finding, callPrice and callWait (one that can be called), calling =
+--- {left, wait} (the one on its way to you)}].
 local function carList(inventoryModule)
 	local ok, vehicles = pcall(inventoryModule.getVehicles)
 	if not ok or type(vehicles) ~= "table" then
 		return {}
 	end
 	local myPosition = util.myPosition()
+	local storedFrom = garageDistance(inventoryModule, myPosition)
 	local list = {}
 	for inventoryId, vehicle in pairs(vehicles) do
 		if type(vehicle) == "table" then
@@ -263,6 +462,12 @@ local function carList(inventoryModule)
 			car.damaged = needsRepair(inventoryId)
 			car.loaned = vehicle.owned == false
 			car.finding = findingId == inventoryId
+			if car.state == "out" or car.state == "stored" then
+				car.callPrice, car.callWait = callTerms(car.state == "out" and car.distance or storedFrom)
+			end
+			if calling and calling.id == inventoryId then
+				car.calling = { left = math.max(0, calling.left), wait = calling.wait }
+			end
 			table.insert(list, car)
 		end
 	end
@@ -310,7 +515,7 @@ end
 
 --== The app =======================================================================
 
---- The state for the Garage app: {cars, spaces (spacesOf), dealer = {name, price, owned, buying}
+--- The state for the Garage app: {cars, calling (a car is on its way), spaces (spacesOf), dealer = {name, price, owned, buying}
 --- (nil until the server sent the licenses), offers (DEALER_OFFERS), balance}.
 function garage.state()
 	local inventoryModule = inventory()
@@ -318,6 +523,7 @@ function garage.state()
 	local dealer = licensesModule and licensesModule.get(DEALER_LICENSE)
 	return {
 		cars = inventoryModule and carList(inventoryModule) or {},
+		calling = calling ~= nil,
 		spaces = inventoryModule and spacesOf(inventoryModule) or nil,
 		dealer = dealer and {
 			name = dealer.name,
@@ -368,6 +574,46 @@ function garage.uiStopFind()
 	garage.push()
 end
 
+--- From the app: "Call" – the car comes to you (or a short line says why it can't).
+function garage.uiCall(inventoryId)
+	local inventoryModule = inventory()
+	if calling or not inventoryModule then
+		return
+	end
+	local car
+	for _, candidate in ipairs(carList(inventoryModule)) do
+		if candidate.id == tonumber(inventoryId) and candidate.callPrice then
+			car = candidate
+		end
+	end
+	if not car then
+		return
+	end
+	local balance = util.money()
+	local blocked = callBlockedNow() or carBlocked(car) or (balance and balance < car.callPrice and "Not enough money.")
+	if blocked then
+		util.toast("warning", blocked)
+		return
+	end
+	callCounter = callCounter + 1
+	calling = {
+		id = car.id,
+		name = car.name,
+		price = car.callPrice,
+		wait = car.callWait,
+		left = car.callWait,
+		-- unique across restarts of the game: the ids it booked are kept in the career save
+		booking = string.format("delivery-%d-%d", os.time(), callCounter),
+	}
+	garage.push()
+end
+
+--- From the app: "Cancel" – the car you called stays where it is (free).
+function garage.uiCancelCall()
+	calling = nil
+	garage.push()
+end
+
 --- From the app: "Buy" for the Dealer License (the server asks to debit the price).
 function garage.uiBuyDealer()
 	local licensesModule = licenses()
@@ -401,11 +647,12 @@ local function followRoute()
 	end
 end
 
--- Once a second: the spaces you bought, the market as the license says, the route to the car you
--- look for, the app.
-local function update()
+-- Once a second (`elapsed` s since the last time): the spaces you bought, the market as the license
+-- says, the car you called, the route to the car you look for, the app.
+local function update(elapsed)
 	runStep("spaces", applySpaces)
 	runStep("market", applyDealerOffers)
+	runStep("call", followCall, elapsed)
 	runStep("route", followRoute)
 	runStep("app", garage.push)
 end
@@ -417,8 +664,9 @@ function garage.onUpdate(dtReal)
 	if sinceUpdate < UPDATE_EVERY then
 		return
 	end
+	local elapsed = sinceUpdate
 	sinceUpdate = 0
-	update()
+	update(elapsed)
 end
 
 -- Someone else took the route (a job, a gas station, a player).
@@ -428,6 +676,7 @@ end
 
 function garage.onBeamMPServerLeave()
 	findingId = nil
+	calling = nil
 	spacesForSale = nil -- the game's count of free spaces is its own again
 	pcall(setDealerOffers, 1)
 end
