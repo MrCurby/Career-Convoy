@@ -12,10 +12,14 @@ local FILE = "config.json"
 
 local DEFAULTS = {
 	server = {
-		-- money transfers between players via chat: /pay <name> <amount>
+		-- money transfers between players: "Send" in the Bank app on the phone, or /pay <name> <amount>
 		allowPayments = true,
 		paymentMax = 1000000,
 		paymentCooldownSeconds = 5,
+		-- Loans in the Bank app: $5,000, $10,000, $25,000 and $50,000; paying one back opens the next.
+		-- Paid back by the hour of play. false = no new loans (loans already taken are still paid back).
+		loans = true,
+		loanFeePercent = 15, -- paid back on top of the loan, in % of it
 		-- kick a player whose career doesn't start (otherwise a notice dialog)
 		kickOnFailedStart = false,
 		-- same traffic light cycle for everyone (synced every 10 s)

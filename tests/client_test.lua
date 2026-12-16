@@ -381,6 +381,21 @@ handlers.convoy_payDebit(json.encode({ id = "b", amount = 300, to = "Ben", check
 check(lastSent("convoy_payDebitResult").ok == true and money() == 750, "after a restart: the debit is known")
 handlers.convoy_payCredit(json.encode({ id = "b", amount = 300, from = "Ben", refund = true }))
 check(money() == 1050 and lastSent("convoy_payCreditAck").ok == true, "a refund is booked once")
+
+--== 3. Loans ===================================================================
+-- (sent by the server's loans.lua: the loan, each rate and paying off, each booked exactly once)
+handlers.convoy_loanBook(json.encode({ id = "l1", amount = 5000, label = "Bank loan" }))
+handlers.convoy_loanBook(json.encode({ id = "l1", amount = 5000, label = "Bank loan" }))
+check(money() == 6050 and lastSent("convoy_loanBooked").ok == true, "a loan is credited once")
+handlers.convoy_loanBook(json.encode({ id = "l2", amount = -7000, label = "Loan rate" }))
+check(money() == -950 and lastSent("convoy_loanBooked").ok == true, "a rate is taken, also below $0")
+handlers.convoy_loanBook(json.encode({ id = "l3", amount = -100, label = "Loan paid off", payOff = true }))
+check(money() == -950 and lastSent("convoy_loanBooked").ok == false, "paying off needs the money")
+startWithSave(5000)
+handlers.convoy_loanBook(json.encode({ id = "l2", amount = -7000, label = "Loan rate" }))
+check(money() == 5000 and lastSent("convoy_loanBooked").ok == true, "after a restart: no second rate")
+handlers.convoy_loanBook(json.encode({ id = "l4", amount = -100, label = "Loan paid off", payOff = true }))
+check(money() == 4900 and lastSent("convoy_loanBooked").ok == true, "paying off with enough money")
 _G.jsonWriteFile, _G.jsonReadFile = nil, nil
 
 print(string.format("Client: %d ok, %d failed", passed, failures))

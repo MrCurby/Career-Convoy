@@ -2,16 +2,17 @@
 // The phone shows the server time, the number of players, the connection and the apps that
 // Career-Convoy extensions registered (lua/ge/extensions/careerConvoy/phone.lua). Built-in app
 // screens: Jobs (jobs.lua with its job types: towJobs.lua, taxiJobs.lua), Tow (rope and winch, tow.lua), Straps (ratchet straps,
-// straps.lua), Fuel (gas station prices, fuel.lua), Apps (install and remove apps, kept by phone.lua)
+// straps.lua), Fuel (gas station prices, fuel.lua), Bank (balance, money history, sending money and
+// loans: bank.lua, loans.lua), Apps (install and remove apps, kept by phone.lua)
 // and Settings (wallpaper, app icons, the speed limit sign and whether the welcome dialog shows at
 // start, kept on this PC).
 // The home screen has, below the clock, how long until day or night (with a bar for the part
 // of it that is over), and the app icons.
 //
 // Data: guihook "CareerConvoyPhone" {enabled, apps} from phone.lua, "CareerConvoyState" (time,
-// players, connection, fuel prices) from menu.lua every second, "CareerConvoyTow" from tow.lua and
-// "CareerConvoyStraps" from straps.lua while their app is open, "CareerConvoyJobs" (jobs and your
-// job) from jobs.lua, "CareerConvoyPhoneToggle" from the key, "CareerConvoyPhoneAway" (a game menu
+// players, connection, fuel prices) from menu.lua every second, "CareerConvoyTow" from tow.lua,
+// "CareerConvoyStraps" from straps.lua and "CareerConvoyBank" from bank.lua while their app is open,
+// "CareerConvoyJobs" (jobs and your job) from jobs.lua, "CareerConvoyPhoneToggle" from the key, "CareerConvoyPhoneAway" (a game menu
 // is open: the phone goes away, the key does not take it out there), "CareerConvoyPhoneCall" (a
 // call rings, phone.lua ring: the phone comes out and shows it until it is answered).
 // menu.lua only sends "CareerConvoyState" while someone looks: the phone reports "phone" (out)
@@ -264,6 +265,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		if ($scope.currentApp) lua('uiCloseApp(' + JSON.stringify(String($scope.currentApp.id)) + ')');
 		$scope.currentApp = null;
 		$scope.jobsType = null;
+		$scope.bankPage = null;
 		reportView('fuel', false);
 	}
 	function setOpen(value) {
@@ -288,16 +290,19 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		if (fuelOpen()) reportView('fuel', true);
 	};
 	$scope.goHome = function () { closeApp(); };
-	// the back button in the app bar: from a page inside an app (a job type in Jobs) back to the
-	// app's start page, else to the home screen
-	$scope.canGoBackInApp = function () { return !!$scope.currentApp && $scope.currentApp.id === 'jobs' && !!$scope.jobsType; };
+	// the back button in the app bar: from a page inside an app (a job type in Jobs, Send or Loan in
+	// Bank) back to the app's start page, else to the home screen
+	function appId() { return $scope.currentApp && $scope.currentApp.id; }
+	$scope.canGoBackInApp = function () { return (appId() === 'jobs' && !!$scope.jobsType) || (appId() === 'bank' && !!$scope.bankPage); };
 	$scope.goBack = function () {
-		if ($scope.canGoBackInApp()) $scope.jobsType = null; else closeApp();
+		if (!$scope.canGoBackInApp()) closeApp();
+		else if (appId() === 'bank') $scope.bankPage = null;
+		else $scope.jobsType = null;
 	};
-	// Jobs, Tow, Straps and Fuel need the server. Instead of their screen the phone shows "Loading…"
-	// until it knows whether it is connected and the app's first data has come, and "No connection"
+	// Jobs, Tow, Straps, Fuel and Bank need the server. Instead of their screen the phone shows
+	// "Loading…" until it knows whether it is connected and the app's first data has come, and "No connection"
 	// without the server (phone.html): 'loading', 'offline', or null when the app's screen shows.
-	var SERVER_APPS = {jobs: true, tow: true, straps: true, fuel: true};
+	var SERVER_APPS = {jobs: true, tow: true, straps: true, fuel: true, bank: true};
 	var stateArrived = false; // the first "CareerConvoyState" came: the phone knows whether it is connected
 	var dataArrived = {}; // by app id: its first data came
 	$scope.appStatus = function () {
@@ -308,14 +313,15 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		return dataArrived[id] ? null : 'loading';
 	};
 	// the screen of the open app, if it is a built-in one with its own (apps/<id>.html); else null
-	var APP_SCREENS = ['jobs', 'tow', 'straps', 'fuel', 'apps', 'settings'];
+	var APP_SCREENS = ['jobs', 'tow', 'straps', 'fuel', 'bank', 'apps', 'settings'];
 	$scope.appScreen = function () {
 		var id = $scope.currentApp && $scope.currentApp.id;
 		return APP_SCREENS.indexOf(id) >= 0 ? '/ui/modules/apps/CareerConvoy-Phone/apps/' + id + '.html' : null;
 	};
 	$scope.appTitle = function () {
 		if (!$scope.currentApp) return '';
-		return $scope.canGoBackInApp() ? $scope.jobTypeName() : $scope.currentApp.title;
+		if (!$scope.canGoBackInApp()) return $scope.currentApp.title;
+		return appId() === 'bank' ? BANK_PAGE_TITLES[$scope.bankPage] : $scope.jobTypeName();
 	};
 	$scope.homeBar = function () {
 		if ($scope.currentApp) closeApp(); else setOpen(false);
@@ -638,7 +644,10 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		giveUpTimer = $timeout(function () { $scope.giveUpAsked = false; }, GIVE_UP_SECONDS * 1000);
 	};
 	$scope.$on('$destroy', function () { $timeout.cancel(giveUpTimer); });
-	$scope.money = function (amount) { return '$' + Math.round(Number(amount) || 0).toLocaleString('en-US'); };
+	$scope.money = function (amount) {
+		var dollars = Math.round(Number(amount) || 0);
+		return (dollars < 0 ? '-$' : '$') + Math.abs(dollars).toLocaleString('en-US');
+	};
 	// the XP a job gives, under its pay ('' without any)
 	$scope.xpText = function (amount) { var xp = Math.round(Number(amount) || 0); return xp > 0 ? '+' + xp + ' XP' : ''; };
 	// your level in a job type, in words ("Level 4 · 200 XP to level 5")
@@ -732,6 +741,112 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 				licenses: licenses};
 			$scope.jobTypes = jobTypesOf(sections);
 			dataArrived.jobs = true;
+		});
+	});
+
+	//== Bank app (lua/ge/extensions/careerConvoy/bank.lua, loans.lua) ==
+	// Three pages: the start page (bankPage null), 'send' and 'loan'; the back button leads from
+	// Send and Loan to the start page (goBack).
+	$scope.bank = {balance: null, history: [], players: [], canSend: true, loan: null};
+	$scope.bankDays = []; // the history by day, newest first: [{name, entries}], built once per update
+	$scope.bankPage = null;
+	var BANK_PAGE_TITLES = {send: 'Send money', loan: 'Loan'};
+	$scope.openBankPage = function (page) { $scope.bankPage = page; };
+	function bankLua(command) { bngApi.engineLua('if careerConvoy_bank then careerConvoy_bank.' + command + ' end'); }
+	function loansLua(command) { bngApi.engineLua('if careerConvoy_loans then careerConvoy_loans.' + command + ' end'); }
+	// an amount with its sign: "+$500", "-$1,150"
+	$scope.signedMoney = function (amount) { return (amount > 0 ? '+' : '') + $scope.money(amount); };
+	// "Today", "Yesterday", else the date ("Mon, Dec 14")
+	function dayName(date) {
+		var today = new Date();
+		var yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+		if (date.toDateString() === today.toDateString()) return 'Today';
+		if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+		return date.toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'});
+	}
+	function bankDaysOf(history) {
+		var days = [];
+		history.forEach(function (entry) {
+			var name = dayName(new Date((Number(entry.time) || 0) * 1000));
+			var last = days[days.length - 1];
+			if (!last || last.name !== name) days.push(last = {name: name, entries: []});
+			last.entries.push(entry);
+		});
+		return days;
+	}
+
+	// Send: to one of the players, an amount (typed, or added with the buttons below it)
+	$scope.SEND_STEPS = [100, 1000, 10000];
+	$scope.bankSend = {to: null, amount: null};
+	$scope.addToAmount = function (step) { $scope.bankSend.amount = (Number($scope.bankSend.amount) || 0) + step; };
+	function sendAmount() {
+		var amount = Number($scope.bankSend.amount);
+		return amount >= 1 && Math.floor(amount) === amount ? amount : null;
+	}
+	$scope.sendTooMuch = function () {
+		var amount = sendAmount();
+		return amount !== null && typeof $scope.bank.balance === 'number' && amount > $scope.bank.balance;
+	};
+	$scope.canSendMoney = function () {
+		return $scope.bank.players.indexOf($scope.bankSend.to) >= 0 && sendAmount() !== null && !$scope.sendTooMuch();
+	};
+	$scope.sendMoney = function () {
+		if (!$scope.canSendMoney()) return;
+		bankLua('uiSend(' + JSON.stringify(String($scope.bankSend.to)) + ', ' + sendAmount() + ')');
+		$scope.bankSend = {to: null, amount: null};
+		$scope.bankPage = null;
+	};
+
+	// Loan: yours (what is left, Pay off), or a new one (a step, then in how many hours)
+	$scope.bankLoan = {step: 1, hours: null};
+	$scope.loanHourOptions = []; // [{id, name}] for the segment select, built only when the hours change
+	function loanNow() { return $scope.bank.loan && $scope.bank.loan.loan; }
+	$scope.loanPaidShare = function () {
+		var loan = loanNow();
+		return loan && loan.total > 0 ? Math.max(0, Math.min(1, 1 - loan.left / loan.total)) : 0;
+	};
+	// the next rate: the rate, the last one what is left
+	$scope.nextRate = function () { var loan = loanNow(); return loan ? Math.min(loan.rate, loan.left) : 0; };
+	$scope.minutesText = function (seconds) {
+		var minutes = Math.ceil((Number(seconds) || 0) / 60);
+		return minutes <= 1 ? '1 min' : minutes + ' min';
+	};
+	$scope.newLoanShown = function () { return !!$scope.bank.loan && $scope.bank.loan.enabled && !loanNow(); };
+	$scope.loanLocked = function () { return $scope.bank.loan.steps.some(function (step) { return !step.open; }); };
+	// a new loan's rate: its total in that many hours, rounded up (like the server)
+	$scope.newLoanRate = function () {
+		var step = $scope.bank.loan && $scope.bank.loan.steps[$scope.bankLoan.step - 1];
+		if (!step || !step.open || !$scope.bankLoan.hours) return 0;
+		return Math.ceil(step.total / $scope.bankLoan.hours);
+	};
+	$scope.takeLoan = function () {
+		if ($scope.newLoanRate()) loansLua('uiTake(' + $scope.bankLoan.step + ', ' + $scope.bankLoan.hours + ')');
+	};
+	$scope.payOffLoan = function () { loansLua('uiPayOff()'); };
+
+	onHook('CareerConvoyBank', function (event, data) {
+		$scope.$evalAsync(function () {
+			if (!data) return;
+			// an empty Lua table arrives as {}
+			var history = Array.isArray(data.history) ? data.history : [];
+			var loan = data.loan && typeof data.loan === 'object' ? data.loan : null;
+			if (loan) {
+				loan.steps = Array.isArray(loan.steps) ? loan.steps : [];
+				loan.hours = Array.isArray(loan.hours) ? loan.hours : [];
+				var hoursKey = loan.hours.join(',');
+				if ($scope.loanHourOptions.map(function (option) { return option.id; }).join(',') !== hoursKey) {
+					$scope.loanHourOptions = loan.hours.map(function (hours) { return {id: hours, name: hours + ' h'}; });
+				}
+				// the middle one at first, and never one the server doesn't offer
+				if (loan.hours.indexOf($scope.bankLoan.hours) < 0) $scope.bankLoan.hours = loan.hours[Math.floor(loan.hours.length / 2)] || null;
+				var chosen = loan.steps[$scope.bankLoan.step - 1];
+				if (!chosen || !chosen.open) $scope.bankLoan.step = 1;
+			}
+			$scope.bank = {balance: typeof data.balance === 'number' ? data.balance : null, history: history,
+				players: Array.isArray(data.players) ? data.players : [], canSend: data.canSend !== false, loan: loan};
+			$scope.bankDays = bankDaysOf(history);
+			if (!$scope.bank.canSend && $scope.bankPage === 'send') $scope.bankPage = null;
+			dataArrived.bank = true;
 		});
 	});
 

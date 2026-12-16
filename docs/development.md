@@ -22,8 +22,8 @@ client/                          client mod (packed into Resources/Client/Career
   scripts/careerConvoy/            mod entry point (loads the extensions)
   ui/modules/apps/                 the three UI apps: CareerConvoy-Menu (the menu with the steering
                                    wheel), CareerConvoy-Phone (phone with the Jobs, Tow, Straps,
-                                   Fuel and Settings apps) and CareerConvoy-SpeedLimit (the speed
-                                   limit sign)
+                                   Fuel, Bank and Settings apps) and CareerConvoy-SpeedLimit (the
+                                   speed limit sign)
   ui/careerConvoy/icons.svg        every icon of the UI apps, in one file (see "Icons" below)
   ui/careerConvoy/wallpapers/      the phone's wallpapers (Settings app), one SVG each
   levels/west_coast_usa/…          enlarged garage-computer zones (generated, see tools/zones) and
@@ -56,7 +56,7 @@ tools/release_notes.sh   # notes of the next release: the pull requests since th
 tools/discord_release.sh # post a release to the Discord releases channel (release workflow)
 ```
 
-The tests rebuild the BeamNG and BeamMP APIs as mocks. `tests/client_test.lua` plays through the career start (with the save profile per account) and money from `/pay`; `tests/server_test.lua` covers payments, settings from the console and the menu, saves per account, fuel prices, licenses, jobs and job levels, and saving the server's files; `tests/config_update_test.lua` checks that server settings survive an update.
+The tests rebuild the BeamNG and BeamMP APIs as mocks. `tests/client_test.lua` plays through the career start (with the save profile per account) and money from `/pay` and loans; `tests/server_test.lua` covers payments, loans, settings from the console and the menu, saves per account, fuel prices, licenses, jobs and job levels, and saving the server's files; `tests/config_update_test.lua` checks that server settings survive an update.
 
 ### What gets tests
 
@@ -116,13 +116,14 @@ the client file points there.
 | Glitches in the log | `instability.lua` | `instability.lua` | – | `convoy_glitch` |
 | Time of day | `environment.lua` | `environment.lua` | Menu: Time | `convoy_time`, `convoy_timeControl` |
 | Fuel prices | `fuel.lua` | `fuel.lua` | Phone: Fuel | `convoy_fuelDelivered`, `convoy_fuelPrices` |
-| Money transfers | `money.lua` | `money.lua` | Phone: call | `convoy_payFunds`, `convoy_payFundsResult`, `convoy_payOffer`, `convoy_payAnswer`, `convoy_payOfferEnd`, `convoy_payDebit`, `convoy_payDebitResult`, `convoy_payCredit`, `convoy_payCreditAck` |
+| Money transfers | `money.lua` | `money.lua` | Phone: Bank, call | `convoy_paySend`, `convoy_payFunds`, `convoy_payFundsResult`, `convoy_payOffer`, `convoy_payAnswer`, `convoy_payOfferEnd`, `convoy_payDebit`, `convoy_payDebitResult`, `convoy_payCredit`, `convoy_payCreditAck` |
+| Loans | `loans.lua` | `loans.lua` | Phone: Bank | `convoy_loanRequest`, `convoy_loanTake`, `convoy_loanPayOff`, `convoy_loan`, `convoy_loanBook`, `convoy_loanBooked` |
 | Jobs | `jobs.lua`, `towJobs.lua`, `taxiJobs.lua`, `cashJobs.lua` | `jobs.lua`, `levels.lua`, `payouts.lua` | Phone: Jobs | `convoy_jobsRequest`, `convoy_jobs`, `convoy_jobGenerate`, `convoy_jobOffer`, `convoy_jobTake`, `convoy_jobGiveUp`, `convoy_jobDone`, `convoy_jobPaid`, `convoy_jobPaidAck` |
 | Licenses | `licenses.lua` | `licenses.lua` | Menu: license shop | `convoy_licensesRequest`, `convoy_licenses`, `convoy_licenseBuy`, `convoy_licenseCharge`, `convoy_licenseChargeResult` |
 | Dialogs | `welcome.lua` | `util.lua` (`util.dialog`) | Menu: dialog | `convoy_dialog` |
 
 Only on the client: `protect`, `garage`, `sendRate`, `nodeGrabber`, `rope`, `ropeRemote`, `tow`,
-`straps`, `phone`, `speedLimit`, `buildingSigns`, `signLights`, `cleanup` (see `modScript.lua`).
+`straps`, `phone`, `bank`, `speedLimit`, `buildingSigns`, `signLights`, `cleanup` (see `modScript.lua`).
 Only on the server, the shared core: `util`, `config`, `profiles`, `commands`.
 
 ### Server modules
@@ -207,7 +208,7 @@ One line per problem. Each file starts with a comment that explains the details.
 | The rope end stuttered (the vehicle reports its grip only 10 times per second) | The GE side draws the rope end from the tie node's position every frame | `rope.lua` |
 | A vehicle wrapped around a lamp post can't be pulled free, and the career's "Tow to road" costs $75 | "To the road" in the Tow app uses the game's own `spawn.teleportToLastRoad`, free, while the vehicle stands still and isn't chased by the police | `tow.lua` |
 | One place for Career-Convoy apps | The phone with an app registry (`phone.registerApp`); the UI app is only a tab at the screen edge | `phone.lua`, `ui/…/CareerConvoy-Phone` |
-| Sending money to other players | `/pay`: the receiver accepts on the phone, then a two-step transfer that books each step exactly once, also after a crash, reconnect or server restart (`config/transfers.json`; the clients keep the ids they booked in the career save) | `money.lua`, server |
+| Sending money to other players | "Send" in the Bank app or `/pay`: the receiver accepts on the phone, then a two-step transfer that books each step exactly once, also after a crash, reconnect or server restart (`config/transfers.json`; the clients keep the ids they booked in the career save) | `money.lua`, server |
 | Jobs for everyone | The server keeps one job list and asks a client to make up each job. What all jobs share (taking, giving up, the route, the Jobs app, levels, a pay that arrives exactly once, also after a crash or reconnect: `config/payouts.json`, `convoy_jobPaid` / `convoy_jobPaidAck`) is in `jobs.lua`; each kind of job is a job type, see [Job types](#job-types) | `jobs.lua`, server, `ui/…/CareerConvoy-Phone` |
 | Job licenses that a client can't make up | The server keeps the licenses, their prices and who owns which (`config/licenses.json`, per profile). The License Office is a career marker on the map; buying one asks the buyer's client to debit the price (`convoy_licenseCharge` / `convoy_licenseChargeResult`), and `convoy_jobTake` refuses jobs of a type whose license you don't own | `licenses.lua`, server |
 | Job levels per player, but one job list for everyone | The server keeps every player's XP per job type (`config/progress.json`) and decides: which tiers you can take, your pay, the XP. It keeps tier 1 and every online player's highest tier stocked. See [Job levels](#job-levels) | server, `jobs.lua` |
@@ -270,7 +271,21 @@ Client                                    Server
                 (Ben gone after the debit, or the credit surely not booked ─▶ refund to Anna)
 ```
 
-From the debit on, the transfer is kept in `config/transfers.json` by profile. Each client books a transfer id at most once and keeps the ids it booked (or refused) in the career save, written together with the money (`careerConvoyPayments.json`). When an answer doesn't come within 30 s, a player leaves or the server restarts, the server doesn't guess: it asks that client with `check = true` whether it booked the id. A check never books, and an id it didn't know is refused for good. So a credit only happens while both play, and a refund only when the credit surely didn't happen.
+"Send" in the Bank app (`convoy_paySend`) starts the same as `/pay`. From the debit on, the transfer is kept in `config/transfers.json` by profile. Each client books a transfer id at most once (`money.book`) and keeps the ids it booked (or refused) in the career save, written together with the money (`careerConvoyPayments.json`). When an answer doesn't come within 30 s, a player leaves or the server restarts, the server doesn't guess: it asks that client with `check = true` whether it booked the id. A check never books, and an id it didn't know is refused for good. So a credit only happens while both play, and a refund only when the credit surely didn't happen.
+
+### Loans
+
+```
+Take loan ─▶ convoy_loanTake {step, hours} ─▶ server: step open, no loan yet?
+             server keeps the loan and a booking +$5,000 in config/loans.json ─▶ convoy_loanBook
+             client books it once, saves ─▶ convoy_loanBooked ─▶ the booking is gone
+every hour of play (career running on the server): a booking −rate, the same way (also below $0)
+Pay off ─▶ a booking −rest with payOff: the client refuses it without the money; ok ─▶ loan done
+```
+
+`loans.lua` on the server keeps per profile the loan (`left`, `rate`, the seconds played since the last rate), the steps that are open and the open bookings, all in `config/loans.json`, so a change of the loan and its booking are saved in one write. A booking is sent every 10 s and at once when the player is back, until the client confirms it. The client books it with `money.book` (kind `loan`, the ids in the same `careerConvoyPayments.json` as transfers), so it is booked exactly once. While a pay-off waits for its answer, no rate is taken. Paying a loan back (by rates or at once) opens the next step.
+
+The Bank app (`bank.lua`) shows the career's own money history (`career_modules_playerAttributes.getFinancialHistory`, read again only when the money changed), the players for "Send" and `loans.state()`.
 
 ### UI apps
 
@@ -280,7 +295,7 @@ The menu and the phone are AngularJS apps (`ui/modules/apps/…`). Lua pushes st
 - Dialogs and the phone are attached to the page body, not to the app frame, so the frame can't clip them. Only the dialog card / the phone take clicks.
 - **Old apps end themselves.** BeamNG may throw an app away without ending it (it rebuilds the UI a few times while joining a server); its scope would live on, get every guihook and keep its phone or dialog on the page body. So every app checks on each guihook (`onHook`) and every second that it is still on the page, and otherwise ends itself.
 - **A dialog only once.** If the menu is on the page more than once (e.g. twice in a player's layout), each copy gets the dialog. The copy that shows it last announces it (window event `careerConvoyDialogShown`); the others close the same kind of dialog without sending a button to Lua.
-- **The phone's look** comes from the top of its `app.css`: tokens (CSS variables) for colors and shadows (`--convoy-phone-white`, `--convoy-phone-shadow`, …), text sizes (`--convoy-phone-fs-xs` … `-xxl`), corners, spaces (`--convoy-phone-space-1` … `-4`: 4, 6, 8, 12 px), icon sizes (`--convoy-phone-icon-s/m/l`) and the phone's size and place (`--convoy-phone-width`, `-height`, `-right`, `-bottom`; `app.js` scales it down in a small window, `--convoy-phone-scale`). Only the job type cards keep their livery colors with them. Then the building blocks: `.convoy-phone-card`, `.convoy-phone-item`, `.convoy-phone-pill`, `.convoy-phone-btn` with its variants, `.convoy-phone-row`, `.convoy-phone-list` (a `<ul role="list">`), `.convoy-phone-section-title` (an `<h2>`), `.convoy-phone-switch` and `.convoy-phone-switch-button`, `.convoy-phone-ellipsis` (text cut off with "…"), `.convoy-phone-locked` (something you can't use yet: dim, not see-through), `.convoy-phone-empty`, `.convoy-phone-spinner`, and the directives `<convoy-phone-icon>`, `<convoy-phone-symbol>` (an icon or a letter, by a name from Lua), `<convoy-phone-segment-select>` and `convoy-phone-hold` (a button you hold, also with Enter / Space). BeamNG orange marks the main action and what is chosen; green, amber, red and blue are for states (good / money, warning, danger, XP). A new screen is built from these instead of its own colors and sizes. Jobs, Tow, Straps and Fuel need the server: the phone shows "Loading…" until their first data has come and one "No connection" screen without the server (`appStatus` in `app.js`), so an app's screen never has to handle that itself. Rows of choices are radio groups: only the chosen button is reached with Tab, the arrow keys pick the one before or after. The Settings app shows `SETTINGS_SECTIONS` in `app.js`: a section per topic, a row per setting, kept in localStorage. A new setting is one entry there (its id, name, kind, key and options); a new kind of picker is one more block in `apps/settings.html`. A setting Lua keeps names its Lua function (`lua`) instead of a key, and its value comes with the phone's state: the switch "Show at start" is `welcome.lua`'s `welcomeHidden` in `state.json`, the same as "Don't show again" in the welcome dialog. Each player picks a wallpaper (a file in `ui/careerConvoy/wallpapers/`, listed in `WALLPAPERS`), an icon theme (`ICON_THEMES`, styled as `.convoy-phone-app-icon-<theme>`; the color an app registers with is used only by the "Colors" theme) and when and in which unit the speed limit sign shows. The Apps app lets each player remove apps from the home screen and install them again (`phone.lua` `uiInstall`, kept in `state.json` as `removedApps`; the other apps move up); an app can react with `onRemove` (Jobs: every job type off duty).
+- **The phone's look** comes from the top of its `app.css`: tokens (CSS variables) for colors and shadows (`--convoy-phone-white`, `--convoy-phone-shadow`, …), text sizes (`--convoy-phone-fs-xs` … `-xxl`), corners, spaces (`--convoy-phone-space-1` … `-4`: 4, 6, 8, 12 px), icon sizes (`--convoy-phone-icon-s/m/l`) and the phone's size and place (`--convoy-phone-width`, `-height`, `-right`, `-bottom`; `app.js` scales it down in a small window, `--convoy-phone-scale`). Only the job type cards keep their livery colors with them. Then the building blocks: `.convoy-phone-card`, `.convoy-phone-item`, `.convoy-phone-pill`, `.convoy-phone-btn` with its variants, `.convoy-phone-row`, `.convoy-phone-list` (a `<ul role="list">`), `.convoy-phone-section-title` (an `<h2>`), `.convoy-phone-switch` and `.convoy-phone-switch-button`, `.convoy-phone-ellipsis` (text cut off with "…"), `.convoy-phone-locked` (something you can't use yet: dim, not see-through), `.convoy-phone-empty`, `.convoy-phone-spinner`, and the directives `<convoy-phone-icon>`, `<convoy-phone-symbol>` (an icon or a letter, by a name from Lua), `<convoy-phone-segment-select>` and `convoy-phone-hold` (a button you hold, also with Enter / Space). BeamNG orange marks the main action and what is chosen; green, amber, red and blue are for states (good / money, warning, danger, XP). A new screen is built from these instead of its own colors and sizes. Jobs, Tow, Straps, Fuel and Bank need the server: the phone shows "Loading…" until their first data has come and one "No connection" screen without the server (`appStatus` in `app.js`), so an app's screen never has to handle that itself. Rows of choices are radio groups: only the chosen button is reached with Tab, the arrow keys pick the one before or after. The Settings app shows `SETTINGS_SECTIONS` in `app.js`: a section per topic, a row per setting, kept in localStorage. A new setting is one entry there (its id, name, kind, key and options); a new kind of picker is one more block in `apps/settings.html`. A setting Lua keeps names its Lua function (`lua`) instead of a key, and its value comes with the phone's state: the switch "Show at start" is `welcome.lua`'s `welcomeHidden` in `state.json`, the same as "Don't show again" in the welcome dialog. Each player picks a wallpaper (a file in `ui/careerConvoy/wallpapers/`, listed in `WALLPAPERS`), an icon theme (`ICON_THEMES`, styled as `.convoy-phone-app-icon-<theme>`; the color an app registers with is used only by the "Colors" theme) and when and in which unit the speed limit sign shows. The Apps app lets each player remove apps from the home screen and install them again (`phone.lua` `uiInstall`, kept in `state.json` as `removedApps`; the other apps move up); an app can react with `onRemove` (Jobs: every job type off duty).
 - **Time changes wait their turn.** The server takes one time change per second and player and drops the rest. So `environment.lua` sends the menu's time clicks at least 1.3 s apart; a click in between waits (a newer one of the same kind replaces it), and quick +1 h clicks add up.
 - **State only while someone looks.** `menu.lua` builds and sends `CareerConvoyState` only while the menu is expanded, the phone is out or the Fuel app is open (the fuel prices only for the Fuel app). The windows report this with `careerConvoy_menu.uiVisible(view, on)` on every change and every 2 s; a view counts as visible for 5 s after its last report, so a lost report fixes itself. A view that appears gets the state at once. The prices at the pumps and on the signs don't depend on it (`fuel.lua` sets them itself).
 
@@ -319,7 +334,7 @@ The mod ships a modified copy of a West Coast USA level file (`career_garage/gar
 - BeamMP itself only syncs parts that break off, so how a crashed car is bent can look different on each PC. Per-part paint, races and drag strips are not part of Career-Convoy.
 - Coupling sync (`couplings.lua`) uses BeamMP's own coupling and leaves couplings that involve one of your own vehicles to your physics.
 - Missions run per player. Others don't see your mission props and cones.
-- Money lives in the local save. Someone who edits their save can cheat. The server only checks transfers.
+- Money lives in the local save. Someone who edits their save can cheat. The server only checks transfers and loans.
 
 ## Project status
 

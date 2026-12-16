@@ -11,7 +11,8 @@
 --   instability    physics glitches: invalid sync values blocked, a glitch shown
 --   sendRate       your parked cars and far traffic send their position less often
 --   couplings      trailers and dollies stay coupled on every PC
---   money          money transfers between players (/pay)
+--   money          money transfers between players (/pay, the Bank app), each booked exactly once
+--   loans          loans from the bank, paid back by the hour of play (the Bank app)
 --   environment    time of day from the server, environment locked in the pause menu
 --   menu           settings in the Career-Convoy menu (traffic, options) – apply to everyone;
 --                  menu key
@@ -26,7 +27,8 @@
 --   ropeRemote     the remote for a rope's loose end (move it, where it would hook on)
 --   tow            the Tow app: rope and winch, move your own vehicles slowly by hand
 --   straps         the Straps app: ratchet straps that hold a car on a trailer or truck
---   phone          the phone with its apps: Jobs, Tow, Straps, Fuel (client.phone, key F4)
+--   phone          the phone with its apps: Jobs, Tow, Straps, Fuel, Bank (client.phone, key F4)
+--   bank           the Bank app: balance, money history, sending money, the loan
 --   jobs           jobs: the shared job list and the Jobs app, for every job type (server.jobs)
 --   towJobs        the towing jobs, a job type: broken-down cars towed to a repair shop
 --   taxiJobs       the taxi jobs, a job type: a passenger driven to a place on the map
@@ -71,6 +73,7 @@ loadPersistent("careerConvoy/instability")
 loadPersistent("careerConvoy/sendRate")
 loadPersistent("careerConvoy/couplings")
 loadPersistent("careerConvoy/money")
+loadPersistent("careerConvoy/loans")
 loadPersistent("careerConvoy/environment")
 loadPersistent("careerConvoy/menu")
 loadPersistent("careerConvoy/players")
@@ -83,6 +86,7 @@ loadPersistent("careerConvoy/ropeRemote")
 loadPersistent("careerConvoy/tow")
 loadPersistent("careerConvoy/straps")
 loadPersistent("careerConvoy/phone")
+loadPersistent("careerConvoy/bank")
 loadPersistent("careerConvoy/jobs")
 loadPersistent("careerConvoy/towJobs")
 loadPersistent("careerConvoy/taxiJobs")

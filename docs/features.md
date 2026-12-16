@@ -19,7 +19,7 @@ Everything players see and use in the game. All texts in the game are in English
 - [Cash transport jobs](#cash-transport-jobs)
 - [Speed limit sign](#speed-limit-sign)
 - [Phone](#phone)
-- [Sending money](#sending-money)
+- [Bank app: money, sending money, loans](#bank-app-money-sending-money-loans)
 
 ## Joining
 
@@ -345,6 +345,7 @@ Apps:
 - **Tow:** rope and winch as a remote control, see [Moving your vehicles by hand](#moving-your-vehicles-by-hand-rope-and-winch).
 - **Straps:** strap a car down on a truck or trailer, see [Strapping a car down](#strapping-a-car-down-straps).
 - **Fuel:** gas station prices, see [Fuel app on the phone](#fuel-app-on-the-phone).
+- **Bank:** your money, what it was spent on, sending money and loans, see [Bank app](#bank-app-money-sending-money-loans).
 - **Apps:** remove the apps you don't use from the home screen, or install them again. Removing Jobs puts you off duty. The choice is kept on your PC.
 - **Settings:** pick a wallpaper, the look of the app icons (BeamNG orange, each app in its own color, dark or glass) when the [speed limit sign](#speed-limit-sign) shows and in which unit, and whether the [welcome dialog](#welcome-dialog) shows at start. The choice is kept on your PC.
 
@@ -355,14 +356,30 @@ Apps:
 - The key is rebindable under *Options → Controls → BeamMP*, entry "Career-Convoy: phone".
 - Server admins can switch it off with `convoy set client.phone false`.
 
-## Sending money
+## Bank app: money, sending money, loans
+
+The **Bank** app on the phone shows your money and, below it, the latest changes of money by day: jobs, payments, fuel, repairs, cars, loans. It is the career's own money history from your save, so it also shows what you spent before.
+
+### Sending money
+
+In the Bank app tap **Send**, pick a player, type the amount (or add $100, $1,000 or $10,000 with the buttons) and tap **Send**. The same works in the chat:
 
 ```
 /pay <name> <amount>
 ```
 
-Part of the name is enough, and names may contain spaces. The receiver's phone rings for 30 seconds: *Accept* takes the money, *Decline* or no answer cancels it. A payment only works while both of you are on the server, the phone is on and no game menu is open. If you don't have enough money, the phone doesn't ring.
+In the chat part of the name is enough, and names may contain spaces. The receiver's phone rings for 30 seconds: *Accept* takes the money, *Decline* or no answer cancels it. A payment only works while both of you are on the server, the phone is on and no game menu is open. If you don't have enough money, the phone doesn't ring.
 
 After *Accept* the money is taken from your save and added to the receiver's. If someone loses the connection right then, nothing is lost: the payment is finished or you get the money back once the server knows what happened, at the latest when that player is back. Limits are set by the server (`server.paymentMax`, `server.paymentCooldownSeconds`).
+
+### Loans
+
+Tap **Loan** in the Bank app, pick an amount and in how many hours you pay it back (5, 10 or 20), then **Take loan**. The money is there at once.
+
+- **Amounts:** $5,000, $10,000, $25,000 and $50,000. At first only $5,000; paying a loan back opens the next amount. One loan at a time.
+- **Cost:** you pay back 15 % more (the server sets it: `server.loanFeePercent`). $10,000 borrowed is $11,500 to pay back.
+- **Rates:** one rate per hour you play on the server; time offline doesn't count. The rate is always taken, even if your money goes below $0. The app shows what is left and when the next rate comes.
+- **Pay off:** pay the rest at once with **Pay off**, if you have the money.
+- Server admins can switch new loans off with `convoy set server.loans false`; loans already taken are still paid back.
 
 Other chat commands: `/players` (who is here, who is still loading) and `/convoyhelp` or `/help` (help).

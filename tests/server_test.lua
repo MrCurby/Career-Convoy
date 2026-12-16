@@ -17,6 +17,7 @@ local fuelPricesFile = configDir .. "/fuelprices.json"
 local payoutsFile = configDir .. "/payouts.json"
 local transfersFile = configDir .. "/transfers.json"
 local progressFile = configDir .. "/progress.json"
+local loansFile = configDir .. "/loans.json"
 
 local sent = {} -- {to, event, data}
 local chats = {} -- {to, text}
@@ -540,6 +541,94 @@ do
 		owned[license.id] = license.owned
 	end
 	check(owned.taxi == true and owned.towing == false, "Ben buys the Taxi License: only that one is his")
+end
+
+--== Loans: taken, paid back by the hour of play, paid off; every booking kept until confirmed ==
+do
+	local function readLoans()
+		local file = io.open(loansFile)
+		if not file then
+			return {}
+		end
+		local text = file:read("*a")
+		file:close()
+		return json.decode(text)
+	end
+	local function ticks(count)
+		for _ = 1, count do
+			convoy_tick()
+		end
+	end
+	join(20, "Lena")
+	local state = lastTo(20, "convoy_loan")
+	check(
+		state
+			and state.enabled == true
+			and #state.steps == 4
+			and state.steps[1].open
+			and not state.steps[2].open
+			and state.steps[1].total == 5750
+			and state.loan == nil,
+		"loans: sent at the career start, only the first step open, 15 % fee"
+	)
+	convoy_loanTake(20, json.encode({ step = 2, hours = 5 }))
+	convoy_loanTake(20, json.encode({ step = 1, hours = 7 }))
+	check(countTo(20, "convoy_loanBook") == 0, "loans: no locked step, only the hours offered")
+	convoy_loanTake(20, json.encode({ step = 1, hours = 5 }))
+	local credit = lastTo(20, "convoy_loanBook")
+	state = lastTo(20, "convoy_loan")
+	check(credit and credit.amount == 5000 and not credit.payOff, "loans: the loan is credited")
+	check(state.loan and state.loan.left == 5750 and state.loan.rate == 1150, "loans: $5,750 back, $1,150 an hour")
+	convoy_loanTake(20, json.encode({ step = 1, hours = 5 }))
+	check(countTo(20, "convoy_loanBook") == 1, "loans: one at a time")
+	fakeTime = fakeTime + 11
+	convoy_tick() -- 1 s of play
+	check(
+		countTo(20, "convoy_loanBook") == 2 and lastTo(20, "convoy_loanBook").id == credit.id,
+		"loans: sent again until confirmed"
+	)
+	convoy_loanBooked(20, json.encode({ id = credit.id, ok = true }))
+	check(next(readLoans().profiles.lena.bookings) == nil, "loans: confirmed, the booking is gone")
+
+	-- only time played counts: 1 + 1800 s, away for an hour, then 1799 s more
+	ticks(1800)
+	leave(20)
+	ticks(3600)
+	join(20, "Lena")
+	ticks(1798)
+	check(countTo(20, "convoy_loanBook") == 2, "loans: no rate before an hour of play")
+	ticks(1)
+	local rate = lastTo(20, "convoy_loanBook")
+	check(countTo(20, "convoy_loanBook") == 3 and rate.amount == -1150, "loans: a rate after an hour of play")
+	check(readLoans().profiles.lena.loan.left == 4600, "loans: what is left is saved")
+
+	-- a restart keeps the loan and sends the open rate again
+	onInit()
+	convoy_tick()
+	check(lastTo(20, "convoy_loanBook").id == rate.id, "loans: after a restart the open rate is sent again")
+	convoy_loanBooked(20, json.encode({ id = rate.id, ok = true }))
+
+	-- paying off: refused without the money, then done; the next step opens
+	convoy_loanPayOff(20, "{}")
+	local payOff = lastTo(20, "convoy_loanBook")
+	check(payOff.amount == -4600 and payOff.payOff == true, "loans: paying off asks for the rest")
+	convoy_loanBooked(20, json.encode({ id = payOff.id, ok = false }))
+	state = lastTo(20, "convoy_loan")
+	check(
+		state.loan and state.loan.left == 4600 and state.message == "Not enough money.",
+		"loans: refused, nothing changes"
+	)
+	convoy_loanPayOff(20, "{}")
+	payOff = lastTo(20, "convoy_loanBook")
+	convoy_loanBooked(20, json.encode({ id = payOff.id, ok = true }))
+	state = lastTo(20, "convoy_loan")
+	check(
+		state.loan == nil and state.steps[2].open and not state.steps[3].open,
+		"loans: paid off, the next step opens"
+	)
+	local saved = readLoans().profiles.lena
+	check(saved.loan == nil and saved.unlocked == 2 and next(saved.bookings) == nil, "loans.json: paid off, step 2 open")
+	leave(20)
 end
 
 --== Jobs ==
@@ -1126,6 +1215,7 @@ os.remove(fuelPricesFile)
 os.remove(payoutsFile)
 os.remove(transfersFile)
 os.remove(progressFile)
+os.remove(loansFile)
 
 --== Saving: a failed save keeps the old file, a good one leaves no .tmp behind ==
 do

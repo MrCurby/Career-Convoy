@@ -1,0 +1,124 @@
+<!-- Bank: your money (bank.lua; the data comes with "CareerConvoyBank"). Three pages (bankPage in
+     app.js): the start page with the balance, Send and Loan, your loan and the money history by day;
+     "Send" (a player and an amount; they accept on their phone); "Loan" (your loan with what is left
+     and Pay off, or a new one: a step and in how many hours). -->
+<div class="convoy-phone-appbody">
+	<!-- the start page -->
+	<div class="convoy-phone-stack" ng-if="!bankPage">
+		<div class="convoy-phone-card convoy-phone-bank-balance">
+			<span class="convoy-phone-dim-text">Balance</span>
+			<b ng-class="{'convoy-phone-bank-minus': bank.balance < 0}" ng-bind="bank.balance === null ? '–' : money(bank.balance)"></b>
+		</div>
+		<div class="convoy-phone-tiles">
+			<button class="convoy-phone-btn convoy-phone-btn-tile" ng-click="openBankPage('send')" ng-disabled="!bank.canSend"
+				title="Money to another player">
+				<convoy-phone-icon name="send"></convoy-phone-icon>Send
+			</button>
+			<button class="convoy-phone-btn convoy-phone-btn-tile" ng-click="openBankPage('loan')" title="Borrow money">
+				<convoy-phone-icon name="bank"></convoy-phone-icon>Loan
+			</button>
+		</div>
+		<!-- your loan: what is paid back as a bar -->
+		<div class="convoy-phone-card convoy-phone-bank-loan" ng-if="bank.loan.loan">
+			<div class="convoy-phone-bank-line">
+				<b>Loan</b>
+				<span class="convoy-phone-dim-text" ng-bind="money(bank.loan.loan.left) + ' left'"></span>
+			</div>
+			<span class="convoy-phone-bank-bar"><i ng-style="{'width': (loanPaidShare() * 100) + '%'}"></i></span>
+			<span class="convoy-phone-hint" ng-bind="'Next ' + money(-nextRate()) + ' in ' + minutesText(bank.loan.loan.nextIn)"></span>
+		</div>
+
+		<h2 class="convoy-phone-section-title">History</h2>
+		<div class="convoy-phone-hint" ng-if="!bankDays.length">No money moved yet.</div>
+		<div class="convoy-phone-bank-day" ng-repeat="day in bankDays track by day.name">
+			<span class="convoy-phone-bank-day-name" ng-bind="day.name"></span>
+			<ul class="convoy-phone-list convoy-phone-bank-history" role="list">
+				<li class="convoy-phone-bank-entry" ng-repeat="entry in day.entries track by $index">
+					<span class="convoy-phone-bank-entry-label convoy-phone-ellipsis" ng-bind="entry.label" title="{{ entry.label }}"></span>
+					<b ng-class="entry.amount > 0 ? 'convoy-phone-bank-plus' : 'convoy-phone-bank-minus'" ng-bind="signedMoney(entry.amount)"></b>
+				</li>
+			</ul>
+		</div>
+	</div>
+
+	<!-- Send: to whom, how much -->
+	<div class="convoy-phone-stack" ng-if="bankPage === 'send'">
+		<h2 class="convoy-phone-section-title">To</h2>
+		<div class="convoy-phone-hint" ng-if="!bank.players.length">No one else is playing.</div>
+		<ul class="convoy-phone-list" role="radiogroup" aria-label="Player" ng-if="bank.players.length">
+			<li ng-repeat="name in bank.players track by name">
+				<button class="convoy-phone-row" role="radio" aria-checked="{{ bankSend.to === name }}"
+					ng-class="{'convoy-phone-bank-chosen': bankSend.to === name}" ng-click="bankSend.to = name">
+					<span class="convoy-phone-row-icon"><convoy-phone-icon name="players"></convoy-phone-icon></span>
+					<span class="convoy-phone-row-name convoy-phone-ellipsis" ng-bind="name"></span>
+				</button>
+			</li>
+		</ul>
+		<h2 class="convoy-phone-section-title">Amount</h2>
+		<input class="convoy-phone-bank-amount" type="number" min="1" step="1" placeholder="$0" aria-label="Amount"
+			ng-model="bankSend.amount">
+		<div class="convoy-phone-buttons">
+			<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-bank-add" ng-repeat="step in SEND_STEPS"
+				ng-click="addToAmount(step)" ng-bind="'+' + money(step)"></button>
+		</div>
+		<button class="convoy-phone-btn convoy-phone-btn-l convoy-phone-btn-primary convoy-phone-btn-block" ng-click="sendMoney()"
+			ng-disabled="!canSendMoney()">
+			<convoy-phone-icon name="send"></convoy-phone-icon>Send
+		</button>
+		<div class="convoy-phone-hint convoy-phone-hint-warn" ng-if="sendTooMuch()">Not enough money.</div>
+		<div class="convoy-phone-hint" ng-if="!sendTooMuch()">They accept on their phone.</div>
+	</div>
+
+	<!-- Loan: yours, or a new one -->
+	<div class="convoy-phone-stack" ng-if="bankPage === 'loan'">
+		<div class="convoy-phone-empty" ng-if="!bank.loan" role="status">
+			<span class="convoy-phone-spinner" aria-hidden="true"></span>
+			<span>Loading…</span>
+		</div>
+
+		<!-- your loan -->
+		<div class="convoy-phone-card convoy-phone-bank-loan" ng-if="bank.loan.loan">
+			<span class="convoy-phone-dim-text">Left to pay</span>
+			<b class="convoy-phone-bank-big" ng-bind="money(bank.loan.loan.left)"></b>
+			<span class="convoy-phone-bank-bar"><i ng-style="{'width': (loanPaidShare() * 100) + '%'}"></i></span>
+			<div class="convoy-phone-bank-line">
+				<span ng-bind="money(bank.loan.loan.rate) + ' every hour'"></span>
+				<span class="convoy-phone-dim-text" ng-bind="'Next in ' + minutesText(bank.loan.loan.nextIn)"></span>
+			</div>
+		</div>
+		<button class="convoy-phone-btn convoy-phone-btn-l convoy-phone-btn-ok convoy-phone-btn-block" ng-if="bank.loan.loan"
+			ng-click="payOffLoan()" ng-disabled="bank.loan.payingOff || bank.balance < bank.loan.loan.left"
+			ng-bind="bank.loan.payingOff ? 'Paying off…' : 'Pay off ' + money(bank.loan.loan.left)"></button>
+		<div class="convoy-phone-hint" ng-if="bank.loan.loan">Rates count while you play.</div>
+
+		<!-- no loan, loans off -->
+		<div class="convoy-phone-card convoy-phone-empty" ng-if="bank.loan && !bank.loan.loan && !bank.loan.enabled">
+			<convoy-phone-icon name="bank"></convoy-phone-icon>
+			<b>No loans here</b>
+			<span>Loans are off on this server.</span>
+		</div>
+
+		<!-- a new loan: the step, then in how many hours -->
+		<h2 class="convoy-phone-section-title" ng-if="newLoanShown()">Borrow</h2>
+		<ul class="convoy-phone-list" role="radiogroup" aria-label="Amount" ng-if="newLoanShown()">
+			<li ng-repeat="step in bank.loan.steps track by $index">
+				<button class="convoy-phone-row" role="radio" aria-checked="{{ bankLoan.step === $index + 1 }}"
+					ng-class="{'convoy-phone-bank-chosen': bankLoan.step === $index + 1, 'convoy-phone-locked': !step.open}"
+					ng-disabled="!step.open" ng-click="bankLoan.step = $index + 1">
+					<span class="convoy-phone-row-icon"><convoy-phone-icon name="{{ step.open ? 'bank' : 'lock' }}"></convoy-phone-icon></span>
+					<b class="convoy-phone-row-name" ng-bind="money(step.amount)"></b>
+					<span class="convoy-phone-dim-text convoy-phone-bank-row-end" ng-bind="'Pay back ' + money(step.total)"></span>
+				</button>
+			</li>
+		</ul>
+		<div class="convoy-phone-hint" ng-if="newLoanShown() && loanLocked()">Pay one back to unlock more.</div>
+		<convoy-phone-segment-select ng-if="newLoanShown()" label="Hours" options="loanHourOptions" selected="bankLoan.hours"
+			on-select="bankLoan.hours = id"></convoy-phone-segment-select>
+		<div class="convoy-phone-bank-line" ng-if="newLoanShown()">
+			<span>Every hour</span>
+			<b ng-bind="money(newLoanRate())"></b>
+		</div>
+		<button class="convoy-phone-btn convoy-phone-btn-l convoy-phone-btn-primary convoy-phone-btn-block" ng-if="newLoanShown()"
+			ng-click="takeLoan()" ng-disabled="!newLoanRate()">Take loan</button>
+	</div>
+</div>

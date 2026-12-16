@@ -2,7 +2,7 @@
    The tab at the screen edge uses the menu's style (CareerConvoy-Menu/app.css). Everything on the
    phone is built from the tokens and building blocks at the top of this file (colors, text sizes,
    corners, spaces and icon sizes as variables; cards, pills, buttons, rows, lists); the parts of the
-   shell and of each app follow in the order of their files: phone.html, apps/jobs, tow, straps, fuel,
+   shell and of each app follow in the order of their files: phone.html, apps/jobs, tow, straps, fuel, bank,
    settings, apps, shared/remote. */
 
 /*== Tab ==*/
@@ -632,6 +632,39 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-price-main { font-size: var(--convoy-phone-fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--convoy-phone-text); }
 .convoy-phone-price-off { color: var(--convoy-phone-ok-text); }
 .convoy-phone-price-small { font-size: var(--convoy-phone-fs-xs); font-weight: 400; }
+
+/*== Bank app (apps/bank.html) ==*/
+/* the balance, large; money in green, below $0 in red */
+.convoy-phone-bank-balance, .convoy-phone-bank-loan { display: flex; flex-direction: column; gap: 2px; }
+.convoy-phone-bank-balance b, .convoy-phone-bank-big { font-size: 26px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.convoy-phone-bank-plus { color: var(--convoy-phone-ok-text); }
+.convoy-phone-bank-minus { color: var(--convoy-phone-danger-text); }
+/* a line with a name at the start and a value at the end */
+.convoy-phone-bank-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--convoy-phone-space-2); }
+/* the loan: the part paid back as a bar */
+.convoy-phone-bank-loan { gap: var(--convoy-phone-space-1); }
+.convoy-phone-bank-bar { display: block; height: 6px; margin: 2px 0; border-radius: 3px; overflow: hidden; background: var(--convoy-phone-control); }
+.convoy-phone-bank-bar i { display: block; height: 100%; border-radius: 3px; background: var(--convoy-phone-ok); }
+/* the history: a title per day, a line per change of money */
+.convoy-phone-bank-day { display: flex; flex-direction: column; gap: var(--convoy-phone-space-1); }
+.convoy-phone-bank-day-name { font-size: var(--convoy-phone-fs-xs); font-weight: 700; color: var(--convoy-phone-text-dim); }
+.convoy-phone-bank-history { gap: 0; border-radius: var(--convoy-phone-r-m); background: var(--convoy-phone-surface); }
+.convoy-phone-bank-entry { display: flex; align-items: baseline; gap: var(--convoy-phone-space-3); padding: 7px 10px; font-size: var(--convoy-phone-fs-s); }
+.convoy-phone-bank-entry + .convoy-phone-bank-entry { border-top: 1px solid var(--convoy-phone-line); }
+.convoy-phone-bank-entry-label { flex: 1; min-width: 0; }
+.convoy-phone-bank-entry b { flex: none; font-variant-numeric: tabular-nums; }
+/* a chosen player or loan: orange, like a chosen button */
+.convoy-phone .convoy-phone-bank-chosen, .convoy-phone button.convoy-phone-bank-chosen:hover { box-shadow: inset 0 0 0 1.5px var(--convoy-phone-accent); background: var(--convoy-phone-accent-soft); }
+.convoy-phone-bank-row-end { margin-right: var(--convoy-phone-space-2); font-size: var(--convoy-phone-fs-s); }
+/* the amount to send, and the buttons that add to it */
+.convoy-phone-bank-amount {
+	width: 100%; min-height: 40px; padding: 0 var(--convoy-phone-space-4); border: none; border-radius: var(--convoy-phone-r-m); outline: none;
+	font-family: inherit; font-size: var(--convoy-phone-fs-xxl); font-weight: 700; font-variant-numeric: tabular-nums;
+	color: var(--convoy-phone-text); background: var(--convoy-phone-control); user-select: text;
+}
+.convoy-phone-bank-amount:focus { box-shadow: inset 0 0 0 1.5px var(--convoy-phone-accent); }
+.convoy-phone-bank-amount::placeholder { color: var(--convoy-phone-text-dim); }
+.convoy-phone-bank-add { flex: 1; }
 
 
 /*== Settings app (apps/settings.html): a section per topic, in it a card with a row per setting ==*/

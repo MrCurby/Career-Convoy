@@ -8,7 +8,7 @@
 
 | Command | What it does |
 |---|---|
-| `/pay <name> <amount>` | Send money to another player. They accept it on their phone. Part of the name is enough, and names may contain spaces. |
+| `/pay <name> <amount>` | Send money to another player (the same as "Send" in the Bank app). They accept it on their phone. Part of the name is enough, and names may contain spaces. |
 | `/players` | Who is on the server, and who is still loading |
 | `/convoyhelp` or `/help` | Short help |
 
@@ -122,9 +122,11 @@ The file is `Resources/Server/CareerConvoy/config/config.json`. It is created on
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `server.allowPayments` | `true` | Allow `/pay` |
+| `server.allowPayments` | `true` | Allow sending money: "Send" in the Bank app and `/pay` |
 | `server.paymentMax` | `1000000` | Maximum amount per transfer |
 | `server.paymentCooldownSeconds` | `5` | Waiting time between two transfers of the same player |
+| `server.loans` | `true` | Loans in the Bank app ($5,000, $10,000, $25,000, $50,000; paying one back opens the next), paid back by the hour of play. `false` = no new loans; loans already taken are still paid back |
+| `server.loanFeePercent` | `15` | What a loan costs: paid back on top, in % of the loan |
 
 ### Game restrictions
 
@@ -132,7 +134,7 @@ The file is `Resources/Server/CareerConvoy/config/config.json`. It is created on
 |---|---|---|
 | `client.allowConsole` | `false` | Allow the in-game Lua console |
 | `client.allowWorldEditor` | `false` | Allow the world editor |
-| `client.phone` | `true` | The phone (key F4, tab at the right screen edge) with the Jobs, Tow, Straps and Fuel apps |
+| `client.phone` | `true` | The phone (key F4, tab at the right screen edge) with the Jobs, Tow, Straps, Fuel and Bank apps |
 | `client.allowRopes` | `true` | Ropes with physics on the phone: the Tow app (rope and winch, move your own vehicles slowly) and the Straps app (strap a car down on a truck or trailer). Before 0.22.0: `allowGrab` |
 | `client.winchSpeed` | `1` | How fast the winch hauls in at most, in m/s (0.2–5). Before 0.22.0: `grabSpeed` |
 | `client.winchStrength` | `150` | Highest pull strength a player may pick in the Tow app, in % of the vehicle's weight (10–150). Below 100 you can lift one end and drag or push the vehicle, but not float it. Before 0.22.0: `grabStrength` |

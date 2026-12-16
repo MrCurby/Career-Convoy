@@ -1,7 +1,7 @@
 -- Career-Convoy :: money transfers between players (server)
 --
--- /pay <name> <amount> moves money from one player's save to another's, only while
--- both play.
+-- "Send" in the Bank app on the phone (convoy_paySend) or /pay <name> <amount> moves money from one
+-- player's save to another's, only while both play.
 -- 1. The offer (nothing is booked yet, so it is only kept in memory):
 --    the sender's client checks that the money is there (convoy_payFunds -> convoy_payFundsResult), then
 --    the receiver's phone rings for PAY_SECONDS.ring (convoy_payOffer -> convoy_payAnswer). Declined, missed,
@@ -20,6 +20,7 @@
 --    didn't happen.
 --
 -- MESSAGES  (in: from a client, out: to a client)
+--   in   convoy_paySend         {to (name), amount}  send money (the Bank app; the same as /pay)
 --   out  convoy_payFunds        {id, amount}  is the money there?
 --   in   convoy_payFundsResult  {id, ok}
 --   out  convoy_payOffer        {id, amount, from, seconds}  ring the receiver's phone
@@ -130,7 +131,8 @@ local function endOffer(offer, toSender, toReceiver)
 	end
 end
 
--- /pay <name> <amount>: checks it and asks the sender's client whether the money is there.
+-- /pay <name> <amount> or "Send" in the Bank app: checks it and asks the sender's client whether the
+-- money is there.
 local function pay(player_id, targetQuery, amountText)
 	if not config.server.allowPayments then
 		util.notify(player_id, "Payments are switched off on this server.")
@@ -288,6 +290,14 @@ money.chatCommands = {
 }
 
 money.events = {}
+
+-- "Send" in the Bank app: {to (a player's name), amount}
+function money.events.convoy_paySend(player_id, data)
+	local message = util.decodeTable(data)
+	if message and type(message.to) == "string" then
+		pay(player_id, message.to, message.amount)
+	end
+end
 
 -- The sender's client: is the money there? {id, ok}
 function money.events.convoy_payFundsResult(player_id, data)
