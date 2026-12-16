@@ -855,12 +855,21 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 	//== Garage app (lua/ge/extensions/careerConvoy/garage.lua) ==
 	$scope.garage = {cars: [], calling: false, storing: false, spaces: null, market: [], balance: null};
 	function garageLua(command) { bngApi.engineLua('if careerConvoy_garage then careerConvoy_garage.' + command + ' end'); }
+	// the tab: your cars or the shop (spaces, licenses); kept for the next time
+	var GARAGE_TAB_KEY = "careerConvoyGarageTab";
+	$scope.garageTabs = [{id: 'cars', name: 'Cars'}, {id: 'shop', name: 'Shop'}];
+	$scope.garageTab = 'cars';
+	try { $scope.garageTab = window.localStorage.getItem(GARAGE_TAB_KEY) === 'shop' ? 'shop' : 'cars'; } catch (error) {}
+	$scope.setGarageTab = function (tabId) {
+		$scope.garageTab = tabId;
+		try { window.localStorage.setItem(GARAGE_TAB_KEY, tabId); } catch (error) {}
+	};
 	// the share of your spaces that is taken, for the bar
 	$scope.spacesShare = function () {
 		var spaces = $scope.garage.spaces;
 		return spaces && spaces.total > 0 ? Math.max(0, Math.min(1, spaces.used / spaces.total)) : 0;
 	};
-	// below the bar: "3 cars · 22 free" (no free space: "Full")
+	// how many spaces are taken: "3 cars · 22 free" (no free space: "Full")
 	$scope.spacesUsage = function () {
 		var spaces = $scope.garage.spaces;
 		if (!spaces) return '';

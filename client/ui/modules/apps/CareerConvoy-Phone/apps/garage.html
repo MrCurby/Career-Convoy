@@ -1,88 +1,102 @@
-<!-- Garage: your cars and the market (garage.lua; the data comes with "CareerConvoyGarage"). Your
-     spaces: how many in all, a bar of the taken ones, cars and free spaces below, and how many of them
-     you bought (a warning if the game doesn't count them); more spaces for sale (Buy, the next step
-     only, with the number you have then), the Dealer License (more cars at every dealer) and the Import
-     License (the import dealer; needs the Dealer License first): Buy, or Owned; and your cars,
-     the one you drive first, then the nearest: where each one is, Find for the route to one that is
-     out, Call (with its price) to have it brought to you, Store to send one that is out back to the
-     garage; the one on its way has a ring that fills and Cancel. -->
+<!-- Garage: your cars and the shop (garage.lua; the data comes with "CareerConvoyGarage"), on two tabs.
+     Cars: how many spaces are taken, then your cars, the one you drive first, then the nearest: where
+     each one is, Find for the route to one that is out, Call (with its price) to have it brought to
+     you, Store to send one that is out back to the garage; the one on its way has a ring that fills
+     and Cancel.
+     Shop: your garage spaces (how many in all, a bar of the taken ones, how many you bought; a warning
+     if the game doesn't count them) and more for sale (the next step, with the number you have then);
+     the licenses (each with what it gives; Buy, Owned, or locked while it needs another license). -->
 <div class="convoy-phone-appbody">
 	<div class="convoy-phone-stack">
-		<div class="convoy-phone-card convoy-phone-garage-spaces" ng-if="garage.spaces"
-			ng-class="{'convoy-phone-garage-full': garage.spaces.used >= garage.spaces.total}">
-			<div class="convoy-phone-name-value">
-				<b>Garage spaces</b>
-				<b class="convoy-phone-garage-total" ng-bind="garage.spaces.total"></b>
-			</div>
-			<span class="convoy-phone-bar"><i ng-style="{'width': (spacesShare() * 100) + '%'}"></i></span>
-			<div class="convoy-phone-name-value convoy-phone-dim-text">
+		<convoy-phone-segment-select options="garageTabs" selected="garageTab" on-select="setGarageTab(id)"></convoy-phone-segment-select>
+
+		<!--== Cars ==-->
+		<div class="convoy-phone-stack" ng-if="garageTab === 'cars'">
+			<div class="convoy-phone-name-value convoy-phone-dim-text" ng-if="garage.spaces">
+				<span>Garage spaces</span>
 				<span ng-bind="spacesUsage()"></span>
-				<span ng-if="garage.spaces.bought > 0 && garage.spaces.working" ng-bind="garage.spaces.own + ' + ' + garage.spaces.bought + ' bought'"></span>
 			</div>
+			<div class="convoy-phone-hint" ng-if="!garage.cars.length">No cars yet.</div>
+			<ul class="convoy-phone-list" role="list">
+				<li class="convoy-phone-card convoy-phone-item convoy-phone-garage-car" ng-repeat="car in garage.cars track by car.id"
+					ng-class="{'convoy-phone-card-accent': car.state === 'driving'}">
+					<span class="convoy-phone-ring" ng-if="car.calling" ng-style="{'background': ringFill(callShare(car))}">
+						<span><convoy-phone-icon name="car"></convoy-phone-icon></span>
+					</span>
+					<span class="convoy-phone-item-icon" ng-if="!car.calling"><convoy-phone-icon name="car"></convoy-phone-icon></span>
+					<div class="convoy-phone-item-text">
+						<b ng-bind="car.name" title="{{ car.name }}"></b>
+						<span ng-bind="carPlace(car)"></span>
+					</div>
+					<span class="convoy-phone-pill convoy-phone-pill-warn" ng-if="car.damaged">Repair</span>
+					<span class="convoy-phone-pill convoy-phone-pill-info" ng-if="car.loaned">Loaned</span>
+					<div class="convoy-phone-garage-actions" ng-if="!car.storing && (car.state === 'out' || car.calling || (car.callPrice && !car.damaged && !garage.calling && !garage.storing))">
+						<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="car.state === 'out' && !car.finding && !car.calling"
+							ng-click="findCar(car)" title="Route to this car">Find</button>
+						<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary" ng-if="car.state === 'out' && car.finding"
+							ng-click="stopFindCar()" title="Stop the route">Stop</button>
+						<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="car.callPrice && !garage.calling && !garage.storing && !car.damaged"
+							ng-click="callCar(car)" ng-bind="'Call ' + money(car.callPrice)" title="Bring this car to you"></button>
+						<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="car.calling"
+							ng-click="cancelCall()" title="The car stays where it is">Cancel</button>
+						<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="car.canStore && !garage.storing"
+							ng-click="storeCar(car)" title="Send it back to your garage">Store</button>
+					</div>
+				</li>
+			</ul>
 		</div>
-		<div class="convoy-phone-hint convoy-phone-hint-warn" ng-if="garage.spaces && !garage.spaces.working">Bought spaces not active.</div>
 
-		<!-- more spaces: the next step for sale -->
-		<div class="convoy-phone-card convoy-phone-item" ng-if="garage.spaces.next">
-			<span class="convoy-phone-item-icon"><convoy-phone-icon name="garage"></convoy-phone-icon></span>
-			<div class="convoy-phone-item-text">
-				<b ng-bind="'+' + garage.spaces.next.spaces + ' spaces'"></b>
-				<span ng-bind="'Then ' + spacesAfterBuying() + ' spaces'"></span>
+		<!--== Shop ==-->
+		<div class="convoy-phone-stack" ng-if="garageTab === 'shop'">
+			<h2 class="convoy-phone-section-title">Garage spaces</h2>
+			<div class="convoy-phone-card convoy-phone-garage-spaces" ng-if="garage.spaces"
+				ng-class="{'convoy-phone-garage-full': garage.spaces.used >= garage.spaces.total}">
+				<div class="convoy-phone-name-value">
+					<b ng-bind="garage.spaces.total + ' spaces'"></b>
+					<span class="convoy-phone-dim-text" ng-bind="spacesUsage()"></span>
+				</div>
+				<span class="convoy-phone-bar"><i ng-style="{'width': (spacesShare() * 100) + '%'}"></i></span>
+				<span class="convoy-phone-dim-text" ng-if="garage.spaces.bought > 0 && garage.spaces.working"
+					ng-bind="garage.spaces.own + ' + ' + garage.spaces.bought + ' bought'"></span>
 			</div>
-			<span class="convoy-phone-dim-text" ng-if="garage.spaces.buying">Buying…</span>
-			<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary" ng-if="!garage.spaces.buying"
-				ng-click="buySpaces()" ng-disabled="garageTooExpensive(garage.spaces.next.price)" ng-bind="money(garage.spaces.next.price)"
-				title="Buy {{ garage.spaces.next.spaces }} more spaces"></button>
-		</div>
-		<div class="convoy-phone-hint convoy-phone-hint-warn" ng-if="garage.spaces.next && !garage.spaces.buying && garageTooExpensive(garage.spaces.next.price)">Not enough money.</div>
-
-		<!-- the licenses: Dealer License, Import License -->
-		<div class="convoy-phone-stack" ng-repeat="license in garage.market track by license.id">
-			<div class="convoy-phone-card convoy-phone-item" ng-class="{'convoy-phone-card-ok': license.owned}">
-				<span class="convoy-phone-item-icon" ng-class="{'convoy-phone-item-icon-ok': license.owned}">
-					<convoy-phone-icon name="car"></convoy-phone-icon>
-				</span>
+			<div class="convoy-phone-hint convoy-phone-hint-warn" ng-if="garage.spaces && !garage.spaces.working">Bought spaces not active.</div>
+			<div class="convoy-phone-card convoy-phone-item" ng-if="garage.spaces.next">
+				<span class="convoy-phone-item-icon"><convoy-phone-icon name="garage"></convoy-phone-icon></span>
 				<div class="convoy-phone-item-text">
-					<b ng-bind="license.name"></b>
-					<span ng-bind="license.needs && !license.owned ? 'Needs ' + license.needs : license.text"></span>
+					<b ng-bind="'+' + garage.spaces.next.spaces + ' spaces'"></b>
+					<span ng-bind="'Then ' + spacesAfterBuying() + ' spaces'"></span>
 				</div>
-				<span class="convoy-phone-pill convoy-phone-pill-ok" ng-if="license.owned">Owned</span>
-				<span class="convoy-phone-dim-text" ng-if="!license.owned && license.buying">Buying…</span>
-				<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary" ng-if="!license.owned && !license.buying"
-					ng-click="buyLicense(license)" ng-disabled="license.needs || garageTooExpensive(license.price)" ng-bind="money(license.price)"
-					title="Buy the {{ license.name }}"></button>
+				<span class="convoy-phone-dim-text" ng-if="garage.spaces.buying">Buying…</span>
+				<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary" ng-if="!garage.spaces.buying"
+					ng-click="buySpaces()" ng-disabled="garageTooExpensive(garage.spaces.next.price)" ng-bind="money(garage.spaces.next.price)"
+					title="Buy {{ garage.spaces.next.spaces }} more spaces"></button>
 			</div>
-			<div class="convoy-phone-hint convoy-phone-hint-warn" ng-if="!license.owned && !license.buying && !license.needs && garageTooExpensive(license.price)">Not enough money.</div>
-		</div>
+			<div class="convoy-phone-hint convoy-phone-hint-warn" ng-if="garage.spaces.next && !garage.spaces.buying && garageTooExpensive(garage.spaces.next.price)">Not enough money.</div>
 
-		<h2 class="convoy-phone-section-title">Your cars</h2>
-		<div class="convoy-phone-hint" ng-if="!garage.cars.length">No cars yet.</div>
-		<ul class="convoy-phone-list" role="list">
-			<li class="convoy-phone-card convoy-phone-item convoy-phone-garage-car" ng-repeat="car in garage.cars track by car.id"
-				ng-class="{'convoy-phone-card-accent': car.state === 'driving'}">
-				<span class="convoy-phone-ring" ng-if="car.calling" ng-style="{'background': ringFill(callShare(car))}">
-					<span><convoy-phone-icon name="car"></convoy-phone-icon></span>
-				</span>
-				<span class="convoy-phone-item-icon" ng-if="!car.calling"><convoy-phone-icon name="car"></convoy-phone-icon></span>
-				<div class="convoy-phone-item-text">
-					<b ng-bind="car.name" title="{{ car.name }}"></b>
-					<span ng-bind="carPlace(car)"></span>
+			<h2 class="convoy-phone-section-title" ng-if="garage.market.length">Licenses</h2>
+			<div class="convoy-phone-stack" ng-repeat="license in garage.market track by license.id">
+				<div class="convoy-phone-card convoy-phone-item convoy-phone-item-wrap"
+					ng-class="{'convoy-phone-card-ok': license.owned, 'convoy-phone-locked': license.needs && !license.owned}">
+					<span class="convoy-phone-item-icon" ng-class="{'convoy-phone-item-icon-ok': license.owned}">
+						<convoy-phone-icon name="{{ license.icon }}"></convoy-phone-icon>
+						<span class="convoy-phone-lock-badge" ng-if="license.needs && !license.owned" title="Locked">
+							<convoy-phone-icon name="lock"></convoy-phone-icon>
+						</span>
+					</span>
+					<div class="convoy-phone-item-text">
+						<b ng-bind="license.name"></b>
+						<span ng-bind="license.text"></span>
+						<span class="convoy-phone-garage-needs" ng-if="license.needs && !license.owned" ng-bind="'Needs the ' + license.needs"></span>
+					</div>
+					<span class="convoy-phone-pill convoy-phone-pill-ok" ng-if="license.owned">Owned</span>
+					<span class="convoy-phone-dim-text" ng-if="!license.owned && license.buying">Buying…</span>
+					<span class="convoy-phone-pill" ng-if="!license.owned && !license.buying && license.needs" ng-bind="money(license.price)"></span>
+					<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary" ng-if="!license.owned && !license.buying && !license.needs"
+						ng-click="buyLicense(license)" ng-disabled="garageTooExpensive(license.price)" ng-bind="money(license.price)"
+						title="Buy the {{ license.name }}"></button>
 				</div>
-				<span class="convoy-phone-pill convoy-phone-pill-warn" ng-if="car.damaged">Repair</span>
-				<span class="convoy-phone-pill convoy-phone-pill-info" ng-if="car.loaned">Loaned</span>
-				<div class="convoy-phone-garage-actions" ng-if="!car.storing && (car.state === 'out' || car.calling || (car.callPrice && !car.damaged && !garage.calling && !garage.storing))">
-					<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="car.state === 'out' && !car.finding && !car.calling"
-						ng-click="findCar(car)" title="Route to this car">Find</button>
-					<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary" ng-if="car.state === 'out' && car.finding"
-						ng-click="stopFindCar()" title="Stop the route">Stop</button>
-					<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="car.callPrice && !garage.calling && !garage.storing && !car.damaged"
-						ng-click="callCar(car)" ng-bind="'Call ' + money(car.callPrice)" title="Bring this car to you"></button>
-					<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="car.calling"
-						ng-click="cancelCall()" title="The car stays where it is">Cancel</button>
-					<button class="convoy-phone-btn convoy-phone-btn-s" ng-if="car.canStore && !garage.storing"
-						ng-click="storeCar(car)" title="Send it back to your garage">Store</button>
-				</div>
-			</li>
-		</ul>
+				<div class="convoy-phone-hint convoy-phone-hint-warn" ng-if="!license.owned && !license.buying && !license.needs && garageTooExpensive(license.price)">Not enough money.</div>
+			</div>
+		</div>
 	</div>
 </div>

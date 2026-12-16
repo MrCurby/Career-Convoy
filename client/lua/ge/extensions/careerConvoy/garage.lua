@@ -36,10 +36,10 @@ local util
 local DEALER_LICENSE = "dealer" -- the id of the Dealer License (the server's licenses.lua)
 local IMPORT_LICENSE = "import" -- the id of the Import License
 local DEALER_OFFERS = 2 -- with the Dealer License: this many times the cars at every seller
--- the licenses the app sells, in its order, with the line below their name
+-- the licenses the app sells, in its order: their icon and what they give (below their name)
 local MARKET_LICENSES = {
-	{ id = DEALER_LICENSE, text = DEALER_OFFERS .. "× cars at dealers" },
-	{ id = IMPORT_LICENSE, text = "Cars no dealer here sells" },
+	{ id = DEALER_LICENSE, icon = "car", text = DEALER_OFFERS .. "× cars at every dealer" },
+	{ id = IMPORT_LICENSE, icon = "globe", text = "Cars no dealer here sells" },
 }
 local SELLER_LISTS = { "dealerships", "privateSellers" } -- the map's facilities that sell cars
 local UPDATE_EVERY = 1 -- s between updates (the market, the route, the app's state)
@@ -723,7 +723,7 @@ end
 --== The app =======================================================================
 
 --- The state for the Garage app: {cars, calling (a car is on its way), storing (a car goes back),
---- spaces (spacesOf), market = [{id, name, text, price, owned, buying, needs}] (the licenses the app
+--- spaces (spacesOf), market = [{id, name, icon, text, price, owned, buying, needs}] (the licenses the app
 --- sells; empty until the server sent them), balance}.
 function garage.state()
 	local inventoryModule = inventory()
@@ -735,6 +735,7 @@ function garage.state()
 			table.insert(market, {
 				id = offer.id,
 				name = license.name,
+				icon = offer.icon,
 				text = offer.text,
 				price = license.price,
 				owned = license.owned == true,

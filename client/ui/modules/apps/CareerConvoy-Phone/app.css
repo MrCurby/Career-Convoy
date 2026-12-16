@@ -676,10 +676,11 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-bank-add { flex: 1; }
 
 /*== Garage app (apps/garage.html) ==*/
-/* your spaces: the number in all big, a bar of the taken ones (amber when all are taken) */
+/* your spaces: how many in all and how many are free, a bar of the taken ones (amber when all are taken) */
 .convoy-phone-garage-spaces { display: flex; flex-direction: column; gap: 2px; }
 .convoy-phone-garage-full .convoy-phone-bar i { background: var(--convoy-phone-warn); }
-.convoy-phone-garage-total { font-size: 1.3em; line-height: 1; }
+/* a license that needs another one first: what to buy, in amber */
+.convoy-phone-item-text .convoy-phone-garage-needs { color: var(--convoy-phone-warn); font-weight: 700; }
 /* a car: its name, where it is below it, tags (Repair, Loaned) at the end, its buttons (Find, Call,
    Store) below; on its way to you a ring that fills instead of its icon */
 .convoy-phone-garage-car { padding: var(--convoy-phone-space-3) 10px; flex-wrap: wrap; row-gap: var(--convoy-phone-space-2); }
