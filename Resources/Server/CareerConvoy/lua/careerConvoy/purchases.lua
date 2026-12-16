@@ -151,15 +151,13 @@ function purchases.events.convoy_purchaseChargeResult(player_id, data)
 			string.format("%s bought %s for %s", players.name(player_id), purchase.name, util.dollars(purchase.price))
 		)
 	end
+	local reason = nil -- why it was refused, for the buyer
+	if not ok then
+		reason = util.checkedText(message.reason, 64) or "Not enough money."
+	end
 	local done = onDone[purchase.kind]
 	if done then
-		done(
-			player_id,
-			profile,
-			purchase,
-			ok,
-			ok and nil or util.checkedText(message.reason, 64) or "Not enough money."
-		)
+		done(player_id, profile, purchase, ok, reason)
 	end
 end
 

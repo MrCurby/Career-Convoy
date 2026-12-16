@@ -174,14 +174,30 @@ local function receivePurchaseCharge(data)
 		return
 	end
 	local label = type(message.name) == "string" and message.name:sub(1, 64) or "Purchase"
+	local balance = util.money()
 	local ok, reason = money.book("purchase", message.id, -price, label, true)
 	if ok == nil then
 		return -- career not running: no answer, the server asks again
 	end
-	util.send(
-		"convoy_purchaseChargeResult",
-		{ id = message.id, ok = ok, reason = reason and "Not enough money." or nil }
-	)
+	if not ok then
+		util.log(
+			"I",
+			"money",
+			string.format(
+				"%s (%s) refused: %s, price %d, money %s",
+				label,
+				message.id,
+				reason,
+				price,
+				tostring(balance)
+			)
+		)
+	end
+	util.send("convoy_purchaseChargeResult", {
+		id = message.id,
+		ok = ok,
+		reason = reason == "not enough money" and "Not enough money." or reason and "Purchase failed." or nil,
+	})
 end
 
 --== Hooks =====================================================================

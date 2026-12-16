@@ -599,6 +599,7 @@ do
 		"purchases: after a restart the open purchase is asked for again"
 	)
 	convoy_purchaseChargeResult(1, json.encode({ id = charge.id, ok = true }))
+	check(lastTo(1, "convoy_licenses").message == nil, "purchases: paid, no warning to the buyer")
 	check(shopOf(1).dealer.owned == true, "licenses: answered ok, the Dealer License is Ben's")
 	check(
 		next(readFile(purchasesFile).profiles) == nil and readFile(licensesFile).profiles.ben.dealer ~= nil,
@@ -633,6 +634,7 @@ do
 	check(garageOf(1).extraSpaces == 0 and garageOf(1).buying == false, "garage: refused, no spaces")
 	convoy_garageSpacesBuy(1, json.encode({ step = 1 }))
 	pay(1, true)
+	check(lastTo(1, "convoy_garage").message == nil, "garage: paid, no warning to the buyer")
 	spaces = garageOf(1)
 	check(
 		spaces.extraSpaces == 5 and spaces.next.step == 2 and spaces.next.price == 20000,
