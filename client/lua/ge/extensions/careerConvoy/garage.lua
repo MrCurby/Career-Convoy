@@ -49,6 +49,7 @@ local spacesForSale = nil
 -- keys, so a module the game loaded again is forgotten
 local ownSlots = setmetatable({}, { __mode = "k" })
 local slotsMissing = false -- logged once: the game's inventory has no slotAmount any more
+local failedSteps = {} -- step name -> true: logged once that this step of the update failed
 
 local function licenses()
 	return util.extension("careerConvoy_licenses")
@@ -97,9 +98,10 @@ end
 
 --== Garage spaces =================================================================
 
--- The index of the inventory's slotAmount among the upvalues of getNumberOfFreeSlots, or nil.
+-- The index of the inventory's slotAmount among the upvalues of getNumberOfFreeSlots, or nil (also
+-- when the game's Lua can't change upvalues).
 local function slotsIndex(countFree)
-	if type(debug) ~= "table" or type(debug.getupvalue) ~= "function" then
+	if type(debug) ~= "table" or type(debug.getupvalue) ~= "function" or type(debug.setupvalue) ~= "function" then
 		return nil
 	end
 	local index = 1
@@ -152,6 +154,19 @@ local function extraSlots()
 	return tonumber(spacesForSale.extraSpaces) or 0
 end
 
+-- Runs one step of the update; a step that fails never holds up the others (logged once per step).
+local function runStep(name, step)
+	local ok, errorMessage = pcall(step)
+	if not ok and not failedSteps[name] then
+		failedSteps[name] = true
+		util.log("E", "garage", name .. " failed: " .. tostring(errorMessage))
+	end
+end
+
+local function applySpaces()
+	setExtraSlots(extraSlots())
+end
+
 local function receiveSpaces(data)
 	local message = util.decode(data)
 	if not message then
@@ -162,7 +177,7 @@ local function receiveSpaces(data)
 		next = type(message.next) == "table" and message.next or nil,
 		buying = message.buying == true,
 	}
-	setExtraSlots(extraSlots())
+	runStep("spaces", applySpaces)
 	garage.push()
 	if type(message.message) == "string" then
 		util.toast("warning", message.message)
@@ -361,21 +376,31 @@ function garage.uiBuySpaces(step)
 	end
 end
 
+local function applyDealerOffers()
+	setDealerOffers(hasDealerLicense() and DEALER_OFFERS or 1)
+end
+
+-- The route to the car you look for ends when you are there (or the car is gone).
+local function followRoute()
+	if not findingId then
+		return
+	end
+	local inventoryModule = inventory()
+	local object = inventoryModule and objectOf(inventoryModule, findingId)
+	local carPosition = object and util.plainVector(object:getPosition())
+	local myPosition = util.myPosition()
+	if not carPosition or (myPosition and util.distance(myPosition, carPosition) < ARRIVED) then
+		stopFinding()
+	end
+end
+
 -- Once a second: the spaces you bought, the market as the license says, the route to the car you
 -- look for, the app.
 local function update()
-	setExtraSlots(extraSlots())
-	setDealerOffers(hasDealerLicense() and DEALER_OFFERS or 1)
-	if findingId then
-		local inventoryModule = inventory()
-		local object = inventoryModule and objectOf(inventoryModule, findingId)
-		local carPosition = object and util.plainVector(object:getPosition())
-		local myPosition = util.myPosition()
-		if not carPosition or (myPosition and util.distance(myPosition, carPosition) < ARRIVED) then
-			stopFinding()
-		end
-	end
-	garage.push()
+	runStep("spaces", applySpaces)
+	runStep("market", applyDealerOffers)
+	runStep("route", followRoute)
+	runStep("app", garage.push)
 end
 
 --== Hooks =====================================================================
@@ -386,10 +411,7 @@ function garage.onUpdate(dtReal)
 		return
 	end
 	sinceUpdate = 0
-	local ok, errorMessage = pcall(update)
-	if not ok then
-		util.log("E", "garage", "update failed: " .. tostring(errorMessage))
-	end
+	update()
 end
 
 -- Someone else took the route (a job, a gas station, a player).
