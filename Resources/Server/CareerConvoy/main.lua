@@ -26,7 +26,7 @@
 --   money        money transfers between players, booked exactly once
 --   loans        loans from the bank, paid back by the hour of play, booked exactly once
 --   levels       every player's job levels, which unlock harder and better-paid jobs
---   licenses     job licenses for sale, and who owns which
+--   licenses     licenses for sale (jobs, the dealer), who owns which, bought exactly once
 --   payouts      the pay of finished jobs, credited exactly once
 --   jobs         the shared list of jobs: every job goes to one player
 --
@@ -49,7 +49,7 @@
 --   payouts.json     pay of finished jobs the player's client hasn't confirmed yet
 --   transfers.json   money transfers between players that aren't finished yet
 --   progress.json    job levels: XP per profile and job type
---   licenses.json    who owns which job license, per profile
+--   licenses.json    who owns which license, per profile; purchases the client hasn't answered yet
 --   loans.json       loans per profile: what is left, the steps that are open, open bookings
 --
 -- "dev" here; a release stamps its version in when packaging (tools/package.sh)

@@ -3,7 +3,7 @@
    phone is built from the tokens and building blocks at the top of this file (colors, text sizes,
    corners, spaces and icon sizes as variables; cards, pills, buttons, rows, lists); the parts of the
    shell and of each app follow in the order of their files: phone.html, apps/jobs, tow, straps, fuel, bank,
-   settings, apps, shared/remote. */
+   garage, settings, apps, shared/remote. */
 
 /*== Tab ==*/
 .convoy-phone-root .convoy-phone-tab {
@@ -290,6 +290,12 @@ button.convoy-phone-row:hover { background: var(--convoy-phone-accent-soft); }
 .convoy-phone-row-name { flex: 1; min-width: 0; }
 .convoy-phone-row-go { width: var(--convoy-phone-icon-s); height: var(--convoy-phone-icon-s); margin-right: var(--convoy-phone-space-2); opacity: 0.5; }
 button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
+
+/* a line with a name at the start and a value at the end */
+.convoy-phone-name-value { display: flex; align-items: baseline; justify-content: space-between; gap: var(--convoy-phone-space-2); }
+/* a share as a bar (a loan paid back, the garage spaces taken): <span class="convoy-phone-bar"><i style="width: …%"></i></span> */
+.convoy-phone-bar { display: block; height: 6px; margin: 2px 0; border-radius: 3px; overflow: hidden; background: var(--convoy-phone-control); }
+.convoy-phone-bar i { display: block; height: 100%; border-radius: 3px; background: var(--convoy-phone-ok); }
 
 /* a load as a colored dot: grey slack, green, amber, red near breaking */
 .convoy-phone-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
@@ -639,12 +645,8 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-bank-balance b, .convoy-phone-bank-big { font-size: 26px; font-weight: 300; font-variant-numeric: tabular-nums; }
 .convoy-phone-bank-plus { color: var(--convoy-phone-ok-text); }
 .convoy-phone-bank-minus { color: var(--convoy-phone-danger-text); }
-/* a line with a name at the start and a value at the end */
-.convoy-phone-bank-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--convoy-phone-space-2); }
 /* the loan: the part paid back as a bar */
 .convoy-phone-bank-loan { gap: var(--convoy-phone-space-1); }
-.convoy-phone-bank-bar { display: block; height: 6px; margin: 2px 0; border-radius: 3px; overflow: hidden; background: var(--convoy-phone-control); }
-.convoy-phone-bank-bar i { display: block; height: 100%; border-radius: 3px; background: var(--convoy-phone-ok); }
 /* the history: a title per day, a line per change of money */
 .convoy-phone-bank-day { display: flex; flex-direction: column; gap: var(--convoy-phone-space-1); }
 .convoy-phone-bank-day-name { font-size: var(--convoy-phone-fs-xs); font-weight: 700; color: var(--convoy-phone-text-dim); }
@@ -666,6 +668,12 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-bank-amount::placeholder { color: var(--convoy-phone-text-dim); }
 .convoy-phone-bank-add { flex: 1; }
 
+/*== Garage app (apps/garage.html) ==*/
+/* the spaces you own as a bar, amber when all of them are taken */
+.convoy-phone-garage-spaces { display: flex; flex-direction: column; gap: 2px; }
+.convoy-phone-garage-full .convoy-phone-bar i { background: var(--convoy-phone-warn); }
+/* a car: its name, where it is below it, tags (Repair, Loaned) and Find at the end */
+.convoy-phone-garage-car { padding: var(--convoy-phone-space-3) 10px; }
 
 /*== Settings app (apps/settings.html): a section per topic, in it a card with a row per setting ==*/
 .convoy-phone-settings { gap: var(--convoy-phone-space-4); }

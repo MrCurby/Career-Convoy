@@ -20,6 +20,7 @@ Everything players see and use in the game. All texts in the game are in English
 - [Speed limit sign](#speed-limit-sign)
 - [Phone](#phone)
 - [Bank app: money, sending money, loans](#bank-app-money-sending-money-loans)
+- [Garage app: your cars, more cars at dealers](#garage-app-your-cars-more-cars-at-dealers)
 
 ## Joining
 
@@ -346,6 +347,7 @@ Apps:
 - **Straps:** strap a car down on a truck or trailer, see [Strapping a car down](#strapping-a-car-down-straps).
 - **Fuel:** gas station prices, see [Fuel app on the phone](#fuel-app-on-the-phone).
 - **Bank:** your money, what it was spent on, sending money and loans, see [Bank app](#bank-app-money-sending-money-loans).
+- **Garage:** your cars and where they are, and the Dealer License for more cars at the dealers, see [Garage app](#garage-app-your-cars-more-cars-at-dealers).
 - **Apps:** remove the apps you don't use from the home screen, or install them again. Removing Jobs puts you off duty. The choice is kept on your PC.
 - **Settings:** pick a wallpaper, the look of the app icons (BeamNG orange, each app in its own color, dark or glass) when the [speed limit sign](#speed-limit-sign) shows and in which unit, and whether the [welcome dialog](#welcome-dialog) shows at start. The choice is kept on your PC.
 
@@ -383,3 +385,12 @@ Tap **Loan** in the Bank app, pick an amount and in how many hours you pay it ba
 - Server admins can switch new loans off with `convoy set server.loans false`; loans already taken are still paid back.
 
 Other chat commands: `/players` (who is here, who is still loading) and `/convoyhelp` or `/help` (help).
+
+## Garage app: your cars, more cars at dealers
+
+The **Garage** app on the phone shows:
+
+- **Spaces:** how many cars you own and how many you may own (the game's limit). The bar turns amber when all spaces are taken.
+- **Dealer License** ($25,000): with it every dealer and private seller offers **twice as many cars**. Buy it right in the app, or at the **License Office**. It is kept by the server, like the job licenses, and the money is taken exactly once, even if the connection drops right then. The extra cars come in over the next minutes, the way the game fills its market: each seller gets new cars every minute and keeps each one about 10 minutes.
+- **Your cars:** the one you drive first, then the nearest. Each one says where it is: *You drive it*, *Parked* with the distance, *On its way* after buying it, *At the shop* while it is repaired, or *Stored*. *Repair* marks a damaged car, *Loaned* a car you borrowed. **Find** sets the route to a parked car; the route ends when you are there.
+

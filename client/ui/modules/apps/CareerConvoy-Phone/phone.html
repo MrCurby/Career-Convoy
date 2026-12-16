@@ -81,7 +81,7 @@
 						<span class="convoy-phone-dim-text" ng-if="jobs.active.distance !== undefined"
 							ng-bind="formatDistance(jobs.active.distance)"></span>
 					</button>
-					<!-- an app that needs the server (Jobs, Tow, Straps, Fuel, Bank; appStatus in app.js): "Loading…" until
+					<!-- an app that needs the server (Jobs, Tow, Straps, Fuel, Bank, Garage; appStatus in app.js): "Loading…" until
 					     its data is there, "No connection" without the server, else its screen -->
 					<div class="convoy-phone-appbody convoy-phone-appbody-center" ng-if="appStatus() === 'loading'" role="status">
 						<div class="convoy-phone-empty">

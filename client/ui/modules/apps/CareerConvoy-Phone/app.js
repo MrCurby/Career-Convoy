@@ -3,7 +3,8 @@
 // Career-Convoy extensions registered (lua/ge/extensions/careerConvoy/phone.lua). Built-in app
 // screens: Jobs (jobs.lua with its job types: towJobs.lua, taxiJobs.lua), Tow (rope and winch, tow.lua), Straps (ratchet straps,
 // straps.lua), Fuel (gas station prices, fuel.lua), Bank (balance, money history, sending money and
-// loans: bank.lua, loans.lua), Apps (install and remove apps, kept by phone.lua)
+// loans: bank.lua, loans.lua), Garage (your cars, the Dealer License: garage.lua), Apps (install and
+// remove apps, kept by phone.lua)
 // and Settings (wallpaper, app icons, the speed limit sign and whether the welcome dialog shows at
 // start, kept on this PC).
 // The home screen has, below the clock, how long until day or night (with a bar for the part
@@ -11,7 +12,8 @@
 //
 // Data: guihook "CareerConvoyPhone" {enabled, apps} from phone.lua, "CareerConvoyState" (time,
 // players, connection, fuel prices) from menu.lua every second, "CareerConvoyTow" from tow.lua,
-// "CareerConvoyStraps" from straps.lua and "CareerConvoyBank" from bank.lua while their app is open,
+// "CareerConvoyStraps" from straps.lua, "CareerConvoyBank" from bank.lua and "CareerConvoyGarage" from
+// garage.lua while their app is open,
 // "CareerConvoyJobs" (jobs and your job) from jobs.lua, "CareerConvoyPhoneToggle" from the key, "CareerConvoyPhoneAway" (a game menu
 // is open: the phone goes away, the key does not take it out there), "CareerConvoyPhoneCall" (a
 // call rings, phone.lua ring: the phone comes out and shows it until it is answered).
@@ -299,10 +301,10 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		else if (appId() === 'bank') $scope.bankPage = null;
 		else $scope.jobsType = null;
 	};
-	// Jobs, Tow, Straps, Fuel and Bank need the server. Instead of their screen the phone shows
+	// Jobs, Tow, Straps, Fuel, Bank and Garage need the server. Instead of their screen the phone shows
 	// "Loading…" until it knows whether it is connected and the app's first data has come, and "No connection"
 	// without the server (phone.html): 'loading', 'offline', or null when the app's screen shows.
-	var SERVER_APPS = {jobs: true, tow: true, straps: true, fuel: true, bank: true};
+	var SERVER_APPS = {jobs: true, tow: true, straps: true, fuel: true, bank: true, garage: true};
 	var stateArrived = false; // the first "CareerConvoyState" came: the phone knows whether it is connected
 	var dataArrived = {}; // by app id: its first data came
 	$scope.appStatus = function () {
@@ -313,7 +315,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		return dataArrived[id] ? null : 'loading';
 	};
 	// the screen of the open app, if it is a built-in one with its own (apps/<id>.html); else null
-	var APP_SCREENS = ['jobs', 'tow', 'straps', 'fuel', 'bank', 'apps', 'settings'];
+	var APP_SCREENS = ['jobs', 'tow', 'straps', 'fuel', 'bank', 'garage', 'apps', 'settings'];
 	$scope.appScreen = function () {
 		var id = $scope.currentApp && $scope.currentApp.id;
 		return APP_SCREENS.indexOf(id) >= 0 ? '/ui/modules/apps/CareerConvoy-Phone/apps/' + id + '.html' : null;
@@ -847,6 +849,39 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 			$scope.bankDays = bankDaysOf(history);
 			if (!$scope.bank.canSend && $scope.bankPage === 'send') $scope.bankPage = null;
 			dataArrived.bank = true;
+		});
+	});
+
+	//== Garage app (lua/ge/extensions/careerConvoy/garage.lua) ==
+	$scope.garage = {cars: [], spaces: null, dealer: null, offers: 2, balance: null};
+	function garageLua(command) { bngApi.engineLua('if careerConvoy_garage then careerConvoy_garage.' + command + ' end'); }
+	// the share of your spaces that is taken, for the bar
+	$scope.spacesShare = function () {
+		var spaces = $scope.garage.spaces;
+		return spaces && spaces.total > 0 ? Math.max(0, Math.min(1, spaces.used / spaces.total)) : 0;
+	};
+	$scope.dealerTooExpensive = function () {
+		var garage = $scope.garage;
+		return !!garage.dealer && typeof garage.balance === 'number' && garage.balance < garage.dealer.price;
+	};
+	$scope.buyDealerLicense = function () { if (!$scope.dealerTooExpensive()) garageLua('uiBuyDealer()'); };
+	// where a car is, below its name: "You drive it", "Parked · 1.2 km", "On its way · 2 min", "At the shop · 2 min", "Stored"
+	$scope.carPlace = function (car) {
+		if (car.state === 'driving') return 'You drive it';
+		if (car.state === 'out') return typeof car.distance === 'number' ? 'Parked · ' + $scope.formatDistance(car.distance) : 'Parked';
+		if (car.state === 'delivery') return 'On its way · ' + $scope.minutesText(car.seconds);
+		if (car.state === 'repair') return 'At the shop · ' + $scope.minutesText(car.seconds);
+		return 'Stored';
+	};
+	$scope.findCar = function (car) { garageLua('uiFind(' + Number(car.id) + ')'); };
+	$scope.stopFindCar = function () { garageLua('uiStopFind()'); };
+	onHook('CareerConvoyGarage', function (event, data) {
+		$scope.$evalAsync(function () {
+			if (!data) return;
+			// an empty Lua table arrives as {}
+			$scope.garage = {cars: Array.isArray(data.cars) ? data.cars : [], spaces: data.spaces || null, dealer: data.dealer || null,
+				offers: Number(data.offers) || 2, balance: typeof data.balance === 'number' ? data.balance : null};
+			dataArrived.garage = true;
 		});
 	});
 

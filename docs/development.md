@@ -22,8 +22,8 @@ client/                          client mod (packed into Resources/Client/Career
   scripts/careerConvoy/            mod entry point (loads the extensions)
   ui/modules/apps/                 the three UI apps: CareerConvoy-Menu (the menu with the steering
                                    wheel), CareerConvoy-Phone (phone with the Jobs, Tow, Straps,
-                                   Fuel, Bank and Settings apps) and CareerConvoy-SpeedLimit (the
-                                   speed limit sign)
+                                   Fuel, Bank, Garage and Settings apps) and CareerConvoy-SpeedLimit
+                                   (the speed limit sign)
   ui/careerConvoy/icons.svg        every icon of the UI apps, in one file (see "Icons" below)
   ui/careerConvoy/wallpapers/      the phone's wallpapers (Settings app), one SVG each
   levels/west_coast_usa/…          enlarged garage-computer zones (generated, see tools/zones) and
@@ -119,11 +119,11 @@ the client file points there.
 | Money transfers | `money.lua` | `money.lua` | Phone: Bank, call | `convoy_paySend`, `convoy_payFunds`, `convoy_payFundsResult`, `convoy_payOffer`, `convoy_payAnswer`, `convoy_payOfferEnd`, `convoy_payDebit`, `convoy_payDebitResult`, `convoy_payCredit`, `convoy_payCreditAck` |
 | Loans | `loans.lua` | `loans.lua` | Phone: Bank | `convoy_loanRequest`, `convoy_loanTake`, `convoy_loanPayOff`, `convoy_loan`, `convoy_loanBook`, `convoy_loanBooked` |
 | Jobs | `jobs.lua`, `towJobs.lua`, `taxiJobs.lua`, `cashJobs.lua` | `jobs.lua`, `levels.lua`, `payouts.lua` | Phone: Jobs | `convoy_jobsRequest`, `convoy_jobs`, `convoy_jobGenerate`, `convoy_jobOffer`, `convoy_jobTake`, `convoy_jobGiveUp`, `convoy_jobDone`, `convoy_jobPaid`, `convoy_jobPaidAck` |
-| Licenses | `licenses.lua` | `licenses.lua` | Menu: license shop | `convoy_licensesRequest`, `convoy_licenses`, `convoy_licenseBuy`, `convoy_licenseCharge`, `convoy_licenseChargeResult` |
+| Licenses | `licenses.lua`, `garage.lua` (Dealer License) | `licenses.lua` | Menu: license shop, Phone: Garage | `convoy_licensesRequest`, `convoy_licenses`, `convoy_licenseBuy`, `convoy_licenseCharge`, `convoy_licenseChargeResult` |
 | Dialogs | `welcome.lua` | `util.lua` (`util.dialog`) | Menu: dialog | `convoy_dialog` |
 
-Only on the client: `protect`, `garage`, `sendRate`, `nodeGrabber`, `rope`, `ropeRemote`, `tow`,
-`straps`, `phone`, `bank`, `speedLimit`, `buildingSigns`, `signLights`, `cleanup` (see `modScript.lua`).
+Only on the client: `protect`, `garageComputers`, `sendRate`, `nodeGrabber`, `rope`, `ropeRemote`, `tow`,
+`straps`, `phone`, `bank`, `garage`, `speedLimit`, `buildingSigns`, `signLights`, `cleanup` (see `modScript.lua`).
 Only on the server, the shared core: `util`, `config`, `profiles`, `commands`.
 
 ### Server modules
@@ -179,9 +179,9 @@ One line per problem. Each file starts with a comment that explains the details.
 | Other players' parked cars and traffic blow up ("Instability detected") and wreck the cars next to them | BeamMP sends every own car's position up to 50 times a second and holds each copy to it with forces while the last packet is younger than 0.1 s, also a parked car standing still. `positionGE.sendVehiclePosRot` drops positions of your parked cars standing still (once a second), of traffic far from every other player (twice a second) and of hidden cars (none); in between BeamMP leaves the copy to the game's physics. Like Mileage's send rate | `sendRate.lua`, `vehicles.lua` (`trafficKind`) |
 | A physics glitch goes unnoticed: which cars blew up, and whose | BeamMP cleans up after a glitch itself (`onInstabilityDetected`: physics reset, which puts your car back where it was spawned, in the career the garage). Career-Convoy leaves that as it is and shows one toast per glitch that hits one of your cars, naming the other players whose cars blew up in the same moment; the log lists every vehicle with what happened just before (speed, last spawn, reset or placement by BeamMP, coupled, nearest other player and whether it was hidden, game speed). Glitches of your own vehicles also go to the server log (`convoy_glitch`), and so does every reset of a car that is not traffic (`onVehicleReset`, with its position) | `instability.lua`, server |
 | A trailer or dolly follows the truck but hangs uncoupled on other PCs | BeamMP sends a coupling only once. Every client reports its own couplings (`convoy_couplings`), and the others retry missing ones with BeamMP's `couplerVE.toggleCouplerState` until they hold | `couplings.lua`, server |
-| **Duplicate cars** when tuning, changing parts or painting | BeamMP rebuilds the wrong car, so `getPlayerVehicle(0)` points at the right one for that call | `garage.lua` |
-| Other players on foot are invisible | A visible BeamMP unicycle variant | `garage.lua` |
-| You have to stand exactly in front of a garage computer | Enlarged computer zones on West Coast USA (generated from the original level file), plus a range boost while playing on other maps | `levels/…`, `tools/zones/`, `garage.lua` |
+| **Duplicate cars** when tuning, changing parts or painting | BeamMP rebuilds the wrong car, so `getPlayerVehicle(0)` points at the right one for that call | `garageComputers.lua` |
+| Other players on foot are invisible | A visible BeamMP unicycle variant | `garageComputers.lua` |
+| You have to stand exactly in front of a garage computer | Enlarged computer zones on West Coast USA (generated from the original level file), plus a range boost while playing on other maps | `levels/…`, `tools/zones/`, `garageComputers.lua` |
 | Traffic costs a lot of performance on every PC | Traffic spawns as simplified vehicles, and BeamMP sends that model to everyone | `join.lua`, `traffic.lua` |
 | A mission start deletes all your traffic and parked cars and spawns them again at its end. BeamMP builds other players' new cars only once you slow down (its spawn queue), so while you drive their new traffic is missing on your PC, and on its owner's PC you crash into it | On a server the cars are hidden for the mission instead (`gameplay_traffic.freezeState` / `unfreezeState` with `despawnVehicles` / `respawnVehicles` off) and shown again at its end; the visibility sync hides them for everyone | `traffic.lua`, `vehicles.lua` |
 | A mod car in someone's traffic is missing for players without the mod | The server turns off mod cars in the traffic (`trafficAllowMods`) | `join.lua`, server |
@@ -210,7 +210,8 @@ One line per problem. Each file starts with a comment that explains the details.
 | One place for Career-Convoy apps | The phone with an app registry (`phone.registerApp`); the UI app is only a tab at the screen edge | `phone.lua`, `ui/…/CareerConvoy-Phone` |
 | Sending money to other players | "Send" in the Bank app or `/pay`: the receiver accepts on the phone, then a two-step transfer that books each step exactly once, also after a crash, reconnect or server restart (`config/transfers.json`; the clients keep the ids they booked in the career save) | `money.lua`, server |
 | Jobs for everyone | The server keeps one job list and asks a client to make up each job. What all jobs share (taking, giving up, the route, the Jobs app, levels, a pay that arrives exactly once, also after a crash or reconnect: `config/payouts.json`, `convoy_jobPaid` / `convoy_jobPaidAck`) is in `jobs.lua`; each kind of job is a job type, see [Job types](#job-types) | `jobs.lua`, server, `ui/…/CareerConvoy-Phone` |
-| Job licenses that a client can't make up | The server keeps the licenses, their prices and who owns which (`config/licenses.json`, per profile). The License Office is a career marker on the map; buying one asks the buyer's client to debit the price (`convoy_licenseCharge` / `convoy_licenseChargeResult`), and `convoy_jobTake` refuses jobs of a type whose license you don't own | `licenses.lua`, server |
+| Licenses that a client can't make up | The server keeps the licenses, their prices and who owns which (`config/licenses.json`, per profile). The License Office is a career marker on the map (the Garage app sells the Dealer License too); buying one is a booking like a loan's: kept in `licenses.json` and sent to the buyer's client until it answers (`convoy_licenseCharge` / `convoy_licenseChargeResult`), which books each id once (`money.book`, the ids in the career save). `convoy_jobTake` refuses jobs of a type whose license you don't own | `licenses.lua`, server |
+| The game's market offers few cars: a seller gets one a minute and keeps it 10 minutes, about 10 per seller (`career/modules/vehicleShopping.lua`) | The Dealer License multiplies every seller's `vehicleGenerationMultiplier` in the map's facilities (`freeroam_facilities` keeps them once per map; the market reads them each time it fills up). Without the license and off a server the sellers get their own value back | `garage.lua` |
 | Job levels per player, but one job list for everyone | The server keeps every player's XP per job type (`config/progress.json`) and decides: which tiers you can take, your pay, the XP. It keeps tier 1 and every online player's highest tier stocked. See [Job levels](#job-levels) | server, `jobs.lua` |
 | Towing jobs (a job type) | A roadside spot (only a side with nothing in the way and ground at the road's height, so never inside a tunnel wall), an old car and a repair shop; the taker spawns the broken-down car (`jobBreakDown`), new damage lowers the pay. A crash: the car is spawned in the air, tilted (nose, tail, side, corner or roof first), and falls at the crash's speed, so the game's physics wrecks it (spawned with `safeSpawn = false`: the game's safe spawn would turn it onto its wheels and put it on the ground); it breaks down once it lies still. Faults use the game's own damage: engines `disable()`, gearboxes `onBreak()`, a friction clutch's `damageLockTorqueCoef`, the engine thermals' `applyDeformGroupDamageRadiator` / `applyDeformGroupDamageOilpan` (leaks), glass and lights through their deform groups | `towJobs.lua`, `careerConvoyTowJobs.lua` |
 | The speed limit of the road you drive on | `speedLimit.limitAt(pos)`: the nearest road (`map.findClosestRoad`) and its link's `speedLimit` (m/s), nil off the road. The UI app CareerConvoy-SpeedLimit shows it as a sign, rounded to 5, in km/h or mph (Lua sends both; the unit is the game's `uiUnitLength` unless the player picks one in the phone's Settings); taxi jobs use the same limit for speeding. When it shows is the player's choice in the phone's Settings (off by default, taxi rides, always; localStorage and a window event), and it hides while the menu is open | `speedLimit.lua`, `ui/…/CareerConvoy-SpeedLimit` |
@@ -315,6 +316,8 @@ Every icon of the UI apps is in **one file**, `client/ui/careerConvoy/icons.svg`
   | Tow | `#e8730c` |
   | Straps | `#c9971c` |
   | Fuel | `#2a9d55` |
+  | Bank | `#7a4fd0` |
+  | Garage | `#b23a48` |
   | Apps | `#1597a8` |
   | Settings | `#6e7581` |
 

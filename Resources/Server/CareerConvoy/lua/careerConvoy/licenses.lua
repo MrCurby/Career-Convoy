@@ -1,20 +1,30 @@
--- Career-Convoy :: job licenses: what is for sale and who owns which (server)
+-- Career-Convoy :: licenses: what is for sale and who owns which (server)
 --
--- Players buy licenses at the license office (licenses.lua on the client). The server keeps the
--- licenses for sale and their prices (FOR_SALE) and who owns which (config/licenses.json, per
--- profile like progress.json), so a client can't make up a license or pay less.
--- Money lives in the buyer's save, so for a purchase the server asks the buyer's
--- client to debit the price (convoy_licenseCharge); once it answers ok (convoy_licenseChargeResult),
--- the license is theirs. No answer within PURCHASE_TIMEOUT s: the purchase is dropped.
--- A license with a jobType is needed to take jobs of that type (convoy_jobTake, jobs.lua); the Jobs
--- app shows which one is missing.
--- owned[profile][id] = {at (os.time() of the purchase), price}
+-- Players buy licenses at the license office and in the Garage app (licenses.lua and garage.lua on
+-- the client). The server keeps the licenses for sale and their prices (FOR_SALE) and who owns which
+-- (config/licenses.json, per profile like progress.json), so a client can't make up a license or
+-- pay less.
+--   job licenses  a license with a jobType is needed to take jobs of that type (convoy_jobTake,
+--                 jobs.lua); the Jobs app shows which one is missing
+--   Dealer License  more cars at every dealer (the client's garage.lua)
+-- Money lives in the buyer's save, so a purchase is a booking like a loan's (loans.lua): kept in
+-- licenses.json and sent (convoy_licenseCharge) every RESEND s while the buyer plays, until their
+-- client answers (convoy_licenseChargeResult). The client books each id once and keeps the ids in
+-- its career save (money.lua), so a lost answer, a crash or a server restart never charges twice or
+-- loses the money. Answered ok: the license is theirs; refused (not enough money): nothing changes.
+-- One purchase at a time per profile.
+--
+-- licenses.json: {version = 1, profiles = {[profile] = {[license id] = {at, price}}},
+--                 purchases = {[profile] = {id, license, price}}}
+--   at        os.time() of the purchase
+--   purchases the purchase that waits for the client's answer
 --
 -- MESSAGES  (in: from a client, out: to a client)
 --   in   convoy_licensesRequest      the shop again
 --   in   convoy_licenseBuy           {license}  buy this license
 --   out  convoy_licenseCharge        {id, license, name, price}  debit the price from your save
---   in   convoy_licenseChargeResult  {id, ok, reason}  debited (or not)
+--                                    (again until answered)
+--   in   convoy_licenseChargeResult  {id, ok, reason}  debited (or refused)
 --   out  convoy_licenses             {list = [{id, name, price, jobType, owned, buying}], message}
 
 local util = require("careerConvoy.util")
@@ -29,10 +39,11 @@ local FOR_SALE = {
 	{ id = "towing", name = "Towing License", price = 5000, jobType = "tow" },
 	{ id = "taxi", name = "Taxi License", price = 5000, jobType = "taxi" },
 	{ id = "cashTransport", name = "Cash Transport License", price = 20000, jobType = "cash" },
+	{ id = "dealer", name = "Dealer License", price = 25000 },
 }
-local PURCHASE_TIMEOUT = 30
-local owned = {}
-local purchases = {} -- purchase id -> {id, player, license, createdAt}
+local RESEND = 10 -- s between sending an open purchase again
+local owned = {} -- profile -> license id -> {at, price}
+local purchases = {} -- profile -> {id, license, price, sentAt}
 local purchaseCounter = 0
 
 local function forSale(id)
@@ -45,7 +56,11 @@ local function forSale(id)
 end
 
 local function save()
-	util.writeJson(FILE, { version = 1, profiles = owned })
+	local stored = {}
+	for profile, purchase in pairs(purchases) do
+		stored[profile] = { id = purchase.id, license = purchase.license, price = purchase.price }
+	end
+	util.writeJson(FILE, { version = 1, profiles = owned, purchases = stored })
 end
 
 local function owns(profile, id)
@@ -62,18 +77,10 @@ function licenses.missing(player_id, jobType)
 	return nil
 end
 
-local function pendingPurchase(player_id)
-	for _, purchase in pairs(purchases) do
-		if purchase.player == player_id then
-			return purchase
-		end
-	end
-	return nil
-end
-
 -- The shop for this player: {list = [{id, name, price, jobType, owned, buying}], message}
 function licenses.send(player_id, note)
-	local profile, pending = profiles.ofPlayer(player_id), pendingPurchase(player_id)
+	local profile = profiles.ofPlayer(player_id)
+	local pending = profile and purchases[profile]
 	local list = {}
 	for _, license in ipairs(FOR_SALE) do
 		table.insert(list, {
@@ -88,6 +95,17 @@ function licenses.send(player_id, note)
 	util.send(player_id, "convoy_licenses", { list = list, message = note })
 end
 
+-- Sends the open purchase of a profile to the player who plays it (again until answered).
+local function sendPurchase(player_id, purchase)
+	local license = forSale(purchase.license)
+	purchase.sentAt = util.now()
+	util.send(
+		player_id,
+		"convoy_licenseCharge",
+		{ id = purchase.id, license = purchase.license, name = license.name, price = purchase.price }
+	)
+end
+
 --== Called by main.lua ========================================================
 
 function licenses.load()
@@ -97,7 +115,7 @@ function licenses.load()
 	if not value then
 		return
 	end
-	owned = {}
+	owned, purchases = {}, {}
 	for profile, list in pairs(value.profiles) do
 		if type(profile) == "string" and type(list) == "table" then
 			for id, license in pairs(list) do
@@ -108,25 +126,31 @@ function licenses.load()
 			end
 		end
 	end
-end
-
--- Every second: purchases without an answer are dropped (nothing was debited, or the player is gone).
-function licenses.tick()
-	for id, purchase in pairs(purchases) do
-		if util.now() - purchase.createdAt > PURCHASE_TIMEOUT then
-			purchases[id] = nil
-			if players.isConnected(purchase.player) then
-				licenses.send(purchase.player, "Purchase failed. Try again.")
-			end
+	for profile, purchase in pairs(type(value.purchases) == "table" and value.purchases or {}) do
+		local license = type(purchase) == "table" and forSale(purchase.license)
+		local price = license and tonumber(purchase.price)
+		if type(profile) == "string" and license and type(purchase.id) == "string" and price and price >= 0 then
+			purchases[profile] = { id = purchase.id, license = license.id, price = price }
 		end
 	end
 end
 
-function licenses.leave(player_id)
-	for id, purchase in pairs(purchases) do
-		if purchase.player == player_id then
-			purchases[id] = nil
+-- Every second: open purchases go out again while their buyer plays.
+function licenses.tick()
+	local now = util.now()
+	for _, player_id in ipairs(players.playing()) do
+		local purchase = purchases[profiles.ofPlayer(player_id)]
+		if purchase and now - (purchase.sentAt or -math.huge) >= RESEND then
+			sendPurchase(player_id, purchase)
 		end
+	end
+end
+
+-- A player leaves: their open purchase goes out at once when they are back.
+function licenses.leave(player_id)
+	local purchase = purchases[profiles.ofPlayer(player_id)]
+	if purchase then
+		purchase.sentAt = nil
 	end
 end
 
@@ -150,43 +174,49 @@ function licenses.events.convoy_licenseBuy(player_id, data)
 		licenses.send(player_id, "Your career is not running yet.")
 		return
 	end
-	if owns(profiles.ofPlayer(player_id), license.id) then
+	local profile = profiles.ofPlayer(player_id)
+	if owns(profile, license.id) then
 		licenses.send(player_id)
 		return
 	end
-	if pendingPurchase(player_id) then
+	if purchases[profile] then
 		licenses.send(player_id, "Your last purchase is still going.")
 		return
 	end
 	purchaseCounter = purchaseCounter + 1
-	local id = string.format("%d-%d", math.floor(util.now() * 1000), purchaseCounter)
-	purchases[id] = { id = id, player = player_id, license = license.id, createdAt = util.now() }
-	util.send(
-		player_id,
-		"convoy_licenseCharge",
-		{ id = id, license = license.id, name = license.name, price = license.price }
-	)
+	-- unique across server restarts: the clients keep the ids they booked
+	local purchase = {
+		id = string.format("license-%d-%d", os.time(), purchaseCounter),
+		license = license.id,
+		price = license.price,
+	}
+	purchases[profile] = purchase
+	save()
+	sendPurchase(player_id, purchase)
 	licenses.send(player_id)
 end
 
--- The client debited the price (or not): {id, ok, reason}
+-- The client debited the price (or refused): {id, ok, reason}
 function licenses.events.convoy_licenseChargeResult(player_id, data)
 	local message = util.decodeTable(data)
-	local purchase = message and type(message.id) == "string" and purchases[message.id]
-	if not purchase or purchase.player ~= player_id then
+	local profile = profiles.ofPlayer(player_id)
+	local purchase = profile and purchases[profile]
+	if not message or not purchase or message.id ~= purchase.id then
 		return
 	end
-	purchases[purchase.id] = nil
+	purchases[profile] = nil
 	local license = forSale(purchase.license)
 	if message.ok ~= true then
-		licenses.send(player_id, tostring(message.reason or "Not enough money."))
+		save()
+		licenses.send(player_id, util.checkedText(message.reason, 64) or "Not enough money.")
 		return
 	end
-	local profile = profiles.ofPlayer(player_id)
 	owned[profile] = owned[profile] or {}
-	owned[profile][license.id] = { at = os.time(), price = license.price }
+	owned[profile][license.id] = { at = os.time(), price = purchase.price }
 	save()
-	util.log(string.format("%s bought the %s for $%d", players.name(player_id), license.name, license.price))
+	util.log(
+		string.format("%s bought the %s for %s", players.name(player_id), license.name, util.dollars(purchase.price))
+	)
 	licenses.send(player_id)
 	util.notify(player_id, license.name .. " bought!", "check")
 end

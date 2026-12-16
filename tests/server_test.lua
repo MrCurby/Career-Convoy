@@ -514,19 +514,33 @@ convoy_fuelDelivered(1, json.encode({ station = "apex", fuel = "gasoline", amoun
 check(countTo(0, "convoy_fuelPrices") == fpCount, "switched off: deliveries change nothing")
 onConsoleInput("convoy set server.fuelEconomy true")
 
---== Licenses ==
+--== Licenses: bought exactly once; the price is asked for again until the client answers ==
+local licensesFile = configDir .. "/licenses.json"
 -- buying one: the server asks the client to pay, the client says ok
 local function giveLicense(id, license)
 	convoy_licenseBuy(id, json.encode({ license = license }))
 	local charge = lastTo(id, "convoy_licenseCharge")
 	convoy_licenseChargeResult(id, json.encode({ id = charge.id, ok = true }))
 end
-do
-	convoy_licensesRequest(1)
+local function shopOf(id)
+	convoy_licensesRequest(id)
 	local shop = {}
-	for _, license in ipairs(lastTo(1, "convoy_licenses").list) do
+	for _, license in ipairs(lastTo(id, "convoy_licenses").list) do
 		shop[license.id] = license
 	end
+	return shop
+end
+local function readLicenses()
+	local file = io.open(licensesFile)
+	if not file then
+		return {}
+	end
+	local text = file:read("*a")
+	file:close()
+	return json.decode(text)
+end
+do
+	local shop = shopOf(1)
 	check(
 		shop.towing and shop.towing.jobType == "tow" and shop.towing.price == 5000 and not shop.towing.owned,
 		"the shop: a Towing License for tow jobs, $5,000"
@@ -535,12 +549,55 @@ do
 		shop.taxi and shop.taxi.jobType == "taxi" and shop.taxi.price == 5000 and shop.taxi.name == "Taxi License",
 		"the shop: a Taxi License for taxi jobs, $5,000"
 	)
+	check(
+		shop.dealer
+			and shop.dealer.price == 25000
+			and shop.dealer.jobType == nil
+			and shop.dealer.name == "Dealer License",
+		"the shop: a Dealer License for $25,000, for no job"
+	)
 	giveLicense(1, "taxi")
-	local owned = {}
-	for _, license in ipairs(lastTo(1, "convoy_licenses").list) do
-		owned[license.id] = license.owned
-	end
-	check(owned.taxi == true and owned.towing == false, "Ben buys the Taxi License: only that one is his")
+	shop = shopOf(1)
+	check(shop.taxi.owned == true and shop.towing.owned == false, "Ben buys the Taxi License: only that one is his")
+
+	-- no answer: the price is asked for again, also after a restart; one purchase at a time
+	convoy_licenseBuy(1, json.encode({ license = "dealer" }))
+	local charge = lastTo(1, "convoy_licenseCharge")
+	local charges = countTo(1, "convoy_licenseCharge")
+	check(charge.license == "dealer" and charge.price == 25000, "Dealer License: Ben's client is asked for $25,000")
+	check(shopOf(1).dealer.buying == true, "the shop shows it as buying")
+	convoy_licenseBuy(1, json.encode({ license = "towing" }))
+	check(countTo(1, "convoy_licenseCharge") == charges, "licenses: one purchase at a time")
+	fakeTime = fakeTime + 10
+	convoy_tick()
+	check(
+		countTo(1, "convoy_licenseCharge") == charges + 1 and lastTo(1, "convoy_licenseCharge").id == charge.id,
+		"licenses: no answer, the same purchase is asked for again"
+	)
+	check(readLicenses().purchases.ben.id == charge.id, "licenses: the open purchase is saved")
+	onInit()
+	convoy_tick()
+	check(
+		countTo(1, "convoy_licenseCharge") == charges + 2 and lastTo(1, "convoy_licenseCharge").id == charge.id,
+		"licenses: after a restart the open purchase is asked for again"
+	)
+	convoy_licenseChargeResult(1, json.encode({ id = charge.id, ok = true }))
+	check(shopOf(1).dealer.owned == true, "licenses: answered ok, the Dealer License is Ben's")
+	check(next(readLicenses().purchases) == nil and readLicenses().profiles.ben.dealer ~= nil, "licenses: saved")
+	fakeTime = fakeTime + 10
+	convoy_tick()
+	check(countTo(1, "convoy_licenseCharge") == charges + 2, "licenses: answered, not asked again")
+
+	-- refused (not enough money): no license
+	convoy_licenseBuy(1, json.encode({ license = "towing" }))
+	local refused = lastTo(1, "convoy_licenseCharge")
+	convoy_licenseChargeResult(1, json.encode({ id = refused.id, ok = false, reason = "Not enough money." }))
+	check(
+		shopOf(1).towing.owned == false and next(readLicenses().purchases) == nil,
+		"licenses: refused, nothing bought and nothing open"
+	)
+	convoy_licenseChargeResult(1, json.encode({ id = refused.id, ok = true }))
+	check(shopOf(1).towing.owned == false, "licenses: a late answer to a closed purchase changes nothing")
 end
 
 --== Loans: taken, paid back by the hour of play, paid off; every booking kept until confirmed ==
@@ -622,12 +679,12 @@ do
 	payOff = lastTo(20, "convoy_loanBook")
 	convoy_loanBooked(20, json.encode({ id = payOff.id, ok = true }))
 	state = lastTo(20, "convoy_loan")
-	check(
-		state.loan == nil and state.steps[2].open and not state.steps[3].open,
-		"loans: paid off, the next step opens"
-	)
+	check(state.loan == nil and state.steps[2].open and not state.steps[3].open, "loans: paid off, the next step opens")
 	local saved = readLoans().profiles.lena
-	check(saved.loan == nil and saved.unlocked == 2 and next(saved.bookings) == nil, "loans.json: paid off, step 2 open")
+	check(
+		saved.loan == nil and saved.unlocked == 2 and next(saved.bookings) == nil,
+		"loans.json: paid off, step 2 open"
+	)
 	leave(20)
 end
 

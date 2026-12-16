@@ -2,9 +2,9 @@
 --
 -- The server drives /pay and "Send" in the Bank app: it asks whether the money is there, rings the
 -- receiver's phone, then has the sender debited and the receiver credited (or the sender refunded).
--- Each transfer id is booked at most once (money.book; loans.lua books a loan's money the same
--- way). Which ids were booked (or refused) is kept in the career save (BOOKED_FILE), written
--- together with the money, so a message that comes again –
+-- Each transfer id is booked at most once (money.book; loans.lua books a loan's money and
+-- licenses.lua a license's price the same way). Which ids were booked (or refused) is kept in the
+-- career save (BOOKED_FILE), written together with the money, so a message that comes again –
 -- also after a reconnect, a crash or a server restart – is only answered. With check the server
 -- only asks whether the id was booked: nothing is booked then, and an id not booked yet is
 -- refused for good.
@@ -20,7 +20,7 @@ local BOOKED_MAX = 200 -- ids kept per save (the newest)
 
 -- kind -> id -> true (booked) | false (refused)
 local function noIds()
-	return { debit = {}, credit = {}, loan = {} }
+	return { debit = {}, credit = {}, loan = {}, license = {} }
 end
 local booked = noIds()
 local order = {} -- {kind, id} in the order they came, oldest first
@@ -56,7 +56,7 @@ local function answered(kind, message, event)
 end
 
 --- Books a change of money the server sends (below 0: taken from the save) once per id; `kind`
---- keeps its own ids ("debit", "credit", "loan"). They are written with the career save, so a
+--- keeps its own ids ("debit", "credit", "loan", "license"). They are written with the career save, so a
 --- message that comes again is only answered. With needsMoney it is refused – for good – without
 --- enough money. Returns:
 ---   true, nil, isNew   booked (isNew: just now, not before)
