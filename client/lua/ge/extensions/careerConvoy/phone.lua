@@ -2,9 +2,10 @@
 --
 -- A phone in the game, the home for Career-Convoy apps. The home screen shows the server time,
 -- how long until day or night (with a bar), the number of players and the app grid. Apps so far:
--- Jobs (jobs.lua), Tow (tow.lua), Straps (straps.lua), Fuel (fuel.lua), Apps and Settings (the
--- phone's own, registered here: Apps installs and removes apps, Settings picks wallpaper and app
--- icons, kept by the window on this PC, and whether the welcome dialog shows at start, welcome.lua).
+-- Jobs (jobs.lua), Tow (tow.lua), Straps (straps.lua), Fuel (fuel.lua), Bank (bank.lua), Apps and
+-- Settings (the phone's own, registered here: Apps installs and removes apps, Settings picks
+-- wallpaper and app icons, kept by the window on this PC, and whether the welcome dialog shows at
+-- start, welcome.lua).
 --
 -- The UI is the app ui/modules/apps/CareerConvoy-Phone/: a small tab with a phone icon at the
 -- right screen edge (below the menu); the phone itself opens above it. Key: F4 by default
@@ -17,8 +18,8 @@
 --                                   order = 10, onOpen = function() ... end, onClose = ...})
 -- The phone shows every registered app on the home screen; a tap calls uiOpenApp(id), which
 -- calls the app's onOpen; leaving the app (home, putting the phone away) calls uiCloseApp(id) ->
--- onClose. Apps are only listed while client.phone is on. Jobs, Tow, Straps, Fuel, Apps and Settings
--- have their own screens in the phone window (apps/<id>.html).
+-- onClose. Apps are only listed while client.phone is on. Jobs, Tow, Straps, Fuel, Bank, Apps and
+-- Settings have their own screens in the phone window (apps/<id>.html).
 --
 -- icon: the name of an icon in ui/careerConvoy/icons.svg ("jobs", "tow", ...), else a short text (letter).
 -- color: the icon's color with the "Colors" app icons (Settings); the other icon themes don't use it.

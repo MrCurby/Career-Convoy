@@ -58,6 +58,7 @@ function settings.forPlayer(player_id)
 		allowPlayerSettings = config.server.allowPlayerSettings == true,
 		allowTeleport = config.server.allowTeleport == true,
 		jobs = config.server.jobs == true,
+		allowPayments = config.server.allowPayments == true,
 		players = #players.joined(),
 	}
 	return playerSettings

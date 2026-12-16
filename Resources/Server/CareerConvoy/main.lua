@@ -24,6 +24,7 @@
 --   environment  the time of day (day and night at different speeds, or real time)
 --   fuel         shared fuel prices: deliveries make fuel cheaper for everyone
 --   money        money transfers between players, booked exactly once
+--   loans        loans from the bank, paid back by the hour of play, booked exactly once
 --   levels       every player's job levels, which unlock harder and better-paid jobs
 --   licenses     job licenses for sale, and who owns which
 --   payouts      the pay of finished jobs, credited exactly once
@@ -49,6 +50,7 @@
 --   transfers.json   money transfers between players that aren't finished yet
 --   progress.json    job levels: XP per profile and job type
 --   licenses.json    who owns which job license, per profile
+--   loans.json       loans per profile: what is left, the steps that are open, open bookings
 --
 -- "dev" here; a release stamps its version in when packaging (tools/package.sh)
 local VERSION = "dev"
@@ -69,6 +71,7 @@ local MODULES = {
 	"environment",
 	"fuel",
 	"money",
+	"loans",
 	"levels",
 	"licenses",
 	"payouts",

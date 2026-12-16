@@ -66,7 +66,7 @@
 				<!-- an open app: the app bar, then the app's screen -->
 				<div class="convoy-phone-appview" ng-if="currentApp">
 					<div class="convoy-phone-appbar">
-						<!-- back: from a page inside an app (a job type in Jobs) to its start page, else home -->
+						<!-- back: from a page inside an app (a job type in Jobs, Send or Loan in Bank) to its start page, else home -->
 						<button class="convoy-phone-back" ng-click="goBack()">
 							<convoy-phone-icon name="chevron-left"></convoy-phone-icon>
 							<span ng-bind="canGoBackInApp() ? currentApp.title : 'Home'"></span>
@@ -81,7 +81,7 @@
 						<span class="convoy-phone-dim-text" ng-if="jobs.active.distance !== undefined"
 							ng-bind="formatDistance(jobs.active.distance)"></span>
 					</button>
-					<!-- an app that needs the server (Jobs, Tow, Straps, Fuel; appStatus in app.js): "Loading…" until
+					<!-- an app that needs the server (Jobs, Tow, Straps, Fuel, Bank; appStatus in app.js): "Loading…" until
 					     its data is there, "No connection" without the server, else its screen -->
 					<div class="convoy-phone-appbody convoy-phone-appbody-center" ng-if="appStatus() === 'loading'" role="status">
 						<div class="convoy-phone-empty">

@@ -1,9 +1,10 @@
--- Career-Convoy :: money transfers between players (client side)
+-- Career-Convoy :: money transfers between players, and booking money exactly once (client side)
 --
--- The server drives /pay: it asks whether the money is there, rings the receiver's phone, then
--- has the sender debited and the receiver credited (or the sender refunded).
--- Each transfer id is booked at most once. Which ids were booked (or refused) is kept in the
--- career save (BOOKED_FILE), written together with the money, so a message that comes again –
+-- The server drives /pay and "Send" in the Bank app: it asks whether the money is there, rings the
+-- receiver's phone, then has the sender debited and the receiver credited (or the sender refunded).
+-- Each transfer id is booked at most once (money.book; loans.lua books a loan's money the same
+-- way). Which ids were booked (or refused) is kept in the career save (BOOKED_FILE), written
+-- together with the money, so a message that comes again –
 -- also after a reconnect, a crash or a server restart – is only answered. With check the server
 -- only asks whether the id was booked: nothing is booked then, and an id not booked yet is
 -- refused for good.
@@ -17,7 +18,11 @@ local util
 local BOOKED_FILE = "/career/careerConvoyPayments.json" -- in the career save
 local BOOKED_MAX = 200 -- ids kept per save (the newest)
 
-local booked = { debit = {}, credit = {} } -- kind -> id -> true (booked) | false (refused)
+-- kind -> id -> true (booked) | false (refused)
+local function noIds()
+	return { debit = {}, credit = {}, loan = {} }
+end
+local booked = noIds()
 local order = {} -- {kind, id} in the order they came, oldest first
 
 local function validAmount(amount)
@@ -48,6 +53,32 @@ local function answered(kind, message, event)
 	end
 	util.send(event, { id = message.id, ok = known == true })
 	return true
+end
+
+--- Books a change of money the server sends (below 0: taken from the save) once per id; `kind`
+--- keeps its own ids ("debit", "credit", "loan"). They are written with the career save, so a
+--- message that comes again is only answered. With needsMoney it is refused – for good – without
+--- enough money. Returns:
+---   true, nil, isNew   booked (isNew: just now, not before)
+---   false, reason      refused, now or before
+---   nil, reason        can't book now (career not running): nothing kept, the server asks again
+function money.book(kind, id, amount, label, needsMoney)
+	local known = booked[kind][id]
+	if known ~= nil then
+		return known, known == false and "refused before" or nil, false
+	end
+	local current = util.money()
+	if not util.careerActive() or not current then
+		return nil, "career not active"
+	end
+	if needsMoney and current < -amount then
+		remember(kind, id, false)
+		return false, "not enough money"
+	end
+	career_modules_playerAttributes.addAttributes({ money = amount }, { tags = { "gameplay" }, label = label })
+	remember(kind, id, true)
+	util.saveCareer("money")
+	return true, nil, true
 end
 
 local function receiveFunds(data)
@@ -104,27 +135,15 @@ local function receiveDebit(data)
 		return
 	end
 	local amount = validAmount(message.amount)
-	local reason = nil
-	local current = util.money()
 	if not amount then
-		reason = "invalid amount"
-	elseif not util.careerActive() or not current then
-		reason = "career not active"
-	elseif current < amount then
-		reason = "not enough money"
-	end
-	if reason then
-		util.send("convoy_payDebitResult", { id = message.id, ok = false, reason = reason })
+		util.send("convoy_payDebitResult", { id = message.id, ok = false, reason = "invalid amount" })
 		return
 	end
-	career_modules_playerAttributes.addAttributes(
-		{ money = -amount },
-		{ tags = { "gameplay" }, label = "Payment to " .. tostring(message.to) }
-	)
-	remember("debit", message.id, true)
-	util.saveCareer("money")
-	util.send("convoy_payDebitResult", { id = message.id, ok = true })
-	util.toast("info", string.format("-$%d to %s", amount, tostring(message.to)))
+	local ok, reason = money.book("debit", message.id, -amount, "Payment to " .. tostring(message.to), true)
+	util.send("convoy_payDebitResult", { id = message.id, ok = ok == true, reason = reason })
+	if ok then
+		util.toast("info", string.format("-$%d to %s", amount, tostring(message.to)))
+	end
 end
 
 local function receiveCredit(data)
@@ -133,13 +152,11 @@ local function receiveCredit(data)
 		return
 	end
 	local amount = validAmount(message.amount)
-	if not amount or not util.careerActive() then
-		return
-	end -- no answer -> the server asks again later
 	local label = message.refund and "Refund" or ("Payment from " .. tostring(message.from))
-	career_modules_playerAttributes.addAttributes({ money = amount }, { tags = { "gameplay" }, label = label })
-	remember("credit", message.id, true)
-	util.saveCareer("money")
+	-- not booked (career not running): no answer, the server asks again later
+	if not amount or not money.book("credit", message.id, amount, label) then
+		return
+	end
 	util.send("convoy_payCreditAck", { id = message.id, ok = true })
 	util.toast("success", string.format("+$%d – %s", amount, label))
 end
@@ -148,7 +165,7 @@ end
 
 -- The game loads a career save: the ids of that save.
 function money.onSetProfile(currentSavePath)
-	booked, order = { debit = {}, credit = {} }, {}
+	booked, order = noIds(), {}
 	if type(currentSavePath) ~= "string" or type(rawget(_G, "jsonReadFile")) ~= "function" then
 		return
 	end
