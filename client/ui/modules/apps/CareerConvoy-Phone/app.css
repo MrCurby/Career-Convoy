@@ -138,7 +138,7 @@
 /* buttons start from nothing (before everything that sets their look) */
 .convoy-phone-btn, .convoy-phone-back, .convoy-phone-app, .convoy-phone-jobstrip, .convoy-phone-row, .convoy-phone-seg button,
 .convoy-phone-jobtype, .convoy-phone-duty, .convoy-phone-option, .convoy-phone-homebar, .convoy-phone-level-toggle, .convoy-phone-switch-button,
-.convoy-phone-setting-switch {
+.convoy-phone-setting-switch, .convoy-phone-garage-car-head {
 	margin: 0; border: none; background: none; color: inherit; font-family: inherit; font-size: inherit;
 	text-align: inherit; cursor: pointer;
 }
@@ -681,13 +681,27 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-garage-full .convoy-phone-bar i { background: var(--convoy-phone-warn); }
 /* a license that needs another one first: what to buy, in amber */
 .convoy-phone-item-text .convoy-phone-garage-needs { color: var(--convoy-phone-warn); font-weight: 700; }
-/* a car: its name, where it is below it, tags (Repair, Loaned) at the end, its buttons (Find, Call,
-   Store) below; on its way to you a ring that fills instead of its icon */
-.convoy-phone-garage-car { padding: var(--convoy-phone-space-3) 10px; flex-wrap: wrap; row-gap: var(--convoy-phone-space-2); }
-/* the car's buttons in a row of their own, below its name */
-.convoy-phone-garage-actions { flex-basis: 100%; display: flex; gap: var(--convoy-phone-space-2); padding-left: 42px; }
-.convoy-phone-garage-car .convoy-phone-ring { --convoy-phone-ring-size: 32px; }
+/* a car: a row to tap (its icon, its name over up to two lines, where it is below, a chevron); open,
+   its buttons (Find, Call, Store, Repair) below; on its way to you a ring that fills instead of its icon */
+.convoy-phone-garage-car { display: flex; flex-direction: column; gap: var(--convoy-phone-space-2); padding: 0; }
+.convoy-phone-garage-car-head {
+	display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: var(--convoy-phone-space-3) 10px;
+	border-radius: inherit; color: inherit; text-align: left;
+}
+.convoy-phone-garage-car-head:hover { background-color: var(--convoy-phone-white-soft); }
+.convoy-phone-garage-car-head .convoy-phone-item-text b {
+	white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2;
+}
+.convoy-phone-garage-tag { color: var(--convoy-phone-warn-text); font-weight: 700; }
+.convoy-phone-garage-chevron { flex: none; width: var(--convoy-phone-icon-s); height: var(--convoy-phone-icon-s); opacity: 0.6; }
+.convoy-phone-garage-car .convoy-phone-ring { --convoy-phone-ring-size: 32px; flex: none; }
 .convoy-phone-garage-car .convoy-phone-ring .convoy-phone-icon { width: var(--convoy-phone-icon-s); height: var(--convoy-phone-icon-s); }
+/* the open car's buttons, below its name */
+.convoy-phone-garage-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--convoy-phone-space-2); padding: 0 10px var(--convoy-phone-space-3) 52px; }
+/* the repair: insurance or private, a row per speed with its price, Back */
+.convoy-phone-garage-repair { display: flex; flex-direction: column; gap: var(--convoy-phone-space-2); padding: 0 10px var(--convoy-phone-space-3); }
+.convoy-phone-garage-repair-choice { justify-content: space-between; }
+.convoy-phone-garage-back { align-self: flex-start; }
 
 /*== Settings app (apps/settings.html): a section per topic, in it a card with a row per setting ==*/
 .convoy-phone-settings { gap: var(--convoy-phone-space-4); }

@@ -4,8 +4,8 @@
 --   cars    every car of your career (the game's inventory, career_modules_inventory): where it is
 --           (you drive it, out in the world with its distance, stored, on its way after buying it,
 --           at the repair shop), "Find": the route to a car that is out, "Call": the car comes
---           to you (see "Calling a car" below), and "Store": a car that is out goes back to the
---           garage (see "Storing a car")
+--           to you (see "Calling a car" below), "Store": a car that is out goes back to the
+--           garage, and "Repair": a damaged car goes to the shop (see "Storing and repairing a car")
 --   spaces  how many cars you own and how many you may own; more spaces are for sale, SPACES_PER_STEP
 --           at a time (the server's garage.lua knows the prices; how many you bought is kept in
 --           the career save, SAVE_FILE, like your money and cars)
@@ -587,51 +587,213 @@ local function followCall(elapsed)
 	deliver(inventoryModule)
 end
 
---== Storing a car =================================================================
+--== Storing and repairing a car ===================================================
 -- "Store" sends a car that is out back to the garage, free; the next "Call" or "Retrieve" at a
--- garage computer brings it back with the same damage. First the game reads its damage into the
--- save (the inventory's updatePartConditions, as before saving), then the car goes
--- (removeVehicleObject, as when the career puts a car away). Not the car you drive or a loaned one,
--- and not when no car can be called either (carsBlockedNow).
+-- garage computer brings it back with the same damage. "Repair" sends a damaged car that is out or
+-- stored to the repair shop with the choices and prices of the garage computer's repair screen
+-- (career/modules/insurance/repairScreen.lua, getRepairData), and the game's own repair
+-- (the insurance module's startRepair): insured, a claim for the deductible, in the policy's repair
+-- time or (for a price) at once; privately, the damage plus PRIVATE_REPAIRS' price for the time.
+-- A repair with time takes the car to the shop, then it waits in the garage. First the game reads
+-- the car's damage into the save (the inventory's updatePartConditions, as before saving): the
+-- price is the one of that damage. Not the car you drive or a loaned one, and not when no car can
+-- be called either (carsBlockedNow). While the app is open the damage of your cars that are out is
+-- read every DAMAGE_EVERY s, so "Needs repair" and the prices are up to date.
 
-local STORE_GIVE_UP = 10 -- s to wait for the car's damage before trying again is allowed
+local SEND_GIVE_UP = 10 -- s to wait for the car's damage before trying again is allowed
+local DAMAGE_EVERY = 10 -- s between reading the damage of your cars that are out, while the app is open
+-- a private repair: s at the shop and $ on top of the damage (as the garage computer has them)
+local PRIVATE_REPAIRS = {
+	{ id = 1, seconds = 0, price = 500 },
+	{ id = 2, seconds = 120, price = 350 },
+	{ id = 3, seconds = 300, price = 150 },
+	{ id = 4, seconds = 600, price = 50 },
+}
 
--- the car being stored: {id, name, left (s until the store is given up)}
-local storing = nil
+-- the car being sent away, while the game reads its damage: {id, name, to = "garage" | "shop",
+-- choice (the repair chosen), left (s until it is given up)}
+local sending = nil
+local sinceDamage = math.huge
 
--- The car's damage is in the save: now it can go.
-local function storeNow(inventoryModule, inventoryId)
-	if not storing or storing.id ~= inventoryId then
-		return
+local function insuranceModule()
+	local module = rawget(_G, "career_modules_insurance_insurance")
+	return type(module) == "table" and module or nil
+end
+
+-- A number of $ the insurance module gives (a number, or {money = …}).
+local function dollarsOf(value)
+	return tonumber(type(value) == "table" and value.money or value)
+end
+
+-- The insured repairs of a car, as the garage computer offers them: the policy's repair time for
+-- the deductible, and at once for the deductible plus that choice's price; {} if it isn't insured.
+local function insuredRepairs(insurance, inventoryId)
+	local ok, choices = pcall(function()
+		local insuranceId = insurance.getInvVehs()[inventoryId].insuranceId
+		if not insurance.doesInsuranceExist(insuranceId) then
+			return {}
+		end
+		local option = insurance.sanitizeCoverageOption(insuranceId, "repairTime", inventoryId)
+		local deductible = dollarsOf(insurance.getPlCoverageOptionValue(inventoryId, "deductible")) or 0
+		local list = {}
+		for _, choice in pairs(option.choices) do
+			local seconds = tonumber(choice.value)
+			if seconds and (choice.id == option.currentValueId or seconds == 0) then
+				local extra = choice.id == option.currentValueId and 0 or (dollarsOf(choice.premiumInfluence) or 0)
+				table.insert(list, {
+					id = "insurance-" .. tostring(choice.id),
+					insured = true,
+					seconds = seconds,
+					deductible = deductible,
+					extra = extra,
+					price = deductible + extra,
+				})
+			end
+		end
+		return list
+	end)
+	return ok and type(choices) == "table" and choices or {}
+end
+
+-- A car's repairs as the garage computer offers them, slowest first per kind: [{id, insured,
+-- seconds, price, canPay}], or nil (no damage the game knows, or its modules are missing). An
+-- insured repair may take you below $0, as at the computer; a private one needs the money.
+local function repairChoices(inventoryModule, inventoryId)
+	local insurance = insuranceModule()
+	local calculator = rawget(_G, "career_modules_valueCalculator")
+	if not insurance or type(calculator) ~= "table" or type(calculator.getRepairDetails) ~= "function" then
+		return nil
 	end
-	local name = storing.name
-	storing = nil
+	local okDetails, details = pcall(calculator.getRepairDetails, inventoryModule.getVehicles()[inventoryId])
+	local damage = okDetails and type(details) == "table" and tonumber(details.price)
+	if not damage then
+		return nil
+	end
+	local balance = util.money()
+	local choices = insuredRepairs(insurance, inventoryId)
+	for _, choice in ipairs(choices) do
+		choice.canPay = true
+	end
+	for _, repair in ipairs(PRIVATE_REPAIRS) do
+		local price = math.floor(damage + repair.price + 0.5)
+		table.insert(choices, {
+			id = "private-" .. repair.id,
+			insured = false,
+			seconds = repair.seconds,
+			damage = damage,
+			extra = repair.price,
+			price = price,
+			canPay = balance == nil or balance >= price,
+		})
+	end
+	table.sort(choices, function(first, second)
+		if first.insured ~= second.insured then
+			return first.insured
+		end
+		return first.seconds > second.seconds
+	end)
+	return choices
+end
+
+-- The car's damage is in the save: now it goes back to the garage.
+local function storeNow(inventoryModule, inventoryId, name)
 	inventoryModule.removeVehicleObject(inventoryId)
 	pcall(inventoryModule.setVehicleDirty, inventoryId)
-	if findingId == inventoryId then
+	util.log("I", "garage", name .. " stored")
+	util.toast("success", "Car stored.")
+end
+
+-- The car's damage is in the save: now it is repaired as chosen, for the price of that damage.
+local function repairNow(inventoryModule, inventoryId, name, choiceId)
+	local insurance = insuranceModule()
+	local choices = needsRepair(inventoryId) and repairChoices(inventoryModule, inventoryId)
+	local choice = nil
+	for _, candidate in ipairs(choices or {}) do
+		if candidate.id == choiceId then
+			choice = candidate
+		end
+	end
+	if not insurance or not choice then
+		util.toast("info", "No damage.")
+		return
+	end
+	if not choice.canPay then
+		util.toast("warning", "Not enough money.")
+		return
+	end
+	local cost = choice.insured and { deductible = choice.deductible, repairTime = choice.extra }
+		or { damage = choice.damage, repairTime = choice.extra }
+	local ok, errorMessage = pcall(
+		insurance.startRepair,
+		inventoryId,
+		{ isInsuranceRepair = choice.insured, repairTime = choice.seconds, cost = cost }
+	)
+	if not ok then
+		util.log("E", "garage", "repair failed: " .. tostring(errorMessage))
+		util.toast("warning", "Repair failed.")
+		return
+	end
+	util.log(
+		"I",
+		"garage",
+		string.format("%s repaired (%s) for %d, %d s", name, choice.id, choice.price, choice.seconds)
+	)
+	util.toast("success", choice.seconds > 0 and "Car at the shop." or "Car repaired.")
+end
+
+-- The car's damage is in the save: it goes where it was sent.
+local function sendNow(inventoryModule, inventoryId)
+	if not sending or sending.id ~= inventoryId then
+		return
+	end
+	local sent = sending
+	sending = nil
+	if sent.to == "garage" then
+		storeNow(inventoryModule, inventoryId, sent.name)
+	else
+		repairNow(inventoryModule, inventoryId, sent.name, sent.choice)
+	end
+	if findingId == inventoryId and not objectOf(inventoryModule, inventoryId) then
 		findingId = nil
 		util.clearRoute("garage")
 	end
-	util.log("I", "garage", name .. " stored")
-	util.toast("success", "Car stored.")
 	garage.push()
 end
 
--- Once a second: a store that got no answer from the car ends.
-local function followStore(elapsed)
-	if not storing then
+-- Once a second: a car that got no answer about its damage stays.
+local function followSend(elapsed)
+	if not sending then
 		return
 	end
-	storing.left = storing.left - elapsed
-	if storing.left <= 0 then
-		storing = nil
-		util.toast("warning", "Store failed.")
+	sending.left = sending.left - elapsed
+	if sending.left <= 0 then
+		sending = nil
+		util.toast("warning", "Try again.")
+	end
+end
+
+-- Every DAMAGE_EVERY s while the app is open: the game reads the damage of your cars that are out.
+local function readDamage(elapsed)
+	sinceDamage = sinceDamage + elapsed
+	local inventoryModule = inventory()
+	if not appOpen or sinceDamage < DAMAGE_EVERY or not inventoryModule then
+		return
+	end
+	sinceDamage = 0
+	if type(inventoryModule.updatePartConditions) ~= "function" then
+		return
+	end
+	for inventoryId, vehicle in pairs(inventoryModule.getVehicles()) do
+		if type(vehicle) == "table" and vehicle.owned and objectOf(inventoryModule, inventoryId) then
+			pcall(inventoryModule.updatePartConditions, nil, inventoryId)
+		end
 	end
 end
 
 --- Your cars, the one you drive first, then the nearest: [{id, name, plate, value, state, distance,
 --- seconds, damaged, loaned, finding, callPrice and callWait (one that can be called), calling =
---- {left, wait} (the one on its way to you), canStore (one that can go back to the garage), storing}].
+--- {left, wait} (the one on its way to you), canStore (one that can go back to the garage),
+--- repairs (one that can go to the shop: repairChoices), sending ("garage" | "shop": on its way)}].
 local function carList(inventoryModule)
 	local ok, vehicles = pcall(inventoryModule.getVehicles)
 	if not ok or type(vehicles) ~= "table" then
@@ -656,8 +818,12 @@ local function carList(inventoryModule)
 			if calling and calling.id == inventoryId then
 				car.calling = { left = math.max(0, calling.left), wait = calling.wait }
 			end
-			car.canStore = car.state == "out" and not car.loaned and not car.calling
-			car.storing = storing ~= nil and storing.id == inventoryId
+			car.sending = sending and sending.id == inventoryId and sending.to or nil
+			local canSend = not car.loaned and not car.calling and not car.sending
+			car.canStore = canSend and car.state == "out"
+			if canSend and car.damaged and (car.state == "out" or car.state == "stored") then
+				car.repairs = repairChoices(inventoryModule, inventoryId)
+			end
 			table.insert(list, car)
 		end
 	end
@@ -705,7 +871,8 @@ end
 
 --== The app =======================================================================
 
---- The state for the Garage app: {cars, calling (a car is on its way), storing (a car goes back),
+--- The state for the Garage app: {cars, calling (a car is on its way), sending (a car goes to the
+--- garage or the shop),
 --- spaces (spacesOf), market = [{id, name, icon, text, price, owned, buying, needs}] (the licenses the app
 --- sells; empty until the server sent them), balance}.
 function garage.state()
@@ -730,7 +897,7 @@ function garage.state()
 	return {
 		cars = inventoryModule and carList(inventoryModule) or {},
 		calling = calling ~= nil,
-		storing = storing ~= nil,
+		sending = sending ~= nil,
 		spaces = inventoryModule and spacesOf(inventoryModule) or nil,
 		market = market,
 		balance = util.money(),
@@ -748,7 +915,8 @@ local function setAppOpen(on)
 	appOpen = on == true
 	if appOpen then
 		util.send("convoy_licensesRequest", {})
-		util.send("convoy_garageRequest", {})
+		requestSpaces()
+		sinceDamage = math.huge -- the damage of your cars, at once
 		garage.push()
 	end
 end
@@ -778,7 +946,7 @@ end
 --- From the app: "Call" – the car comes to you (or a short line says why it can't).
 function garage.uiCall(inventoryId)
 	local inventoryModule = inventory()
-	if calling or storing or not inventoryModule then
+	if calling or sending or not inventoryModule then
 		return
 	end
 	local car
@@ -815,15 +983,16 @@ function garage.uiCancelCall()
 	garage.push()
 end
 
---- From the app: "Store" – a car that is out goes back to the garage (free).
-function garage.uiStore(inventoryId)
+-- Sends one of your cars to the garage or the shop, once the game read its damage; `allowed(car)`:
+-- whether the app may send this car there.
+local function sendCar(inventoryId, destination, choice, allowed)
 	local inventoryModule = inventory()
-	if storing or not inventoryModule or type(inventoryModule.removeVehicleObject) ~= "function" then
+	if sending or not inventoryModule or type(inventoryModule.removeVehicleObject) ~= "function" then
 		return
 	end
 	local car
 	for _, candidate in ipairs(carList(inventoryModule)) do
-		if candidate.id == tonumber(inventoryId) and candidate.canStore then
+		if candidate.id == tonumber(inventoryId) and allowed(candidate) then
 			car = candidate
 		end
 	end
@@ -835,15 +1004,33 @@ function garage.uiStore(inventoryId)
 		util.toast("warning", blocked)
 		return
 	end
-	storing = { id = car.id, name = car.name, left = STORE_GIVE_UP }
+	sending = { id = car.id, name = car.name, to = destination, choice = choice, left = SEND_GIVE_UP }
+	if not objectOf(inventoryModule, car.id) then
+		sendNow(inventoryModule, car.id) -- stored: its damage is in the save already
+		return
+	end
 	local ok = pcall(inventoryModule.updatePartConditions, nil, car.id, function()
-		storeNow(inventoryModule, car.id)
+		sendNow(inventoryModule, car.id)
 	end)
 	if not ok then
-		storing = nil
-		util.toast("warning", "Store failed.")
+		sending = nil
+		util.toast("warning", "Try again.")
 	end
 	garage.push()
+end
+
+--- From the app: "Store" – a car that is out goes back to the garage (free).
+function garage.uiStore(inventoryId)
+	sendCar(inventoryId, "garage", nil, function(car)
+		return car.canStore
+	end)
+end
+
+--- From the app: a repair (its id, from the car's repairs) – the car goes to the shop.
+function garage.uiRepair(inventoryId, choiceId)
+	sendCar(inventoryId, "shop", tostring(choiceId), function(car)
+		return car.repairs ~= nil
+	end)
 end
 
 --- From the app: "Buy" for a license of the market (the server asks to debit the price).
@@ -888,7 +1075,8 @@ local function update(elapsed)
 	runStep("spaces", applySpaces)
 	runStep("market", applyMarket)
 	runStep("call", followCall, elapsed)
-	runStep("store", followStore, elapsed)
+	runStep("send", followSend, elapsed)
+	runStep("damage", readDamage, elapsed)
 	runStep("route", followRoute)
 	runStep("app", garage.push)
 end
@@ -913,7 +1101,7 @@ end
 function garage.onBeamMPServerLeave()
 	findingId = nil
 	calling = nil
-	storing = nil
+	sending = nil
 	spacesForSale = nil
 	pcall(setImportDealer, false)
 	pcall(setDealerOffers, 1)
