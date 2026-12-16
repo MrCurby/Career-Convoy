@@ -370,6 +370,26 @@ local function putAt(object, place)
 	spawn.safeTeleport(object, position, rotation, nil, nil, nil, nil, false)
 end
 
+-- A stored car that was spawned is ready (its parts are set up): what "Retrieve" at the garage
+-- computer does then (career/modules/inventory.lua): a reset brings back this damage, not a new
+-- car; the tank gets the career's minimum; the save knows the car is out.
+local function readyAfterSpawn(inventoryModule, inventoryId)
+	local object = objectOf(inventoryModule, inventoryId)
+	if not object then
+		return
+	end
+	local vehicleBridge = rawget(_G, "core_vehicleBridge")
+	if vehicleBridge and type(vehicleBridge.executeAction) == "function" then
+		pcall(vehicleBridge.executeAction, object, "createPartConditionSnapshot", "beforeReset")
+		pcall(vehicleBridge.executeAction, object, "setPartConditionResetSnapshotKey", "beforeReset")
+	end
+	local fuel = rawget(_G, "career_modules_fuel")
+	if fuel and type(fuel.minimumRefuelingCheck) == "function" then
+		pcall(fuel.minimumRefuelingCheck, object:getID())
+	end
+	pcall(inventoryModule.setVehicleDirty, inventoryId)
+end
+
 -- The car is due: it comes now if it can; otherwise it waits and this runs again next time.
 local function deliver(inventoryModule)
 	local vehicles = inventoryModule.getVehicles()
@@ -397,15 +417,12 @@ local function deliver(inventoryModule)
 		return
 	end
 	if not object then
-		object = inventoryModule.spawnVehicle(calling.id)
+		local inventoryId = calling.id
+		object = inventoryModule.spawnVehicle(inventoryId, nil, function()
+			readyAfterSpawn(inventoryModule, inventoryId)
+		end)
 		if not object then
 			return endCall("Call failed.")
-		end
-		-- like "Retrieve" at the garage computer
-		pcall(inventoryModule.setVehicleDirty, calling.id)
-		local fuel = rawget(_G, "career_modules_fuel")
-		if fuel and type(fuel.minimumRefuelingCheck) == "function" then
-			pcall(fuel.minimumRefuelingCheck, object:getID())
 		end
 	end
 	putAt(object, place)
