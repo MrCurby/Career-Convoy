@@ -2,7 +2,9 @@
 --
 -- The room is a model of the mod (levels/west_coast_usa/art/shapes/careerConvoy/casino_room/,
 -- made by tools/casino/): floor, walls, ceiling and a door, hidden inside the casino building.
--- It is placed when the map is ready (like the building signs) and removed when you leave the
+-- The building is about 15 m wide and 30 m deep, so the room lies lengthwise in it (MIDDLE,
+-- turned with FACING): its left wall, the one with the door, faces the street like the
+-- building's front. It is placed when the map is ready (like the building signs) and removed when you leave the
 -- server; then the game builds its collision again, so you can walk on its floor.
 --   in    on foot in your career, without a job: a column of light in front of the casino's door.
 --         Stand in it for WAIT s and you are inside, next to the door.
@@ -22,14 +24,14 @@ local OBJECT_NAME = "careerConvoyCasinoRoom"
 local LEVEL = "west_coast_usa"
 
 local DOOR = { x = -507.005, y = 255.681, z = 102.587 } -- the casino's entrance
-local FACING = 157.5 -- degrees out of the door (0 north, 90 east, 180 south)
-local BEHIND_DOOR = 7 -- m from the door into the building to the room's middle
-local FLOOR_LIFT = 0.03 -- m: the room's floor above the ground at the door
+local FACING = 133.2 -- degrees the building's front faces (0 north, 90 east, 180 south)
+-- the middle of the room's floor: 1.5 m behind the front, halfway between the side walls; high
+-- enough that the ground under the building (it rises to the back) stays below the floor
+local MIDDLE = { x = -512.253, y = 263.275, z = 103.3 }
 local ENTRANCE_OUT = 1.5 -- m in front of the door: the middle of the column to walk into
 local ARRIVE_OUT = 3.5 -- m in front of the door: where you come out
 local ZONE_RADIUS = 0.9 -- m: the column outside and the ring inside
 local WAIT = 1.5 -- s to stand in the column or the ring
-local GROUND_RAY = 3 -- m above and below the door the ground is looked for
 
 local LIGHT_RADIUS = 7 -- m
 local LIGHT_BRIGHTNESS = 1.2
@@ -76,11 +78,6 @@ local function outside(distance)
 	return { x = DOOR.x + out.x * distance, y = DOOR.y + out.y * distance, z = DOOR.z }
 end
 
-local function groundAtDoor()
-	local hit = util.castRay(vec3(DOOR.x, DOOR.y, DOOR.z + GROUND_RAY), vec3(0, 0, -1), 2 * GROUND_RAY)
-	return hit and DOOR.z + GROUND_RAY - hit or DOOR.z
-end
-
 --== The room ==================================================================
 
 local function place()
@@ -92,22 +89,19 @@ local function place()
 		util.log("W", "casino", "no room model in " .. MODEL)
 		return
 	end
+	-- the room's right (+x) points into the building, so its left wall faces the street
 	local inward = headingDirection(FACING + 180)
-	local middle = {
-		x = DOOR.x + inward.x * BEHIND_DOOR,
-		y = DOOR.y + inward.y * BEHIND_DOOR,
-		z = groundAtDoor() + FLOOR_LIFT,
-	}
-	-- the room's back (+y) points into the building
-	local rotation = quatFromDir(vec3(inward.x, inward.y, 0), vec3(0, 0, 1))
+	local turn = math.atan2(inward.y, inward.x)
+	-- the game turns a model so that its +y points this way
+	local rotation = quatFromDir(vec3(-math.sin(turn), math.cos(turn), 0), vec3(0, 0, 1))
 	local object = createObject("TSStatic")
 	object.shapeName = layout.shape
 	object:setField("collisionType", 0, "Visible Mesh")
-	object:setPosRot(middle.x, middle.y, middle.z, rotation.x, rotation.y, rotation.z, rotation.w)
+	object:setPosRot(MIDDLE.x, MIDDLE.y, MIDDLE.z, rotation.x, rotation.y, rotation.z, rotation.w)
 	object:registerObject(OBJECT_NAME)
 	-- part of the map: the game removes it with the map
 	scenetree.MissionGroup:addObject(object)
-	room = { object = object, middle = middle, turn = math.atan2(-inward.x, inward.y), layout = layout }
+	room = { object = object, middle = MIDDLE, turn = turn, layout = layout }
 	-- objects placed after loading have no collision until the game builds it again
 	local started = os.clock()
 	local ok, errorMessage = pcall(function()
