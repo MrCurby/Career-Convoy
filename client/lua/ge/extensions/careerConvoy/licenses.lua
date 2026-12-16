@@ -5,19 +5,18 @@
 -- ground with a floating icon, an entry on the big map and the minimap, and the game's card with
 -- a "Buy licenses" button when you walk in. The button opens the license shop, a dialog of the
 -- Career-Convoy menu window (shown by welcome.lua).
--- The server keeps the licenses, their prices and who owns which; to buy one, it asks this client
--- to debit the price (again until it answers). Each purchase is booked once (money.book: the ids go
--- into the career save), so it never costs twice.
+-- The server keeps the licenses, their prices and who owns which; it asks for the price like for
+-- every purchase (money.lua), so a license never costs twice.
 -- has(id): whether you own a license. get(id): its entry from the server. byJobType(): the
 -- licenses jobs need, for the Jobs app (a job type with a license you don't own is greyed out
 -- there; the server refuses its jobs). The Dealer License: see garage.lua.
 -- uiRoute(): the route to the license office.
 --
--- Messages: the server's licenses.lua.
+-- Messages: the server's licenses.lua (paid: purchases.lua).
 
 local licenses = {}
 
-local util, money
+local util
 
 -- the license office per map
 local OFFICES = {
@@ -140,28 +139,6 @@ local function receiveLicenses(data)
 	end
 end
 
--- The server asks to pay for a license: booked once per id (money.book), refused without enough money.
-local function receiveCharge(data)
-	local message = util.decode(data)
-	local price = message and tonumber(message.price)
-	if not message or type(message.id) ~= "string" then
-		return
-	end
-	if not price or price < 0 or price ~= math.floor(price) then
-		util.send("convoy_licenseChargeResult", { id = message.id, ok = false, reason = "Invalid price." })
-		return
-	end
-	local label = type(message.name) == "string" and message.name:sub(1, 64) or "License"
-	local ok, reason = money.book("license", message.id, -price, label, true)
-	if ok == nil then
-		return -- career not running: no answer, the server sends it again
-	end
-	util.send(
-		"convoy_licenseChargeResult",
-		{ id = message.id, ok = ok, reason = reason and "Not enough money." or nil }
-	)
-end
-
 --== The marker ====================================================================
 
 -- The game caches its points of interest; clearing makes it ask again (shows or hides ours).
@@ -226,9 +203,7 @@ end
 
 function licenses.onExtensionLoaded()
 	util = extensions.careerConvoy_util
-	money = extensions.careerConvoy_money
 	util.on("convoy_licenses", receiveLicenses)
-	util.on("convoy_licenseCharge", receiveCharge)
 end
 
 licenses.onInit = function()

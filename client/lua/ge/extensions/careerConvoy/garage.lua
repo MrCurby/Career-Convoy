@@ -4,7 +4,8 @@
 --   cars    every car of your career (the game's inventory, career_modules_inventory): where it is
 --           (you drive it, out in the world with its distance, stored, on its way after buying it,
 --           at the repair shop) and "Find": the route to a car that is out
---   spaces  how many cars you own and how many you may own (the game's limit)
+--   spaces  how many cars you own and how many you may own; more spaces are for sale (the server's
+--           garage.lua keeps the prices and how many you bought)
 --   market  the Dealer License (licenses.lua; the server keeps who owns it): with it every dealer and
 --           private seller offers DEALER_OFFERS times as many cars
 -- How the game fills its market (career/modules/vehicleShopping.lua): only when the market opens.
@@ -14,8 +15,15 @@
 -- map, and the market reads them each time it fills up), so the market grows over the next
 -- minutes, the game's own way. Without the license, off a server and when leaving one, the
 -- multipliers are set back.
+-- How the spaces grow: the game's inventory (career/modules/inventory.lua) allows a fixed number of
+-- cars (slotAmount, 20), a local of the module that getNumberOfFreeSlots reads. Every UPDATE_EVERY s
+-- that local is set to the game's own number plus the spaces you bought (also after the career
+-- modules load again); off a server and when leaving one it is set back. The market and the
+-- inventory screen both ask getNumberOfFreeSlots, so both follow.
 -- The state goes to the phone window as "CareerConvoyGarage" while the app is open: every second
--- and at once when the licenses change (push, from licenses.lua).
+-- and at once when the licenses (push, from licenses.lua) or the spaces change.
+--
+-- Messages: the server's garage.lua (spaces) and licenses.lua; paid: purchases.lua.
 
 local garage = {}
 
@@ -26,6 +34,7 @@ local DEALER_OFFERS = 2 -- with the Dealer License: this many times the cars at 
 local SELLER_LISTS = { "dealerships", "privateSellers" } -- the map's facilities that sell cars
 local UPDATE_EVERY = 1 -- s between updates (the market, the route, the app's state)
 local ARRIVED = 15 -- m from the car you look for: the route ends
+local SLOTS = "slotAmount" -- the inventory's local for the cars you may own
 
 local appOpen = false
 local sinceUpdate = 0
@@ -33,6 +42,13 @@ local findingId = nil -- the inventory id of the car the route leads to
 -- seller (the game's facility table) -> {own = its own multiplier, nil if it has none}, while the
 -- license changes it; weak keys, so the facilities of a map the game threw away are forgotten
 local changedSellers = setmetatable({}, { __mode = "k" })
+-- the spaces from the server (convoy_garage): {extraSpaces, next = {step, spaces, price}, buying};
+-- nil until it sent them
+local spacesForSale = nil
+-- getNumberOfFreeSlots (one per load of the inventory module) -> the game's own slotAmount; weak
+-- keys, so a module the game loaded again is forgotten
+local ownSlots = setmetatable({}, { __mode = "k" })
+local slotsMissing = false -- logged once: the game's inventory has no slotAmount any more
 
 local function licenses()
 	return util.extension("careerConvoy_licenses")
@@ -77,6 +93,80 @@ end
 local function hasDealerLicense()
 	local licensesModule = licenses()
 	return util.isMP() and util.careerActive() and licensesModule ~= nil and licensesModule.has(DEALER_LICENSE)
+end
+
+--== Garage spaces =================================================================
+
+-- The index of the inventory's slotAmount among the upvalues of getNumberOfFreeSlots, or nil.
+local function slotsIndex(countFree)
+	if type(debug) ~= "table" or type(debug.getupvalue) ~= "function" then
+		return nil
+	end
+	local index = 1
+	while true do
+		local name = debug.getupvalue(countFree, index)
+		if name == nil then
+			return nil
+		elseif name == SLOTS then
+			return index
+		end
+		index = index + 1
+	end
+end
+
+--- The game's inventory allows its own number of cars plus `extra`.
+local function setExtraSlots(extra)
+	local inventoryModule = rawget(_G, "career_modules_inventory")
+	local countFree = type(inventoryModule) == "table" and inventoryModule.getNumberOfFreeSlots
+	if type(countFree) ~= "function" then
+		return
+	end
+	local index = slotsIndex(countFree)
+	if not index then
+		if extra > 0 and not slotsMissing then
+			slotsMissing = true
+			util.log("W", "garage", "the game's inventory has no " .. SLOTS .. ": bought spaces can't be added")
+		end
+		return
+	end
+	local _, current = debug.getupvalue(countFree, index)
+	if tonumber(current) == nil then
+		return
+	end
+	if ownSlots[countFree] == nil then
+		ownSlots[countFree] = current
+	end
+	local wanted = ownSlots[countFree] + extra
+	if current ~= wanted then
+		debug.setupvalue(countFree, index, wanted)
+	end
+	if extra == 0 then
+		ownSlots[countFree] = nil
+	end
+end
+
+local function extraSlots()
+	if not spacesForSale or not util.isMP() or not util.careerActive() then
+		return 0
+	end
+	return tonumber(spacesForSale.extraSpaces) or 0
+end
+
+local function receiveSpaces(data)
+	local message = util.decode(data)
+	if not message then
+		return
+	end
+	spacesForSale = {
+		extraSpaces = tonumber(message.extraSpaces) or 0,
+		next = type(message.next) == "table" and message.next or nil,
+		buying = message.buying == true,
+	}
+	setExtraSlots(extraSlots())
+	garage.push()
+	if type(message.message) == "string" then
+		util.toast("warning", message.message)
+	end
 end
 
 --== Your cars =====================================================================
@@ -192,15 +282,21 @@ end
 
 --== The app =======================================================================
 
---- The state for the Garage app: {cars, spaces, dealer = {name, price, owned, buying} (nil until the
---- server sent the licenses), offers (DEALER_OFFERS), balance}.
+--- The state for the Garage app: {cars, spaces = {used, total, next = {step, spaces, price}, buying},
+--- dealer = {name, price, owned, buying} (nil until the server sent the licenses), offers
+--- (DEALER_OFFERS), balance}.
 function garage.state()
 	local inventoryModule = inventory()
 	local licensesModule = licenses()
 	local dealer = licensesModule and licensesModule.get(DEALER_LICENSE)
+	local spaces = inventoryModule and spacesOf(inventoryModule) or nil
+	if spaces and spacesForSale then
+		spaces.next = spacesForSale.next
+		spaces.buying = spacesForSale.buying
+	end
 	return {
 		cars = inventoryModule and carList(inventoryModule) or {},
-		spaces = inventoryModule and spacesOf(inventoryModule) or nil,
+		spaces = spaces,
 		dealer = dealer and {
 			name = dealer.name,
 			price = dealer.price,
@@ -223,6 +319,7 @@ local function setAppOpen(on)
 	appOpen = on == true
 	if appOpen then
 		util.send("convoy_licensesRequest", {})
+		util.send("convoy_garageRequest", {})
 		garage.push()
 	end
 end
@@ -257,8 +354,17 @@ function garage.uiBuyDealer()
 	end
 end
 
--- Once a second: the market as the license says, the route to the car you look for, the app.
+--- From the app: "Buy" for more spaces (step: the one the app showed; the server asks for the price).
+function garage.uiBuySpaces(step)
+	if tonumber(step) then
+		util.send("convoy_garageSpacesBuy", { step = tonumber(step) })
+	end
+end
+
+-- Once a second: the spaces you bought, the market as the license says, the route to the car you
+-- look for, the app.
 local function update()
+	setExtraSlots(extraSlots())
 	setDealerOffers(hasDealerLicense() and DEALER_OFFERS or 1)
 	if findingId then
 		local inventoryModule = inventory()
@@ -293,6 +399,8 @@ end
 
 function garage.onBeamMPServerLeave()
 	findingId = nil
+	spacesForSale = nil
+	pcall(setExtraSlots, 0)
 	pcall(setDealerOffers, 1)
 end
 
@@ -316,6 +424,7 @@ end
 
 function garage.onExtensionLoaded()
 	util = extensions.careerConvoy_util
+	util.on("convoy_garage", receiveSpaces)
 end
 
 garage.onInit = function()

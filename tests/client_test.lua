@@ -396,6 +396,19 @@ handlers.convoy_loanBook(json.encode({ id = "l2", amount = -7000, label = "Loan 
 check(money() == 5000 and lastSent("convoy_loanBooked").ok == true, "after a restart: no second rate")
 handlers.convoy_loanBook(json.encode({ id = "l4", amount = -100, label = "Loan paid off", payOff = true }))
 check(money() == 4900 and lastSent("convoy_loanBooked").ok == true, "paying off with enough money")
+
+--== 4. Purchases ===============================================================
+-- (sent by the server's purchases.lua: a license or garage spaces, each paid exactly once)
+handlers.convoy_purchaseCharge(json.encode({ id = "p1", name = "Dealer License", price = 25000 }))
+check(money() == 4900 and lastSent("convoy_purchaseChargeResult").ok == false, "a purchase needs the money")
+handlers.convoy_purchaseCharge(json.encode({ id = "p2", name = "5 garage spaces", price = 1000 }))
+handlers.convoy_purchaseCharge(json.encode({ id = "p2", name = "5 garage spaces", price = 1000 }))
+check(money() == 3900 and lastSent("convoy_purchaseChargeResult").ok == true, "a purchase is paid once")
+handlers.convoy_purchaseCharge(json.encode({ id = "p3", name = "x", price = -500 }))
+check(money() == 3900 and lastSent("convoy_purchaseChargeResult").ok == false, "a negative price is refused")
+startWithSave(3900)
+handlers.convoy_purchaseCharge(json.encode({ id = "p2", name = "5 garage spaces", price = 1000 }))
+check(money() == 3900 and lastSent("convoy_purchaseChargeResult").ok == true, "after a restart: not paid again")
 _G.jsonWriteFile, _G.jsonReadFile = nil, nil
 
 print(string.format("Client: %d ok, %d failed", passed, failures))

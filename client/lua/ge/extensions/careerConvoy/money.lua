@@ -2,14 +2,15 @@
 --
 -- The server drives /pay and "Send" in the Bank app: it asks whether the money is there, rings the
 -- receiver's phone, then has the sender debited and the receiver credited (or the sender refunded).
--- Each transfer id is booked at most once (money.book; loans.lua books a loan's money and
--- licenses.lua a license's price the same way). Which ids were booked (or refused) is kept in the
+-- Each transfer id is booked at most once (money.book; loans.lua books a loan's money the same
+-- way). What you buy from the server (a license, garage spaces) is paid here too: the server asks
+-- for the price (convoy_purchaseCharge, again until answered) and each purchase id is booked once. Which ids were booked (or refused) is kept in the
 -- career save (BOOKED_FILE), written together with the money, so a message that comes again –
 -- also after a reconnect, a crash or a server restart – is only answered. With check the server
 -- only asks whether the id was booked: nothing is booked then, and an id not booked yet is
 -- refused for good.
 --
--- Messages: the server's money.lua.
+-- Messages: the server's money.lua and purchases.lua.
 
 local money = {}
 
@@ -20,7 +21,7 @@ local BOOKED_MAX = 200 -- ids kept per save (the newest)
 
 -- kind -> id -> true (booked) | false (refused)
 local function noIds()
-	return { debit = {}, credit = {}, loan = {}, license = {} }
+	return { debit = {}, credit = {}, loan = {}, purchase = {} }
 end
 local booked = noIds()
 local order = {} -- {kind, id} in the order they came, oldest first
@@ -56,7 +57,7 @@ local function answered(kind, message, event)
 end
 
 --- Books a change of money the server sends (below 0: taken from the save) once per id; `kind`
---- keeps its own ids ("debit", "credit", "loan", "license"). They are written with the career save, so a
+--- keeps its own ids ("debit", "credit", "loan", "purchase"). They are written with the career save, so a
 --- message that comes again is only answered. With needsMoney it is refused – for good – without
 --- enough money. Returns:
 ---   true, nil, isNew   booked (isNew: just now, not before)
@@ -161,6 +162,28 @@ local function receiveCredit(data)
 	util.toast("success", string.format("+$%d – %s", amount, label))
 end
 
+-- The server asks to pay for a purchase: booked once per id, refused without enough money.
+local function receivePurchaseCharge(data)
+	local message = util.decode(data)
+	if not message or type(message.id) ~= "string" then
+		return
+	end
+	local price = tonumber(message.price)
+	if not price or price < 0 or price ~= math.floor(price) then
+		util.send("convoy_purchaseChargeResult", { id = message.id, ok = false, reason = "Invalid price." })
+		return
+	end
+	local label = type(message.name) == "string" and message.name:sub(1, 64) or "Purchase"
+	local ok, reason = money.book("purchase", message.id, -price, label, true)
+	if ok == nil then
+		return -- career not running: no answer, the server asks again
+	end
+	util.send(
+		"convoy_purchaseChargeResult",
+		{ id = message.id, ok = ok, reason = reason and "Not enough money." or nil }
+	)
+end
+
 --== Hooks =====================================================================
 
 -- The game loads a career save: the ids of that save.
@@ -213,6 +236,7 @@ function money.onExtensionLoaded()
 	util.on("convoy_payOfferEnd", receiveOfferEnd)
 	util.on("convoy_payDebit", receiveDebit)
 	util.on("convoy_payCredit", receiveCredit)
+	util.on("convoy_purchaseCharge", receivePurchaseCharge)
 end
 
 money.onInit = function()

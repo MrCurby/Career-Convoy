@@ -24,9 +24,11 @@
 --   environment  the time of day (day and night at different speeds, or real time)
 --   fuel         shared fuel prices: deliveries make fuel cheaper for everyone
 --   money        money transfers between players, booked exactly once
+--   purchases    what players buy from the server (licenses, garage spaces), paid exactly once
 --   loans        loans from the bank, paid back by the hour of play, booked exactly once
 --   levels       every player's job levels, which unlock harder and better-paid jobs
---   licenses     licenses for sale (jobs, the dealer), who owns which, bought exactly once
+--   licenses     licenses for sale (jobs, the dealer) and who owns which
+--   garage       garage spaces for sale and who bought how many
 --   payouts      the pay of finished jobs, credited exactly once
 --   jobs         the shared list of jobs: every job goes to one player
 --
@@ -49,7 +51,9 @@
 --   payouts.json     pay of finished jobs the player's client hasn't confirmed yet
 --   transfers.json   money transfers between players that aren't finished yet
 --   progress.json    job levels: XP per profile and job type
---   licenses.json    who owns which license, per profile; purchases the client hasn't answered yet
+--   purchases.json   purchases (licenses, garage spaces) the buyer's client hasn't paid yet
+--   licenses.json    who owns which license, per profile
+--   garage.json      the garage spaces each profile bought
 --   loans.json       loans per profile: what is left, the steps that are open, open bookings
 --
 -- "dev" here; a release stamps its version in when packaging (tools/package.sh)
@@ -71,9 +75,11 @@ local MODULES = {
 	"environment",
 	"fuel",
 	"money",
+	"purchases",
 	"loans",
 	"levels",
 	"licenses",
+	"garage",
 	"payouts",
 	"jobs",
 }

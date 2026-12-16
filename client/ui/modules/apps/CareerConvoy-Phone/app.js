@@ -3,7 +3,7 @@
 // Career-Convoy extensions registered (lua/ge/extensions/careerConvoy/phone.lua). Built-in app
 // screens: Jobs (jobs.lua with its job types: towJobs.lua, taxiJobs.lua), Tow (rope and winch, tow.lua), Straps (ratchet straps,
 // straps.lua), Fuel (gas station prices, fuel.lua), Bank (balance, money history, sending money and
-// loans: bank.lua, loans.lua), Garage (your cars, the Dealer License: garage.lua), Apps (install and
+// loans: bank.lua, loans.lua), Garage (your cars, spaces, the Dealer License: garage.lua), Apps (install and
 // remove apps, kept by phone.lua)
 // and Settings (wallpaper, app icons, the speed limit sign and whether the welcome dialog shows at
 // start, kept on this PC).
@@ -860,11 +860,19 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		var spaces = $scope.garage.spaces;
 		return spaces && spaces.total > 0 ? Math.max(0, Math.min(1, spaces.used / spaces.total)) : 0;
 	};
-	$scope.dealerTooExpensive = function () {
-		var garage = $scope.garage;
-		return !!garage.dealer && typeof garage.balance === 'number' && garage.balance < garage.dealer.price;
+	// whether your money is too little for this price (unknown money: not too little, the server checks)
+	$scope.garageTooExpensive = function (price) {
+		var balance = $scope.garage.balance;
+		return typeof price === 'number' && typeof balance === 'number' && balance < price;
 	};
-	$scope.buyDealerLicense = function () { if (!$scope.dealerTooExpensive()) garageLua('uiBuyDealer()'); };
+	$scope.buyDealerLicense = function () {
+		var dealer = $scope.garage.dealer;
+		if (dealer && !$scope.garageTooExpensive(dealer.price)) garageLua('uiBuyDealer()');
+	};
+	$scope.buySpaces = function () {
+		var nextSpaces = $scope.garage.spaces && $scope.garage.spaces.next;
+		if (nextSpaces && !$scope.garageTooExpensive(nextSpaces.price)) garageLua('uiBuySpaces(' + Number(nextSpaces.step) + ')');
+	};
 	// where a car is, below its name: "You drive it", "Parked · 1.2 km", "On its way · 2 min", "At the shop · 2 min", "Stored"
 	$scope.carPlace = function (car) {
 		if (car.state === 'driving') return 'You drive it';

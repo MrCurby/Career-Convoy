@@ -514,13 +514,31 @@ convoy_fuelDelivered(1, json.encode({ station = "apex", fuel = "gasoline", amoun
 check(countTo(0, "convoy_fuelPrices") == fpCount, "switched off: deliveries change nothing")
 onConsoleInput("convoy set server.fuelEconomy true")
 
---== Licenses: bought exactly once; the price is asked for again until the client answers ==
+--== Purchases (licenses, garage spaces): paid exactly once; the price is asked for again until the client answers ==
 local licensesFile = configDir .. "/licenses.json"
--- buying one: the server asks the client to pay, the client says ok
+local purchasesFile = configDir .. "/purchases.json"
+local garageFile = configDir .. "/garage.json"
+local function readFile(path)
+	local file = io.open(path)
+	if not file then
+		return {}
+	end
+	local text = file:read("*a")
+	file:close()
+	return json.decode(text)
+end
+-- the client pays the last price it was asked for
+local function pay(id, ok)
+	local charge = lastTo(id, "convoy_purchaseCharge")
+	convoy_purchaseChargeResult(
+		id,
+		json.encode({ id = charge.id, ok = ok, reason = not ok and "Not enough money." or nil })
+	)
+end
+-- buying a license: the server asks the client to pay, the client says ok
 local function giveLicense(id, license)
 	convoy_licenseBuy(id, json.encode({ license = license }))
-	local charge = lastTo(id, "convoy_licenseCharge")
-	convoy_licenseChargeResult(id, json.encode({ id = charge.id, ok = true }))
+	pay(id, true)
 end
 local function shopOf(id)
 	convoy_licensesRequest(id)
@@ -530,14 +548,9 @@ local function shopOf(id)
 	end
 	return shop
 end
-local function readLicenses()
-	local file = io.open(licensesFile)
-	if not file then
-		return {}
-	end
-	local text = file:read("*a")
-	file:close()
-	return json.decode(text)
+local function garageOf(id)
+	convoy_garageRequest(id)
+	return lastTo(id, "convoy_garage")
 end
 do
 	local shop = shopOf(1)
@@ -562,42 +575,82 @@ do
 
 	-- no answer: the price is asked for again, also after a restart; one purchase at a time
 	convoy_licenseBuy(1, json.encode({ license = "dealer" }))
-	local charge = lastTo(1, "convoy_licenseCharge")
-	local charges = countTo(1, "convoy_licenseCharge")
-	check(charge.license == "dealer" and charge.price == 25000, "Dealer License: Ben's client is asked for $25,000")
+	local charge = lastTo(1, "convoy_purchaseCharge")
+	local charges = countTo(1, "convoy_purchaseCharge")
+	check(
+		charge.name == "Dealer License" and charge.price == 25000,
+		"Dealer License: Ben's client is asked for $25,000"
+	)
 	check(shopOf(1).dealer.buying == true, "the shop shows it as buying")
 	convoy_licenseBuy(1, json.encode({ license = "towing" }))
-	check(countTo(1, "convoy_licenseCharge") == charges, "licenses: one purchase at a time")
+	convoy_garageSpacesBuy(1, json.encode({ step = 1 }))
+	check(countTo(1, "convoy_purchaseCharge") == charges, "purchases: one at a time")
 	fakeTime = fakeTime + 10
 	convoy_tick()
 	check(
-		countTo(1, "convoy_licenseCharge") == charges + 1 and lastTo(1, "convoy_licenseCharge").id == charge.id,
-		"licenses: no answer, the same purchase is asked for again"
+		countTo(1, "convoy_purchaseCharge") == charges + 1 and lastTo(1, "convoy_purchaseCharge").id == charge.id,
+		"purchases: no answer, the same purchase is asked for again"
 	)
-	check(readLicenses().purchases.ben.id == charge.id, "licenses: the open purchase is saved")
+	check(readFile(purchasesFile).profiles.ben.id == charge.id, "purchases: the open purchase is saved")
 	onInit()
 	convoy_tick()
 	check(
-		countTo(1, "convoy_licenseCharge") == charges + 2 and lastTo(1, "convoy_licenseCharge").id == charge.id,
-		"licenses: after a restart the open purchase is asked for again"
+		countTo(1, "convoy_purchaseCharge") == charges + 2 and lastTo(1, "convoy_purchaseCharge").id == charge.id,
+		"purchases: after a restart the open purchase is asked for again"
 	)
-	convoy_licenseChargeResult(1, json.encode({ id = charge.id, ok = true }))
+	convoy_purchaseChargeResult(1, json.encode({ id = charge.id, ok = true }))
 	check(shopOf(1).dealer.owned == true, "licenses: answered ok, the Dealer License is Ben's")
-	check(next(readLicenses().purchases) == nil and readLicenses().profiles.ben.dealer ~= nil, "licenses: saved")
+	check(
+		next(readFile(purchasesFile).profiles) == nil and readFile(licensesFile).profiles.ben.dealer ~= nil,
+		"licenses: saved"
+	)
 	fakeTime = fakeTime + 10
 	convoy_tick()
-	check(countTo(1, "convoy_licenseCharge") == charges + 2, "licenses: answered, not asked again")
+	check(countTo(1, "convoy_purchaseCharge") == charges + 2, "purchases: answered, not asked again")
 
 	-- refused (not enough money): no license
 	convoy_licenseBuy(1, json.encode({ license = "towing" }))
-	local refused = lastTo(1, "convoy_licenseCharge")
-	convoy_licenseChargeResult(1, json.encode({ id = refused.id, ok = false, reason = "Not enough money." }))
+	local refused = lastTo(1, "convoy_purchaseCharge")
+	pay(1, false)
 	check(
-		shopOf(1).towing.owned == false and next(readLicenses().purchases) == nil,
+		shopOf(1).towing.owned == false and next(readFile(purchasesFile).profiles) == nil,
 		"licenses: refused, nothing bought and nothing open"
 	)
-	convoy_licenseChargeResult(1, json.encode({ id = refused.id, ok = true }))
-	check(shopOf(1).towing.owned == false, "licenses: a late answer to a closed purchase changes nothing")
+	convoy_purchaseChargeResult(1, json.encode({ id = refused.id, ok = true }))
+	check(shopOf(1).towing.owned == false, "purchases: a late answer to a closed purchase changes nothing")
+
+	-- garage spaces: one step after the other, each for its price
+	local spaces = garageOf(1)
+	check(
+		spaces.extraSpaces == 0 and spaces.next.step == 1 and spaces.next.spaces == 5 and spaces.next.price == 10000,
+		"garage: no extra spaces, the first 5 for $10,000"
+	)
+	convoy_garageSpacesBuy(1, json.encode({ step = 2 }))
+	check(lastTo(1, "convoy_purchaseCharge").id == refused.id, "garage: only the next step can be bought")
+	convoy_garageSpacesBuy(1, json.encode({ step = 1 }))
+	check(lastTo(1, "convoy_purchaseCharge").price == 10000 and garageOf(1).buying == true, "garage: Ben pays $10,000")
+	pay(1, false)
+	check(garageOf(1).extraSpaces == 0 and garageOf(1).buying == false, "garage: refused, no spaces")
+	convoy_garageSpacesBuy(1, json.encode({ step = 1 }))
+	pay(1, true)
+	spaces = garageOf(1)
+	check(
+		spaces.extraSpaces == 5 and spaces.next.step == 2 and spaces.next.price == 20000,
+		"garage: paid, 5 spaces more, the next 5 for $20,000"
+	)
+	check(readFile(garageFile).profiles.ben.steps == 1, "garage: saved")
+	local paidCharges = countTo(1, "convoy_purchaseCharge")
+	convoy_garageSpacesBuy(1, json.encode({ step = 1 }))
+	check(countTo(1, "convoy_purchaseCharge") == paidCharges, "garage: a second click doesn't buy again")
+	convoy_garageSpacesBuy(1, json.encode({ step = 2 }))
+	pay(1, true)
+	convoy_garageSpacesBuy(1, json.encode({ step = 3 }))
+	check(lastTo(1, "convoy_purchaseCharge").price == 40000, "garage: the third step costs $40,000")
+	pay(1, true)
+	onInit()
+	spaces = garageOf(1)
+	check(spaces.extraSpaces == 15 and spaces.next == nil, "garage: all steps bought, kept after a restart")
+	check(garageOf(2).extraSpaces == 0, "garage: the spaces are Ben's alone")
 end
 
 --== Loans: taken, paid back by the hour of play, paid off; every booking kept until confirmed ==

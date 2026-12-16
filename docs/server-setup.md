@@ -135,7 +135,8 @@ After an update:
 - **Unpaid jobs** in `config/payouts.json` are kept. A player gets the pay on their next join.
 - **Unfinished money transfers** in `config/transfers.json` are kept and finished when the players are back.
 - **Job levels** in `config/progress.json` are kept.
-- **Licenses** players bought in `config/licenses.json` are kept.
+- **Licenses** players bought in `config/licenses.json` and **garage spaces** in `config/garage.json` are kept.
+- **Purchases not paid yet** in `config/purchases.json` are kept and finished when the players are back.
 - **Loans** in `config/loans.json` are kept: what is left, the time played toward the next rate, and money not booked yet.
 - A **broken `config.json`**, for example one with a typo, is saved as `config.json.broken` instead of being overwritten.
 
