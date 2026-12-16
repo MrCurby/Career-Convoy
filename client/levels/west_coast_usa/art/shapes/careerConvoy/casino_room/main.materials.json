@@ -7,7 +7,7 @@
     "version": 1.5,
     "Stages": [
       {
-        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_1ee1a00c_carpet.png",
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_ffd3179f_carpet.png",
         "roughnessFactor": 0.95,
         "metallicFactor": 0,
         "useAnisotropic": true
@@ -25,7 +25,7 @@
     "version": 1.5,
     "Stages": [
       {
-        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_1ee1a00c_wall.png",
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_ffd3179f_wall.png",
         "roughnessFactor": 0.75,
         "metallicFactor": 0,
         "useAnisotropic": true
@@ -43,7 +43,7 @@
     "version": 1.5,
     "Stages": [
       {
-        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_1ee1a00c_ceiling.png",
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_ffd3179f_ceiling.png",
         "roughnessFactor": 0.8,
         "metallicFactor": 0,
         "useAnisotropic": true
@@ -83,7 +83,7 @@
     "version": 1.5,
     "Stages": [
       {
-        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_1ee1a00c_furniture.png",
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_ffd3179f_furniture.png",
         "roughnessFactor": 0.55,
         "metallicFactor": 0,
         "useAnisotropic": true
@@ -101,7 +101,7 @@
     "version": 1.5,
     "Stages": [
       {
-        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_1ee1a00c_furniture.png",
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_ffd3179f_furniture.png",
         "roughnessFactor": 0.3,
         "metallicFactor": 1,
         "useAnisotropic": true
@@ -119,8 +119,8 @@
     "version": 1.5,
     "Stages": [
       {
-        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_1ee1a00c_furniture.png",
-        "emissiveMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_1ee1a00c_furniture.png",
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_ffd3179f_furniture.png",
+        "emissiveMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_ffd3179f_furniture.png",
         "emissiveFactor": [
           1,
           1,

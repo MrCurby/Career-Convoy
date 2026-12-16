@@ -928,8 +928,8 @@ def make_faces(atlas, room_size):
     """Everything inside the room of `room_size` (width, depth, height), its pictures in `atlas`
     (packed, with add_pictures): (door, furniture, collision). The door belongs to the room's
     walls; the furniture collides only with `collision`, plain blocks with straight sides for
-    the tables and the cashier (an edge that sticks out would catch you). Stools, slot machines
-    and decor have none: you walk through them."""
+    the tables, the slot machines and the cashier (an edge that sticks out would catch you).
+    Stools and decor have none: you walk through them (on a stool it looks like you sit)."""
     builder = Builder(atlas)
     width, depth = room_size[0], room_size[1]
     block = ("collision", (0, 0))  # the collision is never drawn
@@ -952,6 +952,9 @@ def make_faces(atlas, room_size):
     collision += on_wall(booth, "right", CASHIER_Y, room_size)
     for machine, machine_x in enumerate(SLOT_MACHINES_X):
         furniture += moved(slot_machine(builder, machine), 0, (machine_x, depth / 2 - 0.38, 0))
+    # one block for the row, from the buttons to the wall, the levers included
+    row_left, row_right = SLOT_MACHINES_X[0] - 0.34, SLOT_MACHINES_X[-1] + 0.42
+    box(collision, block, (row_right - row_left, 0.76, 2.4), ((row_left + row_right) / 2, depth / 2 - 0.38, 1.2))
     for wall, places in (("back", (-6, -2.2, 2.2, 6)), ("front", (-6, -2.2, 2.2, 6)), ("left", (4, 0.6, -2.2)), ("right", (4, 0.6, -2.2))):
         for along in places:
             furniture += on_wall(pilaster(builder), wall, along, room_size)
