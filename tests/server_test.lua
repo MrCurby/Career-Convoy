@@ -622,8 +622,12 @@ do
 	-- garage spaces: one step after the other, each for its price
 	local spaces = garageOf(1)
 	check(
-		spaces.extraSpaces == 0 and spaces.next.step == 1 and spaces.next.spaces == 5 and spaces.next.price == 10000,
-		"garage: no extra spaces, the first 5 for $10,000"
+		spaces.extraSpaces == 0
+			and spaces.maxExtraSpaces == 15
+			and spaces.next.step == 1
+			and spaces.next.spaces == 5
+			and spaces.next.price == 10000,
+		"garage: no extra spaces, the first 5 for $10,000, 15 at most"
 	)
 	convoy_garageSpacesBuy(1, json.encode({ step = 2 }))
 	check(lastTo(1, "convoy_purchaseCharge").id == refused.id, "garage: only the next step can be bought")

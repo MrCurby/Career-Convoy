@@ -860,6 +860,20 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		var spaces = $scope.garage.spaces;
 		return spaces && spaces.total > 0 ? Math.max(0, Math.min(1, spaces.used / spaces.total)) : 0;
 	};
+	// below the bar: "3 cars · 22 free" (no free space: "Full")
+	$scope.spacesUsage = function () {
+		var spaces = $scope.garage.spaces;
+		if (!spaces) return '';
+		var free = Math.max(0, spaces.total - spaces.used);
+		return spaces.used + (spaces.used === 1 ? ' car · ' : ' cars · ') + (free > 0 ? free + ' free' : 'Full');
+	};
+	// how many spaces you have once the next ones are bought (also if the game doesn't count the bought ones yet)
+	$scope.spacesAfterBuying = function () {
+		var spaces = $scope.garage.spaces;
+		if (!spaces || !spaces.next) return 0;
+		var now = typeof spaces.own === 'number' ? spaces.own + (spaces.bought || 0) : spaces.total;
+		return now + spaces.next.spaces;
+	};
 	// whether your money is too little for this price (unknown money: not too little, the server checks)
 	$scope.garageTooExpensive = function (price) {
 		var balance = $scope.garage.balance;

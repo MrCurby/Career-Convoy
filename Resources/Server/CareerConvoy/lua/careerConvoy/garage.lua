@@ -12,7 +12,8 @@
 -- MESSAGES  (in: from a client, out: to a client)
 --   in   convoy_garageRequest     the spaces again
 --   in   convoy_garageSpacesBuy   {step}  buy this step (the next one; paid: purchases.lua)
---   out  convoy_garage            {extraSpaces, next = {step, spaces, price} | nil, buying, message}
+--   out  convoy_garage            {extraSpaces, maxExtraSpaces, next = {step, spaces, price} | nil,
+--                                 buying, message}
 
 local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
@@ -51,7 +52,8 @@ local function extraSpaces(steps)
 	return spaces
 end
 
--- The spaces of this player: {extraSpaces, next = {step, spaces, price} | nil, buying, message}
+-- The spaces of this player: {extraSpaces, maxExtraSpaces (with all steps), next = {step, spaces, price}
+-- | nil, buying, message}
 function garage.send(player_id, note)
 	local profile = profiles.ofPlayer(player_id)
 	local steps = stepsOf(profile)
@@ -59,6 +61,7 @@ function garage.send(player_id, note)
 	local pending = purchases.openOf(profile)
 	util.send(player_id, "convoy_garage", {
 		extraSpaces = extraSpaces(steps),
+		maxExtraSpaces = extraSpaces(#STEPS),
 		next = nextStep and { step = steps + 1, spaces = nextStep.spaces, price = nextStep.price } or nil,
 		buying = pending ~= nil and pending.kind == KIND,
 		message = note,

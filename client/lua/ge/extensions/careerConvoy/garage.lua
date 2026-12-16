@@ -35,6 +35,7 @@ local SELLER_LISTS = { "dealerships", "privateSellers" } -- the map's facilities
 local UPDATE_EVERY = 1 -- s between updates (the market, the route, the app's state)
 local ARRIVED = 15 -- m from the car you look for: the route ends
 local SLOTS = "slotAmount" -- the inventory's local for the cars you may own
+local MAX_SLOTS = 1000 -- more spaces than this are no number of the game's (or the server's): ignored
 
 local appOpen = false
 local sinceUpdate = 0
@@ -42,8 +43,8 @@ local findingId = nil -- the inventory id of the car the route leads to
 -- seller (the game's facility table) -> {own = its own multiplier, nil if it has none}, while the
 -- license changes it; weak keys, so the facilities of a map the game threw away are forgotten
 local changedSellers = setmetatable({}, { __mode = "k" })
--- the spaces from the server (convoy_garage): {extraSpaces, next = {step, spaces, price}, buying};
--- nil until it sent them
+-- the spaces from the server (convoy_garage): {extraSpaces, maxExtraSpaces, next = {step, spaces,
+-- price} | nil, buying}; nil until it sent them
 local spacesForSale = nil
 -- getNumberOfFreeSlots (one per load of the inventory module) -> the game's own slotAmount; weak
 -- keys, so a module the game loaded again is forgotten
@@ -98,6 +99,11 @@ end
 
 --== Garage spaces =================================================================
 
+-- A number of spaces as the game or the server could mean it: a whole number from 0 to MAX_SLOTS.
+local function validCount(value)
+	return type(value) == "number" and value >= 0 and value <= MAX_SLOTS and value == math.floor(value)
+end
+
 -- The index of the inventory's slotAmount among the upvalues of getNumberOfFreeSlots, or nil (also
 -- when the game's Lua can't change upvalues).
 local function slotsIndex(countFree)
@@ -116,42 +122,53 @@ local function slotsIndex(countFree)
 	end
 end
 
---- The game's inventory allows its own number of cars plus `extra`.
-local function setExtraSlots(extra)
+-- The game's slotAmount: {countFree (getNumberOfFreeSlots), index, current}, or nil if it isn't
+-- there (career not running, or the game changed it).
+local function findSlots()
 	local inventoryModule = rawget(_G, "career_modules_inventory")
 	local countFree = type(inventoryModule) == "table" and inventoryModule.getNumberOfFreeSlots
 	if type(countFree) ~= "function" then
-		return
+		return nil
 	end
 	local index = slotsIndex(countFree)
 	if not index then
-		if extra > 0 and not slotsMissing then
+		return nil
+	end
+	local _, current = debug.getupvalue(countFree, index)
+	if not validCount(current) then
+		return nil
+	end
+	return { countFree = countFree, index = index, current = current }
+end
+
+--- The game's inventory allows its own number of cars plus `extra`.
+local function setExtraSlots(extra)
+	local slots = findSlots()
+	if not slots then
+		if extra > 0 and not slotsMissing and rawget(_G, "career_modules_inventory") then
 			slotsMissing = true
 			util.log("W", "garage", "the game's inventory has no " .. SLOTS .. ": bought spaces can't be added")
 		end
 		return
 	end
-	local _, current = debug.getupvalue(countFree, index)
-	if tonumber(current) == nil then
-		return
+	local own = ownSlots[slots.countFree] or slots.current
+	if slots.current ~= own + extra then
+		debug.setupvalue(slots.countFree, slots.index, own + extra)
 	end
-	if ownSlots[countFree] == nil then
-		ownSlots[countFree] = current
-	end
-	local wanted = ownSlots[countFree] + extra
-	if current ~= wanted then
-		debug.setupvalue(countFree, index, wanted)
-	end
-	if extra == 0 then
-		ownSlots[countFree] = nil
-	end
+	ownSlots[slots.countFree] = extra > 0 and own or nil
+end
+
+-- The number of cars the game itself allows (without bought spaces), or nil.
+local function gameSlots()
+	local slots = findSlots()
+	return slots and (ownSlots[slots.countFree] or slots.current) or nil
 end
 
 local function extraSlots()
 	if not spacesForSale or not util.isMP() or not util.careerActive() then
 		return 0
 	end
-	return tonumber(spacesForSale.extraSpaces) or 0
+	return spacesForSale.extraSpaces
 end
 
 -- Runs one step of the update; a step that fails never holds up the others (logged once per step).
@@ -172,9 +189,23 @@ local function receiveSpaces(data)
 	if not message then
 		return
 	end
+	local nextStep = type(message.next) == "table" and message.next or nil
+	if
+		nextStep
+		and not (
+			validCount(nextStep.step)
+			and validCount(nextStep.spaces)
+			and nextStep.spaces > 0
+			and type(nextStep.price) == "number"
+			and nextStep.price >= 0
+		)
+	then
+		nextStep = nil
+	end
 	spacesForSale = {
-		extraSpaces = tonumber(message.extraSpaces) or 0,
-		next = type(message.next) == "table" and message.next or nil,
+		extraSpaces = validCount(message.extraSpaces) and message.extraSpaces or 0,
+		maxExtraSpaces = validCount(message.maxExtraSpaces) and message.maxExtraSpaces or nil,
+		next = nextStep and { step = nextStep.step, spaces = nextStep.spaces, price = nextStep.price },
 		buying = message.buying == true,
 	}
 	runStep("spaces", applySpaces)
@@ -275,7 +306,9 @@ local function carList(inventoryModule)
 	return list
 end
 
---- How many cars you own and may own: {used, total}, or nil without the game's inventory.
+--- How many cars you own and may own: {used, total, own (the game's own number), bought, working
+--- (the game counts the bought ones), next = {step, spaces, price} (for sale), buying, max (with all
+--- bought)}, or nil without the game's inventory.
 local function spacesOf(inventoryModule)
 	if type(inventoryModule.getNumberOfFreeSlots) ~= "function" then
 		return nil
@@ -292,26 +325,28 @@ local function spacesOf(inventoryModule)
 			used = used + 1
 		end
 	end
-	return { used = used, total = used + tonumber(free) }
+	local spaces = { used = used, total = used + tonumber(free), own = gameSlots(), bought = extraSlots() }
+	-- the game counts the bought spaces (the app warns if not)
+	spaces.working = spaces.bought == 0 or spaces.own ~= nil and spaces.total == spaces.own + spaces.bought
+	if spacesForSale then
+		spaces.next = spacesForSale.next
+		spaces.buying = spacesForSale.buying
+		spaces.max = spaces.own and spacesForSale.maxExtraSpaces and spaces.own + spacesForSale.maxExtraSpaces
+	end
+	return spaces
 end
 
 --== The app =======================================================================
 
---- The state for the Garage app: {cars, spaces = {used, total, next = {step, spaces, price}, buying},
---- dealer = {name, price, owned, buying} (nil until the server sent the licenses), offers
---- (DEALER_OFFERS), balance}.
+--- The state for the Garage app: {cars, spaces (spacesOf), dealer = {name, price, owned, buying}
+--- (nil until the server sent the licenses), offers (DEALER_OFFERS), balance}.
 function garage.state()
 	local inventoryModule = inventory()
 	local licensesModule = licenses()
 	local dealer = licensesModule and licensesModule.get(DEALER_LICENSE)
-	local spaces = inventoryModule and spacesOf(inventoryModule) or nil
-	if spaces and spacesForSale then
-		spaces.next = spacesForSale.next
-		spaces.buying = spacesForSale.buying
-	end
 	return {
 		cars = inventoryModule and carList(inventoryModule) or {},
-		spaces = spaces,
+		spaces = inventoryModule and spacesOf(inventoryModule) or nil,
 		dealer = dealer and {
 			name = dealer.name,
 			price = dealer.price,
@@ -428,6 +463,8 @@ end
 
 function garage.onCareerActive(active)
 	if active and util.isMP() then
+		-- the spaces you bought count at once, not only once the app opens (also after a Lua reload)
+		util.send("convoy_garageRequest", {})
 		util.registerPhoneApp({
 			id = "garage",
 			title = "Garage",
@@ -447,6 +484,12 @@ end
 function garage.onExtensionLoaded()
 	util = extensions.careerConvoy_util
 	util.on("convoy_garage", receiveSpaces)
+end
+
+-- Unloaded (e.g. the mod is switched off): the game gets its own numbers back.
+function garage.onExtensionUnloaded()
+	pcall(setExtraSlots, 0)
+	pcall(setDealerOffers, 1)
 end
 
 garage.onInit = function()

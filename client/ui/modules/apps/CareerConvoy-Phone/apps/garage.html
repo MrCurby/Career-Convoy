@@ -1,5 +1,7 @@
-<!-- Garage: your cars and the market (garage.lua; the data comes with "CareerConvoyGarage"). The spaces
-     you own as a bar, more spaces for sale (Buy, the next step only), the Dealer License (more cars at every dealer: Buy, or Owned) and your cars,
+<!-- Garage: your cars and the market (garage.lua; the data comes with "CareerConvoyGarage"). Your
+     spaces: how many in all, a bar of the taken ones, cars and free spaces below, and how many of them
+     you bought (a warning if the game doesn't count them); more spaces for sale (Buy, the next step
+     only, with the number you have then; "Max" once all are bought), the Dealer License (more cars at every dealer: Buy, or Owned) and your cars,
      the one you drive first, then the nearest: where each one is, Find for the route to one that is
      out. -->
 <div class="convoy-phone-appbody">
@@ -7,18 +9,23 @@
 		<div class="convoy-phone-card convoy-phone-garage-spaces" ng-if="garage.spaces"
 			ng-class="{'convoy-phone-garage-full': garage.spaces.used >= garage.spaces.total}">
 			<div class="convoy-phone-name-value">
-				<b>Spaces</b>
-				<span class="convoy-phone-dim-text" ng-bind="garage.spaces.used + ' / ' + garage.spaces.total"></span>
+				<b>Garage spaces</b>
+				<b class="convoy-phone-garage-total" ng-bind="garage.spaces.total"></b>
 			</div>
 			<span class="convoy-phone-bar"><i ng-style="{'width': (spacesShare() * 100) + '%'}"></i></span>
+			<div class="convoy-phone-name-value convoy-phone-dim-text">
+				<span ng-bind="spacesUsage()"></span>
+				<span ng-if="garage.spaces.bought > 0 && garage.spaces.working" ng-bind="garage.spaces.own + ' + ' + garage.spaces.bought + ' bought'"></span>
+			</div>
 		</div>
+		<div class="convoy-phone-hint convoy-phone-hint-warn" ng-if="garage.spaces && !garage.spaces.working">Bought spaces not active.</div>
 
 		<!-- more spaces: the next step for sale -->
 		<div class="convoy-phone-card convoy-phone-item" ng-if="garage.spaces.next">
 			<span class="convoy-phone-item-icon"><convoy-phone-icon name="garage"></convoy-phone-icon></span>
 			<div class="convoy-phone-item-text">
 				<b ng-bind="'+' + garage.spaces.next.spaces + ' spaces'"></b>
-				<span>Room for more cars</span>
+				<span ng-bind="'Then ' + spacesAfterBuying() + ' spaces'"></span>
 			</div>
 			<span class="convoy-phone-dim-text" ng-if="garage.spaces.buying">Buying…</span>
 			<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary" ng-if="!garage.spaces.buying"
@@ -26,6 +33,15 @@
 				title="Buy {{ garage.spaces.next.spaces }} more spaces"></button>
 		</div>
 		<div class="convoy-phone-hint convoy-phone-hint-warn" ng-if="garage.spaces.next && !garage.spaces.buying && garageTooExpensive(garage.spaces.next.price)">Not enough money.</div>
+		<!-- all spaces bought -->
+		<div class="convoy-phone-card convoy-phone-item convoy-phone-card-ok" ng-if="garage.spaces.max && !garage.spaces.next">
+			<span class="convoy-phone-item-icon convoy-phone-item-icon-ok"><convoy-phone-icon name="garage"></convoy-phone-icon></span>
+			<div class="convoy-phone-item-text">
+				<b>All spaces bought</b>
+				<span ng-bind="garage.spaces.max + ' spaces'"></span>
+			</div>
+			<span class="convoy-phone-pill convoy-phone-pill-ok">Max</span>
+		</div>
 
 		<!-- the Dealer License -->
 		<div class="convoy-phone-card convoy-phone-item" ng-if="garage.dealer" ng-class="{'convoy-phone-card-ok': garage.dealer.owned}">

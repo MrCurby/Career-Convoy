@@ -669,9 +669,10 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-bank-add { flex: 1; }
 
 /*== Garage app (apps/garage.html) ==*/
-/* the spaces you own as a bar, amber when all of them are taken */
+/* your spaces: the number in all big, a bar of the taken ones (amber when all are taken) */
 .convoy-phone-garage-spaces { display: flex; flex-direction: column; gap: 2px; }
 .convoy-phone-garage-full .convoy-phone-bar i { background: var(--convoy-phone-warn); }
+.convoy-phone-garage-total { font-size: 1.3em; line-height: 1; }
 /* a car: its name, where it is below it, tags (Repair, Loaned) and Find at the end */
 .convoy-phone-garage-car { padding: var(--convoy-phone-space-3) 10px; }
 
