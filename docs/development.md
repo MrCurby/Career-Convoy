@@ -7,7 +7,7 @@
 - [Known limitations](#known-limitations)
 - [Project status](#project-status)
 
-**Language: English only.** Everything in this repository is English: code comments, strings, logs, UI texts, test descriptions, tool output and docs. `tests/language_check.py` runs as part of `tools/test.sh` and fails on German text, so no release is built until it is fixed.
+**English only.** Everything in the repository is English: comments, strings, logs, UI texts, tests, tool output, docs. `tests/language_check.py` (part of `tools/test.sh`) fails on German text, and then no release gets built.
 
 ## Repository layout
 
@@ -42,7 +42,7 @@ stylua.toml                      Lua formatting (StyLua)
 
 ## Building and testing
 
-You need `luajit`, `lua5.3`, `python3` and `zip`. On Fedora: `sudo dnf install luajit lua5.3 python3 zip`. On Debian/Ubuntu: `sudo apt install luajit lua5.3 python3 zip`.
+You need `luajit`, `lua5.3`, `python3` and `zip` (Fedora: `sudo dnf install luajit lua5.3 python3 zip`, Debian/Ubuntu: `sudo apt install luajit lua5.3 python3 zip`).
 
 ```bash
 tools/test.sh      # syntax check, all tests, the English-only language check and the naming check
@@ -56,69 +56,69 @@ tools/release_notes.sh   # notes of the next release: the pull requests since th
 tools/discord_release.sh # post a release to the Discord releases channel (release workflow)
 ```
 
-The tests rebuild the BeamNG and BeamMP APIs as mocks. `tests/client_test.lua` plays through the career start (with the save profile per account) and money from `/pay` and loans; `tests/server_test.lua` covers payments, loans, settings from the console and the menu, saves per account, fuel prices, licenses, jobs and job levels, and saving the server's files; `tests/config_update_test.lua` checks that server settings survive an update.
+The tests mock the BeamNG and BeamMP APIs. `tests/client_test.lua` covers the career start (save profile per account) and money from `/pay` and loans. `tests/server_test.lua` covers payments, loans, settings from console and menu, saves per account, fuel prices, licenses, jobs, job levels and the server's files. `tests/config_update_test.lua` checks that server settings survive an update.
 
 ### What gets tests
 
-Mocks only check our own idea of the game, so features are checked **in the game**. Tests only
+Mocks only check our own idea of the game, so features get checked **in the game**. Tests only
 guard what breaks silently: money, saved data, server settings and their migration, and messages
 the server must check. No tests for UI, texts, drawing or features still being tried out. A test
-that fails after an intended change is changed or deleted.
+that fails after an intended change gets changed or deleted.
 
 ### Lua formatting
 
-All Lua code is formatted with [StyLua](https://github.com/JohnnyMorganz/StyLua) as set in `stylua.toml` (tabs, lines up to 120 characters, double quotes). In VS Code, install the recommended "StyLua" extension: `.vscode/settings.json` makes it format a Lua file on save. Without VS Code: `stylua .` formats everything.
+All Lua is formatted with [StyLua](https://github.com/JohnnyMorganz/StyLua) per `stylua.toml` (tabs, 120 characters, double quotes). In VS Code, install the recommended "StyLua" extension and it formats on save (`.vscode/settings.json`). Otherwise: `stylua .`.
 
-Neither `tools/test.sh` nor the pull request check tests the formatting.
+Neither `tools/test.sh` nor the pull request check looks at formatting.
 
-StyLua puts only one space before a comment at the end of a line, so comments are not lined up in columns. To keep a hand-made layout (a table laid out as a grid, for example), put `-- stylua: ignore start` and `-- stylua: ignore end` around it.
+StyLua puts one space before an end-of-line comment, so comments don't line up in columns. To keep a hand-made layout (a grid-like table, say), wrap it in `-- stylua: ignore start` and `-- stylua: ignore end`.
 
 ## Branches: a branch per change, then main
 
-- **Every change gets its own branch** (from `main`), named `<type>/<topic>`: `feat/`, `fix/`, `refactor/`, `docs/`, `ci/` or `chore/`, e.g. `fix/rope-after-reset` (see `CLAUDE.md`). Every push to a branch other than `main` runs `.github/workflows/dev-build.yml`: all tests, then `tools/package.sh --dev`, which stamps the version `<last release>-dev.<commit>` into the package (the code itself always says `"dev"`). The zip replaces the branch's GitHub pre-release `build-<branch>`. A test server installs the newest dev build with `./server.sh update --dev`, or one branch's with `./server.sh update --dev=<branch>` (see [Test server](#test-server-dev-builds)).
-- **`main`** collects the changes for the next release. Once a change works in the game, open a pull request into `main`. `.github/workflows/tests.yml` checks it: all tests, and `tools/version_check.sh` – the version in the code stays `"dev"`.
-- When a branch is deleted (after its pull request was merged), the workflow removes its dev build. Turn on "Automatically delete head branches" in the repository settings, so this happens by itself.
-- Nothing is pushed to `main` directly; a ruleset for `main` (require a pull request and the checks "tests" and "version", block force pushes) makes sure of it.
+- **Every change gets its own branch** from `main`, named `<type>/<topic>`: `feat/`, `fix/`, `refactor/`, `docs/`, `ci/` or `chore/`, e.g. `fix/rope-after-reset` (see `CLAUDE.md`). Each push runs `.github/workflows/dev-build.yml`: all tests, then `tools/package.sh --dev`, which stamps `<last release>-dev.<commit>` into the package (the code always says `"dev"`). The zip replaces the branch's pre-release `build-<branch>`. See [Test server](#test-server-dev-builds).
+- **`main`** collects changes for the next release. Once a change works in the game, open a pull request into `main`. `.github/workflows/tests.yml` checks it: all tests, plus `tools/version_check.sh` (the version in the code stays `"dev"`).
+- Deleting a branch (after its pull request is merged) removes its dev build. Turn on "Automatically delete head branches" in the repository settings so this happens by itself.
+- Nothing goes to `main` directly: a ruleset (pull request and checks "tests" and "version" required, no force pushes) makes sure of it.
 
 ### Test server (dev builds)
 
-Every push to a branch other than `main` builds a **dev build**: the same package with a version like `0.34.0-dev.ab12cd3` (the last release, then the commit). Each branch has its own GitHub pre-release `build-<branch>`, replaced on every push and removed when the branch is deleted. No real release is needed for it, and normal servers never get it: `./server.sh update` only installs real releases.
+Every push to a branch other than `main` builds a **dev build**: the same package with a version like `0.34.0-dev.ab12cd3` (last release, then the commit). Each branch has its own pre-release `build-<branch>`, replaced on every push and removed with the branch. Normal servers never get it: `./server.sh update` only installs real releases.
 
-On a test server, install the newest dev build (of whichever branch was pushed last) with:
+On a test server, the newest dev build (of whichever branch was pushed last):
 
 ```bash
 ./server.sh update --dev
 ```
 
-Or the newest dev build of one branch:
+Or the newest of one branch:
 
 ```bash
 ./server.sh update --dev=my-branch
 ```
 
-To make `./server.sh update` always fetch dev builds on that server, add this to its `server.conf` (`BRANCH` is optional and sticks to one branch):
+To always get dev builds on that server, add this to its `server.conf` (`BRANCH` is optional and sticks to one branch):
 
 ```bash
 CHANNEL="dev"
 BRANCH=""
 ```
 
-`./server.sh update --release` goes back to the newest release, also on a server with `CHANNEL="dev"`. `./server.sh check` also shows the newest dev build, and on a server with `CHANNEL="dev"` the update hint after `start` names the newest dev build. The game and `./server.sh status` show the dev version, so you can always tell which build is running. Setting up the server itself: [Server setup](server-setup.md).
+`./server.sh update --release` goes back to the newest release, also with `CHANNEL="dev"`. `./server.sh check` shows the newest dev build too, and with `CHANNEL="dev"` the update hint after `start` names it. The game and `./server.sh status` show the dev version, so you always know which build runs. Setting up the server itself: [Server setup](server-setup.md).
 
 ## Releasing a new version
 
-Step by step, for everyone: **[Making a release](releasing.md)**. In short: on GitHub, **Actions → Release → Run workflow**, pick patch, minor or major, run. How it works inside:
+Step by step: **[Making a release](releasing.md)**. In short: GitHub → **Actions → Release → Run workflow**, pick patch, minor or major, run. Inside:
 
-- **Version:** the code says `VERSION = "dev"` (the client's `util.lua`, the server's `main.lua`); the releases are the tags `v<x.y.z>`. `tools/version.sh` gives the next version after the last tag (or checks an exact one), and `tools/package.sh <version>` stamps it into the package only. Client and server versions in a package always match; players with a mismatching cached mod see a dialog.
-- **The run** (`.github/workflows/release.yml`): stops with a note if `client/`, `Resources/` and `tools/server.sh` are unchanged since the last tag; otherwise runs all tests, builds `CareerConvoy-<version>.zip` and creates release `v<version>` on the commit of `main`. If a test fails, nothing is released.
-- **Notes:** title and text of every pull request merged into `main` since the last release (`tools/release_notes.sh`). Write every pull request text for players and server owners: `.github/pull_request_template.md` gives the sections (short bullet points), and its hints (HTML comments) are left out.
-- **Discord:** the same notes are posted to the releases channel (`tools/discord_release.sh`), through the webhook in the repository secret `DISCORD_RELEASE_WEBHOOK` (Settings → Secrets and variables → Actions; the webhook comes from Edit Channel → Integrations → Webhooks). Without the secret, nothing is posted.
-- **Review first:** the release is created as a draft and not posted. Publishing it by hand fires the `release: published` event; the workflow's job `discord` then posts the release's text. A release the workflow publishes itself fires no event (events of the workflow's own token start no workflows), so nothing is posted twice.
-- `tests/config_update_test.lua` compares with the last release tag (`v*`); the `build-*` tags of dev builds don't count.
+- **Version:** the code says `VERSION = "dev"` (client `util.lua`, server `main.lua`); releases are the tags `v<x.y.z>`. `tools/version.sh` gives the next version after the last tag (or checks an exact one), and `tools/package.sh <version>` stamps it into the package only. Client and server in a package always match; players with a mismatching cached mod see a dialog.
+- **The run** (`.github/workflows/release.yml`): stops with a note if `client/`, `Resources/` and `tools/server.sh` haven't changed since the last tag. Otherwise it runs all tests, builds `CareerConvoy-<version>.zip` and creates release `v<version>` on `main`. A failed test means no release.
+- **Notes:** title and text of every pull request merged into `main` since the last release (`tools/release_notes.sh`). So write pull request texts for players and server owners: `.github/pull_request_template.md` has the sections (short bullet points); its hints (HTML comments) are left out.
+- **Discord:** the same notes go to the releases channel (`tools/discord_release.sh`) through the webhook in the repository secret `DISCORD_RELEASE_WEBHOOK` (Settings → Secrets and variables → Actions; the webhook comes from Edit Channel → Integrations → Webhooks). No secret, no post.
+- **Review first:** the release is a draft and isn't posted. Publishing it by hand fires `release: published`, and the workflow's `discord` job posts its text. A release the workflow publishes itself fires no event (the workflow's own token starts no workflows), so nothing is posted twice.
+- `tests/config_update_test.lua` compares with the last release tag (`v*`); the dev builds' `build-*` tags don't count.
 
-**Changing a default:** just change it in `DEFAULTS` in the server's `config.lua`. Existing servers pick up the new default automatically, unless someone changed that value (see [How settings survive updates](configuration.md#how-settings-survive-updates)).
+**Changing a default:** just change it in `DEFAULTS` in the server's `config.lua`. Servers pick up the new default by themselves, unless someone changed that value (see [How settings survive updates](configuration.md#how-settings-survive-updates)).
 
-**Renaming or removing a setting:** add it to `RENAMED` (new name → old name) or `REMOVED` in the server's `config.lua`. Servers keep the old value under `_retired` either way, and a rename takes it from there. `tests/config_update_test.lua` compares `DEFAULTS` with the last release (git tag) and fails if a setting is gone without an entry or changed its type, so this can't be forgotten.
+**Renaming or removing a setting:** add it to `RENAMED` (new name → old name) or `REMOVED` in the server's `config.lua`. Servers keep the old value under `_retired` either way, and a rename picks it up from there. `tests/config_update_test.lua` compares `DEFAULTS` with the last release tag and fails if a setting vanished without an entry or changed its type, so this can't be forgotten.
 
 ## How it works
 
@@ -366,20 +366,20 @@ The mod ships a modified copy of a West Coast USA level file (`career_garage/gar
 
 ## Known limitations
 
-- The game interfaces the mod hooks into (`career_career`, `core_vehicles`, BeamMP's `MPVehicleGE`, …) come from BeamNG 0.39/0.40. If BeamNG changes them, the mod needs an update. Errors show up in `beamng.log` under `careerConvoy.*`.
-- BeamMP itself only syncs parts that break off, so how a crashed car is bent can look different on each PC. Per-part paint, races and drag strips are not part of Career-Convoy.
-- Coupling sync (`couplings.lua`) uses BeamMP's own coupling and leaves couplings that involve one of your own vehicles to your physics.
+- The game interfaces the mod hooks into (`career_career`, `core_vehicles`, BeamMP's `MPVehicleGE`, …) are from BeamNG 0.39/0.40. If BeamNG changes them, the mod needs an update. Errors show up in `beamng.log` under `careerConvoy.*`.
+- BeamMP only syncs parts that break off, so a crashed car can look bent differently on each PC. Per-part paint, races and drag strips aren't part of Career-Convoy.
+- Coupling sync (`couplings.lua`) uses BeamMP's own coupling and leaves couplings with one of your own vehicles to your physics.
 - Missions run per player. Others don't see your mission props and cones.
-- Money lives in the local save. Someone who edits their save can cheat. The server only checks transfers and loans.
+- Money lives in the local save, so editing the save is cheating the server can't stop. It only checks transfers and loans.
 
 ## Project status
 
-At its core, Career-Convoy brings the **normal BeamNG career** to multiplayer: everything the career can do should work stably on a server. On top of that come extras for playing together (see [Features](../README.md#features)), each of which the server can switch off.
+At heart, Career-Convoy brings the **normal BeamNG career** to multiplayer: everything the career can do should run stable on a server. On top come extras for playing together (see [Features](../README.md#features)), each one switchable by the server.
 
 Tested with BeamNG.drive 0.40.5, BeamMP 4.23.1 and BeamMP-Server 3.9.3 (Linux).
 
 **Stability goals**
 
-- Every game function the mod touches is checked on start. If one is missing after a BeamNG update, the log names it and the rest keeps running.
+- Every game function the mod touches is checked on start. One missing after a BeamNG update? The log names it, the rest keeps running.
 - Clean re-join after a lost connection.
 - <img src="icons/status-done.svg" width="16" height="16" alt="tested"> Save safety: one profile per account, the same account never twice at once.

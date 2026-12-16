@@ -1,6 +1,6 @@
 # Server setup
 
-This guide is for people who run a BeamMP server. Players don't need to install anything, because BeamMP sends the mod to them when they join.
+For people who run a BeamMP server. Players install nothing: BeamMP sends them the mod when they join.
 
 - [Requirements](#requirements)
 - [Install with server.sh (recommended)](#install-with-serversh-recommended)
@@ -13,9 +13,9 @@ This guide is for people who run a BeamMP server. Players don't need to install 
 
 ## Requirements
 
-- A **BeamMP server** (tested with 3.9.3 on Linux)
+- A **BeamMP server** (tested with BeamMP-Server 3.9.3 on Linux)
 - Players on **BeamNG.drive 0.39 or newer** (tested with 0.40.5) and BeamMP (tested with 4.23.1)
-- **West Coast USA** is recommended. The enlarged garage-computer zones are made for this map. Other maps work, but the computers there only get the smaller in-game range boost.
+- **West Coast USA** is best: the bigger garage-computer zones are made for it. Other maps work, with a smaller boost.
 - For `server.sh`: `tmux`, `unzip` and `curl` (`sudo apt install tmux unzip curl`)
 
 In `ServerConfig.toml`:
@@ -25,13 +25,13 @@ MaxCars = 100                              # traffic counts as cars of the playe
 Map = "/levels/west_coast_usa/info.json"
 ```
 
-`MaxCars` is per player, and all of a player's traffic counts, the hidden reserve too. Career-Convoy keeps each player's traffic 10 cars below it, so there is room for their own cars. If the traffic you set doesn't fit, everyone gets less, and `Server.log` says how high `MaxCars` would have to be (`car limit: ...`). A car BeamMP refuses anyway is logged too.
+`MaxCars` is per player, and all their traffic counts, the hidden reserve too. Career-Convoy keeps each player's traffic 10 below it, so there's room for their own cars. If your traffic doesn't fit, everyone gets less, and `Server.log` says how high `MaxCars` should be (`car limit: ...`).
 
 ## Install with server.sh (recommended)
 
-`server.sh` is a single script that starts, stops and updates your server. It runs the server in a `tmux` session named after the server folder, so several servers in different folders don't get in each other's way.
+`server.sh` is one script that starts, stops and updates your server. It runs the server in a `tmux` session named after the folder, so several servers don't get in each other's way.
 
-Run this inside your BeamMP server folder, the one that contains `BeamMP-Server` and `ServerConfig.toml`:
+Run this in your BeamMP server folder (the one with `BeamMP-Server` and `ServerConfig.toml`):
 
 ```bash
 curl -fsSL -o server.sh https://raw.githubusercontent.com/MrCurby/Career-Convoy/main/tools/server.sh && chmod +x server.sh
@@ -45,34 +45,34 @@ echo 'REPO="MrCurby/Career-Convoy"' > server.conf
 ./server.sh update
 ```
 
-`update` downloads the newest release from GitHub, installs it and starts the server. The server console should show:
+`update` grabs the newest release, installs it and starts the server. The console should say:
 
 ```
 [Career-Convoy] Version <version> loaded. Console: convoy help
 ```
 
-On the first start the mod creates its settings in `Resources/Server/CareerConvoy/config/config.json`.
+On first start the mod creates its settings in `Resources/Server/CareerConvoy/config/config.json`.
 
-> **Already running your server in your own screen or tmux session?** Stop it there once (open the session, then press Ctrl+C) and start it again with `./server.sh start`. From then on the script manages it.
+> **Already running the server in your own screen or tmux session?** Stop it there once (Ctrl+C) and start it with `./server.sh start`. From then on the script handles it.
 >
-> Use tmux, not screen: BeamMP 3.9 reads no console input when it was started in a detached screen session.
+> Use tmux, not screen: BeamMP 3.9 ignores console input in a detached screen session.
 
 ## server.sh reference
 
 | Command | What it does |
 |---|---|
-| `./server.sh start` | Start the server in the background. Then it says if GitHub has a newer version (see below) |
-| `./server.sh stop` | Stop it cleanly (SIGTERM, killed if it is not gone after 20 s) |
+| `./server.sh start` | Start the server in the background, and say if there's a newer version |
+| `./server.sh stop` | Stop it cleanly (killed if still running after 20 s) |
 | `./server.sh restart` | Stop and start, with the same update hint |
-| `./server.sh status` | Is it running, and which Career-Convoy version is loaded |
-| `./server.sh console` | Open the live server console. Leave with **Ctrl+B, then D**. **Ctrl+C stops the server.** |
-| `./server.sh logs [n]` | Show the last *n* lines of `Server.log` (default 100) |
+| `./server.sh status` | Running or not, and which Career-Convoy version |
+| `./server.sh console` | Live server console. Leave with **Ctrl+B, then D**. **Ctrl+C stops the server.** |
+| `./server.sh logs [n]` | Last *n* lines of `Server.log` (default 100) |
 | `./server.sh follow` | Follow `Server.log` live (Ctrl+C only stops following) |
-| `./server.sh cmd "convoy time"` | Send one command to the server console and show the answer |
-| `./server.sh check` | Show the installed version and the newest release on GitHub |
-| `./server.sh update` | Install the newest GitHub release, but only if it differs from the installed one |
-| `./server.sh update --force` | Same, even if that version is already installed |
-| `./server.sh update file.zip` | Install a specific zip from the server folder |
+| `./server.sh cmd "convoy time"` | Send one console command and show the answer |
+| `./server.sh check` | Installed version and newest release |
+| `./server.sh update` | Install the newest release, if it's not installed yet |
+| `./server.sh update --force` | Same, even if it is |
+| `./server.sh update file.zip` | Install a zip from the server folder |
 
 **`server.conf`** sits next to `server.sh`:
 
@@ -83,38 +83,32 @@ BACKUPS_KEEP=5                # update backups to keep; 0 = keep all
 CHECK_ON_START=1              # start/restart say when an update is out; 0 = off
 ```
 
-After `start` and `restart`, the script asks GitHub for the newest release. If it differs from the installed version, it prints one line such as `Update available: 0.17.0 (installed 0.16.2) – ./server.sh update`. It never installs anything by itself. Without a `REPO`, or when GitHub can't be reached within a few seconds, the start works as before.
+On `start` and `restart` the script checks for a newer release and, if there is one, prints a line like `Update available: 0.17.0 (installed 0.16.2) – ./server.sh update`. It never installs anything by itself. No `REPO` or no answer from GitHub within a few seconds? It just starts.
 
-Without a `REPO`, `update` installs the newest `CareerConvoy-*.zip` it finds in the server folder, for example one you uploaded with `scp`.
+Without a `REPO`, `update` installs the newest `CareerConvoy-*.zip` in the server folder, e.g. one you uploaded with `scp`.
 
 ## What an update does
 
-`./server.sh update` runs these steps, and stops at the first error so nothing is half-installed:
+`./server.sh update` goes step by step and stops at the first error, so nothing is half-installed:
 
-1. Asks GitHub for the newest release and compares it with the installed version. If it is the same, it stops here with "Already up to date".
-2. Downloads the release zip and checks that it is a valid zip.
+1. Checks the newest release against the installed one. Same version? "Already up to date", done.
+2. Downloads the zip and checks it.
 3. Stops the server.
-4. Backs up the current mod **and your settings** to `careerconvoy-backup-<date>.tgz`.
-5. Unpacks the release. This replaces the mod code and the client mod, but **never touches your settings**. `server.sh` itself is only replaced by a newer one (a higher `SCRIPT_REVISION`), so going back to an older release keeps the newer script.
-6. Deletes old release zips (the newest three stay) and old backups (the newest `BACKUPS_KEEP` stay, 5 by default).
-7. Starts the server again and shows the Career-Convoy startup lines.
+4. Backs up the mod **and your settings** to `careerconvoy-backup-<date>.tgz`.
+5. Unpacks the release. Mod code and client mod are replaced, **your settings never**. `server.sh` is only replaced by a newer one, so going back to an older release keeps the newer script.
+6. Cleans up old zips (keeps 3) and old backups (keeps `BACKUPS_KEEP`, 5 by default).
+7. Starts the server and shows the Career-Convoy startup lines.
 
 After an update:
 
-- **Players** get the new client mod automatically from BeamMP on their next join. If a player still has an old version cached, they see a dialog asking them to restart BeamNG and reconnect.
-- **Settings** in `config/config.json` are kept. Values you never changed move to the new default automatically. Values you changed stay as they are. The server console lists what was changed.
-- **Save game mapping** in `config/profiles.json` is kept.
-- **Unpaid jobs** in `config/payouts.json` are kept. A player gets the pay on their next join.
-- **Unfinished money transfers** in `config/transfers.json` are kept and finished when the players are back.
-- **Job levels** in `config/progress.json` are kept.
-- **Licenses** players bought in `config/licenses.json` are kept. **Garage spaces** are kept in each player's career save, like their money and cars.
-- **Purchases not paid yet** in `config/purchases.json` are kept and finished when the players are back.
-- **Loans** in `config/loans.json` are kept: what is left, the time played toward the next rate, and money not booked yet.
-- A **broken `config.json`**, for example one with a typo, is saved as `config.json.broken` instead of being overwritten.
+- **Players** get the new client mod from BeamMP on their next join. Someone with an old cached version sees a dialog to restart BeamNG and reconnect.
+- **Settings** in `config/config.json` stay. Values you never touched move to the new default, values you changed stay. The console lists what changed.
+- **Everything players own stays:** save mapping (`profiles.json`), unpaid jobs (`payouts.json`, paid on next join), unfinished transfers (`transfers.json`), job levels (`progress.json`), licenses (`licenses.json`), unfinished purchases (`purchases.json`) and loans (`loans.json`), all in `config/`. Garage spaces live in each player's career save, like money and cars.
+- A **broken `config.json`** (a typo, say) is kept as `config.json.broken` instead of being overwritten.
 
 ## Manual installation and updates
 
-A release is the file `CareerConvoy-<version>.zip` from the [releases page](https://github.com/MrCurby/Career-Convoy/releases). It contains:
+A release is the file `CareerConvoy-<version>.zip` from the [releases page](https://github.com/MrCurby/Career-Convoy/releases). Inside:
 
 ```
 server.sh                                   server control script
@@ -124,14 +118,14 @@ Resources/Server/CareerConvoy/lua/          its modules
 README.md
 ```
 
-Settings (`Resources/Server/CareerConvoy/config/`) are **not** in the zip, so unpacking over an existing installation is always safe.
+Your settings (`Resources/Server/CareerConvoy/config/`) aren't in the zip, so unpacking over an old install is always safe.
 
 1. Upload the zip from your PC:
    ```bash
    scp CareerConvoy-<version>.zip <user>@<server>:<server-folder>/
    ```
 2. Stop the server.
-3. Optional: back up the current version together with your settings:
+3. Optional, back up the current version and settings:
    ```bash
    cd <server-folder> && tar czf careerconvoy-backup-$(date +%F-%H%M).tgz Resources/Server/CareerConvoy Resources/Client/CareerConvoy.zip
    ```
@@ -139,48 +133,48 @@ Settings (`Resources/Server/CareerConvoy/config/`) are **not** in the zip, so un
    ```bash
    cd <server-folder> && unzip -o CareerConvoy-<version>.zip
    ```
-5. Start the server and look for `[Career-Convoy] Version <version> loaded` in the console. When the client mod changed, BeamMP also prints `File 'Resources/Client/CareerConvoy.zip' has been modified, rehashing`.
+5. Start the server and look for `[Career-Convoy] Version <version> loaded`. If the client mod changed, BeamMP also prints `File 'Resources/Client/CareerConvoy.zip' has been modified, rehashing`.
 
 ## Rolling back
 
-Stop the server, then either install the older release:
+Stop the server, then install the older release:
 
 ```bash
 ./server.sh update CareerConvoy-<old-version>.zip
 ```
 
-or restore a backup made during an update:
+or restore a backup from an update:
 
 ```bash
 tar xzf careerconvoy-backup-<date>.tgz
 ```
 
-Then start the server. Players automatically get the matching client mod again on their next join.
+Start the server. Players get the matching client mod on their next join.
 
 ## Save games
 
-Every player has their **own career save on their own PC**. The server decides the profile name:
+Every player has their **own career save on their own PC**. The server picks the profile name:
 
-- **With a BeamMP account:** on the first join the server remembers the name (`config/profiles.json`, account ID → profile). Players who rename their BeamMP account keep their save.
-- **As a guest:** the profile is tied to the guest name. Guests see a notice when they join.
-- **The same account twice at the same time** is refused, so two games never write into the same save.
-- `client.saveSuffix` is appended to the profile name, for example `_myserver` gives a separate save per server.
+- **With a BeamMP account:** remembered on first join (`config/profiles.json`). Renaming the account keeps the save.
+- **As a guest:** tied to the guest name. Guests see a notice when they join.
+- **The same account twice at once** is refused, so two games never write into one save.
+- `client.saveSuffix` is added to the name, e.g. `_myserver` for a separate save per server.
 
-Saves are stored in the player's BeamNG user folder under `settings/cloud/saves/<profile>`.
+Saves are in the player's BeamNG user folder under `settings/cloud/saves/<profile>`.
 
 ## Switching from Mileage
 
-Career-Convoy and Mileage must **never run on the same server at the same time**.
+Career-Convoy and Mileage must **never run on the same server at once**.
 
 1. Check whether Mileage used a save suffix:
    ```bash
    grep -i save <server-folder>/Resources/Server/Mileage/config/config.json
    ```
-2. Stop the server and **move** Mileage away instead of deleting it, so you can go back:
+2. Stop the server and **move** Mileage away (don't delete it, so you can go back):
    ```bash
    mkdir -p <server-folder>/mileage-backup && mv <server-folder>/Resources/Server/Mileage <server-folder>/Resources/Client/Mileage.zip <server-folder>/mileage-backup/
    ```
-3. Install Career-Convoy as described above and start the server.
-4. If Mileage used a suffix (for example `_wcusa`), set the same one: `convoy set client.saveSuffix _wcusa`. Otherwise leave it empty. The Mileage saves then keep working, because the profile name is built the same way.
+3. Install Career-Convoy as above and start the server.
+4. If Mileage used a suffix (e.g. `_wcusa`), set the same one: `convoy set client.saveSuffix _wcusa`. Otherwise leave it empty. The Mileage saves then just keep working.
 5. Every player should back up their save folder before the first join (`<BeamNG user folder>/current/settings/cloud/saves/<name>`).
-6. Players who used Mileage still have its apps in their UI layout; without Mileage they show up as red "Unknown app" boxes. Career-Convoy removes them automatically on join (`client.cleanupMileageApps`). The mod backs up the layout files first as `.careerconvoy-backup`.
+6. Leftover Mileage apps show up as red "Unknown app" boxes in players' UI. Career-Convoy removes them on join (`client.cleanupMileageApps`), after backing up the layout files as `.careerconvoy-backup`.
