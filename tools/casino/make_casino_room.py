@@ -9,11 +9,14 @@ The door is on the left wall, near the front. The walls are WALL m thick; their 
 the top of the ceiling are plain and dark (hidden inside the building).
 
 Writes to client/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/:
-  casino_room_<id>.dae           the model (Collada; base00 > start01 > casinoRoom2)
+  casino_room_<id>.dae           the room with what you bump into: door, tables, cashier
+                                 (Collada; base00 > start01 > casinoRoom2)
+  casino_room_<id>_decor.dae     what you walk through: stools, slot machines, decor
+                                 (base00 > start01 > casinoDecor2); placed without collision
   casino_room_<id>_<part>.png    the pictures: carpet, wall, ceiling, and furniture (one picture
                                  with every color and picture of the inside)
   main.materials.json            the materials; the game loads it with the map
-  casino_room.json               the model's path and the room's layout (see make_layout), read
+  casino_room.json               the models' paths and the room's layout (see make_layout), read
                                  by casinoRoom.lua
 
 <id> comes from the content, like the casino sign's (see tools/signs/make_casino_sign.py): a
@@ -55,15 +58,21 @@ SHELL = "careerConvoy_casinoRoom_shell"
 ATLAS_WIDTH = 2048  # pixels: the picture with every color and picture of the inside
 
 # colors
-CARPET_RED = (112, 18, 30)
+CARPET_RED = (98, 12, 24)
+CARPET_DEEP = (80, 9, 19)
 GOLD = (196, 148, 58)
+GOLD_DARK = (150, 104, 40)
 TEAL = (22, 92, 96)
+NAVY = (18, 30, 66)
 WOOD_DARK = (46, 25, 15)
 WOOD = (96, 50, 27)
 WOOD_LIGHT = (128, 72, 38)
+WOOD_GRAIN = ((84, 43, 23), (108, 58, 31))  # darker and lighter lines in the wood
 RAIL = (150, 100, 46)
-WALLPAPER_RED = (92, 22, 36)
-DAMASK = (124, 48, 52)
+WALLPAPER_RED = (78, 13, 25)
+DAMASK = (108, 27, 39)
+DAMASK_LIGHT = (130, 42, 50)
+DAMASK_GOLD = (146, 98, 56)
 CREAM = (226, 210, 178)
 CREAM_DARK = (188, 166, 128)
 CREAM_LIGHT = (238, 226, 198)
@@ -74,70 +83,134 @@ SHELL_COLOR = (0.06, 0.05, 0.05)
 
 
 def draw_carpet():
-    """Deep red with a gold diamond lattice, teal medallions where the lines cross and small gold
-    flowers in the diamonds (seamless, CARPET_TILE m)."""
+    """Deep red with a double gold diamond lattice; navy medallions with teal petals where the
+    lines cross, gold and teal flowers in the diamonds, a fine pile (seamless, CARPET_TILE m)."""
     canvas = Canvas(1024, 1024, CARPET_TILE, CARPET_TILE, CARPET_RED, tiled=True)
     step = CARPET_TILE / 4  # m between two lattice lines
+    half = step / 2
+    # a darker diamond inside each diamond of the lattice
+    for column in range(8):
+        for row in range(8):
+            if (column + row) % 2:
+                center_x, center_y = column * half, row * half
+                inset = half - 0.06
+                canvas.polygon([(center_x, center_y + inset), (center_x + inset, center_y), (center_x, center_y - inset), (center_x - inset, center_y)], CARPET_DEEP)
     for line_index in range(-4, 9):
         offset = line_index * step
-        canvas.line((offset, 0), (offset + CARPET_TILE, CARPET_TILE), GOLD, 0.012)
-        canvas.line((offset, CARPET_TILE), (offset + CARPET_TILE, 0), GOLD, 0.012)
-    half = step / 2
+        for start, end in (((offset, 0), (offset + CARPET_TILE, CARPET_TILE)), ((offset, CARPET_TILE), (offset + CARPET_TILE, 0))):
+            canvas.line(start, end, GOLD, 0.03)
+            canvas.line(start, end, CARPET_RED, 0.012)
     for column in range(8):
         for row in range(8):
             center = (column * half, row * half)
             if (column + row) % 2 == 0:
-                # where two lines cross: a teal medallion with a gold ring and a four-leaf flower
-                canvas.ellipse(center, 0.07, 0.07, TEAL, outline=GOLD, outline_m=0.012)
-                for angle in range(4):
-                    leaf_x = center[0] + math.cos(angle * math.pi / 2) * 0.03
-                    leaf_y = center[1] + math.sin(angle * math.pi / 2) * 0.03
-                    canvas.ellipse((leaf_x, leaf_y), 0.018, 0.018, GOLD)
+                # where two lines cross: a navy medallion with eight teal petals and a gold heart
+                canvas.ellipse(center, 0.09, 0.09, NAVY, outline=GOLD, outline_m=0.01)
+                for petal in range(8):
+                    angle = petal * 45
+                    petal_center = (center[0] + math.cos(math.radians(angle)) * 0.045, center[1] + math.sin(math.radians(angle)) * 0.045)
+                    canvas.leaf(petal_center, 0.065, 0.026, angle - 90, TEAL)
+                canvas.ellipse(center, 0.024, 0.024, GOLD)
+                canvas.ellipse(center, 0.01, 0.01, CARPET_RED)
             else:
-                # the middle of a diamond: four small gold dots
-                for angle in range(4):
-                    dot_x = center[0] + math.cos(angle * math.pi / 2 + math.pi / 4) * 0.035
-                    dot_y = center[1] + math.sin(angle * math.pi / 2 + math.pi / 4) * 0.035
-                    canvas.ellipse((dot_x, dot_y), 0.012, 0.012, GOLD)
-    return canvas.png(blur_m=0.002)
+                # the middle of a diamond: a gold flower with teal leaves between its petals
+                for petal in range(4):
+                    angle = petal * 90
+                    canvas.leaf((center[0] + math.cos(math.radians(angle)) * 0.05, center[1] + math.sin(math.radians(angle)) * 0.05), 0.09, 0.038, angle - 90, GOLD)
+                    canvas.leaf((center[0] + math.cos(math.radians(angle + 45)) * 0.045, center[1] + math.sin(math.radians(angle + 45)) * 0.045), 0.055, 0.02, angle - 45, TEAL)
+                canvas.ellipse(center, 0.018, 0.018, CREAM)
+                canvas.ellipse(center, 0.008, 0.008, CARPET_RED)
+                for corner in range(4):
+                    angle = math.radians(corner * 90)
+                    canvas.ellipse((center[0] + math.cos(angle) * 0.16, center[1] + math.sin(angle) * 0.16), 0.01, 0.01, GOLD)
+    return canvas.png(blur_m=0.0015, grain=14)
 
 
 SKIRTING_TOP, PANELS_TOP, RAIL_TOP, CROWN_BOTTOM = 0.15, 1.0, 1.08, 3.2  # m above the floor
 
 
+def draw_damask(canvas, center):
+    """One damask flower, about 0.3 x 0.55 m: a vase of leaves with a crown and curls, in a darker
+    and a lighter red with a few gold points."""
+    center_x, center_y = center
+    canvas.leaf((center_x, center_y), 0.34, 0.14, 0, DAMASK)
+    for side in (-1, 1):
+        canvas.leaf((center_x + side * 0.075, center_y + 0.03), 0.21, 0.07, -side * 40, DAMASK)
+        canvas.leaf((center_x + side * 0.065, center_y - 0.12), 0.14, 0.05, -side * 125, DAMASK)
+        canvas.leaf((center_x + side * 0.04, center_y + 0.2), 0.08, 0.035, -side * 35, DAMASK)
+        canvas.arc((center_x + side * 0.115, center_y - 0.04), 0.035, 90 - side * 90 - 60, 90 - side * 90 + 200, DAMASK, 0.012)
+        canvas.ellipse((center_x + side * 0.15, center_y - 0.06), 0.012, 0.012, DAMASK)
+    canvas.leaf((center_x, center_y + 0.22), 0.1, 0.045, 0, DAMASK)
+    canvas.leaf((center_x, center_y + 0.01), 0.22, 0.06, 0, DAMASK_LIGHT)
+    canvas.leaf((center_x, center_y + 0.01), 0.12, 0.022, 0, DAMASK)
+    for offset_y, radius in ((0, 0.011), (0.13, 0.007), (-0.13, 0.007), (0.27, 0.006)):
+        canvas.ellipse((center_x, center_y + offset_y), radius, radius, DAMASK_GOLD)
+
+
+def draw_wood(canvas, left, bottom, right, top, color, seed):
+    """Wood with a grain of thin wavy lines (`seed` makes each piece a little different)."""
+    canvas.rectangle(left, bottom, right, top, color)
+    lines = int((top - bottom) / 0.012)
+    for line in range(lines):
+        height = bottom + (line + 0.5) * (top - bottom) / lines
+        wave = 0.004 + 0.003 * math.sin(line * 1.7 + seed)
+        points = [(left + share * (right - left), height + wave * math.sin(share * 9 + line * 0.9 + seed)) for share in (step / 24 for step in range(25))]
+        canvas.lines(points, WOOD_GRAIN[(line + seed) % 2], 0.0025)
+
+
 def draw_wall():
-    """One WALL_TILE m wide strip of wall, floor to ceiling: a dark skirting, wooden panels, a
-    chair rail, red damask wallpaper and a cream crown under the ceiling."""
+    """One WALL_TILE m wide strip of wall, floor to ceiling: a skirting, raised wooden panels with
+    a grain, a chair rail with gold beads, red damask wallpaper between two borders and a cream
+    crown with dentils under the ceiling."""
     canvas = Canvas(1024, 2048, WALL_TILE, ROOM_HEIGHT, WALLPAPER_RED, tiled=False)
-    # the damask: a soft diamond with leaves, staggered rows
-    across, up = WALL_TILE / 4, 0.6
-    for row in range(int((CROWN_BOTTOM - RAIL_TOP) / up) + 2):
+    # the damask, staggered rows
+    across, upward = WALL_TILE / 4, 0.6
+    for row in range(int((CROWN_BOTTOM - RAIL_TOP) / upward) + 2):
         for column in range(-1, 5):
             center_x = column * across + (across / 2 if row % 2 else 0)
-            center_y = RAIL_TOP + 0.3 + row * up
-            canvas.polygon([(center_x, center_y + 0.2), (center_x + 0.08, center_y), (center_x, center_y - 0.2), (center_x - 0.08, center_y)], DAMASK)
-            canvas.ellipse((center_x - 0.11, center_y + 0.04), 0.05, 0.09, DAMASK)
-            canvas.ellipse((center_x + 0.11, center_y + 0.04), 0.05, 0.09, DAMASK)
-            canvas.ellipse((center_x, center_y), 0.03, 0.03, WALLPAPER_RED)
-    # the crown under the ceiling
+            draw_damask(canvas, (center_x, RAIL_TOP + 0.36 + row * upward))
+    # borders above the chair rail and under the crown
+    canvas.rectangle(0, RAIL_TOP, WALL_TILE, RAIL_TOP + 0.07, CARPET_DEEP)
+    canvas.rectangle(0, RAIL_TOP + 0.06, WALL_TILE, RAIL_TOP + 0.067, GOLD_DARK)
+    canvas.rectangle(0, CROWN_BOTTOM - 0.11, WALL_TILE, CROWN_BOTTOM, CARPET_DEEP)
+    canvas.rectangle(0, CROWN_BOTTOM - 0.11, WALL_TILE, CROWN_BOTTOM - 0.103, GOLD_DARK)
+    for oval in range(20):
+        canvas.ellipse(((oval + 0.5) * WALL_TILE / 20, CROWN_BOTTOM - 0.055), 0.03, 0.02, GOLD_DARK)
+        canvas.ellipse(((oval + 0.5) * WALL_TILE / 20, CROWN_BOTTOM - 0.055), 0.015, 0.009, CARPET_DEEP)
+    # the crown: dentils, a gold bead, a cove
     canvas.rectangle(0, CROWN_BOTTOM, WALL_TILE, ROOM_HEIGHT, CREAM)
-    canvas.rectangle(0, CROWN_BOTTOM, WALL_TILE, CROWN_BOTTOM + 0.04, CREAM_DARK)
-    canvas.rectangle(0, CROWN_BOTTOM + 0.12, WALL_TILE, CROWN_BOTTOM + 0.15, GOLD)
-    canvas.rectangle(0, ROOM_HEIGHT - 0.05, WALL_TILE, ROOM_HEIGHT, CREAM_DARK)
-    # wooden panels, two per strip
-    canvas.rectangle(0, 0, WALL_TILE, PANELS_TOP, WOOD)
+    canvas.rectangle(0, CROWN_BOTTOM, WALL_TILE, CROWN_BOTTOM + 0.015, CREAM_DARK)
+    for dentil in range(40):
+        left = dentil * WALL_TILE / 40 + 0.012
+        canvas.rectangle(left, CROWN_BOTTOM + 0.02, left + 0.026, CROWN_BOTTOM + 0.07, CREAM_LIGHT)
+        canvas.rectangle(left + 0.022, CROWN_BOTTOM + 0.02, left + 0.026, CROWN_BOTTOM + 0.07, CREAM_DARK)
+    canvas.rectangle(0, CROWN_BOTTOM + 0.085, WALL_TILE, CROWN_BOTTOM + 0.1, GOLD)
+    for bead in range(80):
+        canvas.ellipse(((bead + 0.5) * WALL_TILE / 80, CROWN_BOTTOM + 0.0925), 0.006, 0.006, GOLD_DARK)
+    for band, color in enumerate((CREAM_DARK, CREAM, CREAM_LIGHT, CREAM_LIGHT, CREAM)):
+        bottom = CROWN_BOTTOM + 0.11 + band * 0.035
+        canvas.rectangle(0, bottom, WALL_TILE, bottom + 0.035, color)
+    canvas.rectangle(0, ROOM_HEIGHT - 0.03, WALL_TILE, ROOM_HEIGHT, CREAM_DARK)
+    # wooden panels, two per strip: a frame and a raised field with a gold line
+    draw_wood(canvas, 0, SKIRTING_TOP, WALL_TILE, PANELS_TOP, WOOD, 0)
     panel_width = WALL_TILE / 2
     for panel in range(2):
         left = panel * panel_width + 0.1
         right = (panel + 1) * panel_width - 0.1
         canvas.frame(left, SKIRTING_TOP + 0.1, right, PANELS_TOP - 0.1, WOOD_DARK, WOOD_LIGHT, 0.025)
+        draw_wood(canvas, left + 0.025, SKIRTING_TOP + 0.125, right - 0.025, PANELS_TOP - 0.125, WOOD_LIGHT, panel + 3)
         canvas.frame(left + 0.06, SKIRTING_TOP + 0.16, right - 0.06, PANELS_TOP - 0.16, WOOD_LIGHT, WOOD_DARK, 0.015)
-    # the chair rail and the skirting
+        canvas.outline(left + 0.1, SKIRTING_TOP + 0.2, right - 0.1, PANELS_TOP - 0.2, GOLD_DARK, 0.005)
+    # the chair rail with gold beads, the skirting
     canvas.rectangle(0, PANELS_TOP, WALL_TILE, RAIL_TOP, RAIL)
-    canvas.rectangle(0, RAIL_TOP - 0.02, WALL_TILE, RAIL_TOP, GOLD)
+    canvas.rectangle(0, PANELS_TOP, WALL_TILE, PANELS_TOP + 0.012, WOOD_DARK)
+    canvas.rectangle(0, RAIL_TOP - 0.018, WALL_TILE, RAIL_TOP, GOLD)
+    for bead in range(50):
+        canvas.ellipse(((bead + 0.5) * WALL_TILE / 50, PANELS_TOP + 0.035), 0.009, 0.009, GOLD)
     canvas.rectangle(0, 0, WALL_TILE, SKIRTING_TOP, WOOD_DARK)
-    canvas.rectangle(0, SKIRTING_TOP - 0.02, WALL_TILE, SKIRTING_TOP, RAIL)
-    return canvas.png(blur_m=0.002)
+    canvas.rectangle(0, SKIRTING_TOP - 0.03, WALL_TILE, SKIRTING_TOP, RAIL)
+    canvas.rectangle(0, SKIRTING_TOP - 0.008, WALL_TILE, SKIRTING_TOP, GOLD)
+    return canvas.png(blur_m=0.0015)
 
 
 def draw_ceiling():
@@ -192,8 +265,9 @@ def make_faces():
     return faces
 
 
-def make_model(atlas):
-    faces = make_faces() + casino_interior.make_faces(atlas, (ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT))
+def make_models(atlas):
+    """(the room with the solid inside, the decor): two Collada files."""
+    solid, decor = casino_interior.make_faces(atlas, (ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT))
     colors = [
         (CARPET, (0.44, 0.07, 0.12)),
         (WALLPAPER, (0.36, 0.09, 0.14)),
@@ -203,7 +277,7 @@ def make_model(atlas):
         (casino_interior.METAL, (0.79, 0.63, 0.29)),
         (casino_interior.GLOW, (1.0, 0.85, 0.63)),
     ]
-    return game_models.model("casinoRoom", "casinoRoom2", faces, colors)
+    return game_models.model("casinoRoom", "casinoRoom2", make_faces() + solid, colors), game_models.model("casinoDecor", "casinoDecor2", decor, colors)
 
 
 def make_materials(pictures):
@@ -252,8 +326,8 @@ if __name__ == "__main__":
     casino_interior.add_pictures(atlas)
     atlas.pack()
     pictures = {CARPET: draw_carpet(), WALLPAPER: draw_wall(), CEILING: draw_ceiling(), casino_interior.FURNITURE: game_models.png(atlas.image)}
-    model = make_model(atlas)
-    content = hashlib.sha256(model.encode())
+    model, decor = make_models(atlas)
+    content = hashlib.sha256(model.encode() + decor.encode())
     for picture in pictures.values():
         content.update(picture)
     stem = "casino_room_" + content.hexdigest()[:8]
@@ -265,8 +339,9 @@ if __name__ == "__main__":
         write(file_name, picture)
         picture_paths[material] = GAME_FOLDER + "/" + file_name
     write(stem + ".dae", model)
+    write(stem + "_decor.dae", decor)
     write("main.materials.json", make_materials(picture_paths))
-    room = {"shape": GAME_FOLDER + "/" + stem + ".dae"}
+    room = {"shape": GAME_FOLDER + "/" + stem + ".dae", "decor": GAME_FOLDER + "/" + stem + "_decor.dae"}
     room.update(make_layout())
     write("casino_room.json", json.dumps(room) + "\n")
     print("written to " + os.path.relpath(OUTPUT_FOLDER, ROOT) + " (" + stem + ")")

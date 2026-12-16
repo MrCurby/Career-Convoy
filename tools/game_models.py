@@ -14,7 +14,7 @@ Not run on its own: the scripts import it (sys.path gets this folder).
 import io
 import math
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 SUPERSAMPLING = 2  # pictures are drawn this many times larger, then scaled down (smooth edges)
 
@@ -368,6 +368,17 @@ class Canvas:
         # the picture's y runs down: its angles run the other way
         self.draw.arc(corners, -end_degrees, -start_degrees, fill=color, width=self.width(width_m))
 
+    def leaf(self, center, length, width, turn_degrees, color):
+        """A leaf pointed at both ends, `length` x `width` m around `center`, turned
+        counter-clockwise from upright."""
+        outline = []
+        for step in range(17):
+            share = step / 16
+            outline.append((width / 2 * math.sin(math.pi * share), (share - 0.5) * length))
+        outline += [(-across, upward) for across, upward in reversed(outline[1:-1])]
+        cosine, sine = math.cos(math.radians(turn_degrees)), math.sin(math.radians(turn_degrees))
+        self.polygon([(center[0] + across * cosine - upward * sine, center[1] + across * sine + upward * cosine) for across, upward in outline], color)
+
     def frame(self, left, bottom, right, top, light, dark, width_m):
         """A raised edge: light on the top and left, dark on the bottom and right."""
         self.rectangle(left, top - width_m, right, top, light)
@@ -403,14 +414,20 @@ class Canvas:
             self.text(point, letter, height_m, color, style, math.degrees(middle + math.pi / 2))
             angle += width / radius
 
-    def picture(self, blur_m=0.0):
+    def picture(self, blur_m=0.0, grain=0.0):
+        """The finished picture; grain: how strong a fine noise over it is (cloth, carpet)."""
         image = self.image
         if blur_m:
             image = image.filter(ImageFilter.GaussianBlur(blur_m * self.scale_x))
-        return image.resize((self.width_pixels, self.height_pixels), Image.LANCZOS)
+        image = image.resize((self.width_pixels, self.height_pixels), Image.LANCZOS)
+        if grain:
+            # made at half the size: softer, and the PNG stays small
+            noise = Image.effect_noise((image.width // 2, image.height // 2), grain).resize(image.size, Image.BILINEAR).convert("RGB")
+            image = ImageChops.add(image, noise, 1.0, -128)
+        return image
 
-    def png(self, blur_m=0.0):
-        return png(self.picture(blur_m))
+    def png(self, blur_m=0.0, grain=0.0):
+        return png(self.picture(blur_m, grain))
 
 
 def png(image):

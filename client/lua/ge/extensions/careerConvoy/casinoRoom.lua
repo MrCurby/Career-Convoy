@@ -2,11 +2,13 @@
 --
 -- The room is a model of the mod (levels/west_coast_usa/art/shapes/careerConvoy/casino_room/,
 -- made by tools/casino/): floor, walls, ceiling, the door, the tables, slot machines and the
--- cashier, hidden inside the casino building.
--- The building is about 15 m wide and 30 m deep, so the room lies lengthwise in it (MIDDLE,
--- turned with FACING): its left wall, the one with the door, faces the street like the
--- building's front. It is placed when the map is ready (like the building signs) and removed when you leave the
--- server; then the game builds its collision again, so you can walk on its floor.
+-- cashier, hidden inside the casino building. Two models: the room with the door, the tables and
+-- the cashier, which you bump into, and the decor (stools, slot machines, plants) without
+-- collision, so nobody gets stuck on small parts.
+-- It lies across the building behind its entrance (MIDDLE, turned with FACING): its front wall
+-- faces the street like the building's front. It is placed when the map is ready (like the
+-- building signs) and removed when you leave the server; then the game builds its collision
+-- again, so you can walk on its floor.
 --   in    on foot in your career, without a job: a column of light in front of the casino's door.
 --         Stand in it for WAIT s and you are inside, next to the door.
 --   out   the ring on the floor at the door inside: stand in it for WAIT s and you are outside,
@@ -31,7 +33,7 @@ local FACING = 133.2 -- degrees the building's front faces (0 north, 90 east, 18
 -- the middle of the room's floor: its front wall 1.3 m behind the entrance's glass wall, halfway
 -- between the building's side walls; high enough that the ground under the building (it rises
 -- to the back) stays below the floor
-local MIDDLE = { x = -513.845, y = 264.77, z = 103.3 }
+local MIDDLE = { x = -512.387, y = 263.401, z = 103.3 }
 local ENTRANCE_OUT = 1.5 -- m in front of the door: the middle of the column to walk into
 local ARRIVE_OUT = 3.5 -- m in front of the door: where you come out
 local ZONE_RADIUS = 0.9 -- m: the column outside and the ring inside
@@ -41,7 +43,7 @@ local LIGHT_RADIUS = 7 -- m
 local LIGHT_BRIGHTNESS = 1.2
 local LIGHT_COLOR = "1 0.86 0.66 1"
 
-local room = nil -- {object, middle = {x, y, z}, turn (radians), layout = casino_room.json}
+local room = nil -- {objects, middle = {x, y, z}, turn (radians), layout = casino_room.json}
 local lights = {} -- the light objects while you are inside
 local standing = 0 -- s you stand in the column or the ring
 local broken = false -- the update failed once: logged, not tried again
@@ -93,19 +95,27 @@ local function place()
 		util.log("W", "casino", "no room model in " .. MODEL)
 		return
 	end
-	-- the room's right (+x) points into the building, so its left wall faces the street
+	-- the room's back (+y) points into the building, so its front wall faces the street
 	local inward = headingDirection(FACING + 180)
-	local turn = math.atan2(inward.y, inward.x)
+	local turn = math.atan2(inward.y, inward.x) - math.pi / 2
 	-- the game turns a model so that its +y points this way
 	local rotation = quatFromDir(vec3(-math.sin(turn), math.cos(turn), 0), vec3(0, 0, 1))
-	local object = createObject("TSStatic")
-	object.shapeName = layout.shape
-	object:setField("collisionType", 0, "Visible Mesh")
-	object:setPosRot(MIDDLE.x, MIDDLE.y, MIDDLE.z, rotation.x, rotation.y, rotation.z, rotation.w)
-	object:registerObject(OBJECT_NAME)
-	-- part of the map: the game removes it with the map
-	scenetree.MissionGroup:addObject(object)
-	room = { object = object, middle = MIDDLE, turn = turn, layout = layout }
+	local function placeModel(shape, collision, name)
+		local object = createObject("TSStatic")
+		object.shapeName = shape
+		object:setField("collisionType", 0, collision)
+		object:setPosRot(MIDDLE.x, MIDDLE.y, MIDDLE.z, rotation.x, rotation.y, rotation.z, rotation.w)
+		object:registerObject(name)
+		-- part of the map: the game removes it with the map
+		scenetree.MissionGroup:addObject(object)
+		return object
+	end
+	local objects = { placeModel(layout.shape, "Visible Mesh", OBJECT_NAME) }
+	-- stools, slot machines and decor: you walk through them, nobody gets stuck on small parts
+	if type(layout.decor) == "string" then
+		table.insert(objects, placeModel(layout.decor, "None", OBJECT_NAME .. "Decor"))
+	end
+	room = { objects = objects, middle = MIDDLE, turn = turn, layout = layout }
 	-- objects placed after loading have no collision until the game builds it again
 	local started = os.clock()
 	local ok, errorMessage = pcall(function()
@@ -143,9 +153,9 @@ end
 
 local function removeRoom()
 	lightsOff()
-	if room then
+	for _, object in ipairs(room and room.objects or {}) do
 		pcall(function()
-			room.object:delete()
+			object:delete()
 		end)
 	end
 	room = nil
