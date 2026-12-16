@@ -19,6 +19,8 @@
 --   profileName      profile name the way the game builds it (lower case, only a-z0-9)
 --   replace / isOurs replace a game function safely without wrapping our own wrapper twice
 --   replaceInBeamMP  the same for a function of BeamMP's client Lua; warns once if it is gone
+--   modelInfo / modelName / vehicleKind
+--                    the game's info of a vehicle model, its name, its kind (car, van, trailer, ...)
 --   translate        a game text key in the player's language (nil if there is no text for it)
 --   facilities       the map's facilities (gas stations, garages, ...) from freeroam_facilities
 --   facilityDoor     the middle of a facility's doors, or nil
@@ -251,6 +253,79 @@ function util.isOwnVehicle(id)
 	end
 	local ok, own = pcall(multiplayerVehicles.isOwn, id)
 	return ok and own == true
+end
+
+--- The game's info of a model: {model = {Name, Brand, Type, ["Body Style"], ...}, configs = {...}},
+--- or nil.
+function util.modelInfo(model)
+	if not (core_vehicles and type(core_vehicles.getModel) == "function") then
+		return nil
+	end
+	local ok, data = pcall(core_vehicles.getModel, model)
+	return ok and type(data) == "table" and type(data.model) == "table" and data or nil
+end
+
+--- A model's name with its brand ("Gavril D-Series"); the model itself, capitalized, if the game
+--- doesn't know it.
+function util.modelName(model)
+	model = tostring(model or "vehicle")
+	local modelData = util.modelInfo(model)
+	if modelData and modelData.model.Name then
+		return (modelData.model.Brand and (tostring(modelData.model.Brand) .. " ") or "")
+			.. tostring(modelData.model.Name)
+	end
+	return (model:gsub("^%l", string.upper))
+end
+
+-- the kinds of vehicle (each an icon of icons.svg), by the words in the game's "Body Style" (else
+-- its "Type") that make it one, the first that fits; none fits: a car
+local VEHICLE_KINDS = {
+	{ kind = "bus", words = { "bus" } },
+	{ kind = "van", words = { "van" } },
+	{ kind = "pickup", words = { "pickup" } },
+	{ kind = "suv", words = { "suv", "crossover" } },
+	{ kind = "trailer", words = { "trailer" } },
+	{ kind = "truck", words = { "truck" } },
+}
+
+--- Whether `kind` is one of the kinds util.vehicleKind gives (from another player's data: only those).
+function util.isVehicleKind(kind)
+	if kind == "car" then
+		return true
+	end
+	for _, kindEntry in ipairs(VEHICLE_KINDS) do
+		if kindEntry.kind == kind then
+			return true
+		end
+	end
+	return false
+end
+
+--- The kind of a vehicle ("car", "pickup", "trailer", ... see VEHICLE_KINDS), also the name of its
+--- icon: from `vehicleInfo` (a config's info), else its model's; its body style first, else its type.
+function util.vehicleKind(model, vehicleInfo)
+	local function has(candidate)
+		return type(candidate) == "table"
+			and (type(candidate["Body Style"]) == "string" or type(candidate.Type) == "string")
+	end
+	if not has(vehicleInfo) then
+		local modelData = util.modelInfo(model)
+		vehicleInfo = modelData and modelData.model
+	end
+	if not has(vehicleInfo) then
+		return "car"
+	end
+	for _, field in ipairs({ "Body Style", "Type" }) do
+		local text = tostring(vehicleInfo[field] or ""):lower()
+		for _, kindEntry in ipairs(VEHICLE_KINDS) do
+			for _, word in ipairs(kindEntry.words) do
+				if text:find(word, 1, true) then
+					return kindEntry.kind
+				end
+			end
+		end
+	end
+	return "car"
 end
 
 --- A vehicle's model ("pickup"; "unicycle" for a player on foot), or nil.

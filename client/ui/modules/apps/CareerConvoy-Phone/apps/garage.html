@@ -1,6 +1,6 @@
 <!-- Garage: your cars and the shop (garage.lua; the data comes with "CareerConvoyGarage"), on two tabs.
      Cars: how many spaces are taken, then your cars, the one you drive first, then the nearest: its
-     name and where it is; tap one to open it: Find for the route to one that is out, Call (with its
+     photo (else the icon of its kind), name and where it is; tap one to open it: Find for the route to one that is out, Call (with its
      price) to have it brought to you, Store to send one that is out back to the garage, Repair (by
      insurance or private, then how fast, with the prices of the garage computer); the one on its way
      has a ring that fills and Cancel.
@@ -23,9 +23,13 @@
 					ng-class="{'convoy-phone-card-accent': car.state === 'driving', 'convoy-phone-garage-open': carOpen(car)}">
 					<button class="convoy-phone-garage-car-head" ng-click="toggleCar(car)" aria-expanded="{{ carOpen(car) }}">
 						<span class="convoy-phone-ring" ng-if="car.calling" ng-style="{'background': ringFill(callShare(car))}">
-							<span><convoy-phone-icon name="car"></convoy-phone-icon></span>
+							<span><convoy-phone-icon name="{{ car.kind || 'car' }}"></convoy-phone-icon></span>
 						</span>
-						<span class="convoy-phone-item-icon" ng-if="!car.calling"><convoy-phone-icon name="car"></convoy-phone-icon></span>
+						<!-- the game's photo of the car over the icon of its kind (seen if there is no photo) -->
+						<span class="convoy-phone-item-icon convoy-phone-garage-picture" ng-if="!car.calling">
+							<convoy-phone-icon name="{{ car.kind || 'car' }}"></convoy-phone-icon>
+							<img ng-if="car.picture" ng-src="{{ car.picture }}" alt="" onerror="this.style.display='none'">
+						</span>
 						<span class="convoy-phone-item-text">
 							<b ng-bind="car.name"></b>
 							<span>

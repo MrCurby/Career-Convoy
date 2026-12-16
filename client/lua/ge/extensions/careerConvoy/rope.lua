@@ -262,16 +262,7 @@ end
 local nodePos = rope.nodePos
 
 function rope.vehicleName(vehicle)
-	local model = tostring(util.modelOf(vehicle) or "vehicle")
-	if core_vehicles and type(core_vehicles.getModel) == "function" then
-		local ok, modelInfo = pcall(core_vehicles.getModel, model)
-		local modelData = ok and type(modelInfo) == "table" and modelInfo.model
-		if type(modelData) == "table" and modelData.Name then
-			return modelData.Brand and (tostring(modelData.Brand) .. " " .. tostring(modelData.Name))
-				or tostring(modelData.Name)
-		end
-	end
-	return (model:gsub("^%l", string.upper))
+	return util.modelName(util.modelOf(vehicle))
 end
 
 --- A toast; the same text again right away (several straps at once) is shown only once.

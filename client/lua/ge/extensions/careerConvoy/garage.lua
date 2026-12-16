@@ -1,7 +1,8 @@
 -- Career-Convoy :: the Garage app on the phone (client)
 --
 -- Your cars and the market in one place:
---   cars    every car of your career (the game's inventory, career_modules_inventory): where it is
+--   cars    every car of your career (the game's inventory, career_modules_inventory), with the
+--           game's photo of it (else the icon of its kind: car, van, truck, trailer, ...): where it is
 --           (you drive it, out in the world with its distance, stored, on its way after buying it,
 --           at the repair shop), "Find": the route to a car that is out, "Call": the car comes
 --           to you (see "Calling a car" below), "Store": a car that is out goes back to the
@@ -334,6 +335,34 @@ local function carName(inventoryModule, inventoryId, vehicle)
 		end
 	end
 	return util.translate(vehicle.niceName) or tostring(vehicle.niceName or vehicle.model or "Car")
+end
+
+-- A car's picture as the app can load it: the game's photo of it (as at the garage computer; else
+-- its config's picture), or nil.
+local function carPicture(inventoryModule, inventoryId, vehicle)
+	if type(inventoryModule.getVehicleThumbnail) ~= "function" then
+		return nil
+	end
+	local ok, picture = pcall(inventoryModule.getVehicleThumbnail, inventoryId)
+	if not ok or type(picture) ~= "string" or picture == "" then
+		return nil
+	end
+	-- a photo in the save is named from the game's folder ("settings/…"), the UI needs it from "/"
+	if picture:sub(1, 1) ~= "/" then
+		picture = "/" .. picture
+	end
+	-- a new photo after the car changed (as the garage computer asks for it)
+	return picture .. "?" .. tostring(vehicle.dirtyDate or "")
+end
+
+-- A car's kind (util.vehicleKind: "car", "pickup", "trailer", ...): from its config's info, else
+-- its model's.
+local function carKind(vehicle)
+	local modelData = util.modelInfo(vehicle.model)
+	local configFile = type(vehicle.config) == "table" and vehicle.config.partConfigFilename
+	local configKey = type(configFile) == "string" and configFile:match("([^/]+)%.pc$")
+	local configInfo = modelData and type(modelData.configs) == "table" and configKey and modelData.configs[configKey]
+	return util.vehicleKind(vehicle.model, configInfo)
 end
 
 local function carValue(inventoryId)
@@ -790,7 +819,8 @@ local function readDamage(elapsed)
 	end
 end
 
---- Your cars, the one you drive first, then the nearest: [{id, name, plate, value, state, distance,
+--- Your cars, the one you drive first, then the nearest: [{id, name, kind (its icon), picture,
+--- plate, value, state, distance,
 --- seconds, damaged, loaned, finding, callPrice and callWait (one that can be called), calling =
 --- {left, wait} (the one on its way to you), canStore (one that can go back to the garage),
 --- repairs (one that can go to the shop: repairChoices), sending ("garage" | "shop": on its way)}].
@@ -807,6 +837,8 @@ local function carList(inventoryModule)
 			local car = placeOf(inventoryModule, inventoryId, vehicle, myPosition)
 			car.id = inventoryId
 			car.name = carName(inventoryModule, inventoryId, vehicle)
+			car.kind = carKind(vehicle)
+			car.picture = carPicture(inventoryModule, inventoryId, vehicle)
 			car.plate = type(vehicle.config) == "table" and vehicle.config.licenseName or nil
 			car.value = carValue(inventoryId)
 			car.damaged = needsRepair(inventoryId)
