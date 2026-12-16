@@ -28,7 +28,7 @@
 --   loans        loans from the bank, paid back by the hour of play, booked exactly once
 --   levels       every player's job levels, which unlock harder and better-paid jobs
 --   licenses     licenses for sale (jobs, the dealer) and who owns which
---   garage       garage spaces for sale and who bought how many
+--   garage       garage spaces for sale (how many you bought is in your career save)
 --   payouts      the pay of finished jobs, credited exactly once
 --   jobs         the shared list of jobs: every job goes to one player
 --
@@ -53,7 +53,6 @@
 --   progress.json    job levels: XP per profile and job type
 --   purchases.json   purchases (licenses, garage spaces) the buyer's client hasn't paid yet
 --   licenses.json    who owns which license, per profile
---   garage.json      the garage spaces each profile bought
 --   loans.json       loans per profile: what is left, the steps that are open, open bookings
 --
 -- "dev" here; a release stamps its version in when packaging (tools/package.sh)

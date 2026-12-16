@@ -517,7 +517,6 @@ onConsoleInput("convoy set server.fuelEconomy true")
 --== Purchases (licenses, garage spaces): paid exactly once; the price is asked for again until the client answers ==
 local licensesFile = configDir .. "/licenses.json"
 local purchasesFile = configDir .. "/purchases.json"
-local garageFile = configDir .. "/garage.json"
 local function readFile(path)
 	local file = io.open(path)
 	if not file then
@@ -548,8 +547,9 @@ local function shopOf(id)
 	end
 	return shop
 end
-local function garageOf(id)
-	convoy_garageRequest(id)
+-- the price of the next step for a player who bought `steps` (the client says it, from its save)
+local function garageOf(id, steps)
+	convoy_garageRequest(id, json.encode({ steps = steps }))
 	return lastTo(id, "convoy_garage")
 end
 do
@@ -635,30 +635,43 @@ do
 	convoy_purchaseChargeResult(1, json.encode({ id = refused.id, ok = true }))
 	check(shopOf(1).towing.owned == false, "purchases: a late answer to a closed purchase changes nothing")
 
-	-- garage spaces: one step after the other, each for its price
-	local spaces = garageOf(1)
+	-- garage spaces: the client says which step is next (it keeps them in its save), the server
+	-- charges its price; the client hands the step out when it pays (client_test)
+	local spaces = garageOf(1, 0)
+	check(spaces.next.step == 1 and spaces.next.price == 10000, "garage: the first step for $10,000")
+	check(garageOf(1, 3).next.step == 4 and garageOf(1, 3).next.price == 40000, "garage: 3 bought, the 4th for $40,000")
+	local chargesBefore = countTo(1, "convoy_purchaseCharge")
+	local answersBefore = countTo(1, "convoy_garage")
+	convoy_garageSpacesBuy(1, json.encode({ step = 0 }))
+	convoy_garageSpacesBuy(1, json.encode({ step = 1.5 }))
+	convoy_garageSpacesBuy(1, json.encode({ step = 10001 }))
+	convoy_garageRequest(1, json.encode({ steps = -1 }))
 	check(
-		spaces.extraSpaces == 0 and spaces.next.step == 1 and spaces.next.spaces == 5 and spaces.next.price == 10000,
-		"garage: no extra spaces, the first 5 for $10,000"
+		countTo(1, "convoy_purchaseCharge") == chargesBefore and countTo(1, "convoy_garage") == answersBefore,
+		"garage: steps that can't be are ignored"
 	)
-	convoy_garageSpacesBuy(1, json.encode({ step = 2 }))
-	check(lastTo(1, "convoy_purchaseCharge").id == refused.id, "garage: only the next step can be bought")
 	convoy_garageSpacesBuy(1, json.encode({ step = 1 }))
-	check(lastTo(1, "convoy_purchaseCharge").price == 10000 and garageOf(1).buying == true, "garage: Ben pays $10,000")
+	local charge = lastTo(1, "convoy_purchaseCharge")
+	check(
+		charge.price == 10000
+			and charge.kind == "garage"
+			and charge.item == 1
+			and lastTo(1, "convoy_garage").buying == true,
+		"garage: Ben pays $10,000 for step 1"
+	)
 	pay(1, false)
-	check(garageOf(1).extraSpaces == 0 and garageOf(1).buying == false, "garage: refused, no spaces")
+	spaces = lastTo(1, "convoy_garage")
+	check(
+		spaces.buying == false and spaces.next.step == 1 and spaces.message == "Not enough money.",
+		"garage: refused, step 1 still for sale"
+	)
 	convoy_garageSpacesBuy(1, json.encode({ step = 1 }))
 	pay(1, true)
-	check(lastTo(1, "convoy_garage").message == nil, "garage: paid, no warning to the buyer")
-	spaces = garageOf(1)
+	spaces = lastTo(1, "convoy_garage")
 	check(
-		spaces.extraSpaces == 5 and spaces.next.step == 2 and spaces.next.price == 20000,
-		"garage: paid, 5 spaces more, the next 5 for $20,000"
+		spaces.message == nil and spaces.next.step == 2 and spaces.next.price == 20000,
+		"garage: paid, the next step for $20,000"
 	)
-	check(readFile(garageFile).profiles.ben.steps == 1, "garage: saved")
-	local paidCharges = countTo(1, "convoy_purchaseCharge")
-	convoy_garageSpacesBuy(1, json.encode({ step = 1 }))
-	check(countTo(1, "convoy_purchaseCharge") == paidCharges, "garage: a second click doesn't buy again")
 	-- each step $10,000 more, up to $50,000; after that always $50,000, as often as you like
 	local prices = {}
 	for step = 2, 7 do
@@ -670,22 +683,16 @@ do
 		table.concat(prices, ",") == "20000,30000,40000,50000,50000,50000",
 		"garage: the price rises to $50,000 and stays there: " .. table.concat(prices, ",")
 	)
-	check(garageOf(0).extraSpaces == 0, "garage: the spaces are Ben's alone")
-	onInit()
-	spaces = garageOf(1)
-	check(
-		spaces.extraSpaces == 35 and spaces.next.step == 8 and spaces.next.price == 50000,
-		"garage: 35 spaces bought, kept after a restart, more for sale"
-	)
+	check(garageOf(1, 10000).next == nil, "garage: no more for sale at 10,000 steps")
 	-- the prices are server settings
 	onConsoleInput("convoy set server.garageSpacesPrice 2000")
 	onConsoleInput("convoy set server.garageSpacesPriceRise 1000")
 	onConsoleInput("convoy set server.garageSpacesPriceMax 20000")
-	check(garageOf(1).next.price == 9000, "garage: prices from the settings (step 8: $2,000 + 7 x $1,000)")
+	check(garageOf(1, 7).next.price == 9000, "garage: prices from the settings (step 8: $2,000 + 7 x $1,000)")
 	onConsoleInput("convoy set server.garageSpacesPriceMax 8000")
-	check(garageOf(1).next.price == 8000, "garage: the highest price from the settings")
+	check(garageOf(1, 7).next.price == 8000, "garage: the highest price from the settings")
 	onConsoleInput("convoy set server.garageSpacesPriceMax -5")
-	check(garageOf(1).next.price == 0, "garage: no price below $0")
+	check(garageOf(1, 7).next.price == 0, "garage: no price below $0")
 	for _, key in ipairs({ "garageSpacesPrice", "garageSpacesPriceRise", "garageSpacesPriceMax" }) do
 		onConsoleInput("convoy set server." .. key .. " " .. require("careerConvoy.config").DEFAULTS.server[key])
 	end

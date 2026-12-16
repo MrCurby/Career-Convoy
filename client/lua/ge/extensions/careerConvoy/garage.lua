@@ -6,8 +6,9 @@
 --           at the repair shop), "Find": the route to a car that is out, "Call": the car comes
 --           to you (see "Calling a car" below), and "Store": a car that is out goes back to the
 --           garage (see "Storing a car")
---   spaces  how many cars you own and how many you may own; more spaces are for sale (the server's
---           garage.lua keeps the prices and how many you bought)
+--   spaces  how many cars you own and how many you may own; more spaces are for sale, SPACES_PER_STEP
+--           at a time (the server's garage.lua knows the prices; how many you bought is kept in
+--           the career save, SAVE_FILE, like your money and cars)
 --   market  the Dealer License (licenses.lua; the server keeps who owns it): with it every dealer and
 --           private seller offers DEALER_OFFERS times as many cars; the Import License (needs the
 --           Dealer License): the import dealer (see "The import dealer" below)
@@ -23,7 +24,8 @@
 -- market asks the module's getNumberOfFreeSlots and hasFreeSlot whether you may buy a car
 -- (career/modules/vehicleShopping.lua), so those two are replaced (util.replace, again after the
 -- career modules load again): they add the spaces you bought, while you play the career on a server
--- (0 otherwise). The game's own inventory screen still counts its 20.
+-- (0 otherwise). The game's own inventory screen still counts its 20. A step you buy is added in
+-- the same booking that pays for it (money.sells), so both are saved together.
 -- The state goes to the phone window as "CareerConvoyGarage" while the app is open: every second
 -- and at once when the licenses (push, from licenses.lua) or the spaces change.
 --
@@ -44,7 +46,9 @@ local MARKET_LICENSES = {
 local SELLER_LISTS = { "dealerships", "privateSellers" } -- the map's facilities that sell cars
 local UPDATE_EVERY = 1 -- s between updates (the market, the route, the app's state)
 local ARRIVED = 15 -- m from the car you look for: the route ends
-local MOST_SPACES = 100000 -- more spaces than this are no number of the server's: ignored
+local SPACES_PER_STEP = 5 -- spaces one purchase adds
+local MOST_STEPS = 10000 -- steps anyone can buy (the server has the same limit)
+local SAVE_FILE = "/career/careerConvoyGarage.json" -- in the career save: {version, steps}
 
 local appOpen = false
 local sinceUpdate = 0
@@ -52,8 +56,9 @@ local findingId = nil -- the inventory id of the car the route leads to
 -- seller (the game's facility table) -> {own = its own multiplier, nil if it has none}, while the
 -- license changes it; weak keys, so the facilities of a map the game threw away are forgotten
 local changedSellers = setmetatable({}, { __mode = "k" })
--- the spaces from the server (convoy_garage): {extraSpaces, next = {step, spaces, price} | nil,
--- buying}; nil until it sent them
+local stepsBought = 0 -- steps of spaces bought, from the career save
+-- the next step from the server (convoy_garage): {next = {step, price} | nil, buying}; nil until it
+-- sent them
 local spacesForSale = nil
 local slotsMissing = false -- logged once: the game's inventory has no getNumberOfFreeSlots any more
 local failedSteps = {} -- step name -> true: logged once that this step of the update failed
@@ -210,17 +215,32 @@ end
 
 --== Garage spaces =================================================================
 
--- A number of spaces as the server could mean it: a whole number from 0 to MOST_SPACES.
-local function validCount(value)
-	return type(value) == "number" and value >= 0 and value <= MOST_SPACES and value == math.floor(value)
+-- A number of steps: a whole number from `lowest` to MOST_STEPS.
+local function validSteps(value, lowest)
+	return type(value) == "number" and value >= lowest and value <= MOST_STEPS and value == math.floor(value)
 end
 
 -- The spaces you bought, while they count: in the career, on a server (0 otherwise).
 local function extraSlots()
-	if not spacesForSale or not util.isMP() or not util.careerActive() then
+	if not util.isMP() or not util.careerActive() then
 		return 0
 	end
-	return spacesForSale.extraSpaces
+	return stepsBought * SPACES_PER_STEP
+end
+
+-- Asks the server for the price of the next step.
+local function requestSpaces()
+	util.send("convoy_garageRequest", { steps = stepsBought })
+end
+
+-- A step paid for (money.sells): added, if it is the next one, in the booking that pays for it.
+local function handOutStep(step)
+	if step ~= stepsBought + 1 or not validSteps(step, 1) then
+		return false
+	end
+	stepsBought = step
+	util.toast("success", string.format("+%d garage spaces!", SPACES_PER_STEP))
+	return true
 end
 
 -- The game's getNumberOfFreeSlots, plus the spaces you bought.
@@ -271,27 +291,23 @@ local function runStep(name, step, ...)
 	end
 end
 
+-- The next step from the server: {next = {step, price}, buying, message}
 local function receiveSpaces(data)
 	local message = util.decode(data)
 	if not message then
 		return
 	end
 	local nextStep = type(message.next) == "table" and message.next or nil
-	if
-		nextStep
-		and not (
-			validCount(nextStep.step)
-			and validCount(nextStep.spaces)
-			and nextStep.spaces > 0
-			and type(nextStep.price) == "number"
-			and nextStep.price >= 0
-		)
-	then
+	if nextStep and not (validSteps(nextStep.step, 1) and type(nextStep.price) == "number" and nextStep.price >= 0) then
 		nextStep = nil
 	end
+	-- a price for a step that isn't your next one (your save changed in between): asked again
+	if nextStep and nextStep.step ~= stepsBought + 1 then
+		nextStep = nil
+		requestSpaces()
+	end
 	spacesForSale = {
-		extraSpaces = validCount(message.extraSpaces) and message.extraSpaces or 0,
-		next = nextStep and { step = nextStep.step, spaces = nextStep.spaces, price = nextStep.price },
+		next = nextStep and { step = nextStep.step, spaces = SPACES_PER_STEP, price = nextStep.price },
 		buying = message.buying == true,
 	}
 	runStep("spaces", applySpaces)
@@ -842,8 +858,8 @@ end
 
 --- From the app: "Buy" for more spaces (step: the one the app showed; the server asks for the price).
 function garage.uiBuySpaces(step)
-	if tonumber(step) then
-		util.send("convoy_garageSpacesBuy", { step = tonumber(step) })
+	if tonumber(step) == stepsBought + 1 then
+		util.send("convoy_garageSpacesBuy", { step = stepsBought + 1 })
 	end
 end
 
@@ -898,15 +914,40 @@ function garage.onBeamMPServerLeave()
 	findingId = nil
 	calling = nil
 	storing = nil
-	spacesForSale = nil -- the game's count of free spaces is its own again
+	spacesForSale = nil
 	pcall(setImportDealer, false)
 	pcall(setDealerOffers, 1)
 end
 
+-- The spaces bought in the career save in `savePath` (the save's folder).
+local function loadSteps(savePath)
+	local saved = util.readSaveFile(savePath, SAVE_FILE)
+	stepsBought = saved and validSteps(saved.steps, 0) and saved.steps or 0
+	spacesForSale = nil
+end
+
+-- The game loads a career save: the spaces bought in it.
+function garage.onSetProfile(currentSavePath)
+	loadSteps(currentSavePath)
+end
+
+-- The game saves the career: the spaces you bought go with it.
+function garage.onSaveCurrentProfile(currentSavePath)
+	util.writeSaveFile(currentSavePath, SAVE_FILE, { version = 1, steps = stepsBought }, "garage")
+end
+
 function garage.onCareerActive(active)
 	if active and util.isMP() then
-		-- the spaces you bought count at once, not only once the app opens (also after a Lua reload)
-		util.send("convoy_garageRequest", {})
+		-- read again: after a Lua reload the career runs on without loading its save (onSetProfile)
+		local saveSystem = rawget(_G, "career_saveSystem")
+		if saveSystem and type(saveSystem.getCurrentProfile) == "function" then
+			local _, savePath = saveSystem.getCurrentProfile()
+			if type(savePath) == "string" then
+				loadSteps(savePath)
+			end
+		end
+		runStep("spaces", applySpaces)
+		requestSpaces()
 		util.registerPhoneApp({
 			id = "garage",
 			title = "Garage",
@@ -926,11 +967,15 @@ end
 function garage.onExtensionLoaded()
 	util = extensions.careerConvoy_util
 	util.on("convoy_garage", receiveSpaces)
+	local moneyModule = util.extension("careerConvoy_money")
+	if moneyModule then
+		moneyModule.sells("garage", handOutStep)
+	end
 end
 
 -- Unloaded (e.g. the mod is switched off): the game gets its own numbers back.
 function garage.onExtensionUnloaded()
-	spacesForSale = nil
+	stepsBought, spacesForSale = 0, nil
 	pcall(setImportDealer, false)
 	pcall(setDealerOffers, 1)
 end

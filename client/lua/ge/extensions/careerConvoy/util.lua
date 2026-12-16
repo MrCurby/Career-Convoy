@@ -5,6 +5,8 @@
 --   isMP             true on a BeamMP server (otherwise the mod does nothing)
 --   careerActive     the career is running
 --   saveCareer       save the running career at once (after money changed hands)
+--   readSaveFile / writeSaveFile
+--                    a file of ours in the career save (written like the career's own files)
 --   send / on        message to the server / handler for server messages
 --   decode           read JSON safely (broken data -> nil instead of a crash)
 --   toast            short notification in the game
@@ -55,6 +57,34 @@ function util.saveCareer(tag)
 		util.log("E", tag, "saving failed: " .. tostring(errorMessage))
 	end
 	return ok
+end
+
+--- A file of ours in the career save (`savePath`: the save's folder, as the game names it in
+--- onSetProfile and onSaveCurrentProfile; `file`: its path in there), or nil if it is missing or broken.
+function util.readSaveFile(savePath, file)
+	if type(savePath) ~= "string" or type(rawget(_G, "jsonReadFile")) ~= "function" then
+		return nil
+	end
+	local ok, saved = pcall(jsonReadFile, savePath .. file)
+	return ok and type(saved) == "table" and saved or nil
+end
+
+--- Writes a file of ours into the career save, the way the career writes its own files. Logs under
+--- `tag` if that fails.
+function util.writeSaveFile(savePath, file, data, tag)
+	if type(savePath) ~= "string" then
+		return
+	end
+	local saveSystem = rawget(_G, "career_saveSystem")
+	local write = saveSystem and type(saveSystem.jsonWriteFileSafe) == "function" and saveSystem.jsonWriteFileSafe
+		or rawget(_G, "jsonWriteFile")
+	if type(write) ~= "function" then
+		return
+	end
+	local ok, errorMessage = pcall(write, savePath .. file, data, true)
+	if not ok then
+		util.log("W", tag, "could not save " .. file .. ": " .. tostring(errorMessage))
+	end
 end
 
 -- true while we are on a BeamMP server.

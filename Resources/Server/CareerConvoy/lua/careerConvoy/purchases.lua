@@ -5,7 +5,8 @@
 -- kept in purchases.json and sent (convoy_purchaseCharge) every RESEND s while the buyer plays,
 -- until their client answers (convoy_purchaseChargeResult). The client books each id once and
 -- keeps the ids in its career save (money.lua), so a lost answer, a crash or a server restart never
--- charges twice or loses the money. One purchase at a time per profile.
+-- charges twice or loses the money. What the client keeps in its save (garage spaces) it hands
+-- out in the same booking (kind and item come with the price). One purchase at a time per profile.
 --   purchases.register(kind, done)  done(player_id, profile, purchase, ok, reason) once the client
 --                                   answered: ok, the module hands out what was bought
 --   purchases.start(player_id, kind, item, name, price)  starts one; false while one is open
@@ -15,8 +16,8 @@
 --   kind  the module that sells it ("license", "garage"); item: what it sells (a license id, a step)
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   out  convoy_purchaseCharge        {id, name, price}  debit the price from your save
---                                     (again until answered)
+--   out  convoy_purchaseCharge        {id, name, price, kind, item}  debit the price from your
+--                                     save (again until answered)
 --   in   convoy_purchaseChargeResult  {id, ok, reason}  debited (or refused)
 
 local util = require("careerConvoy.util")
@@ -48,7 +49,13 @@ end
 -- Sends an open purchase to the player who plays its profile (again until answered).
 local function send(player_id, purchase)
 	purchase.sentAt = util.now()
-	util.send(player_id, "convoy_purchaseCharge", { id = purchase.id, name = purchase.name, price = purchase.price })
+	util.send(player_id, "convoy_purchaseCharge", {
+		id = purchase.id,
+		name = purchase.name,
+		price = purchase.price,
+		kind = purchase.kind,
+		item = purchase.item,
+	})
 end
 
 --- A module that sells something: done(player_id, profile, purchase, ok, reason) runs once per answer.

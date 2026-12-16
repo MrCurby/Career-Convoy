@@ -4,7 +4,9 @@
 -- receiver's phone, then has the sender debited and the receiver credited (or the sender refunded).
 -- Each transfer id is booked at most once (money.book; loans.lua books a loan's money the same
 -- way). What you buy from the server (a license, garage spaces) is paid here too: the server asks
--- for the price (convoy_purchaseCharge, again until answered) and each purchase id is booked once. Which ids were booked (or refused) is kept in the
+-- for the price (convoy_purchaseCharge, again until answered) and each purchase id is booked once;
+-- what is kept in the save (garage spaces: garage.lua, money.sells) is handed out in the same
+-- booking, so it is saved with the money. Which ids were booked (or refused) is kept in the
 -- career save (BOOKED_FILE), written together with the money, so a message that comes again –
 -- also after a reconnect, a crash or a server restart – is only answered. With check the server
 -- only asks whether the id was booked: nothing is booked then, and an id not booked yet is
@@ -25,6 +27,7 @@ local function noIds()
 end
 local booked = noIds()
 local order = {} -- {kind, id} in the order they came, oldest first
+local sellers = {} -- purchase kind -> handOut(item): what is bought is kept in the save (money.sells)
 
 local function validAmount(amount)
 	amount = tonumber(amount)
@@ -58,12 +61,14 @@ end
 
 --- Books a change of money (below 0: taken from the save) once per id; `kind` keeps its own ids
 --- ("debit", "credit", "loan", "purchase" from the server; "delivery": a car you called, garage.lua).
---- They are written with the career save, so a message that comes again is only answered. With needsMoney it is refused – for good – without
---- enough money. Returns:
+--- They are written with the career save, so a message that comes again is only answered. With
+--- needsMoney it is refused – for good – without enough money. handOut (optional) runs once, just
+--- before the money is booked, so what was bought is saved with it; false refuses – for good.
+--- Returns:
 ---   true, nil, isNew   booked (isNew: just now, not before)
 ---   false, reason      refused, now or before
 ---   nil, reason        can't book now (career not running): nothing kept, the server asks again
-function money.book(kind, id, amount, label, needsMoney)
+function money.book(kind, id, amount, label, needsMoney, handOut)
 	local known = booked[kind][id]
 	if known ~= nil then
 		return known, known == false and "refused before" or nil, false
@@ -75,6 +80,10 @@ function money.book(kind, id, amount, label, needsMoney)
 	if needsMoney and current < -amount then
 		remember(kind, id, false)
 		return false, "not enough money"
+	end
+	if handOut and not handOut() then
+		remember(kind, id, false)
+		return false, "can't be bought"
 	end
 	career_modules_playerAttributes.addAttributes({ money = amount }, { tags = { "gameplay" }, label = label })
 	remember(kind, id, true)
@@ -162,7 +171,14 @@ local function receiveCredit(data)
 	util.toast("success", string.format("+$%d – %s", amount, label))
 end
 
--- The server asks to pay for a purchase: booked once per id, refused without enough money.
+--- What a module sells that is kept in the career save: handOut(item) runs once when a purchase of
+--- this kind (the server's purchases.lua) is booked; false refuses it.
+function money.sells(kind, handOut)
+	sellers[kind] = handOut
+end
+
+-- The server asks to pay for a purchase {id, name, price, kind, item}: booked once per id, refused
+-- without enough money; a seller (money.sells) hands out the item in the same booking.
 local function receivePurchaseCharge(data)
 	local message = util.decode(data)
 	if not message or type(message.id) ~= "string" then
@@ -175,7 +191,11 @@ local function receivePurchaseCharge(data)
 	end
 	local label = type(message.name) == "string" and message.name:sub(1, 64) or "Purchase"
 	local balance = util.money()
-	local ok, reason = money.book("purchase", message.id, -price, label, true)
+	local seller = sellers[message.kind]
+	local handOut = seller and function()
+		return seller(message.item)
+	end
+	local ok, reason = money.book("purchase", message.id, -price, label, true, handOut)
 	if ok == nil then
 		return -- career not running: no answer, the server asks again
 	end
@@ -205,11 +225,8 @@ end
 -- The game loads a career save: the ids of that save.
 function money.onSetProfile(currentSavePath)
 	booked, order = noIds(), {}
-	if type(currentSavePath) ~= "string" or type(rawget(_G, "jsonReadFile")) ~= "function" then
-		return
-	end
-	local ok, saved = pcall(jsonReadFile, currentSavePath .. BOOKED_FILE)
-	if not ok or type(saved) ~= "table" or type(saved.ids) ~= "table" then
+	local saved = util.readSaveFile(currentSavePath, BOOKED_FILE)
+	if not saved or type(saved.ids) ~= "table" then
 		return
 	end
 	for _, entry in ipairs(saved.ids) do
@@ -224,25 +241,13 @@ function money.onSetProfile(currentSavePath)
 	end
 end
 
--- The game saves the career: the ids go with the money (written like the career's own files).
+-- The game saves the career: the ids go with the money.
 function money.onSaveCurrentProfile(currentSavePath)
-	if type(currentSavePath) ~= "string" then
-		return
-	end
-	local saveSystem = rawget(_G, "career_saveSystem")
-	local write = saveSystem and type(saveSystem.jsonWriteFileSafe) == "function" and saveSystem.jsonWriteFileSafe
-		or rawget(_G, "jsonWriteFile")
-	if type(write) ~= "function" then
-		return
-	end
 	local ids = {}
 	for _, entry in ipairs(order) do
 		table.insert(ids, { kind = entry.kind, id = entry.id, booked = booked[entry.kind][entry.id] })
 	end
-	local ok, errorMessage = pcall(write, currentSavePath .. BOOKED_FILE, { version = 1, ids = ids }, true)
-	if not ok then
-		util.log("W", "money", "could not save the booked payments: " .. tostring(errorMessage))
-	end
+	util.writeSaveFile(currentSavePath, BOOKED_FILE, { version = 1, ids = ids }, "money")
 end
 
 function money.onExtensionLoaded()

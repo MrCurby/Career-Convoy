@@ -4,8 +4,7 @@
 --   convoy_hello          the client is ready (map loaded): it gets its profile and the settings
 --                     (convoy_config), and then starts the career
 --   convoy_careerResult   the career started (or not): everything that needs a running career
---                     follows (time, fuel prices, jobs, open payouts, licenses, the loan, the
---                     garage spaces)
+--                     follows (time, fuel prices, jobs, open payouts, licenses, the loan)
 -- Leaving: main.lua lets every module forget the player.
 --
 -- MESSAGES  (in: from a client, out: to a client)
@@ -27,7 +26,6 @@ local jobs = require("careerConvoy.jobs")
 local payouts = require("careerConvoy.payouts")
 local licenses = require("careerConvoy.licenses")
 local loans = require("careerConvoy.loans")
-local garage = require("careerConvoy.garage")
 
 local join = {}
 
@@ -132,7 +130,6 @@ function join.events.convoy_careerResult(player_id, data)
 		payouts.deliver(player_id)
 		licenses.send(player_id)
 		loans.send(player_id)
-		garage.send(player_id)
 		players.sendList()
 	else
 		entry.careerActive = false

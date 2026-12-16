@@ -1321,27 +1321,15 @@ function jobs.onSaveCurrentProfile(currentSavePath)
 		return
 	end
 	savePath = currentSavePath
-	local saveSystem = rawget(_G, "career_saveSystem")
-	local write = saveSystem and type(saveSystem.jsonWriteFileSafe) == "function" and saveSystem.jsonWriteFileSafe
-		or rawget(_G, "jsonWriteFile")
-	if type(write) ~= "function" then
-		return
-	end
-	local ok, errorMessage = pcall(write, currentSavePath .. LEVELS_FILE, { version = 1, levels = levels }, true)
-	if not ok then
-		util.log("W", "jobs", "could not save the job levels: " .. tostring(errorMessage))
-	end
+	util.writeSaveFile(currentSavePath, LEVELS_FILE, { version = 1, levels = levels }, "jobs")
 end
 
 function jobs.onCareerActive(on)
 	if on and util.isMP() then
 		-- the copy in the save, until the server's list arrives
-		local path = savePath
-		if path and not next(levels) and type(jsonReadFile) == "function" then
-			local ok, saved = pcall(jsonReadFile, path .. LEVELS_FILE)
-			if ok and type(saved) == "table" and type(saved.levels) == "table" then
-				levels = saved.levels
-			end
+		local saved = not next(levels) and util.readSaveFile(savePath, LEVELS_FILE)
+		if saved and type(saved.levels) == "table" then
+			levels = saved.levels
 		end
 		jobs.registerApp()
 		util.send("convoy_jobsRequest", { types = typeOrder })
