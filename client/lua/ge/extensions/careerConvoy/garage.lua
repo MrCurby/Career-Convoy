@@ -105,89 +105,55 @@ local function hasLicense(id)
 end
 
 --== The import dealer =============================================================
--- With the Import License the game's market has one more dealer: it sells new cars of the models no
--- dealer of the map sells (the map's private sellers left aside), only from afar, delivered to your
--- garage (remotePurchaseOnly, a kind of dealer the game has). It is a dealer like the map's own in
--- the facilities that freeroam_facilities keeps once per map; the market reads them each time it
--- fills up. Without the license, off a server and when leaving one, it goes again, and so do its
--- offers. A map whose dealers sell every model: its dearest cars instead (IMPORT_MOST_VALUE).
+-- With the Import License the game's market has one more dealer: new cars the map's dealers don't
+-- sell, only from afar, delivered to your garage (remotePurchaseOnly, a kind of dealer the game
+-- has). The map's dealers sell "Factory" cars of North America; work cars ("Service") only old, at
+-- one of them. So the import dealer sells, each kind as one of its sub-filters (the game picks one
+-- by its probability for every car; a kind without cars in this game version is left out):
+--   taxis           for taxi jobs
+--   tow trucks      rollbacks: carry a car on the bed (tow jobs, Straps app)
+--   work cars       the armored cash truck (cash transport jobs), box trucks, a work van
+--   imports         cars and trucks from Europe and Japan that no dealer here sells
+-- It is a dealer like the map's own in the facilities that freeroam_facilities keeps once per map;
+-- the market reads them each time it fills up. Without the license, off a server and when leaving
+-- one, it goes again, and so do its offers.
 
 local IMPORT_DEALER = "careerConvoyImports" -- its id (the market keeps its offers by it)
 local IMPORT_NAME = "Import Dealer"
-local IMPORT_DESCRIPTION = "New cars no dealer here sells. Delivered to your garage."
+local IMPORT_DESCRIPTION = "Taxis, tow trucks, work vans and cars from abroad. Delivered to your garage."
 local IMPORT_FEE = 2500 -- $ on every car (the game's fees of a dealer)
-local IMPORT_MOST_VALUE = 60000 -- $ a car is worth at least, on a map whose dealers sell every model
-local IMPORT_TYPES = { "Car", "Truck" } -- no trailers, no props
-
--- facilities (the map's, weak keys) -> the import dealer's filter for them
-local importFilters = setmetatable({}, { __mode = "k" })
-
--- Whether a config is sold by one of the map's dealers (their filter with each of their sub-filters,
--- as the game's util/configListGenerator.lua combines them).
-local function soldByDealer(configInfo, dealerFilters, passes)
-	for _, filter in ipairs(dealerFilters) do
-		if passes(configInfo, filter) then
-			return true
-		end
-	end
-	return false
-end
-
--- The filters of the map's own dealers.
-local function dealerFiltersOf(facilities)
-	local filters = {}
-	for _, dealer in ipairs(facilities.dealerships or {}) do
-		if type(dealer) == "table" and dealer.id ~= IMPORT_DEALER then
-			local filter = type(dealer.filter) == "table" and dealer.filter or {}
-			if type(dealer.subFilters) == "table" and next(dealer.subFilters) then
-				for _, subFilter in ipairs(dealer.subFilters) do
-					local combined = deepcopy(filter)
-					tableMergeRecursive(combined, subFilter)
-					table.insert(filters, combined)
-				end
-			else
-				table.insert(filters, filter)
-			end
-		end
-	end
-	return filters
-end
-
--- What the import dealer sells on this map: {whiteList = {Type, model_key = [models]}}.
-local function importFilterOf(facilities)
-	if importFilters[facilities] then
-		return importFilters[facilities]
-	end
-	local generator = rawget(_G, "util_configListGenerator")
-	local filter = { whiteList = { Type = IMPORT_TYPES, Value = { min = IMPORT_MOST_VALUE } } }
-	if generator and type(generator.getEligibleVehicles) == "function" then
-		local dealerFilters = dealerFiltersOf(facilities)
-		local soldModels, models = {}, {}
-		local configs = generator.getEligibleVehicles()
-		for _, configInfo in ipairs(configs) do
-			if soldByDealer(configInfo, dealerFilters, generator.doesVehiclePassFilter) then
-				soldModels[configInfo.model_key] = true
-			end
-		end
-		for _, configInfo in ipairs(configs) do
-			local model = configInfo.model_key
-			if not soldModels[model] and not models[model] then
-				models[model] = true
-			end
-		end
-		local modelList = {}
-		for model in pairs(models) do
-			table.insert(modelList, model)
-		end
-		table.sort(modelList)
-		if #modelList > 0 then
-			filter = { whiteList = { Type = IMPORT_TYPES, model_key = modelList } }
-		end
-		util.log("I", "garage", string.format("the import dealer sells %d models", #modelList))
-	end
-	importFilters[facilities] = filter
-	return filter
-end
+-- what it sells (the game's filters: util/configListGenerator.lua; "key" is the config's name)
+local IMPORT_FILTER = { whiteList = { Type = { "Car", "Truck" } } }
+local IMPORT_KINDS = {
+	{
+		probability = 4,
+		whiteList = {
+			["Config Type"] = { "Service" },
+			key = { "taxi", "25_taxi_A", "nine_taxi", "4door_early_v8_3M_taxi" },
+		},
+	},
+	{
+		probability = 3,
+		whiteList = {
+			["Config Type"] = { "Service" },
+			key = { "d45_diesel_rollback_M", "h45_rollback", "t83s_rollback", "tc82s_rollback" },
+		},
+	},
+	{
+		probability = 2,
+		whiteList = {
+			["Config Type"] = { "Service" },
+			key = { "md_70_armored_bank", "d45_cargobox_A", "md_70_cargobox_facelift", "deliverytruck", "h25_worker" },
+		},
+	},
+	{
+		probability = 3,
+		whiteList = {
+			["Config Type"] = { "Factory" },
+			model_key = { "autobello", "pigeon", "vivace", "wigeon", "starlander", "midtruck", "percheron" },
+		},
+	},
+}
 
 -- The import dealer's place in the map's dealer list, or nil.
 local function importDealerIndex(dealers)
@@ -231,7 +197,8 @@ local function setImportDealer(on)
 			preview = type(first) == "table" and first.preview or nil,
 			remotePurchaseOnly = true,
 			fees = IMPORT_FEE,
-			filter = importFilterOf(facilities),
+			filter = deepcopy(IMPORT_FILTER),
+			subFilters = deepcopy(IMPORT_KINDS),
 			zoneNames = {},
 			parkingSpotNames = {},
 		})
