@@ -1,7 +1,8 @@
 <!-- Garage: your cars and the market (garage.lua; the data comes with "CareerConvoyGarage"). Your
      spaces: how many in all, a bar of the taken ones, cars and free spaces below, and how many of them
      you bought (a warning if the game doesn't count them); more spaces for sale (Buy, the next step
-     only, with the number you have then), the Dealer License (more cars at every dealer: Buy, or Owned) and your cars,
+     only, with the number you have then), the Dealer License (more cars at every dealer) and the Import
+     License (the import dealer; needs the Dealer License first): Buy, or Owned; and your cars,
      the one you drive first, then the nearest: where each one is, Find for the route to one that is
      out, Call (with its price) to have it brought to you, Store to send one that is out back to the
      garage; the one on its way has a ring that fills and Cancel. -->
@@ -35,22 +36,24 @@
 		</div>
 		<div class="convoy-phone-hint convoy-phone-hint-warn" ng-if="garage.spaces.next && !garage.spaces.buying && garageTooExpensive(garage.spaces.next.price)">Not enough money.</div>
 
-		<!-- the Dealer License -->
-		<div class="convoy-phone-card convoy-phone-item" ng-if="garage.dealer" ng-class="{'convoy-phone-card-ok': garage.dealer.owned}">
-			<span class="convoy-phone-item-icon" ng-class="{'convoy-phone-item-icon-ok': garage.dealer.owned}">
-				<convoy-phone-icon name="car"></convoy-phone-icon>
-			</span>
-			<div class="convoy-phone-item-text">
-				<b ng-bind="garage.dealer.name"></b>
-				<span ng-bind="garage.offers + '× cars at dealers'"></span>
+		<!-- the licenses: Dealer License, Import License -->
+		<div class="convoy-phone-stack" ng-repeat="license in garage.market track by license.id">
+			<div class="convoy-phone-card convoy-phone-item" ng-class="{'convoy-phone-card-ok': license.owned}">
+				<span class="convoy-phone-item-icon" ng-class="{'convoy-phone-item-icon-ok': license.owned}">
+					<convoy-phone-icon name="car"></convoy-phone-icon>
+				</span>
+				<div class="convoy-phone-item-text">
+					<b ng-bind="license.name"></b>
+					<span ng-bind="license.needs && !license.owned ? 'Needs ' + license.needs : license.text"></span>
+				</div>
+				<span class="convoy-phone-pill convoy-phone-pill-ok" ng-if="license.owned">Owned</span>
+				<span class="convoy-phone-dim-text" ng-if="!license.owned && license.buying">Buying…</span>
+				<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary" ng-if="!license.owned && !license.buying"
+					ng-click="buyLicense(license)" ng-disabled="license.needs || garageTooExpensive(license.price)" ng-bind="money(license.price)"
+					title="Buy the {{ license.name }}"></button>
 			</div>
-			<span class="convoy-phone-pill convoy-phone-pill-ok" ng-if="garage.dealer.owned">Owned</span>
-			<span class="convoy-phone-dim-text" ng-if="!garage.dealer.owned && garage.dealer.buying">Buying…</span>
-			<button class="convoy-phone-btn convoy-phone-btn-s convoy-phone-btn-primary" ng-if="!garage.dealer.owned && !garage.dealer.buying"
-				ng-click="buyDealerLicense()" ng-disabled="garageTooExpensive(garage.dealer.price)" ng-bind="money(garage.dealer.price)"
-				title="Buy the {{ garage.dealer.name }}"></button>
+			<div class="convoy-phone-hint convoy-phone-hint-warn" ng-if="!license.owned && !license.buying && !license.needs && garageTooExpensive(license.price)">Not enough money.</div>
 		</div>
-		<div class="convoy-phone-hint convoy-phone-hint-warn" ng-if="garage.dealer && !garage.dealer.owned && !garage.dealer.buying && garageTooExpensive(garage.dealer.price)">Not enough money.</div>
 
 		<h2 class="convoy-phone-section-title">Your cars</h2>
 		<div class="convoy-phone-hint" ng-if="!garage.cars.length">No cars yet.</div>

@@ -9,7 +9,8 @@
 --   spaces  how many cars you own and how many you may own; more spaces are for sale (the server's
 --           garage.lua keeps the prices and how many you bought)
 --   market  the Dealer License (licenses.lua; the server keeps who owns it): with it every dealer and
---           private seller offers DEALER_OFFERS times as many cars
+--           private seller offers DEALER_OFFERS times as many cars; the Import License (needs the
+--           Dealer License): the import dealer (see "The import dealer" below)
 -- How the game fills its market (career/modules/vehicleShopping.lua): only when the market opens.
 -- A seller gets a new car every minute, divided by its vehicleGenerationMultiplier (from the map's
 -- facility files, 1 if it has none), and keeps each one 10 minutes: about 10 cars per seller. The
@@ -33,7 +34,13 @@ local garage = {}
 local util
 
 local DEALER_LICENSE = "dealer" -- the id of the Dealer License (the server's licenses.lua)
+local IMPORT_LICENSE = "import" -- the id of the Import License
 local DEALER_OFFERS = 2 -- with the Dealer License: this many times the cars at every seller
+-- the licenses the app sells, in its order, with the line below their name
+local MARKET_LICENSES = {
+	{ id = DEALER_LICENSE, text = DEALER_OFFERS .. "× cars at dealers" },
+	{ id = IMPORT_LICENSE, text = "Cars no dealer here sells" },
+}
 local SELLER_LISTS = { "dealerships", "privateSellers" } -- the map's facilities that sell cars
 local UPDATE_EVERY = 1 -- s between updates (the market, the route, the app's state)
 local ARRIVED = 15 -- m from the car you look for: the route ends
@@ -91,9 +98,147 @@ local function setDealerOffers(factor)
 	end
 end
 
-local function hasDealerLicense()
+-- Whether you own this license while it counts: in the career, on a server.
+local function hasLicense(id)
 	local licensesModule = licenses()
-	return util.isMP() and util.careerActive() and licensesModule ~= nil and licensesModule.has(DEALER_LICENSE)
+	return util.isMP() and util.careerActive() and licensesModule ~= nil and licensesModule.has(id)
+end
+
+--== The import dealer =============================================================
+-- With the Import License the game's market has one more dealer: it sells new cars of the models no
+-- dealer of the map sells (the map's private sellers left aside), only from afar, delivered to your
+-- garage (remotePurchaseOnly, a kind of dealer the game has). It is a dealer like the map's own in
+-- the facilities that freeroam_facilities keeps once per map; the market reads them each time it
+-- fills up. Without the license, off a server and when leaving one, it goes again, and so do its
+-- offers. A map whose dealers sell every model: its dearest cars instead (IMPORT_MOST_VALUE).
+
+local IMPORT_DEALER = "careerConvoyImports" -- its id (the market keeps its offers by it)
+local IMPORT_NAME = "Import Dealer"
+local IMPORT_DESCRIPTION = "New cars no dealer here sells. Delivered to your garage."
+local IMPORT_FEE = 2500 -- $ on every car (the game's fees of a dealer)
+local IMPORT_MOST_VALUE = 60000 -- $ a car is worth at least, on a map whose dealers sell every model
+local IMPORT_TYPES = { "Car", "Truck" } -- no trailers, no props
+
+-- facilities (the map's, weak keys) -> the import dealer's filter for them
+local importFilters = setmetatable({}, { __mode = "k" })
+
+-- Whether a config is sold by one of the map's dealers (their filter with each of their sub-filters,
+-- as the game's util/configListGenerator.lua combines them).
+local function soldByDealer(configInfo, dealerFilters, passes)
+	for _, filter in ipairs(dealerFilters) do
+		if passes(configInfo, filter) then
+			return true
+		end
+	end
+	return false
+end
+
+-- The filters of the map's own dealers.
+local function dealerFiltersOf(facilities)
+	local filters = {}
+	for _, dealer in ipairs(facilities.dealerships or {}) do
+		if type(dealer) == "table" and dealer.id ~= IMPORT_DEALER then
+			local filter = type(dealer.filter) == "table" and dealer.filter or {}
+			if type(dealer.subFilters) == "table" and next(dealer.subFilters) then
+				for _, subFilter in ipairs(dealer.subFilters) do
+					local combined = deepcopy(filter)
+					tableMergeRecursive(combined, subFilter)
+					table.insert(filters, combined)
+				end
+			else
+				table.insert(filters, filter)
+			end
+		end
+	end
+	return filters
+end
+
+-- What the import dealer sells on this map: {whiteList = {Type, model_key = [models]}}.
+local function importFilterOf(facilities)
+	if importFilters[facilities] then
+		return importFilters[facilities]
+	end
+	local generator = rawget(_G, "util_configListGenerator")
+	local filter = { whiteList = { Type = IMPORT_TYPES, Value = { min = IMPORT_MOST_VALUE } } }
+	if generator and type(generator.getEligibleVehicles) == "function" then
+		local dealerFilters = dealerFiltersOf(facilities)
+		local soldModels, models = {}, {}
+		local configs = generator.getEligibleVehicles()
+		for _, configInfo in ipairs(configs) do
+			if soldByDealer(configInfo, dealerFilters, generator.doesVehiclePassFilter) then
+				soldModels[configInfo.model_key] = true
+			end
+		end
+		for _, configInfo in ipairs(configs) do
+			local model = configInfo.model_key
+			if not soldModels[model] and not models[model] then
+				models[model] = true
+			end
+		end
+		local modelList = {}
+		for model in pairs(models) do
+			table.insert(modelList, model)
+		end
+		table.sort(modelList)
+		if #modelList > 0 then
+			filter = { whiteList = { Type = IMPORT_TYPES, model_key = modelList } }
+		end
+		util.log("I", "garage", string.format("the import dealer sells %d models", #modelList))
+	end
+	importFilters[facilities] = filter
+	return filter
+end
+
+-- The import dealer's place in the map's dealer list, or nil.
+local function importDealerIndex(dealers)
+	for index, dealer in ipairs(dealers) do
+		if type(dealer) == "table" and dealer.id == IMPORT_DEALER then
+			return index
+		end
+	end
+	return nil
+end
+
+-- Its offers leave the market with it.
+local function removeImportOffers()
+	local shopping = rawget(_G, "career_modules_vehicleShopping")
+	local offers = shopping and type(shopping.getVehiclesInShop) == "function" and shopping.getVehiclesInShop()
+	if type(offers) ~= "table" then
+		return
+	end
+	for index = #offers, 1, -1 do
+		if type(offers[index]) == "table" and offers[index].sellerId == IMPORT_DEALER then
+			table.remove(offers, index)
+		end
+	end
+end
+
+--- The import dealer is in the market (on) or not.
+local function setImportDealer(on)
+	local facilities = util.facilities()
+	local dealers = facilities and facilities.dealerships
+	if type(dealers) ~= "table" then
+		return
+	end
+	local index = importDealerIndex(dealers)
+	if on and not index then
+		local first = dealers[1]
+		table.insert(dealers, {
+			id = IMPORT_DEALER,
+			type = "dealership",
+			name = IMPORT_NAME,
+			description = IMPORT_DESCRIPTION,
+			preview = type(first) == "table" and first.preview or nil,
+			remotePurchaseOnly = true,
+			fees = IMPORT_FEE,
+			filter = importFilterOf(facilities),
+			zoneNames = {},
+			parkingSpotNames = {},
+		})
+	elseif not on and index then
+		table.remove(dealers, index)
+		removeImportOffers()
+	end
 end
 
 --== Garage spaces =================================================================
@@ -577,24 +722,33 @@ end
 
 --== The app =======================================================================
 
---- The state for the Garage app: {cars, calling (a car is on its way), storing (a car goes back), spaces (spacesOf), dealer = {name, price, owned, buying}
---- (nil until the server sent the licenses), offers (DEALER_OFFERS), balance}.
+--- The state for the Garage app: {cars, calling (a car is on its way), storing (a car goes back),
+--- spaces (spacesOf), market = [{id, name, text, price, owned, buying, needs}] (the licenses the app
+--- sells; empty until the server sent them), balance}.
 function garage.state()
 	local inventoryModule = inventory()
 	local licensesModule = licenses()
-	local dealer = licensesModule and licensesModule.get(DEALER_LICENSE)
+	local market = {}
+	for _, offer in ipairs(MARKET_LICENSES) do
+		local license = licensesModule and licensesModule.get(offer.id)
+		if license then
+			table.insert(market, {
+				id = offer.id,
+				name = license.name,
+				text = offer.text,
+				price = license.price,
+				owned = license.owned == true,
+				buying = license.buying == true,
+				needs = type(license.needs) == "string" and license.needs or nil,
+			})
+		end
+	end
 	return {
 		cars = inventoryModule and carList(inventoryModule) or {},
 		calling = calling ~= nil,
 		storing = storing ~= nil,
 		spaces = inventoryModule and spacesOf(inventoryModule) or nil,
-		dealer = dealer and {
-			name = dealer.name,
-			price = dealer.price,
-			owned = dealer.owned == true,
-			buying = dealer.buying == true,
-		},
-		offers = DEALER_OFFERS,
+		market = market,
 		balance = util.money(),
 	}
 end
@@ -708,11 +862,13 @@ function garage.uiStore(inventoryId)
 	garage.push()
 end
 
---- From the app: "Buy" for the Dealer License (the server asks to debit the price).
-function garage.uiBuyDealer()
+--- From the app: "Buy" for a license of the market (the server asks to debit the price).
+function garage.uiBuyLicense(id)
 	local licensesModule = licenses()
-	if licensesModule then
-		licensesModule.uiBuy(DEALER_LICENSE)
+	for _, offer in ipairs(MARKET_LICENSES) do
+		if licensesModule and offer.id == id then
+			licensesModule.uiBuy(id)
+		end
 	end
 end
 
@@ -723,8 +879,9 @@ function garage.uiBuySpaces(step)
 	end
 end
 
-local function applyDealerOffers()
-	setDealerOffers(hasDealerLicense() and DEALER_OFFERS or 1)
+local function applyMarket()
+	setImportDealer(hasLicense(IMPORT_LICENSE))
+	setDealerOffers(hasLicense(DEALER_LICENSE) and DEALER_OFFERS or 1)
 end
 
 -- The route to the car you look for ends when you are there (or the car is gone).
@@ -745,7 +902,7 @@ end
 -- says, the car you called, the route to the car you look for, the app.
 local function update(elapsed)
 	runStep("spaces", applySpaces)
-	runStep("market", applyDealerOffers)
+	runStep("market", applyMarket)
 	runStep("call", followCall, elapsed)
 	runStep("store", followStore, elapsed)
 	runStep("route", followRoute)
@@ -774,6 +931,7 @@ function garage.onBeamMPServerLeave()
 	calling = nil
 	storing = nil
 	spacesForSale = nil -- the game's count of free spaces is its own again
+	pcall(setImportDealer, false)
 	pcall(setDealerOffers, 1)
 end
 
@@ -805,6 +963,7 @@ end
 -- Unloaded (e.g. the mod is switched off): the game gets its own numbers back.
 function garage.onExtensionUnloaded()
 	spacesForSale = nil
+	pcall(setImportDealer, false)
 	pcall(setDealerOffers, 1)
 end
 

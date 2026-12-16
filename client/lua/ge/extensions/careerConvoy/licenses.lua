@@ -9,7 +9,7 @@
 -- every purchase (money.lua), so a license never costs twice.
 -- has(id): whether you own a license. get(id): its entry from the server. byJobType(): the
 -- licenses jobs need, for the Jobs app (a job type with a license you don't own is greyed out
--- there; the server refuses its jobs). The Dealer License: see garage.lua.
+-- there; the server refuses its jobs). The Dealer and Import Licenses: see garage.lua.
 -- uiRoute(): the route to the license office.
 --
 -- Messages: the server's licenses.lua (paid: purchases.lua).
@@ -34,7 +34,8 @@ local function welcome()
 	return util.extension("careerConvoy_welcome")
 end
 
---- A license from the server ({id, name, price, jobType, owned, buying}), or nil until it sent them.
+--- A license from the server ({id, name, price, jobType, owned, buying, needs (the license to buy
+--- first)}), or nil until it sent them.
 function licenses.get(id)
 	for _, license in ipairs(list or {}) do
 		if license.id == id then
@@ -82,6 +83,8 @@ function licenses.shopDialog()
 			item.text, item.owned = "Owned", true
 		elseif license.buying then
 			item.text = "Buying…"
+		elseif type(license.needs) == "string" then
+			item.text = "Needs " .. license.needs
 		else
 			item.text, item.buy = util.dollars(license.price), license.id
 			item.disabled = cash ~= nil and cash < license.price

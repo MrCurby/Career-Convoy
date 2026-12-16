@@ -3,7 +3,7 @@
 // Career-Convoy extensions registered (lua/ge/extensions/careerConvoy/phone.lua). Built-in app
 // screens: Jobs (jobs.lua with its job types: towJobs.lua, taxiJobs.lua), Tow (rope and winch, tow.lua), Straps (ratchet straps,
 // straps.lua), Fuel (gas station prices, fuel.lua), Bank (balance, money history, sending money and
-// loans: bank.lua, loans.lua), Garage (your cars, spaces, the Dealer License: garage.lua), Apps (install and
+// loans: bank.lua, loans.lua), Garage (your cars, spaces, the Dealer and Import Licenses: garage.lua), Apps (install and
 // remove apps, kept by phone.lua)
 // and Settings (wallpaper, app icons, the speed limit sign and whether the welcome dialog shows at
 // start, kept on this PC).
@@ -853,7 +853,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 	});
 
 	//== Garage app (lua/ge/extensions/careerConvoy/garage.lua) ==
-	$scope.garage = {cars: [], calling: false, storing: false, spaces: null, dealer: null, offers: 2, balance: null};
+	$scope.garage = {cars: [], calling: false, storing: false, spaces: null, market: [], balance: null};
 	function garageLua(command) { bngApi.engineLua('if careerConvoy_garage then careerConvoy_garage.' + command + ' end'); }
 	// the share of your spaces that is taken, for the bar
 	$scope.spacesShare = function () {
@@ -879,9 +879,8 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		var balance = $scope.garage.balance;
 		return typeof price === 'number' && typeof balance === 'number' && balance < price;
 	};
-	$scope.buyDealerLicense = function () {
-		var dealer = $scope.garage.dealer;
-		if (dealer && !$scope.garageTooExpensive(dealer.price)) garageLua('uiBuyDealer()');
+	$scope.buyLicense = function (license) {
+		if (!license.needs && !$scope.garageTooExpensive(license.price)) garageLua('uiBuyLicense(' + JSON.stringify(String(license.id)) + ')');
 	};
 	$scope.buySpaces = function () {
 		var nextSpaces = $scope.garage.spaces && $scope.garage.spaces.next;
@@ -909,8 +908,8 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		$scope.$evalAsync(function () {
 			if (!data) return;
 			// an empty Lua table arrives as {}
-			$scope.garage = {cars: Array.isArray(data.cars) ? data.cars : [], calling: data.calling === true, storing: data.storing === true, spaces: data.spaces || null, dealer: data.dealer || null,
-				offers: Number(data.offers) || 2, balance: typeof data.balance === 'number' ? data.balance : null};
+			$scope.garage = {cars: Array.isArray(data.cars) ? data.cars : [], calling: data.calling === true, storing: data.storing === true, spaces: data.spaces || null,
+				market: Array.isArray(data.market) ? data.market : [], balance: typeof data.balance === 'number' ? data.balance : null};
 			dataArrived.garage = true;
 		});
 	});

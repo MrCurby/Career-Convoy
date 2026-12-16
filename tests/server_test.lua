@@ -573,6 +573,16 @@ do
 	shop = shopOf(1)
 	check(shop.taxi.owned == true and shop.towing.owned == false, "Ben buys the Taxi License: only that one is his")
 
+	-- the Import License needs the Dealer License first
+	check(shopOf(1).import.needs == "Dealer License", "Import License: needs the Dealer License")
+	local chargesBefore = countTo(1, "convoy_purchaseCharge")
+	convoy_licenseBuy(1, json.encode({ license = "import" }))
+	check(
+		countTo(1, "convoy_purchaseCharge") == chargesBefore
+			and lastTo(1, "convoy_licenses").message == "Buy the Dealer License first.",
+		"Import License: not sold without the Dealer License"
+	)
+
 	-- no answer: the price is asked for again, also after a restart; one purchase at a time
 	convoy_licenseBuy(1, json.encode({ license = "dealer" }))
 	local charge = lastTo(1, "convoy_purchaseCharge")
@@ -608,6 +618,11 @@ do
 	fakeTime = fakeTime + 10
 	convoy_tick()
 	check(countTo(1, "convoy_purchaseCharge") == charges + 2, "purchases: answered, not asked again")
+	check(shopOf(1).import.needs == nil, "Import License: for sale once the Dealer License is owned")
+	convoy_licenseBuy(1, json.encode({ license = "import" }))
+	check(lastTo(1, "convoy_purchaseCharge").price == 75000, "Import License: Ben's client is asked for $75,000")
+	pay(1, true)
+	check(shopOf(1).import.owned == true, "Import License: Ben's")
 
 	-- refused (not enough money): no license
 	convoy_licenseBuy(1, json.encode({ license = "towing" }))

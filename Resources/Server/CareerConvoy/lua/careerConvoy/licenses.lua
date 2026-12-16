@@ -7,6 +7,7 @@
 --   job licenses  a license with a jobType is needed to take jobs of that type (convoy_jobTake,
 --                 jobs.lua); the Jobs app shows which one is missing
 --   Dealer License  more cars at every dealer (the client's garage.lua)
+--   Import License  the import dealer (the client's garage.lua); needs the Dealer License first
 -- A purchase is paid like every purchase from the server (purchases.lua): exactly once, from the
 -- buyer's save. Answered ok: the license is theirs; refused (not enough money): nothing changes.
 --
@@ -16,7 +17,8 @@
 -- MESSAGES  (in: from a client, out: to a client)
 --   in   convoy_licensesRequest  the shop again
 --   in   convoy_licenseBuy       {license}  buy this license (paid: purchases.lua)
---   out  convoy_licenses         {list = [{id, name, price, jobType, owned, buying}], message}
+--   out  convoy_licenses         {list = [{id, name, price, jobType, owned, buying, needs}], message}
+--                                needs: the name of the license to buy first (only while missing)
 
 local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
@@ -26,12 +28,14 @@ local purchases = require("careerConvoy.purchases")
 local licenses = {}
 
 local FILE = "licenses.json"
--- the licenses for sale, in the order of the shop; price in $; jobType: the jobs it allows
+-- the licenses for sale, in the order of the shop; price in $; jobType: the jobs it allows;
+-- requires: the id of a license to own first
 local FOR_SALE = {
 	{ id = "towing", name = "Towing License", price = 5000, jobType = "tow" },
 	{ id = "taxi", name = "Taxi License", price = 5000, jobType = "taxi" },
 	{ id = "cashTransport", name = "Cash Transport License", price = 20000, jobType = "cash" },
 	{ id = "dealer", name = "Dealer License", price = 25000 },
+	{ id = "import", name = "Import License", price = 75000, requires = "dealer" },
 }
 local KIND = "license" -- of its purchases (purchases.lua)
 local owned = {} -- profile -> license id -> {at, price}
@@ -53,6 +57,14 @@ local function owns(profile, id)
 	return profile ~= nil and owned[profile] ~= nil and owned[profile][id] ~= nil
 end
 
+-- The license to buy first for this one, or nil (none needed, or owned).
+local function neededFirst(profile, license)
+	if license.requires and not owns(profile, license.requires) then
+		return forSale(license.requires)
+	end
+	return nil
+end
+
 -- The license a player is missing for jobs of this type, or nil (owned, or none needed).
 function licenses.missing(player_id, jobType)
 	for _, license in ipairs(FOR_SALE) do
@@ -69,6 +81,7 @@ function licenses.send(player_id, note)
 	local pending = purchases.openOf(profile)
 	local list = {}
 	for _, license in ipairs(FOR_SALE) do
+		local first = neededFirst(profile, license)
 		table.insert(list, {
 			id = license.id,
 			name = license.name,
@@ -76,6 +89,7 @@ function licenses.send(player_id, note)
 			jobType = license.jobType,
 			owned = owns(profile, license.id),
 			buying = pending ~= nil and pending.kind == KIND and pending.item == license.id,
+			needs = first and first.name or nil,
 		})
 	end
 	util.send(player_id, "convoy_licenses", { list = list, message = note })
@@ -126,6 +140,11 @@ function licenses.events.convoy_licenseBuy(player_id, data)
 	local profile = profiles.ofPlayer(player_id)
 	if owns(profile, license.id) then
 		licenses.send(player_id)
+		return
+	end
+	local first = neededFirst(profile, license)
+	if first then
+		licenses.send(player_id, "Buy the " .. first.name .. " first.")
 		return
 	end
 	if not purchases.start(player_id, KIND, license.id, license.name, license.price) then
