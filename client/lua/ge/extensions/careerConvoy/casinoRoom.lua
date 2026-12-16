@@ -2,9 +2,9 @@
 --
 -- The room is a model of the mod (levels/west_coast_usa/art/shapes/careerConvoy/casino_room/,
 -- made by tools/casino/): floor, walls, ceiling, the door, the tables, slot machines and the
--- cashier, hidden inside the casino building. Two models: the room with the door, the tables and
--- the cashier, which you bump into, and the decor (stools, slot machines, plants) without
--- collision, so nobody gets stuck on small parts.
+-- cashier, hidden inside the casino building. Two models: the room with its door, which collides
+-- as it looks, and the furniture, which collides only with plain blocks for the tables and the
+-- cashier (no edge to get stuck on; stools and slot machines you walk through).
 -- It lies across the building behind its entrance (MIDDLE, turned with FACING): its front wall
 -- faces the street like the building's front. It is placed when the map is ready (like the
 -- building signs) and removed when you leave the server; then the game builds its collision
@@ -30,10 +30,11 @@ local LEVEL = "west_coast_usa"
 -- the casino's entrance: the glass wall at the back of the recess under the sign (z: the ground)
 local DOOR = { x = -508.147, y = 256.959, z = 102.587 }
 local FACING = 133.2 -- degrees the building's front faces (0 north, 90 east, 180 south)
--- the middle of the room's floor: its front wall 1.3 m behind the entrance's glass wall, halfway
--- between the building's side walls; high enough that the ground under the building (it rises
--- to the back) stays below the floor
-local MIDDLE = { x = -512.387, y = 263.401, z = 103.3 }
+-- the middle of the room's floor: its front wall about 2.8 m behind the entrance's glass wall, so
+-- the stone pillars around the entrance stay outside the room; about halfway between the
+-- building's side walls; high enough that the ground under the building (it rises to the back)
+-- stays below the floor
+local MIDDLE = { x = -513.212, y = 264.654, z = 103.3 }
 local ENTRANCE_OUT = 1.5 -- m in front of the door: the middle of the column to walk into
 local ARRIVE_OUT = 3.5 -- m in front of the door: where you come out
 local ZONE_RADIUS = 0.9 -- m: the column outside and the ring inside
@@ -111,9 +112,10 @@ local function place()
 		return object
 	end
 	local objects = { placeModel(layout.shape, "Visible Mesh", OBJECT_NAME) }
-	-- stools, slot machines and decor: you walk through them, nobody gets stuck on small parts
-	if type(layout.decor) == "string" then
-		table.insert(objects, placeModel(layout.decor, "None", OBJECT_NAME .. "Decor"))
+	-- the furniture collides only with plain blocks for its tables and cashier: an edge that sticks
+	-- out would catch you; stools and slot machines you walk through
+	if type(layout.furniture) == "string" then
+		table.insert(objects, placeModel(layout.furniture, "Collision Mesh", OBJECT_NAME .. "Furniture"))
 	end
 	room = { objects = objects, middle = MIDDLE, turn = turn, layout = layout }
 	-- objects placed after loading have no collision until the game builds it again

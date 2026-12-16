@@ -1,6 +1,6 @@
 """The inside of the casino room: the door, the tables, the slot machines, the cashier, lamps and
-the wall decor. make_casino_room.py builds the room with them: the solid parts go into the room's
-model, the rest into a second one without collision (see make_faces).
+the wall decor. make_casino_room.py builds the room with them: the door goes into the room's
+model, the rest into a second one with a simple collision of its own (see make_faces).
 
 Everything is in m in the room's model (see make_casino_room.py): +X right, +Y the back wall, +Z
 up, 0, 0, 0 the middle of the floor. All of it uses one picture, an Atlas: plain colors (COLORS)
@@ -921,25 +921,40 @@ def on_wall(faces, wall, along, room_size):
     return moved(faces, turn, offset)
 
 
+COLLISION_TOP = 1.03  # m: the tables' blocks you bump into reach up to their padded edge
+
+
 def make_faces(atlas, room_size):
     """Everything inside the room of `room_size` (width, depth, height), its pictures in `atlas`
-    (packed, with add_pictures): (solid, decor). Solid are the door, the tables and the cashier
-    (you bump into them); decor is what you walk through (stools, slot machines, plants, lamps,
-    wall decor), so nobody gets stuck on its small parts."""
+    (packed, with add_pictures): (door, furniture, collision). The door belongs to the room's
+    walls; the furniture collides only with `collision`, plain blocks with straight sides for
+    the tables and the cashier (an edge that sticks out would catch you). Stools, slot machines
+    and decor have none: you walk through them."""
     builder = Builder(atlas)
     width, depth = room_size[0], room_size[1]
-    solid, decor = [], []
-    solid += on_wall(door(builder), "left", DOOR_Y, room_size)
-    for table, turn, position in ((roulette, 0, ROULETTE), (blackjack, math.pi, BLACKJACK), (poker, 0, POKER)):
+    block = ("collision", (0, 0))  # the collision is never drawn
+    collision = []
+    door_faces = on_wall(door(builder), "left", DOOR_Y, room_size)
+    furniture = []
+    for table, turn, position, outline in (
+        (roulette, 0, ROULETTE, rounded_rectangle(3.25, 1.4, 0.3)),
+        (blackjack, math.pi, BLACKJACK, kidney(1.38, 1.97)),
+        (poker, 0, POKER, stadium(3.05, 1.65)),
+    ):
         faces, stools = table(builder)
-        solid += moved(faces, turn, (position[0], position[1], 0))
-        decor += moved(stools, turn, (position[0], position[1], 0))
-    solid += on_wall(cashier(builder), "right", CASHIER_Y, room_size)
+        furniture += moved(faces + stools, turn, (position[0], position[1], 0))
+        table_block = []
+        prism(table_block, block, outline, 0, COLLISION_TOP)
+        collision += moved(table_block, turn, (position[0], position[1], 0))
+    furniture += on_wall(cashier(builder), "right", CASHIER_Y, room_size)
+    booth = []
+    box(booth, block, (3.04, 1.5, 3.0), (0, -0.75, 1.5))  # with the foot rail
+    collision += on_wall(booth, "right", CASHIER_Y, room_size)
     for machine, machine_x in enumerate(SLOT_MACHINES_X):
-        decor += moved(slot_machine(builder, machine), 0, (machine_x, depth / 2 - 0.38, 0))
+        furniture += moved(slot_machine(builder, machine), 0, (machine_x, depth / 2 - 0.38, 0))
     for wall, places in (("back", (-6, -2.2, 2.2, 6)), ("front", (-6, -2.2, 2.2, 6)), ("left", (4, 0.6, -2.2)), ("right", (4, 0.6, -2.2))):
         for along in places:
-            decor += on_wall(pilaster(builder), wall, along, room_size)
+            furniture += on_wall(pilaster(builder), wall, along, room_size)
     for wall, along, height, name, size in (
         ("back", -4.1, 2.15, "suits", (0.9, 1.15)),
         ("back", 4.1, 2.15, "lucky", (0.9, 1.15)),
@@ -951,13 +966,13 @@ def make_faces(atlas, room_size):
         ("front", -4.1, 2.15, "lucky", (0.9, 1.15)),
         ("front", 4.1, 2.15, "suits", (0.9, 1.15)),
     ):
-        decor += on_wall(moved(painting(builder, name, *size), 0, (0, 0, height)), wall, along, room_size)
+        furniture += on_wall(moved(painting(builder, name, *size), 0, (0, 0, height)), wall, along, room_size)
     for position in ((-width / 2 + 0.45, depth / 2 - 0.45), (width / 2 - 0.45, depth / 2 - 0.45), (-2.8, depth / 2 - 0.45), (2.8, depth / 2 - 0.45), (-width / 2 + 0.45, DOOR_Y - 1.3), (-width / 2 + 0.45, DOOR_Y + 1.45)):
-        decor += plant(builder, position)
-    decor += ceiling_lamp(builder, ROULETTE)
-    decor += ceiling_lamp(builder, (BLACKJACK[0], BLACKJACK[1] - 0.55))
-    decor += bar_lamp(builder, POKER, 2.0)
-    return solid, decor
+        furniture += plant(builder, position)
+    furniture += ceiling_lamp(builder, ROULETTE)
+    furniture += ceiling_lamp(builder, (BLACKJACK[0], BLACKJACK[1] - 0.55))
+    furniture += bar_lamp(builder, POKER, 2.0)
+    return door_faces, furniture, collision
 
 
 # where the room's lights hang: over the tables, the slot machines, the cashier and the door

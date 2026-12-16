@@ -9,10 +9,11 @@ The door is on the left wall, near the front. The walls are WALL m thick; their 
 the top of the ceiling are plain and dark (hidden inside the building).
 
 Writes to client/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/:
-  casino_room_<id>.dae           the room with what you bump into: door, tables, cashier
-                                 (Collada; base00 > start01 > casinoRoom2)
-  casino_room_<id>_decor.dae     what you walk through: stools, slot machines, decor
-                                 (base00 > start01 > casinoDecor2); placed without collision
+  casino_room_<id>.dae           the room: floor, walls, ceiling, door (Collada; base00 >
+                                 start01 > casinoRoom2); it collides as it looks
+  casino_room_<id>_furniture.dae everything else (base00 > start01 > casinoFurniture2), with
+                                 plain blocks for the tables and the cashier (base00 >
+                                 Colmesh-1) it collides with instead
   casino_room_<id>_<part>.png    the pictures: carpet, wall, ceiling, and furniture (one picture
                                  with every color and picture of the inside)
   main.materials.json            the materials; the game loads it with the map
@@ -266,8 +267,8 @@ def make_faces():
 
 
 def make_models(atlas):
-    """(the room with the solid inside, the decor): two Collada files."""
-    solid, decor = casino_interior.make_faces(atlas, (ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT))
+    """(the room with its door, the furniture with its simple collision): two Collada files."""
+    door, furniture, collision = casino_interior.make_faces(atlas, (ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT))
     colors = [
         (CARPET, (0.44, 0.07, 0.12)),
         (WALLPAPER, (0.36, 0.09, 0.14)),
@@ -277,7 +278,7 @@ def make_models(atlas):
         (casino_interior.METAL, (0.79, 0.63, 0.29)),
         (casino_interior.GLOW, (1.0, 0.85, 0.63)),
     ]
-    return game_models.model("casinoRoom", "casinoRoom2", make_faces() + solid, colors), game_models.model("casinoDecor", "casinoDecor2", decor, colors)
+    return game_models.model("casinoRoom", "casinoRoom2", make_faces() + door, colors), game_models.model("casinoFurniture", "casinoFurniture2", furniture, colors, collision)
 
 
 def make_materials(pictures):
@@ -326,8 +327,8 @@ if __name__ == "__main__":
     casino_interior.add_pictures(atlas)
     atlas.pack()
     pictures = {CARPET: draw_carpet(), WALLPAPER: draw_wall(), CEILING: draw_ceiling(), casino_interior.FURNITURE: game_models.png(atlas.image)}
-    model, decor = make_models(atlas)
-    content = hashlib.sha256(model.encode() + decor.encode())
+    model, furniture = make_models(atlas)
+    content = hashlib.sha256(model.encode() + furniture.encode())
     for picture in pictures.values():
         content.update(picture)
     stem = "casino_room_" + content.hexdigest()[:8]
@@ -339,9 +340,9 @@ if __name__ == "__main__":
         write(file_name, picture)
         picture_paths[material] = GAME_FOLDER + "/" + file_name
     write(stem + ".dae", model)
-    write(stem + "_decor.dae", decor)
+    write(stem + "_furniture.dae", furniture)
     write("main.materials.json", make_materials(picture_paths))
-    room = {"shape": GAME_FOLDER + "/" + stem + ".dae", "decor": GAME_FOLDER + "/" + stem + "_decor.dae"}
+    room = {"shape": GAME_FOLDER + "/" + stem + ".dae", "furniture": GAME_FOLDER + "/" + stem + "_furniture.dae"}
     room.update(make_layout())
     write("casino_room.json", json.dumps(room) + "\n")
     print("written to " + os.path.relpath(OUTPUT_FOLDER, ROOT) + " (" + stem + ")")

@@ -493,45 +493,69 @@ class Atlas:
 # == Files ====================================================================
 
 
-def model(name, node, faces, colors):
+def model(name, node, faces, colors, collision=None):
     """The Collada file of `faces`. name: the mesh's id; node: the name of its node (the game wants
     a number at the end, like casinoSign2); colors: [(material, (r, g, b))] in the order the
-    materials are written, the color the game shows before the material is loaded."""
-    positions, normals, texture_points = [], [], []
-    vertex_indices = {}  # (position, normal, texture point) -> index: corners that are alike are written once
-    triangle_corners = {material: [] for material, _ in colors}
-    for material, normal, corners, face_texture_points in faces:
-        corner_normals = normal if isinstance(normal[0], (list, tuple)) else [normal] * len(corners)
-        indices = []
-        for corner, corner_normal, texture_point in zip(corners, corner_normals, face_texture_points):
-            vertex = (tuple(round(value, 4) for value in corner), tuple(round(value, 3) for value in corner_normal), tuple(round(value, 5) for value in texture_point))
-            if vertex not in vertex_indices:
-                vertex_indices[vertex] = len(positions)
-                positions.append(vertex[0])
-                normals.append(vertex[1])
-                texture_points.append(vertex[2])
-            indices.append(vertex_indices[vertex])
-        for index in range(1, len(corners) - 1):
-            triangle_corners[material] += [indices[0], indices[index], indices[index + 1]]
+    materials are written, the color the game shows before the material is loaded.
+    collision: faces of a simple shape the game collides with instead of the model (node
+    Colmesh-1, next to start01; the object's collisionType is then "Collision Mesh"); it is never
+    drawn."""
 
-    def triangles(material):
-        indices = " ".join("%d %d %d" % (index, index, index) for index in triangle_corners[material])
-        return (
-            '<triangles material="%s" count="%d">'
-            '<input semantic="VERTEX" source="#%s-vertices" offset="0"/>'
-            '<input semantic="NORMAL" source="#%s-normals" offset="1"/>'
-            '<input semantic="TEXCOORD" source="#%s-uvs" offset="2" set="0"/>'
-            "<p>%s</p></triangles>" % (material, len(triangle_corners[material]) // 3, name, name, name, indices)
-        )
+    def geometry(mesh, mesh_faces):
+        """(the <geometry> of `mesh_faces`, {material: triangle count})"""
+        positions, normals, texture_points = [], [], []
+        vertex_indices = {}  # (position, normal, texture point) -> index: corners that are alike are written once
+        triangle_corners = {material: [] for material, _ in colors}
+        for material, normal, corners, face_texture_points in mesh_faces:
+            corner_normals = normal if isinstance(normal[0], (list, tuple)) else [normal] * len(corners)
+            indices = []
+            for corner, corner_normal, texture_point in zip(corners, corner_normals, face_texture_points):
+                vertex = (tuple(round(value, 4) for value in corner), tuple(round(value, 3) for value in corner_normal), tuple(round(value, 5) for value in texture_point))
+                if vertex not in vertex_indices:
+                    vertex_indices[vertex] = len(positions)
+                    positions.append(vertex[0])
+                    normals.append(vertex[1])
+                    texture_points.append(vertex[2])
+                indices.append(vertex_indices[vertex])
+            for index in range(1, len(corners) - 1):
+                triangle_corners[material] += [indices[0], indices[index], indices[index + 1]]
 
-    def source(kind, values, parameters):
-        flat_values = [value for item in values for value in item]
-        accessor = "".join('<param name="%s" type="float"/>' % parameter for parameter in parameters)
+        def triangles(material):
+            indices = " ".join("%d %d %d" % (index, index, index) for index in triangle_corners[material])
+            return (
+                '<triangles material="%s" count="%d">'
+                '<input semantic="VERTEX" source="#%s-vertices" offset="0"/>'
+                '<input semantic="NORMAL" source="#%s-normals" offset="1"/>'
+                '<input semantic="TEXCOORD" source="#%s-uvs" offset="2" set="0"/>'
+                "<p>%s</p></triangles>" % (material, len(triangle_corners[material]) // 3, mesh, mesh, mesh, indices)
+            )
+
+        def source(kind, values, parameters):
+            flat_values = [value for item in values for value in item]
+            accessor = "".join('<param name="%s" type="float"/>' % parameter for parameter in parameters)
+            return (
+                '<source id="%s-%s"><float_array id="%s-%s-array" count="%d">%s</float_array>'
+                '<technique_common><accessor source="#%s-%s-array" count="%d" stride="%d">%s'
+                "</accessor></technique_common></source>"
+                % (mesh, kind, mesh, kind, len(flat_values), number_list(flat_values), mesh, kind, len(values), len(parameters), accessor)
+            )
+
+        used = {material: len(corners) // 3 for material, corners in triangle_corners.items() if corners}
         return (
-            '<source id="%s-%s"><float_array id="%s-%s-array" count="%d">%s</float_array>'
-            '<technique_common><accessor source="#%s-%s-array" count="%d" stride="%d">%s'
-            "</accessor></technique_common></source>"
-            % (name, kind, name, kind, len(flat_values), number_list(flat_values), name, kind, len(values), len(parameters), accessor)
+            '<geometry id="%s-mesh" name="%s"><mesh>%s%s%s'
+            '<vertices id="%s-vertices"><input semantic="POSITION" source="#%s-positions"/></vertices>'
+            "%s</mesh></geometry>"
+            % (
+                mesh,
+                mesh,
+                source("positions", positions, "XYZ"),
+                source("normals", normals, "XYZ"),
+                source("uvs", texture_points, "ST"),
+                mesh,
+                mesh,
+                "".join(triangles(material) for material, _ in colors if material in used),
+            ),
+            used,
         )
 
     def effect(material, color):
@@ -541,38 +565,39 @@ def model(name, node, faces, colors):
             "</lambert></technique></profile_COMMON></effect>" % (material, number_list(color))
         )
 
-    used = [(material, color) for material, color in colors if triangle_corners[material]]
+    def instance(mesh, used):
+        bindings = "".join('<instance_material symbol="%s" target="#%s"/>' % (material, material) for material, _ in colors if material in used)
+        return '<instance_geometry url="#%s-mesh"><bind_material><technique_common>%s</technique_common></bind_material></instance_geometry>' % (mesh, bindings)
+
+    shape, used = geometry(name, faces)
+    collision_shape, collision_node = "", ""
+    if collision:
+        # drawn with no material of its own: it takes the first one of the model
+        first = next(material for material, _ in colors if material in used)
+        collision_shape, collision_used = geometry(name + "-collision", [(first,) + tuple(face[1:]) for face in collision])
+        collision_node = '<node id="Colmesh-1" name="Colmesh-1">%s</node>' % instance(name + "-collision", collision_used)
+    written = [(material, color) for material, color in colors if material in used]
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">'
         '<asset><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>'
         "<library_effects>%s</library_effects>"
         "<library_materials>%s</library_materials>"
-        '<library_geometries><geometry id="%s-mesh" name="%s"><mesh>%s%s%s'
-        '<vertices id="%s-vertices"><input semantic="POSITION" source="#%s-positions"/></vertices>'
-        "%s</mesh></geometry></library_geometries>"
+        "<library_geometries>%s%s</library_geometries>"
         '<library_visual_scenes><visual_scene id="Scene" name="Scene">'
         '<node id="base00" name="base00"><node id="start01" name="start01">'
-        '<node id="%s" name="%s">'
-        '<instance_geometry url="#%s-mesh"><bind_material><technique_common>%s'
-        "</technique_common></bind_material></instance_geometry>"
-        "</node></node></node></visual_scene></library_visual_scenes>"
+        '<node id="%s" name="%s">%s</node></node>%s</node>'
+        "</visual_scene></library_visual_scenes>"
         '<scene><instance_visual_scene url="#Scene"/></scene></COLLADA>\n'
         % (
-            "".join(effect(material, color) for material, color in used),
-            "".join('<material id="%s" name="%s"><instance_effect url="#%s-effect"/></material>' % (material, material, material) for material, _ in used),
-            name,
-            name,
-            source("positions", positions, "XYZ"),
-            source("normals", normals, "XYZ"),
-            source("uvs", texture_points, "ST"),
-            name,
-            name,
-            "".join(triangles(material) for material, _ in used),
+            "".join(effect(material, color) for material, color in written),
+            "".join('<material id="%s" name="%s"><instance_effect url="#%s-effect"/></material>' % (material, material, material) for material, _ in written),
+            shape,
+            collision_shape,
             node,
             node,
-            name,
-            "".join('<instance_material symbol="%s" target="#%s"/>' % (material, material) for material, _ in used),
+            instance(name, used),
+            collision_node,
         )
     )
 
