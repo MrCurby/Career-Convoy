@@ -7,7 +7,7 @@
     "version": 1.5,
     "Stages": [
       {
-        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_c37f8e27_carpet.png",
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_97608e27_carpet.png",
         "roughnessFactor": 0.95,
         "metallicFactor": 0,
         "useAnisotropic": true
@@ -25,7 +25,7 @@
     "version": 1.5,
     "Stages": [
       {
-        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_c37f8e27_wall.png",
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_97608e27_wall.png",
         "roughnessFactor": 0.75,
         "metallicFactor": 0,
         "useAnisotropic": true
@@ -43,26 +43,8 @@
     "version": 1.5,
     "Stages": [
       {
-        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_c37f8e27_ceiling.png",
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_97608e27_ceiling.png",
         "roughnessFactor": 0.8,
-        "metallicFactor": 0,
-        "useAnisotropic": true
-      },
-      {},
-      {},
-      {}
-    ]
-  },
-  "careerConvoy_casinoRoom_door": {
-    "name": "careerConvoy_casinoRoom_door",
-    "mapTo": "careerConvoy_casinoRoom_door",
-    "class": "Material",
-    "persistentId": "e17c4b93-2a5f-4d80-b6e4-3c1a9f2d8e14",
-    "version": 1.5,
-    "Stages": [
-      {
-        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_c37f8e27_door.png",
-        "roughnessFactor": 0.5,
         "metallicFactor": 0,
         "useAnisotropic": true
       },
@@ -87,6 +69,66 @@
         ],
         "roughnessFactor": 0.9,
         "metallicFactor": 0
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "careerConvoy_casinoRoom_furniture": {
+    "name": "careerConvoy_casinoRoom_furniture",
+    "mapTo": "careerConvoy_casinoRoom_furniture",
+    "class": "Material",
+    "persistentId": "7c1e9b52-3d4a-4f86-b2e7-8a5d0c3f6e16",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_97608e27_furniture.png",
+        "roughnessFactor": 0.55,
+        "metallicFactor": 0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "careerConvoy_casinoRoom_metal": {
+    "name": "careerConvoy_casinoRoom_metal",
+    "mapTo": "careerConvoy_casinoRoom_metal",
+    "class": "Material",
+    "persistentId": "a2f84d17-6b3c-4e95-8c1a-9d7e2b5f0a17",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_97608e27_furniture.png",
+        "roughnessFactor": 0.3,
+        "metallicFactor": 1,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "careerConvoy_casinoRoom_glow": {
+    "name": "careerConvoy_casinoRoom_glow",
+    "mapTo": "careerConvoy_casinoRoom_glow",
+    "class": "Material",
+    "persistentId": "d5b37e28-9c4f-4a1b-a6d8-0e2f7c9b3d18",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_97608e27_furniture.png",
+        "emissiveMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_97608e27_furniture.png",
+        "emissiveFactor": [
+          1,
+          1,
+          1
+        ],
+        "roughnessFactor": 0.5,
+        "metallicFactor": 0,
+        "useAnisotropic": true
       },
       {},
       {},

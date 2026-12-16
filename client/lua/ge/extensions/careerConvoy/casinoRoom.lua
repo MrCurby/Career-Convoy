@@ -1,7 +1,8 @@
 -- Career-Convoy :: casinoRoom: the room inside the casino on West Coast USA
 --
 -- The room is a model of the mod (levels/west_coast_usa/art/shapes/careerConvoy/casino_room/,
--- made by tools/casino/): floor, walls, ceiling and a door, hidden inside the casino building.
+-- made by tools/casino/): floor, walls, ceiling, the door, the tables, slot machines and the
+-- cashier, hidden inside the casino building.
 -- The building is about 15 m wide and 30 m deep, so the room lies lengthwise in it (MIDDLE,
 -- turned with FACING): its left wall, the one with the door, faces the street like the
 -- building's front. It is placed when the map is ready (like the building signs) and removed when you leave the
@@ -10,7 +11,8 @@
 --         Stand in it for WAIT s and you are inside, next to the door.
 --   out   the ring on the floor at the door inside: stand in it for WAIT s and you are outside,
 --         in front of the door again.
---   light while you are inside, lights hang under the ceiling (only then: lights cost frames).
+--   light while you are inside, lights hang over the tables, the machines and the cashier (only
+--         then: lights cost frames).
 -- casino_room.json (written by the same tool) names the model and says where the ring, the place
 -- you arrive at and the lights are, in m in the room: x right, y towards the back wall, seen from
 -- the front wall; 0, 0 is the middle of the floor.

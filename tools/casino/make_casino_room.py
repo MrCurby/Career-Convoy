@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Makes the casino room: its shell (floor, walls, ceiling, door), the pictures on it and the
+"""Makes the casino room: its shell (floor, walls, ceiling) with everything inside it (the door,
+tables, slot machines, cashier and decor, from casino_interior.py), the pictures and the
 materials. casinoRoom.lua places it on the map and lets players on foot in and out.
 
 The room is ROOM_WIDTH x ROOM_DEPTH m inside and ROOM_HEIGHT m high. In the model +X is right,
@@ -9,7 +10,8 @@ the top of the ceiling are plain and dark (hidden inside the building).
 
 Writes to client/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/:
   casino_room_<id>.dae           the model (Collada; base00 > start01 > casinoRoom2)
-  casino_room_<id>_<part>.png    the pictures: carpet, wall, ceiling, door
+  casino_room_<id>_<part>.png    the pictures: carpet, wall, ceiling, and furniture (one picture
+                                 with every color and picture of the inside)
   main.materials.json            the materials; the game loads it with the map
   casino_room.json               the model's path and the room's layout (see make_layout), read
                                  by casinoRoom.lua
@@ -22,30 +24,25 @@ Needs python3 with Pillow. Run: python3 tools/casino/make_casino_room.py
 """
 import glob
 import hashlib
-import io
 import json
 import math
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter
-
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(HERE))
 import game_models  # noqa: E402  (tools/game_models.py)
+import casino_interior  # noqa: E402
+from game_models import Canvas  # noqa: E402
 
 GAME_FOLDER = "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room"
 OUTPUT_FOLDER = os.path.join(ROOT, "client", GAME_FOLDER.lstrip("/"))
 
 ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT = 16.0, 12.0, 3.5  # m inside
 WALL = 0.2  # m: walls, floor and ceiling
-DOOR_Y = -4.4  # m: the door's middle on the left wall (towards the front)
-DOOR_WIDTH, DOOR_HEIGHT, DOOR_DEPTH = 2.2, 2.7, 0.06  # m, with its frame
 EXIT_RING = 0.9  # m from the door to the middle of the exit ring
 ARRIVE = 2.5  # m from the door where you arrive (outside the ring)
-LIGHT_HEIGHT = 3.1  # m above the floor
-LIGHTS_ACROSS, LIGHTS_DEEP = (-5.3, 0.0, 5.3), (-3.0, 3.0)  # m: where the room's lights hang
 
 CARPET_TILE = 2.0  # m one carpet picture covers (both ways)
 WALL_TILE = 2.0  # m of wall one wall picture covers (across; it covers the full height)
@@ -54,10 +51,8 @@ CEILING_TILE = 2.0  # m: one coffer of the ceiling
 CARPET = "careerConvoy_casinoRoom_carpet"
 WALLPAPER = "careerConvoy_casinoRoom_wall"
 CEILING = "careerConvoy_casinoRoom_ceiling"
-DOOR = "careerConvoy_casinoRoom_door"
 SHELL = "careerConvoy_casinoRoom_shell"
-
-SUPERSAMPLING = 2  # pictures are drawn this many times larger, then scaled down (smooth edges)
+ATLAS_WIDTH = 2048  # pixels: the picture with every color and picture of the inside
 
 # colors
 CARPET_RED = (112, 18, 30)
@@ -72,68 +67,10 @@ DAMASK = (124, 48, 52)
 CREAM = (226, 210, 178)
 CREAM_DARK = (188, 166, 128)
 CREAM_LIGHT = (238, 226, 198)
-DOOR_WOOD = (84, 32, 22)
 SHELL_COLOR = (0.06, 0.05, 0.05)
 
 
 # == The pictures ===========================================================
-
-
-class Canvas:
-    """A picture of `width_m` x `height_m` m, drawn in m: x to the right, y up from the bottom
-    edge. Shapes that cross an edge come back on the other side when `tiled` (seamless)."""
-
-    def __init__(self, width_pixels, height_pixels, width_m, height_m, background, tiled):
-        self.width_pixels, self.height_pixels = width_pixels, height_pixels
-        self.scale_x = width_pixels * SUPERSAMPLING / width_m
-        self.scale_y = height_pixels * SUPERSAMPLING / height_m
-        self.width_m, self.height_m = width_m, height_m
-        self.tiled = tiled
-        self.image = Image.new("RGB", (width_pixels * SUPERSAMPLING, height_pixels * SUPERSAMPLING), background)
-        self.draw = ImageDraw.Draw(self.image)
-
-    def offsets(self):
-        if not self.tiled:
-            return [(0, 0)]
-        return [(shift_x, shift_y) for shift_x in (-self.width_m, 0, self.width_m) for shift_y in (-self.height_m, 0, self.height_m)]
-
-    def pixel(self, point, shift):
-        return ((point[0] + shift[0]) * self.scale_x, (self.height_m - point[1] - shift[1]) * self.scale_y)
-
-    def polygon(self, points, color):
-        for shift in self.offsets():
-            self.draw.polygon([self.pixel(point, shift) for point in points], fill=color)
-
-    def rectangle(self, left, bottom, right, top, color):
-        self.polygon([(left, bottom), (right, bottom), (right, top), (left, top)], color)
-
-    def line(self, start, end, color, width_m):
-        width = max(1, round(width_m * self.scale_x))
-        for shift in self.offsets():
-            self.draw.line([self.pixel(start, shift), self.pixel(end, shift)], fill=color, width=width)
-
-    def ellipse(self, center, radius_x, radius_y, color, outline=None, outline_m=0.0):
-        for shift in self.offsets():
-            middle_x, middle_y = self.pixel(center, shift)
-            box = (middle_x - radius_x * self.scale_x, middle_y - radius_y * self.scale_y, middle_x + radius_x * self.scale_x, middle_y + radius_y * self.scale_y)
-            width = round(outline_m * self.scale_x) if outline else 0
-            self.draw.ellipse(box, fill=color, outline=outline, width=width)
-
-    def frame(self, left, bottom, right, top, light, dark, width_m):
-        """A raised edge: light on the top and left, dark on the bottom and right."""
-        self.rectangle(left, top - width_m, right, top, light)
-        self.rectangle(left, bottom, left + width_m, top, light)
-        self.rectangle(left, bottom, right, bottom + width_m, dark)
-        self.rectangle(right - width_m, bottom, right, top, dark)
-
-    def png(self, blur_m=0.0):
-        image = self.image
-        if blur_m:
-            image = image.filter(ImageFilter.GaussianBlur(blur_m * self.scale_x))
-        image = image.resize((self.width_pixels, self.height_pixels), Image.LANCZOS)
-        buffer = io.BytesIO()
-        image.save(buffer, format="PNG", optimize=True)
-        return buffer.getvalue()
 
 
 def draw_carpet():
@@ -215,25 +152,6 @@ def draw_ceiling():
     return canvas.png(blur_m=0.003)
 
 
-def draw_door():
-    """A closed double door in a cream frame, with gold handles and kick plates."""
-    canvas = Canvas(512, 640, DOOR_WIDTH, DOOR_HEIGHT, CREAM, tiled=False)
-    border = 0.15
-    canvas.frame(0, 0, DOOR_WIDTH, DOOR_HEIGHT, CREAM_LIGHT, CREAM_DARK, 0.04)
-    canvas.rectangle(border, 0, DOOR_WIDTH - border, DOOR_HEIGHT - border, WOOD_DARK)
-    leaf_width = (DOOR_WIDTH - 2 * border - 0.02) / 2
-    for leaf in range(2):
-        left = border + leaf * (leaf_width + 0.02)
-        right = left + leaf_width
-        canvas.rectangle(left, 0, right, DOOR_HEIGHT - border, DOOR_WOOD)
-        for bottom, top in ((0.35, 1.05), (1.25, DOOR_HEIGHT - border - 0.15)):
-            canvas.frame(left + 0.12, bottom, right - 0.12, top, WOOD_LIGHT, WOOD_DARK, 0.03)
-        canvas.rectangle(left + 0.04, 0.04, right - 0.04, 0.24, GOLD)
-        handle_x = right - 0.1 if leaf == 0 else left + 0.1
-        canvas.rectangle(handle_x - 0.025, 0.9, handle_x + 0.025, 1.4, GOLD)
-    return canvas.png(blur_m=0.002)
-
-
 # == The model ==============================================================
 
 
@@ -271,19 +189,21 @@ def make_faces():
     slab(faces, (WALL, ROOM_DEPTH, ROOM_HEIGHT), (half_width + WALL / 2, 0, middle_height), [-1, 0, 0], WALLPAPER, wall_texture_points)
     slab(faces, (outer_width, WALL, ROOM_HEIGHT), (0, half_depth + WALL / 2, middle_height), [0, -1, 0], WALLPAPER, wall_texture_points)
     slab(faces, (outer_width, WALL, ROOM_HEIGHT), (0, -half_depth - WALL / 2, middle_height), [0, 1, 0], WALLPAPER, wall_texture_points)
-
-    def door_picture(corners, normal):
-        # the left wall's inside faces +X; seen from there, right is +Y
-        return [((corner[1] - DOOR_Y) / DOOR_WIDTH + 0.5, corner[2] / DOOR_HEIGHT) for corner in corners]
-
-    door_center = (-half_width + DOOR_DEPTH / 2, DOOR_Y, DOOR_HEIGHT / 2)
-    slab(faces, (DOOR_DEPTH, DOOR_WIDTH, DOOR_HEIGHT), door_center, [1, 0, 0], DOOR, door_picture)
     return faces
 
 
-def make_model():
-    colors = [(CARPET, (0.44, 0.07, 0.12)), (WALLPAPER, (0.36, 0.09, 0.14)), (CEILING, (0.89, 0.82, 0.7)), (DOOR, (0.33, 0.13, 0.09)), (SHELL, SHELL_COLOR)]
-    return game_models.model("casinoRoom", "casinoRoom2", make_faces(), colors)
+def make_model(atlas):
+    faces = make_faces() + casino_interior.make_faces(atlas, (ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT))
+    colors = [
+        (CARPET, (0.44, 0.07, 0.12)),
+        (WALLPAPER, (0.36, 0.09, 0.14)),
+        (CEILING, (0.89, 0.82, 0.7)),
+        (SHELL, SHELL_COLOR),
+        (casino_interior.FURNITURE, (0.29, 0.14, 0.08)),
+        (casino_interior.METAL, (0.79, 0.63, 0.29)),
+        (casino_interior.GLOW, (1.0, 0.85, 0.63)),
+    ]
+    return game_models.model("casinoRoom", "casinoRoom2", faces, colors)
 
 
 def make_materials(pictures):
@@ -296,9 +216,15 @@ def make_materials(pictures):
         CARPET: game_models.material(CARPET, "3d6b1f0a-8c2e-4b57-9e41-5a0c7d2e9b11", pictured(pictures[CARPET], 0.95)),
         WALLPAPER: game_models.material(WALLPAPER, "9a4e2c71-0b3d-4f68-a5c2-1e7b8d3f4a12", pictured(pictures[WALLPAPER], 0.75)),
         CEILING: game_models.material(CEILING, "c58f3a20-6d1e-47b9-8a03-2f9e6b1c7d13", pictured(pictures[CEILING], 0.8)),
-        DOOR: game_models.material(DOOR, "e17c4b93-2a5f-4d80-b6e4-3c1a9f2d8e14", pictured(pictures[DOOR], 0.5)),
         SHELL: game_models.material(SHELL, "4b2d8e65-7f1a-4c39-9d27-6e3b0a5c1f15", {"baseColorFactor": list(SHELL_COLOR) + [1], "roughnessFactor": 0.9, "metallicFactor": 0}),
     }
+    furniture = pictures[casino_interior.FURNITURE]
+    for name, persistent_id, stage in (
+        (casino_interior.FURNITURE, "7c1e9b52-3d4a-4f86-b2e7-8a5d0c3f6e16", pictured(furniture, 0.55)),
+        (casino_interior.METAL, "a2f84d17-6b3c-4e95-8c1a-9d7e2b5f0a17", {"baseColorMap": furniture, "roughnessFactor": 0.3, "metallicFactor": 1, "useAnisotropic": True}),
+        (casino_interior.GLOW, "d5b37e28-9c4f-4a1b-a6d8-0e2f7c9b3d18", {"baseColorMap": furniture, "emissiveMap": furniture, "emissiveFactor": [1, 1, 1], "roughnessFactor": 0.5, "metallicFactor": 0, "useAnisotropic": True}),
+    ):
+        materials[name] = game_models.material(name, persistent_id, stage)
     return json.dumps(materials, indent=2) + "\n"
 
 
@@ -306,12 +232,12 @@ def make_layout():
     """What casinoRoom.lua needs, in m in the model (see the top):
     size [width, depth, height] inside; exit: the middle of the exit ring [x, y]; arrive: where
     you come in [x, y]; lights: where the lights hang [[x, y, z], ...]."""
-    door_x = -ROOM_WIDTH / 2 + DOOR_DEPTH
+    door_x = -ROOM_WIDTH / 2 + casino_interior.DOOR_DEPTH
     return {
         "size": [ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT],
-        "exit": [round(door_x + EXIT_RING, 3), DOOR_Y],
-        "arrive": [round(door_x + ARRIVE, 3), DOOR_Y],
-        "lights": [[across, deep, LIGHT_HEIGHT] for across in LIGHTS_ACROSS for deep in LIGHTS_DEEP],
+        "exit": [round(door_x + EXIT_RING, 3), casino_interior.DOOR_Y],
+        "arrive": [round(door_x + ARRIVE, 3), casino_interior.DOOR_Y],
+        "lights": [[round(value, 3) for value in light] for light in casino_interior.LIGHTS],
     }
 
 
@@ -322,8 +248,11 @@ def write(name, data):
 
 if __name__ == "__main__":
     os.makedirs(OUTPUT_FOLDER, exist_ok=True)
-    pictures = {CARPET: draw_carpet(), WALLPAPER: draw_wall(), CEILING: draw_ceiling(), DOOR: draw_door()}
-    model = make_model()
+    atlas = game_models.Atlas(ATLAS_WIDTH)
+    casino_interior.add_pictures(atlas)
+    atlas.pack()
+    pictures = {CARPET: draw_carpet(), WALLPAPER: draw_wall(), CEILING: draw_ceiling(), casino_interior.FURNITURE: game_models.png(atlas.image)}
+    model = make_model(atlas)
     content = hashlib.sha256(model.encode())
     for picture in pictures.values():
         content.update(picture)
