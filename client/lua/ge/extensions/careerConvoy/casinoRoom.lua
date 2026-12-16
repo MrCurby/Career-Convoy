@@ -26,10 +26,10 @@ local LEVEL = "west_coast_usa"
 -- the casino's entrance: the glass wall at the back of the recess under the sign (z: the ground)
 local DOOR = { x = -508.147, y = 256.959, z = 102.587 }
 local FACING = 133.2 -- degrees the building's front faces (0 north, 90 east, 180 south)
--- the middle of the room's floor: its front wall 0.3 m behind the entrance's glass wall, halfway
+-- the middle of the room's floor: its front wall 1.3 m behind the entrance's glass wall, halfway
 -- between the building's side walls; high enough that the ground under the building (it rises
 -- to the back) stays below the floor
-local MIDDLE = { x = -513.116, y = 264.085, z = 103.3 }
+local MIDDLE = { x = -513.845, y = 264.77, z = 103.3 }
 local ENTRANCE_OUT = 1.5 -- m in front of the door: the middle of the column to walk into
 local ARRIVE_OUT = 3.5 -- m in front of the door: where you come out
 local ZONE_RADIUS = 0.9 -- m: the column outside and the ring inside
