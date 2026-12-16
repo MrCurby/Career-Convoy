@@ -27,8 +27,9 @@ client/                          client mod (packed into Resources/Client/Career
   ui/careerConvoy/icons.svg        every icon of the UI apps, in one file (see "Icons" below)
   ui/careerConvoy/wallpapers/      the phone's wallpapers (Settings app), one SVG each
   levels/west_coast_usa/…          enlarged garage-computer zones (generated, see tools/zones) and
-                                   the models of the building signs (art/shapes/careerConvoy/,
-                                   generated, see tools/signs)
+                                   the models of the building signs and the casino room
+                                   (art/shapes/careerConvoy/, generated, see tools/signs and
+                                   tools/casino)
 Resources/Server/CareerConvoy/   server plugin: main.lua wires up the modules in lua/careerConvoy/
 tests/                           tests for money, saved data and server settings, the language check
 tools/                           build, test, package, release and server scripts
@@ -123,7 +124,7 @@ the client file points there.
 | Dialogs | `welcome.lua` | `util.lua` (`util.dialog`) | Menu: dialog | `convoy_dialog` |
 
 Only on the client: `protect`, `garage`, `sendRate`, `nodeGrabber`, `rope`, `ropeRemote`, `tow`,
-`straps`, `phone`, `bank`, `speedLimit`, `buildingSigns`, `signLights`, `cleanup` (see `modScript.lua`).
+`straps`, `phone`, `bank`, `speedLimit`, `buildingSigns`, `signLights`, `casinoRoom`, `cleanup` (see `modScript.lua`).
 Only on the server, the shared core: `util`, `config`, `profiles`, `commands`.
 
 ### Server modules
@@ -327,6 +328,10 @@ The mod ships a modified copy of a West Coast USA level file (`career_garage/gar
 ### Building signs
 
 `buildingSigns.lua` hangs signs on buildings when the map is ready: the casino sign on West Coast USA. Each sign only knows the building's door and the rough direction out of it (`SIGNS`); rays find the flat facade, and the sign hangs flat on it, centered over the door, `LIFT` m above the ground. The model, its picture and its materials come from `python3 tools/signs/make_casino_sign.py` (needs Pillow). Their file names carry a hash of the content, so a changed sign never meets an old copy in a player's game cache, and `casino_sign.json` names the current model; a new sign gets its own script there and an entry in `SIGNS`. `signLights.lua` draws lights on the signs with debugDrawer while you are near: running and blinking marquee bulbs around the edge. Where they go comes from the layout in `casino_sign.json` (the bulbs, in m on the sign's front), written by the same script, so the lights sit exactly on the printed bulbs.
+
+### Casino room
+
+`casinoRoom.lua` places a room inside the casino building on West Coast USA when the map is ready (`DOOR`, `FACING`, `BEHIND_DOOR`: the room's middle is that far behind the door) and then has the game build its static collision again (`be:reloadStaticCollision`), because objects placed after loading have none. On foot in the career and without a job, a column of light stands in front of the door (`jobs.drawDropOff`); stand in it for `WAIT` s and you are teleported in (`spawn.safeTeleport`). A ring on the floor at the door inside takes you back out. Lights (PointLight) exist only while you are inside. The model, its pictures (carpet, wall, ceiling, door) and its materials come from `python3 tools/casino/make_casino_room.py` (needs Pillow); like the signs, the file names carry a hash of the content. `casino_room.json` names the current model and holds the layout the Lua reads: the room's size, the exit ring, where you arrive and where the lights hang, in m in the room. The parts both generators share (boxes, the Collada file, a material) are in `tools/game_models.py`.
 
 ## Known limitations
 

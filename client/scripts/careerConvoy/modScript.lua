@@ -37,6 +37,7 @@
 --   speedLimit     the speed limit of the road you drive on, as a sign (bottom right)
 --   buildingSigns  signs on buildings of a map (the casino sign on West Coast USA)
 --   signLights     lights on those signs: running, blinking bulbs around the edge
+--   casinoRoom     the room inside the casino on West Coast USA: walk in and out on foot
 --   cleanup        UI layouts: removes Mileage leftovers (red "Unknown app" boxes) and adds the
 --                  Career-Convoy apps to the career layout once
 --   join           join flow: get settings, start the career, report the result
@@ -46,7 +47,8 @@
 --
 -- Also in the mod: levels/west_coast_usa/.../garage_interactions/items.level.json – larger zones
 -- at the garage computers (replaces the map file of the same name),
--- levels/west_coast_usa/art/shapes/careerConvoy/ – the models of the building signs, the vehicle
+-- levels/west_coast_usa/art/shapes/careerConvoy/ – the models of the building signs and the casino
+-- room, the vehicle
 -- Lua in lua/vehicle/extensions/auto/, and the UI apps ui/modules/apps/CareerConvoy-Menu/
 -- (Career-Convoy menu), ui/modules/apps/CareerConvoy-Phone/ (the phone, own tab) and
 -- ui/modules/apps/CareerConvoy-SpeedLimit/ (the speed limit sign).
@@ -94,5 +96,6 @@ loadPersistent("careerConvoy/cashJobs")
 loadPersistent("careerConvoy/speedLimit")
 loadPersistent("careerConvoy/buildingSigns")
 loadPersistent("careerConvoy/signLights")
+loadPersistent("careerConvoy/casinoRoom")
 loadPersistent("careerConvoy/cleanup")
 loadPersistent("careerConvoy/join")

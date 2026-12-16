@@ -1,0 +1,268 @@
+-- Career-Convoy :: casinoRoom: the room inside the casino on West Coast USA
+--
+-- The room is a model of the mod (levels/west_coast_usa/art/shapes/careerConvoy/casino_room/,
+-- made by tools/casino/): floor, walls, ceiling and a door, hidden inside the casino building.
+-- It is placed when the map is ready (like the building signs) and removed when you leave the
+-- server; then the game builds its collision again, so you can walk on its floor.
+--   in    on foot in your career, without a job: a column of light in front of the casino's door.
+--         Stand in it for WAIT s and you are inside, next to the door.
+--   out   the ring on the floor at the door inside: stand in it for WAIT s and you are outside,
+--         in front of the door again.
+--   light while you are inside, lights hang under the ceiling (only then: lights cost frames).
+-- casino_room.json (written by the same tool) names the model and says where the ring, the place
+-- you arrive at and the lights are, in m in the room: x right, y towards the back wall, seen from
+-- the front wall; 0, 0 is the middle of the floor.
+
+local casinoRoom = {}
+
+local util
+
+local MODEL = "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room.json"
+local OBJECT_NAME = "careerConvoyCasinoRoom"
+local LEVEL = "west_coast_usa"
+
+local DOOR = { x = -507.005, y = 255.681, z = 102.587 } -- the casino's entrance
+local FACING = 157.5 -- degrees out of the door (0 north, 90 east, 180 south)
+local BEHIND_DOOR = 7 -- m from the door into the building to the room's middle
+local FLOOR_LIFT = 0.03 -- m: the room's floor above the ground at the door
+local ENTRANCE_OUT = 1.5 -- m in front of the door: the middle of the column to walk into
+local ARRIVE_OUT = 3.5 -- m in front of the door: where you come out
+local ZONE_RADIUS = 0.9 -- m: the column outside and the ring inside
+local WAIT = 1.5 -- s to stand in the column or the ring
+local GROUND_RAY = 3 -- m above and below the door the ground is looked for
+
+local LIGHT_RADIUS = 7 -- m
+local LIGHT_BRIGHTNESS = 1.2
+local LIGHT_COLOR = "1 0.86 0.66 1"
+
+local room = nil -- {object, middle = {x, y, z}, turn (radians), layout = casino_room.json}
+local lights = {} -- the light objects while you are inside
+local standing = 0 -- s you stand in the column or the ring
+local broken = false -- the update failed once: logged, not tried again
+
+--== Where things are ===========================================================
+
+local function headingDirection(degrees)
+	local radians = math.rad(degrees)
+	return { x = math.sin(radians), y = math.cos(radians) }
+end
+
+-- The world point of a point in the room (m: right, back, up from the middle of the floor).
+local function toWorld(right, back, up)
+	local cosine, sine = math.cos(room.turn), math.sin(room.turn)
+	return {
+		x = room.middle.x + right * cosine - back * sine,
+		y = room.middle.y + right * sine + back * cosine,
+		z = room.middle.z + (up or 0),
+	}
+end
+
+-- The room's point (right, back, up) of a world point.
+local function toRoom(point)
+	local cosine, sine = math.cos(room.turn), math.sin(room.turn)
+	local offsetX, offsetY = point.x - room.middle.x, point.y - room.middle.y
+	return offsetX * cosine + offsetY * sine, -offsetX * sine + offsetY * cosine, point.z - room.middle.z
+end
+
+local function isInside(point)
+	local size = room.layout.size
+	local right, back, up = toRoom(point)
+	return math.abs(right) <= size[1] / 2 and math.abs(back) <= size[2] / 2 and up > -1 and up < size[3]
+end
+
+-- In front of the door, `distance` m out.
+local function outside(distance)
+	local out = headingDirection(FACING)
+	return { x = DOOR.x + out.x * distance, y = DOOR.y + out.y * distance, z = DOOR.z }
+end
+
+local function groundAtDoor()
+	local hit = util.castRay(vec3(DOOR.x, DOOR.y, DOOR.z + GROUND_RAY), vec3(0, 0, -1), 2 * GROUND_RAY)
+	return hit and DOOR.z + GROUND_RAY - hit or DOOR.z
+end
+
+--== The room ==================================================================
+
+local function place()
+	if room or scenetree.findObject(OBJECT_NAME) then
+		return
+	end
+	local layout = jsonReadFile(MODEL)
+	if type(layout) ~= "table" or type(layout.shape) ~= "string" or type(layout.size) ~= "table" then
+		util.log("W", "casino", "no room model in " .. MODEL)
+		return
+	end
+	local inward = headingDirection(FACING + 180)
+	local middle = {
+		x = DOOR.x + inward.x * BEHIND_DOOR,
+		y = DOOR.y + inward.y * BEHIND_DOOR,
+		z = groundAtDoor() + FLOOR_LIFT,
+	}
+	-- the room's back (+y) points into the building
+	local rotation = quatFromDir(vec3(inward.x, inward.y, 0), vec3(0, 0, 1))
+	local object = createObject("TSStatic")
+	object.shapeName = layout.shape
+	object:setField("collisionType", 0, "Visible Mesh")
+	object:setPosRot(middle.x, middle.y, middle.z, rotation.x, rotation.y, rotation.z, rotation.w)
+	object:registerObject(OBJECT_NAME)
+	-- part of the map: the game removes it with the map
+	scenetree.MissionGroup:addObject(object)
+	room = { object = object, middle = middle, turn = math.atan2(-inward.x, inward.y), layout = layout }
+	-- objects placed after loading have no collision until the game builds it again
+	local started = os.clock()
+	local ok, errorMessage = pcall(function()
+		be:reloadStaticCollision(true)
+	end)
+	if ok then
+		util.log("I", "casino", string.format("room placed, collision built in %.2f s", os.clock() - started))
+	else
+		util.log("W", "casino", "room placed, but its collision failed: " .. tostring(errorMessage))
+	end
+end
+
+local function lightsOn()
+	for index, spot in ipairs(room.layout.lights or {}) do
+		local light = createObject("PointLight")
+		local position = toWorld(spot[1], spot[2], spot[3])
+		light:setField("radius", 0, tostring(LIGHT_RADIUS))
+		light:setField("brightness", 0, tostring(LIGHT_BRIGHTNESS))
+		light:setField("color", 0, LIGHT_COLOR)
+		light:setField("castShadows", 0, "0")
+		light:setPosRot(position.x, position.y, position.z, 0, 0, 0, 1)
+		light:registerObject(OBJECT_NAME .. "Light" .. index)
+		table.insert(lights, light)
+	end
+end
+
+local function lightsOff()
+	for _, light in ipairs(lights) do
+		pcall(function()
+			light:delete()
+		end)
+	end
+	lights = {}
+end
+
+local function removeRoom()
+	lightsOff()
+	if room then
+		pcall(function()
+			room.object:delete()
+		end)
+	end
+	room = nil
+end
+
+--== In and out ==================================================================
+
+-- Puts you (on foot) at `point`, looking towards `direction` {x, y}.
+local function teleport(point, direction)
+	local id = be:getPlayerVehicleID(0)
+	local walker = id and id >= 0 and be:getObjectByID(id)
+	if not walker or not (spawn and type(spawn.safeTeleport) == "function") then
+		return
+	end
+	local rotation = quatFromDir(vec3(direction.x, direction.y, 0), vec3(0, 0, 1))
+	local ok, errorMessage =
+		pcall(spawn.safeTeleport, walker, vec3(point.x, point.y, point.z), rotation, nil, nil, nil, nil, false)
+	if not ok then
+		util.log("E", "casino", "teleport failed: " .. tostring(errorMessage))
+	end
+end
+
+local function goIn()
+	local arrive = room.layout.arrive
+	local cosine, sine = math.cos(room.turn), math.sin(room.turn)
+	-- facing into the room (its +x)
+	teleport(toWorld(arrive[1], arrive[2], 0.1), { x = cosine, y = sine })
+end
+
+local function goOut()
+	teleport(outside(ARRIVE_OUT), headingDirection(FACING))
+end
+
+-- Whether you may go in now: career running, on foot, no job.
+local function mayEnter()
+	local jobs = util.extension("careerConvoy_jobs")
+	return util.careerActive() and not (jobs and jobs.getActive())
+end
+
+local function update(seconds)
+	local walking = util.walkingPosition()
+	local inside = walking and isInside(walking)
+	if inside and #lights == 0 then
+		lightsOn()
+	elseif not inside and #lights > 0 then
+		lightsOff()
+	end
+	local zone, label, action
+	if inside then
+		local exit = room.layout.exit
+		zone, label, action = toWorld(exit[1], exit[2], 0), "Leave", goOut
+	elseif walking and mayEnter() then
+		zone, label, action = outside(ENTRANCE_OUT), "Walk in", goIn
+	else
+		standing = 0
+		return
+	end
+	local offsetX, offsetY = walking.x - zone.x, walking.y - zone.y
+	local inZone = offsetX * offsetX + offsetY * offsetY <= ZONE_RADIUS * ZONE_RADIUS
+		and math.abs(walking.z - zone.z) < 2
+	standing = inZone and standing + seconds or 0
+	local jobs = util.extension("careerConvoy_jobs")
+	if jobs then
+		jobs.drawDropOff(zone, ZONE_RADIUS, label, inZone and math.max(0, WAIT - standing) or nil, "Casino")
+	end
+	if standing >= WAIT then
+		standing = 0
+		action()
+	end
+end
+
+--== Hooks =====================================================================
+
+function casinoRoom.onWorldReadyState(state)
+	local level = type(getCurrentLevelIdentifier) == "function" and getCurrentLevelIdentifier() or nil
+	if state ~= 2 or level ~= LEVEL or not util.isMP() then
+		return
+	end
+	local ok, errorMessage = pcall(place)
+	if not ok then
+		util.log("W", "casino", "could not place the room: " .. tostring(errorMessage))
+	end
+end
+
+function casinoRoom.onUpdate(dtReal)
+	if not room or broken then
+		return
+	end
+	local ok, errorMessage = pcall(update, tonumber(dtReal) or 0)
+	if not ok then
+		broken = true
+		util.log("E", "casino", "casino room failed: " .. tostring(errorMessage))
+		pcall(lightsOff)
+	end
+end
+
+-- The map goes away and the room with it.
+function casinoRoom.onClientEndMission()
+	lights, room, standing = {}, nil, 0
+end
+
+function casinoRoom.onBeamMPServerLeave()
+	removeRoom()
+end
+
+function casinoRoom.onExtensionLoaded()
+	util = extensions.careerConvoy_util
+	-- The mod was reloaded while the map was already ready.
+	if rawget(_G, "worldReadyState") == 2 then
+		casinoRoom.onWorldReadyState(2)
+	end
+end
+
+casinoRoom.onInit = function()
+	setExtensionUnloadMode(casinoRoom, "manual")
+end
+
+return casinoRoom

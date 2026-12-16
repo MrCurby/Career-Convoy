@@ -1,0 +1,96 @@
+{
+  "careerConvoy_casinoRoom_carpet": {
+    "name": "careerConvoy_casinoRoom_carpet",
+    "mapTo": "careerConvoy_casinoRoom_carpet",
+    "class": "Material",
+    "persistentId": "3d6b1f0a-8c2e-4b57-9e41-5a0c7d2e9b11",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_c37f8e27_carpet.png",
+        "roughnessFactor": 0.95,
+        "metallicFactor": 0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "careerConvoy_casinoRoom_wall": {
+    "name": "careerConvoy_casinoRoom_wall",
+    "mapTo": "careerConvoy_casinoRoom_wall",
+    "class": "Material",
+    "persistentId": "9a4e2c71-0b3d-4f68-a5c2-1e7b8d3f4a12",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_c37f8e27_wall.png",
+        "roughnessFactor": 0.75,
+        "metallicFactor": 0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "careerConvoy_casinoRoom_ceiling": {
+    "name": "careerConvoy_casinoRoom_ceiling",
+    "mapTo": "careerConvoy_casinoRoom_ceiling",
+    "class": "Material",
+    "persistentId": "c58f3a20-6d1e-47b9-8a03-2f9e6b1c7d13",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_c37f8e27_ceiling.png",
+        "roughnessFactor": 0.8,
+        "metallicFactor": 0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "careerConvoy_casinoRoom_door": {
+    "name": "careerConvoy_casinoRoom_door",
+    "mapTo": "careerConvoy_casinoRoom_door",
+    "class": "Material",
+    "persistentId": "e17c4b93-2a5f-4d80-b6e4-3c1a9f2d8e14",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_room/casino_room_c37f8e27_door.png",
+        "roughnessFactor": 0.5,
+        "metallicFactor": 0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "careerConvoy_casinoRoom_shell": {
+    "name": "careerConvoy_casinoRoom_shell",
+    "mapTo": "careerConvoy_casinoRoom_shell",
+    "class": "Material",
+    "persistentId": "4b2d8e65-7f1a-4c39-9d27-6e3b0a5c1f15",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.06,
+          0.05,
+          0.05,
+          1
+        ],
+        "roughnessFactor": 0.9,
+        "metallicFactor": 0
+      },
+      {},
+      {},
+      {}
+    ]
+  }
+}
