@@ -699,8 +699,9 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-garage-chevron { flex: none; width: var(--convoy-phone-icon-s); height: var(--convoy-phone-icon-s); opacity: 0.6; }
 .convoy-phone-garage-car .convoy-phone-ring { --convoy-phone-ring-size: 32px; flex: none; margin: 0 12px; }
 .convoy-phone-garage-car .convoy-phone-ring .convoy-phone-icon { width: var(--convoy-phone-icon-s); height: var(--convoy-phone-icon-s); }
-/* the open car's buttons, below its name */
-.convoy-phone-garage-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--convoy-phone-space-2); padding: 0 10px var(--convoy-phone-space-3) 76px; }
+/* the open car's buttons, below it across the whole card, side by side as wide as they fit */
+.convoy-phone-garage-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--convoy-phone-space-2); padding: 0 10px var(--convoy-phone-space-3); }
+.convoy-phone-garage-actions .convoy-phone-btn { flex: 1 1 auto; min-height: 30px; }
 /* the repair: insurance or private, a row per speed with its price, Back */
 .convoy-phone-garage-repair { display: flex; flex-direction: column; gap: var(--convoy-phone-space-2); padding: 0 10px var(--convoy-phone-space-3); }
 .convoy-phone-garage-repair-choice { justify-content: space-between; }
