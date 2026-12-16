@@ -39,7 +39,7 @@ local DEALER_OFFERS = 2 -- with the Dealer License: this many times the cars at 
 -- the licenses the app sells, in its order: their icon and what they give (below their name)
 local MARKET_LICENSES = {
 	{ id = DEALER_LICENSE, icon = "car", text = DEALER_OFFERS .. "× cars at every dealer" },
-	{ id = IMPORT_LICENSE, icon = "globe", text = "Cars no dealer here sells" },
+	{ id = IMPORT_LICENSE, icon = "globe", text = "A new car dealer" },
 }
 local SELLER_LISTS = { "dealerships", "privateSellers" } -- the map's facilities that sell cars
 local UPDATE_EVERY = 1 -- s between updates (the market, the route, the app's state)
