@@ -118,6 +118,15 @@ The file is `Resources/Server/CareerConvoy/config/config.json`. It is created on
 | `server.jobPayMax` | `5000` | Highest pay of one job, in $ |
 | `client.jobPay` | `1` | Factor on the pay of every job (towing: $150 + $120 per km, 25 % more with a flat tire; taxi: $60 + $80 per km, 50 % more for a VIP, 15 % more for every passenger after the first; cash transport: $1,500–5,000 by level); `2` = double |
 
+### Garage app
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `server.garageSpacesPrice` | `10000` | Price of the first 5 garage spaces a player buys, in $ |
+| `server.garageSpacesPriceRise` | `10000` | Each next 5 spaces cost this much more, in $ ... |
+| `server.garageSpacesPriceMax` | `50000` | ... up to this price; every 5 after that cost the same |
+| `client.carCallPrice` / `client.carCallPricePerKm` | `100` / `3` | "Call" brings a car to you for $100 plus $3 for every km it comes |
+
 ### Money
 
 | Setting | Default | Meaning |

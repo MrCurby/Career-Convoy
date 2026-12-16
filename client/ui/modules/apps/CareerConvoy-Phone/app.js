@@ -853,7 +853,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 	});
 
 	//== Garage app (lua/ge/extensions/careerConvoy/garage.lua) ==
-	$scope.garage = {cars: [], calling: false, spaces: null, dealer: null, offers: 2, balance: null};
+	$scope.garage = {cars: [], calling: false, storing: false, spaces: null, dealer: null, offers: 2, balance: null};
 	function garageLua(command) { bngApi.engineLua('if careerConvoy_garage then careerConvoy_garage.' + command + ' end'); }
 	// the share of your spaces that is taken, for the bar
 	$scope.spacesShare = function () {
@@ -887,10 +887,11 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		var nextSpaces = $scope.garage.spaces && $scope.garage.spaces.next;
 		if (nextSpaces && !$scope.garageTooExpensive(nextSpaces.price)) garageLua('uiBuySpaces(' + Number(nextSpaces.step) + ')');
 	};
-	// where a car is, below its name: "Coming · 2 min" (called), "You drive it", "Parked · 1.2 km", "On its way · 2 min",
+	// where a car is, below its name: "Coming · 2 min" (called), "Storing…", "You drive it", "Parked · 1.2 km", "On its way · 2 min",
 	// "At the shop · 2 min", "Stored"
 	$scope.carPlace = function (car) {
 		if (car.calling) return car.calling.left > 0 ? 'Coming · ' + $scope.minutesText(car.calling.left) : 'Arriving…';
+		if (car.storing) return 'Storing…';
 		if (car.state === 'driving') return 'You drive it';
 		if (car.state === 'out') return typeof car.distance === 'number' ? 'Parked · ' + $scope.formatDistance(car.distance) : 'Parked';
 		if (car.state === 'delivery') return 'On its way · ' + $scope.minutesText(car.seconds);
@@ -901,13 +902,14 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 	$scope.stopFindCar = function () { garageLua('uiStopFind()'); };
 	$scope.callCar = function (car) { garageLua('uiCall(' + Number(car.id) + ')'); };
 	$scope.cancelCall = function () { garageLua('uiCancelCall()'); };
+	$scope.storeCar = function (car) { garageLua('uiStore(' + Number(car.id) + ')'); };
 	// how far a car on its way is: 0 when you called it, 1 when it is there
 	$scope.callShare = function (car) { return car.calling && car.calling.wait > 0 ? 1 - car.calling.left / car.calling.wait : 1; };
 	onHook('CareerConvoyGarage', function (event, data) {
 		$scope.$evalAsync(function () {
 			if (!data) return;
 			// an empty Lua table arrives as {}
-			$scope.garage = {cars: Array.isArray(data.cars) ? data.cars : [], calling: data.calling === true, spaces: data.spaces || null, dealer: data.dealer || null,
+			$scope.garage = {cars: Array.isArray(data.cars) ? data.cars : [], calling: data.calling === true, storing: data.storing === true, spaces: data.spaces || null, dealer: data.dealer || null,
 				offers: Number(data.offers) || 2, balance: typeof data.balance === 'number' ? data.balance : null};
 			dataArrived.garage = true;
 		});

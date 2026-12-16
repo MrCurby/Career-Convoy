@@ -680,9 +680,11 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-garage-spaces { display: flex; flex-direction: column; gap: 2px; }
 .convoy-phone-garage-full .convoy-phone-bar i { background: var(--convoy-phone-warn); }
 .convoy-phone-garage-total { font-size: 1.3em; line-height: 1; }
-/* a car: its name, where it is below it, tags (Repair, Loaned), Find and Call at the end; on its way to
-   you a ring that fills instead of its icon */
-.convoy-phone-garage-car { padding: var(--convoy-phone-space-3) 10px; }
+/* a car: its name, where it is below it, tags (Repair, Loaned) at the end, its buttons (Find, Call,
+   Store) below; on its way to you a ring that fills instead of its icon */
+.convoy-phone-garage-car { padding: var(--convoy-phone-space-3) 10px; flex-wrap: wrap; row-gap: var(--convoy-phone-space-2); }
+/* the car's buttons in a row of their own, below its name */
+.convoy-phone-garage-actions { flex-basis: 100%; display: flex; gap: var(--convoy-phone-space-2); padding-left: 42px; }
 .convoy-phone-garage-car .convoy-phone-ring { --convoy-phone-ring-size: 32px; }
 .convoy-phone-garage-car .convoy-phone-ring .convoy-phone-icon { width: var(--convoy-phone-icon-s); height: var(--convoy-phone-icon-s); }
 

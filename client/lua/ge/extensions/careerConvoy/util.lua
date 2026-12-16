@@ -123,6 +123,17 @@ function util.config()
 	return join and join.getConfig()
 end
 
+--- A number setting from the server: `default` while it is missing or below `lowest`, at most
+--- `highest`.
+function util.numberSetting(key, default, lowest, highest)
+	local config = util.config()
+	local value = config and tonumber(config[key])
+	if not value or value < lowest then
+		return default
+	end
+	return math.min(value, highest)
+end
+
 --== Position and money ===========================================================
 
 --- {x, y, z} of a vec3 or table, or nil.

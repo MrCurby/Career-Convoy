@@ -73,6 +73,12 @@ local DEFAULTS = {
 		jobsOpen = 3, -- open jobs per level group that players on the server have reached
 		jobTimeoutMinutes = 30, -- a taken job is open again after this many minutes
 		jobPayMax = 5000, -- the highest pay of one job, in $
+		-- Garage spaces in the Garage app on the phone, 5 at a time: the first 5 cost
+		-- garageSpacesPrice, each next 5 garageSpacesPriceRise more, up to garageSpacesPriceMax;
+		-- from then on every 5 cost garageSpacesPriceMax. In $.
+		garageSpacesPrice = 10000,
+		garageSpacesPriceRise = 10000,
+		garageSpacesPriceMax = 50000,
 	},
 	client = {
 		-- Appended to the profile name, e.g. "_myserver", so that every server gets its own
@@ -158,6 +164,10 @@ local DEFAULTS = {
 		allowTowToRoad = true,
 		-- Pay of jobs: factor on the base pay (1 = normal, 2 = double).
 		jobPay = 1,
+		-- "Call" in the Garage app brings one of your cars to you: carCallPrice plus
+		-- carCallPricePerKm for every km it comes, in $.
+		carCallPrice = 100,
+		carCallPricePerKm = 3,
 	},
 }
 

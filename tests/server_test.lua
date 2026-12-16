@@ -655,13 +655,25 @@ do
 		table.concat(prices, ",") == "20000,30000,40000,50000,50000,50000",
 		"garage: the price rises to $50,000 and stays there: " .. table.concat(prices, ",")
 	)
+	check(garageOf(0).extraSpaces == 0, "garage: the spaces are Ben's alone")
 	onInit()
 	spaces = garageOf(1)
 	check(
 		spaces.extraSpaces == 35 and spaces.next.step == 8 and spaces.next.price == 50000,
 		"garage: 35 spaces bought, kept after a restart, more for sale"
 	)
-	check(garageOf(2).extraSpaces == 0, "garage: the spaces are Ben's alone")
+	-- the prices are server settings
+	onConsoleInput("convoy set server.garageSpacesPrice 2000")
+	onConsoleInput("convoy set server.garageSpacesPriceRise 1000")
+	onConsoleInput("convoy set server.garageSpacesPriceMax 20000")
+	check(garageOf(1).next.price == 9000, "garage: prices from the settings (step 8: $2,000 + 7 x $1,000)")
+	onConsoleInput("convoy set server.garageSpacesPriceMax 8000")
+	check(garageOf(1).next.price == 8000, "garage: the highest price from the settings")
+	onConsoleInput("convoy set server.garageSpacesPriceMax -5")
+	check(garageOf(1).next.price == 0, "garage: no price below $0")
+	for _, key in ipairs({ "garageSpacesPrice", "garageSpacesPriceRise", "garageSpacesPriceMax" }) do
+		onConsoleInput("convoy set server." .. key .. " " .. require("careerConvoy.config").DEFAULTS.server[key])
+	end
 end
 
 --== Loans: taken, paid back by the hour of play, paid off; every booking kept until confirmed ==

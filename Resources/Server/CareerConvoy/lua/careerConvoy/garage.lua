@@ -1,9 +1,9 @@
 -- Career-Convoy :: garage: the garage spaces players bought (server)
 --
 -- The career has room for 20 cars. In the Garage app (the client's garage.lua) players buy more,
--- SPACES_PER_STEP at a time, as often as they like. Each step costs PRICE_RISE more than the one
--- before, from FIRST_PRICE up to HIGHEST_PRICE; from then on every step costs HIGHEST_PRICE. The
--- server keeps the prices and how many steps each profile bought (config/garage.json), so a client
+-- SPACES_PER_STEP at a time, as often as they like. Each step costs server.garageSpacesPriceRise
+-- more than the one before, from server.garageSpacesPrice up to server.garageSpacesPriceMax; from
+-- then on every step costs that much (config.lua). The server keeps the prices and how many steps each profile bought (config/garage.json), so a client
 -- can't make up spaces or pay less; the client adds the spaces to the career's inventory. Paid like every purchase from the
 -- server (purchases.lua): exactly once, from the buyer's save.
 --
@@ -16,6 +16,7 @@
 --   out  convoy_garage            {extraSpaces, next = {step, spaces, price}, buying, message}
 
 local util = require("careerConvoy.util")
+local config = require("careerConvoy.config")
 local players = require("careerConvoy.players")
 local profiles = require("careerConvoy.profiles")
 local purchases = require("careerConvoy.purchases")
@@ -25,9 +26,6 @@ local garage = {}
 local FILE = "garage.json"
 local KIND = "garage" -- of its purchases (purchases.lua)
 local SPACES_PER_STEP = 5 -- spaces one purchase adds
-local FIRST_PRICE = 10000 -- $ for the first step
-local PRICE_RISE = 10000 -- $ each step costs more than the one before ...
-local HIGHEST_PRICE = 50000 -- ... up to this; every step after it costs the same
 local MOST_STEPS = 10000 -- steps a profile can have (only against broken files)
 local bought = {} -- profile -> steps bought
 
@@ -43,9 +41,16 @@ local function stepsOf(profile)
 	return profile and bought[profile] or 0
 end
 
--- The price of step `step` (1 = the first one bought).
+-- A price setting in whole $, never below 0.
+local function priceSetting(key)
+	return math.max(0, math.floor(tonumber(config.server[key]) or 0))
+end
+
+-- The price of step `step` (1 = the first one bought): rising from the first price to the highest
+-- (a highest price below the first: every step costs the highest).
 local function priceOf(step)
-	return math.min(FIRST_PRICE + (step - 1) * PRICE_RISE, HIGHEST_PRICE)
+	local highest = priceSetting("garageSpacesPriceMax")
+	return math.min(priceSetting("garageSpacesPrice") + (step - 1) * priceSetting("garageSpacesPriceRise"), highest)
 end
 
 -- The spaces of this player: {extraSpaces, next = {step, spaces, price} (nil only at MOST_STEPS),

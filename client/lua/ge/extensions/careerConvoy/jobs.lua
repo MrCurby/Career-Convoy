@@ -166,12 +166,7 @@ end
 
 --- client.jobPay: the server's factor on every pay (0..10, default 1).
 function jobs.payFactor()
-	local config = util.config()
-	local factor = config and tonumber(config.jobPay)
-	if not factor or factor < 0 then
-		return 1
-	end
-	return math.min(factor, 10)
+	return util.numberSetting("jobPay", 1, 0, 10)
 end
 
 function jobs.roundTo(value, step)
