@@ -6,7 +6,8 @@
 --   util           shared helpers (logging, server messages, replacing functions safely)
 --   protect        protection during the career start: other players' cars are not deleted
 --   traffic        traffic amount from the server, simple vehicles, more careful AI
---   garage         garage: no duplicate cars, visible player on foot, computers from a distance
+--   garageComputers  the garage computers: no duplicate cars, computers from a distance; visible
+--                  player on foot
 --   vehicles       other players' cars: visibility, name tags, collision (ghost)
 --   instability    physics glitches: invalid sync values blocked, a glitch shown
 --   sendRate       your parked cars and far traffic send their position less often
@@ -27,8 +28,11 @@
 --   ropeRemote     the remote for a rope's loose end (move it, where it would hook on)
 --   tow            the Tow app: rope and winch, move your own vehicles slowly by hand
 --   straps         the Straps app: ratchet straps that hold a car on a trailer or truck
---   phone          the phone with its apps: Jobs, Tow, Straps, Fuel, Bank (client.phone, key F4)
+--   phone          the phone with its apps: Jobs, Tow, Straps, Fuel, Bank, Garage (client.phone,
+--                  key F4)
 --   bank           the Bank app: balance, money history, sending money, the loan
+--   garage         the Garage app: your cars (find them), spaces, the Dealer License (more cars at
+--                  every dealer)
 --   jobs           jobs: the shared job list and the Jobs app, for every job type (server.jobs)
 --   towJobs        the towing jobs, a job type: broken-down cars towed to a repair shop
 --   taxiJobs       the taxi jobs, a job type: a passenger driven to a place on the map
@@ -67,7 +71,7 @@ end
 loadPersistent("careerConvoy/util")
 loadPersistent("careerConvoy/protect")
 loadPersistent("careerConvoy/traffic")
-loadPersistent("careerConvoy/garage")
+loadPersistent("careerConvoy/garageComputers")
 loadPersistent("careerConvoy/vehicles")
 loadPersistent("careerConvoy/instability")
 loadPersistent("careerConvoy/sendRate")
@@ -87,6 +91,7 @@ loadPersistent("careerConvoy/tow")
 loadPersistent("careerConvoy/straps")
 loadPersistent("careerConvoy/phone")
 loadPersistent("careerConvoy/bank")
+loadPersistent("careerConvoy/garage")
 loadPersistent("careerConvoy/jobs")
 loadPersistent("careerConvoy/towJobs")
 loadPersistent("careerConvoy/taxiJobs")

@@ -5,13 +5,14 @@
 -- ground with a floating icon, an entry on the big map and the minimap, and the game's card with
 -- a "Buy licenses" button when you walk in. The button opens the license shop, a dialog of the
 -- Career-Convoy menu window (shown by welcome.lua).
--- The server keeps the licenses, their prices and who owns which; to buy one, it asks this client
--- to debit the price and save.
--- has(id): whether you own a license. byJobType(): the licenses jobs need, for the Jobs app (a job
--- type with a license you don't own is greyed out there; the server refuses its jobs).
+-- The server keeps the licenses, their prices and who owns which; it asks for the price like for
+-- every purchase (money.lua), so a license never costs twice.
+-- has(id): whether you own a license. get(id): its entry from the server. byJobType(): the
+-- licenses jobs need, for the Jobs app (a job type with a license you don't own is greyed out
+-- there; the server refuses its jobs). The Dealer and Import Licenses: see garage.lua.
 -- uiRoute(): the route to the license office.
 --
--- Messages: the server's licenses.lua.
+-- Messages: the server's licenses.lua (paid: purchases.lua).
 
 local licenses = {}
 
@@ -28,20 +29,26 @@ local NAME = "License Office"
 local SHOP = "licenses" -- the dialog's kind
 
 local list = nil -- the shop from the server (convoy_licenses), nil until it arrived
-local charged = {} -- purchase id -> true: a charge that arrives twice is only confirmed
 
 local function welcome()
 	return util.extension("careerConvoy_welcome")
 end
 
---- Whether you own a license (id, e.g. "towing").
-function licenses.has(id)
+--- A license from the server ({id, name, price, jobType, owned, buying, needs (the license to buy
+--- first)}), or nil until it sent them.
+function licenses.get(id)
 	for _, license in ipairs(list or {}) do
 		if license.id == id then
-			return license.owned == true
+			return license
 		end
 	end
-	return false
+	return nil
+end
+
+--- Whether you own a license (id, e.g. "towing").
+function licenses.has(id)
+	local license = licenses.get(id)
+	return license ~= nil and license.owned == true
 end
 
 --- The licenses jobs need, by job type: {[jobType] = {name, owned}}; empty until the server sent them.
@@ -76,6 +83,8 @@ function licenses.shopDialog()
 			item.text, item.owned = "Owned", true
 		elseif license.buying then
 			item.text = "Buying…"
+		elseif type(license.needs) == "string" then
+			item.text = "Needs " .. license.needs
 		else
 			item.text, item.buy = util.dollars(license.price), license.id
 			item.disabled = cash ~= nil and cash < license.price
@@ -120,6 +129,10 @@ local function receiveLicenses(data)
 	if jobs then
 		jobs.refreshApp()
 	end
+	local garage = util.extension("careerConvoy_garage")
+	if garage then
+		garage.push()
+	end
 	local welcomeApp = welcome()
 	if welcomeApp and welcomeApp.isOpen(SHOP) then
 		showShop()
@@ -127,38 +140,6 @@ local function receiveLicenses(data)
 	if type(message.message) == "string" then
 		util.toast("warning", message.message)
 	end
-end
-
--- The server asks to pay for a license (like money.lua's debit).
-local function receiveCharge(data)
-	local message = util.decode(data)
-	if not message or type(message.id) ~= "string" then
-		return
-	end
-	if charged[message.id] then
-		util.send("convoy_licenseChargeResult", { id = message.id, ok = true })
-		return
-	end
-	local price, cash = tonumber(message.price), util.money()
-	local reason = nil
-	if not price or price < 0 then
-		reason = "Invalid price."
-	elseif not util.careerActive() or not cash then
-		reason = "Your career is not running."
-	elseif cash < price then
-		reason = "Not enough money."
-	end
-	if reason then
-		util.send("convoy_licenseChargeResult", { id = message.id, ok = false, reason = reason })
-		return
-	end
-	career_modules_playerAttributes.addAttributes(
-		{ money = -price },
-		{ tags = { "gameplay" }, label = tostring(message.name or "License") }
-	)
-	charged[message.id] = true
-	util.saveCareer("licenses")
-	util.send("convoy_licenseChargeResult", { id = message.id, ok = true })
 end
 
 --== The marker ====================================================================
@@ -226,7 +207,6 @@ end
 function licenses.onExtensionLoaded()
 	util = extensions.careerConvoy_util
 	util.on("convoy_licenses", receiveLicenses)
-	util.on("convoy_licenseCharge", receiveCharge)
 end
 
 licenses.onInit = function()
