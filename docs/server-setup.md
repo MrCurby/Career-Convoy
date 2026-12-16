@@ -69,11 +69,8 @@ On the first start the mod creates its settings in `Resources/Server/CareerConvo
 | `./server.sh logs [n]` | Show the last *n* lines of `Server.log` (default 100) |
 | `./server.sh follow` | Follow `Server.log` live (Ctrl+C only stops following) |
 | `./server.sh cmd "convoy time"` | Send one command to the server console and show the answer |
-| `./server.sh check` | Show the installed version and the newest release and dev build on GitHub |
+| `./server.sh check` | Show the installed version and the newest release on GitHub |
 | `./server.sh update` | Install the newest GitHub release, but only if it differs from the installed one |
-| `./server.sh update --dev` | Install the newest dev build instead (of any branch), for a test server (see [Test server](#test-server-dev-builds)) |
-| `./server.sh update --dev=<branch>` | Install the newest dev build of one branch |
-| `./server.sh update --release` | Install the newest release, also on a server with `CHANNEL="dev"` |
 | `./server.sh update --force` | Same, even if that version is already installed |
 | `./server.sh update file.zip` | Install a specific zip from the server folder |
 
@@ -86,40 +83,15 @@ BACKUPS_KEEP=5                # update backups to keep; 0 = keep all
 CHECK_ON_START=1              # start/restart say when an update is out; 0 = off
 ```
 
-After `start` and `restart`, the script asks GitHub for the newest release (on a test server with `CHANNEL="dev"`: the newest dev build). If it differs from the installed version, it prints one line such as `Update available: 0.17.0 (installed 0.16.2) – ./server.sh update`. It never installs anything by itself. Without a `REPO`, or when GitHub can't be reached within a few seconds, the start works as before.
+After `start` and `restart`, the script asks GitHub for the newest release. If it differs from the installed version, it prints one line such as `Update available: 0.17.0 (installed 0.16.2) – ./server.sh update`. It never installs anything by itself. Without a `REPO`, or when GitHub can't be reached within a few seconds, the start works as before.
 
 Without a `REPO`, `update` installs the newest `CareerConvoy-*.zip` it finds in the server folder, for example one you uploaded with `scp`.
-
-## Test server (dev builds)
-
-Every push to a branch other than `main` builds a **dev build**: the same package with a version like `0.34.0-dev.ab12cd3` (the last release, then the commit). Each branch has its own GitHub pre-release `build-<branch>`, replaced on every push and removed when the branch is deleted. No real release is needed for it, and normal servers never get it: `./server.sh update` only installs real releases.
-
-On a test server, install the newest dev build (of whichever branch was pushed last) with:
-
-```bash
-./server.sh update --dev
-```
-
-Or the newest dev build of one branch:
-
-```bash
-./server.sh update --dev=my-branch
-```
-
-To make `./server.sh update` always fetch dev builds on that server, add this to its `server.conf` (`BRANCH` is optional and sticks to one branch):
-
-```bash
-CHANNEL="dev"
-BRANCH=""
-```
-
-`./server.sh update --release` goes back to the newest release. The game and `./server.sh status` show the dev version, so you can always tell which build is running.
 
 ## What an update does
 
 `./server.sh update` runs these steps, and stops at the first error so nothing is half-installed:
 
-1. Asks GitHub for the newest release (or dev build) and compares it with the installed version. If it is the same, it stops here with "Already up to date".
+1. Asks GitHub for the newest release and compares it with the installed version. If it is the same, it stops here with "Already up to date".
 2. Downloads the release zip and checks that it is a valid zip.
 3. Stops the server.
 4. Backs up the current mod **and your settings** to `careerconvoy-backup-<date>.tgz`.

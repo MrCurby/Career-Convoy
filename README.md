@@ -9,7 +9,6 @@
 One shared world (same traffic, same time of day, same traffic lights), while every player keeps their **own save** on their own PC. Plus optional extras for playing together.
 
 [![Latest release](https://img.shields.io/github/v/release/MrCurby/Career-Convoy?label=release)](https://github.com/MrCurby/Career-Convoy/releases/latest)
-[![Build](https://github.com/MrCurby/Career-Convoy/actions/workflows/release.yml/badge.svg)](https://github.com/MrCurby/Career-Convoy/actions/workflows/release.yml)
 ![BeamNG.drive 0.39+](https://img.shields.io/badge/BeamNG.drive-0.39%2B-orange)
 ![BeamMP](https://img.shields.io/badge/BeamMP-server%20mod-blue)
 [![Discord](https://img.shields.io/badge/Discord-join%20us-5865F2?logo=discord&logoColor=white)](https://discord.gg/29393BNWBt)
@@ -162,8 +161,6 @@ The full guide, including manual installation, backups, rollback and switching f
 | [Server setup](docs/server-setup.md) | Installation, `server.sh`, updates, rollback, save games, switching from Mileage |
 | [In-game guide](docs/features.md) | The menu, welcome dialog, players tab, fuel economy, traffic, what everyone sees the same, garage computers, rope and winch, straps, towing jobs, taxi jobs, cash transport jobs, phone, Bank app, Garage app |
 | [Settings & commands](docs/configuration.md) | Chat and console commands, every setting in `config.json` |
-| [Development](docs/development.md) | Building, tests, releases, how the mod works inside, known limitations, project status |
-| [Making a release](docs/releasing.md) | For maintainers: a new release in one click on GitHub, with your own version or text |
 
 ## Status and known limits
 
@@ -176,8 +173,6 @@ Good to know before you play:
 - **Missions run per player.** Others don't see your mission props and cones.
 - **Money lives in your own save.** The server only checks money transfers.
 - **A BeamNG or BeamMP update can break things** until Career-Convoy is updated. The log then names what is missing.
-
-More details: [Known limitations](docs/development.md#known-limitations).
 
 ## Community
 

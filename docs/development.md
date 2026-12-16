@@ -75,10 +75,35 @@ StyLua puts only one space before a comment at the end of a line, so comments ar
 
 ## Branches: a branch per change, then main
 
-- **Every change gets its own branch** (from `main`), named `<type>/<topic>`: `feat/`, `fix/`, `refactor/`, `docs/`, `ci/` or `chore/`, e.g. `fix/rope-after-reset` (see `CLAUDE.md`). Every push to a branch other than `main` runs `.github/workflows/dev-build.yml`: all tests, then `tools/package.sh --dev`, which stamps the version `<last release>-dev.<commit>` into the package (the code itself always says `"dev"`). The zip replaces the branch's GitHub pre-release `build-<branch>`. A test server installs the newest dev build with `./server.sh update --dev`, or one branch's with `./server.sh update --dev=<branch>` (see [Test server](server-setup.md#test-server-dev-builds)).
+- **Every change gets its own branch** (from `main`), named `<type>/<topic>`: `feat/`, `fix/`, `refactor/`, `docs/`, `ci/` or `chore/`, e.g. `fix/rope-after-reset` (see `CLAUDE.md`). Every push to a branch other than `main` runs `.github/workflows/dev-build.yml`: all tests, then `tools/package.sh --dev`, which stamps the version `<last release>-dev.<commit>` into the package (the code itself always says `"dev"`). The zip replaces the branch's GitHub pre-release `build-<branch>`. A test server installs the newest dev build with `./server.sh update --dev`, or one branch's with `./server.sh update --dev=<branch>` (see [Test server](#test-server-dev-builds)).
 - **`main`** collects the changes for the next release. Once a change works in the game, open a pull request into `main`. `.github/workflows/tests.yml` checks it: all tests, and `tools/version_check.sh` – the version in the code stays `"dev"`.
 - When a branch is deleted (after its pull request was merged), the workflow removes its dev build. Turn on "Automatically delete head branches" in the repository settings, so this happens by itself.
 - Nothing is pushed to `main` directly; a ruleset for `main` (require a pull request and the checks "tests" and "version", block force pushes) makes sure of it.
+
+### Test server (dev builds)
+
+Every push to a branch other than `main` builds a **dev build**: the same package with a version like `0.34.0-dev.ab12cd3` (the last release, then the commit). Each branch has its own GitHub pre-release `build-<branch>`, replaced on every push and removed when the branch is deleted. No real release is needed for it, and normal servers never get it: `./server.sh update` only installs real releases.
+
+On a test server, install the newest dev build (of whichever branch was pushed last) with:
+
+```bash
+./server.sh update --dev
+```
+
+Or the newest dev build of one branch:
+
+```bash
+./server.sh update --dev=my-branch
+```
+
+To make `./server.sh update` always fetch dev builds on that server, add this to its `server.conf` (`BRANCH` is optional and sticks to one branch):
+
+```bash
+CHANNEL="dev"
+BRANCH=""
+```
+
+`./server.sh update --release` goes back to the newest release, also on a server with `CHANNEL="dev"`. `./server.sh check` also shows the newest dev build, and on a server with `CHANNEL="dev"` the update hint after `start` names the newest dev build. The game and `./server.sh status` show the dev version, so you can always tell which build is running. Setting up the server itself: [Server setup](server-setup.md).
 
 ## Releasing a new version
 
