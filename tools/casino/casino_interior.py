@@ -36,7 +36,7 @@ SLOT_MACHINES_X = (-1.35, -0.45, 0.45, 1.35)  # in a row at the back wall
 PILASTERS = [(wall, along) for wall, places in (("back", (-6, -2.2, 2.2, 6)), ("front", (-6, -2.2, 2.2, 6)), ("left", (4, 0.6, -2.2)), ("right", (4, 0.6, -2.2))) for along in places]
 WALL_LAMP = [0, -0.3, 2.14]  # m: the light in a column's lamp, built on the wall (see on_wall)
 CASHIER_LAMP = [0, -1.18, 2.42]  # m: the light strip over the cashier's counter
-CASHIER_QUEUE = [0, -2.0, 0]  # m: where you stand to change chips, between the rope lines
+CASHIER_RUG = ((0, -2.15), (2.6, 1.5))  # m: the rug you stand on to change chips: middle, size (built on the wall)
 
 # name: (color, material)
 COLORS = {
@@ -874,7 +874,8 @@ def cashier(builder):
         angle = spoke * math.pi / 3
         rod(faces, paint("chrome"), (0.95 - math.cos(angle) * 0.07, -0.48, 0.55 - math.sin(angle) * 0.07), (0.95 + math.cos(angle) * 0.07, -0.48, 0.55 + math.sin(angle) * 0.07), 0.006, sides=6)
     # in front: a rug and a rope line to queue at
-    panel(faces, FURNITURE, atlas.corners("rug"), (0, -2.15, 0.006), (1, 0, 0), (0, 1, 0), 2.6, 1.5)
+    (rug_x, rug_y), (rug_width, rug_depth) = CASHIER_RUG
+    panel(faces, FURNITURE, atlas.corners("rug"), (rug_x, rug_y, 0.006), (1, 0, 0), (0, 1, 0), rug_width, rug_depth)
     for post_x, post_y in ((-0.5, -1.75), (-0.5, -2.95), (0.5, -1.75), (0.5, -2.95)):
         lathe(faces, paint("chrome"), [(0, 0), (0.15, 0), (0.15, 0.02), (0.04, 0.05), (0.022, 0.07), (0.022, 0.92), (0.035, 0.95), (0, 0.97)], (post_x, post_y, 0), segments=16)
         ellipsoid(faces, paint("chrome"), (post_x, post_y, 0.99), (0.035, 0.035, 0.035), segments=10)

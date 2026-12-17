@@ -303,10 +303,19 @@ def make_materials(pictures):
     return json.dumps(materials, indent=2) + "\n"
 
 
+def cashier_rug(room_size):
+    """Two opposite corners [x, y, x, y] of the rug in front of the cashier, in the room."""
+    (rug_x, rug_y), (rug_width, rug_depth) = casino_interior.CASHIER_RUG
+    corners = []
+    for corner in ((rug_x - rug_width / 2, rug_y - rug_depth / 2, 0), (rug_x + rug_width / 2, rug_y + rug_depth / 2, 0)):
+        corners += casino_interior.wall_point(corner, "right", casino_interior.CASHIER_Y, room_size)[:2]
+    return [round(value, 3) for value in corners]
+
+
 def make_layout():
     """What casinoRoom.lua needs, in m in the model (see the top):
     size [width, depth, height] inside; exit: the middle of the exit ring [x, y]; arrive: where
-    you come in [x, y]; cashier: the square in front of the cashier's middle window [x, y]; lights:
+    you come in [x, y]; cashier: two opposite corners of the rug in front of the cashier [x, y, x, y]; lights:
     one in each lamp [[x, y, z, radius m, brightness], ...]."""
     room_size = (ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT)
     door_x = -ROOM_WIDTH / 2 + casino_interior.DOOR_DEPTH
@@ -314,7 +323,7 @@ def make_layout():
         "size": [ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT],
         "exit": [round(door_x + EXIT_RING, 3), casino_interior.DOOR_Y],
         "arrive": [round(door_x + ARRIVE, 3), casino_interior.DOOR_Y],
-        "cashier": [round(value, 3) for value in casino_interior.wall_point(casino_interior.CASHIER_QUEUE, "right", casino_interior.CASHIER_Y, room_size)[:2]],
+        "cashier": cashier_rug(room_size),
         "lights": [[round(value, 3) for value in light] for light in casino_interior.lights(room_size)],
     }
 

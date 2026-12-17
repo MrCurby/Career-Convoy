@@ -15,13 +15,13 @@
 --         Stand in it for WAIT s and you are inside, next to the door.
 --   out   the ring on the floor at the door inside: stand in it for WAIT s and you are outside,
 --         in front of the door again.
---   cashier  a small square on the rug in front of the cashier's windows (only lines on the floor,
---         green while you stand in it): stand in it for WAIT s and the cashier opens (chips.lua);
---         once more only after you stepped out of it.
+--   cashier  lines around the rug in front of the cashier's windows (green while you stand on it):
+--         stand on it for WAIT s and the cashier opens (chips.lua); once more only after you
+--         stepped off it.
 --   light while you are inside, a light shines from each lamp: over the tables, at the cashier and
 --         on the wall columns (only then: lights cost frames).
 -- casino_room.json (written by the same tool) names the models and says where the exit ring, the
--- place you arrive at, the cashier's square and the lights are (each with its radius and
+-- place you arrive at, the cashier's rug and the lights are (each with its radius and
 -- brightness), in m in the room: x right, y towards the back wall, seen from the front wall; 0, 0
 -- is the middle of the floor.
 
@@ -45,7 +45,6 @@ local ENTRANCE_OUT = 1.5 -- m in front of the door: the middle of the column to 
 local ARRIVE_OUT = 3.5 -- m in front of the door: where you come out
 local ZONE_RADIUS = 0.9 -- m: the column outside and the ring inside
 local WAIT = 1.5 -- s to stand in the column or the ring
-local CASHIER_HALF = 0.55 -- m: half the side of the cashier's square
 
 local LIGHT_COLOR = "1 0.7 0.42 1" -- warm, like old bulbs
 
@@ -215,15 +214,20 @@ local function openCashier()
 end
 
 -- The zones you can stand in now: {point, label, action, ceiling (inside: the room's ceiling)};
--- a square on the floor also has `square` (its middle in the room, right and back).
+-- an area on the floor also has `area` (its corners in the room: right, back, right, back).
 local function zonesFor(walking, inside)
 	if inside then
 		local exit, cashier, ceiling = room.layout.exit, room.layout.cashier, room.layout.size[3]
 		local zones = { { point = toWorld(exit[1], exit[2], 0), label = "Leave", action = goOut, ceiling = ceiling } }
 		if cashier then
 			table.insert(zones, {
-				point = toWorld(cashier[1], cashier[2], 0),
-				square = { right = cashier[1], back = cashier[2] },
+				point = toWorld((cashier[1] + cashier[3]) / 2, (cashier[2] + cashier[4]) / 2, 0),
+				area = {
+					math.min(cashier[1], cashier[3]),
+					math.min(cashier[2], cashier[4]),
+					math.max(cashier[1], cashier[3]),
+					math.max(cashier[2], cashier[4]),
+				},
 				label = "Cashier",
 				action = openCashier,
 			})
@@ -239,25 +243,26 @@ local function inZone(zone, walking)
 	if math.abs(walking.z - zone.point.z) >= 2 then
 		return false
 	end
-	if zone.square then
+	if zone.area then
 		local right, back = toRoom(walking)
-		return math.abs(right - zone.square.right) <= CASHIER_HALF and math.abs(back - zone.square.back) <= CASHIER_HALF
+		local area = zone.area
+		return right >= area[1] and right <= area[3] and back >= area[2] and back <= area[4]
 	end
 	local offsetX, offsetY = walking.x - zone.point.x, walking.y - zone.point.y
 	return offsetX * offsetX + offsetY * offsetY <= ZONE_RADIUS * ZONE_RADIUS
 end
 
--- The cashier's square: thin lines on the floor, blue, green while you stand in it.
-local function drawSquare(zone, waiting)
+-- An area on the floor: thin lines around it, blue, green while you stand in it.
+local function drawArea(zone, waiting)
 	if not (debugDrawer and ColorF and vec3) then
 		return
 	end
-	local middle, half = zone.square, CASHIER_HALF
+	local area = zone.area
 	local corners = {
-		toWorld(middle.right - half, middle.back - half, 0.03),
-		toWorld(middle.right + half, middle.back - half, 0.03),
-		toWorld(middle.right + half, middle.back + half, 0.03),
-		toWorld(middle.right - half, middle.back + half, 0.03),
+		toWorld(area[1], area[2], 0.03),
+		toWorld(area[3], area[2], 0.03),
+		toWorld(area[3], area[4], 0.03),
+		toWorld(area[1], area[4], 0.03),
 	}
 	local red, green, blue = 0.25, 0.55, 1
 	if waiting then
@@ -288,8 +293,8 @@ local function update(seconds)
 		end
 		-- a zone that was used waits until you step out of it
 		local waitLeft = standsIn and used ~= zone.label and math.max(0, WAIT - standing) or nil
-		if zone.square then
-			drawSquare(zone, waitLeft ~= nil)
+		if zone.area then
+			drawArea(zone, waitLeft ~= nil)
 		elseif jobs then
 			jobs.drawDropOff(zone.point, ZONE_RADIUS, zone.label, waitLeft, "Casino", zone.ceiling)
 		end

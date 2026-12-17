@@ -290,13 +290,13 @@ Pay off ─▶ a booking −rest with payOff: the client refuses it without the 
 ### Casino chips
 
 ```
-Cashier square in the casino ─▶ the cashier (a dialog of the menu window) ─▶ convoy_chipsRequest
+Cashier rug in the casino ─▶ the cashier (a dialog of the menu window) ─▶ convoy_chipsRequest
 Buy ─▶ convoy_chipsBuy {chips} ─▶ server: a booking −chips × $5 in config/chips.json ─▶ convoy_chipBook
        client books it once (refused without the money) ─▶ convoy_chipBooked ─▶ ok: the chips are yours
 Cash out ─▶ convoy_chipsCashOut {chips} ─▶ server: chips taken at once, a booking +chips × $5
 ```
 
-`chips.lua` on the server keeps per profile the chips and the open bookings in `config/chips.json`, apart from the money (bookings as for loans, `bookings.lua`). Chips are whole, cost $5 each and can't be given to another player; changing is not limited. One purchase at a time. The client's `chips.lua` books with `money.receiveBooking` (kind `chips`) and shows the cashier; `casinoRoom.lua` opens it from a small square on the floor in front of the cashier's windows, only lines (`cashier` in `casino_room.json`).
+`chips.lua` on the server keeps per profile the chips and the open bookings in `config/chips.json`, apart from the money (bookings as for loans, `bookings.lua`). Chips are whole, cost $5 each and can't be given to another player; changing is not limited. One purchase at a time. The client's `chips.lua` books with `money.receiveBooking` (kind `chips`) and shows the cashier; `casinoRoom.lua` opens it when you stand on the rug in front of the cashier's windows, marked only by lines around it (`cashier` in `casino_room.json`: two corners of the rug).
 
 The Bank app (`bank.lua`) shows the career's own money history (`career_modules_playerAttributes.getFinancialHistory`, read again only when the money changed), the players for "Send" and `loans.state()`.
 
