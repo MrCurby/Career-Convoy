@@ -675,10 +675,19 @@ def blackjack(builder):
         builder.chip_stack(faces, (math.cos(angle) * 1.03, math.sin(angle) * 1.03), felt_top, 4, "chip blue" if spot == 3 else "chip red")
     builder.card(faces, (-0.04, 0.6), felt_top + 0.001, math.pi + 0.05, "Q♥")
     builder.card(faces, (0.03, 0.6), felt_top + 0.003, math.pi - 0.05, None)
-    for seat in range(5):
-        angle = math.radians(30 + seat * 30)
-        builder.stool(stools, (math.cos(angle) * 1.75, math.sin(angle) * 1.75), (0, 0))
+    for seat_x, seat_y in blackjack_seats():
+        builder.stool(stools, (seat_x, seat_y), (0, 0))
     return faces, stools
+
+
+def blackjack_seats():
+    """The blackjack table's five stools (m from its middle, the players at +y)."""
+    return [(math.cos(math.radians(30 + seat * 30)) * 1.75, math.sin(math.radians(30 + seat * 30)) * 1.75) for seat in range(5)]
+
+
+def blackjack_seats_in_room():
+    """The blackjack stools in the room [x, y] (the table is turned half around, see make_faces)."""
+    return [[BLACKJACK[0] - seat_x, BLACKJACK[1] - seat_y] for seat_x, seat_y in blackjack_seats()]
 
 
 def poker(builder):
@@ -1084,7 +1093,7 @@ def make_faces(atlas, room_size):
     furniture = []
     for table, turn, position, outline in (
         (roulette, 0, ROULETTE, rounded_rectangle(3.25, 1.4, 0.3)),
-        (blackjack, math.pi, BLACKJACK, kidney(1.38, 1.97)),
+        (blackjack, math.pi, BLACKJACK, kidney(1.38, 1.97)),  # turned half around: blackjack_seats_in_room
         (poker, 0, POKER, stadium(3.05, 1.65)),
     ):
         faces, stools = table(builder)

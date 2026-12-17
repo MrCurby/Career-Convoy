@@ -188,6 +188,10 @@
 					ng-click="dialogButton(button)" ng-bind="button.label"></button>
 			</div>
 		</div>
+	</div>
+	<!-- a casino game (blackjack.lua): its own page from ui/careerConvoy/casino/<game>/ in a frame -->
+	<div class="convoy-menu-game-overlay" ng-if="game">
+		<iframe class="convoy-menu-game" ng-src="{{ gameUrl }}"></iframe>
 	</div></div>
 
 	<!-- Tab at the right edge: collapses/expands. When collapsed, only the tab is visible. -->

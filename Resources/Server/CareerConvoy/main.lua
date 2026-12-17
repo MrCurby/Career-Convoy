@@ -29,6 +29,7 @@
 --   levels       every player's job levels, which unlock harder and better-paid jobs
 --   licenses     job licenses for sale, and who owns which
 --   chips        casino chips: how many each player has, buying and cashing out
+--   blackjack    the casino's blackjack table: the server deals and checks every move
 --   payouts      the pay of finished jobs, credited exactly once
 --   jobs         the shared list of jobs: every job goes to one player
 --
@@ -53,7 +54,7 @@
 --   progress.json    job levels: XP per profile and job type
 --   licenses.json    who owns which job license, per profile
 --   loans.json       loans per profile: what is left, the steps that are open, open bookings
---   chips.json       casino chips per profile, open bookings
+--   chips.json       casino chips per profile, chips in a game round, open bookings
 --
 -- "dev" here; a release stamps its version in when packaging (tools/package.sh)
 local VERSION = "dev"
@@ -79,6 +80,7 @@ local MODULES = {
 	"levels",
 	"licenses",
 	"chips",
+	"blackjack",
 	"payouts",
 	"jobs",
 }

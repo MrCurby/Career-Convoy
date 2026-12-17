@@ -9,8 +9,11 @@
 --   buy       {amount = -chips * PRICE, chips}: may be refused without the money; the chips are
 --             the player's once their client booked it. One purchase at a time.
 --   cash out  {amount = chips * PRICE}: the chips are taken at once, the money follows.
+-- The casino's games (blackjack.lua) stake chips for a round and settle it: a stake leaves the
+-- chips at once and is kept as `staked` until the round is settled (what comes back is added).
+-- A round the server lost (it restarted in between) is void: its stake comes back on load.
 --
--- chips.json: {version = 1, profiles = {[profile] = {chips, bookings}}}
+-- chips.json: {version = 1, profiles = {[profile] = {chips, staked, bookings}}}
 --
 -- MESSAGES  (in: from a client, out: to a client)
 --   in   convoy_chipsRequest   the state again (the cashier opens)
@@ -33,12 +36,12 @@ local CHANGE_MAX = 10000000 -- chips in one go (a sane limit for a message, not 
 local CHIPS_MAX = 1e15 -- chips read from the file (so a broken file can't make them endless)
 local BOOK = "convoy_chipBook"
 
-local accounts = {} -- profile -> {chips, bookings}
+local accounts = {} -- profile -> {chips, staked (in a game round now), bookings}
 
 local function save()
 	local stored = {}
 	for profile, account in pairs(accounts) do
-		stored[profile] = { chips = account.chips, bookings = bookings.stored(account.bookings) }
+		stored[profile] = { chips = account.chips, staked = account.staked, bookings = bookings.stored(account.bookings) }
 	end
 	util.writeJson(FILE, { version = 1, profiles = stored })
 end
@@ -46,7 +49,7 @@ end
 local function accountOf(profile)
 	local account = accounts[profile]
 	if not account then
-		account = { chips = 0, bookings = {} }
+		account = { chips = 0, staked = 0, bookings = {} }
 		accounts[profile] = account
 	end
 	return account
@@ -73,12 +76,45 @@ end
 
 --- The cashier for this player (with a short note, e.g. why something didn't work).
 function chips.send(player_id, note)
-	local account = accounts[profiles.ofPlayer(player_id)] or { chips = 0, bookings = {} }
+	local account = accounts[profiles.ofPlayer(player_id)] or { chips = 0, staked = 0, bookings = {} }
 	util.send(
 		player_id,
 		"convoy_chips",
 		{ chips = account.chips, price = PRICE, buying = buying(account), message = note }
 	)
+end
+
+--- The chips the player has now (not counting a stake in a game round).
+function chips.countOf(player_id)
+	local account = accounts[profiles.ofPlayer(player_id)]
+	return account and account.chips or 0
+end
+
+--- A game takes `count` chips (whole, at least 1) of the player for its round: true, or false
+--- when the player hasn't that many. Saved at once.
+function chips.stake(player_id, count)
+	local profile = profiles.ofPlayer(player_id)
+	local account = profile and accountOf(profile)
+	if not account or count < 1 or count ~= math.floor(count) or count > account.chips then
+		return false
+	end
+	account.chips = account.chips - count
+	account.staked = account.staked + count
+	save()
+	return true
+end
+
+--- A game's round is over: its `staked` chips leave the stake and `back` chips (the stake that
+--- came back and the win) go to the profile. Saved at once.
+function chips.settle(profile, staked, back)
+	local account = accountOf(profile)
+	account.staked = math.max(0, account.staked - staked)
+	account.chips = account.chips + back
+	save()
+	local player_id = profiles.playerOf(profile)
+	if player_id then
+		chips.send(player_id)
+	end
 end
 
 -- A new booking for the profile, saved together with the chips as they are now, then sent.
@@ -98,6 +134,7 @@ function chips.load()
 		return
 	end
 	accounts = {}
+	local refunded = false
 	for profile, stored in pairs(value.profiles) do
 		if type(profile) == "string" and type(stored) == "table" then
 			local list = bookings.loaded(stored.bookings, "Casino chips")
@@ -107,8 +144,19 @@ function chips.load()
 					list[id] = nil
 				end
 			end
-			accounts[profile] = { chips = util.clampInt(stored.chips, 0, CHIPS_MAX), bookings = list }
+			local account = { chips = util.clampInt(stored.chips, 0, CHIPS_MAX), staked = 0, bookings = list }
+			-- a round that was still going is void: its stake comes back
+			local staked = util.clampInt(stored.staked, 0, CHIPS_MAX)
+			if staked > 0 then
+				account.chips = account.chips + staked
+				util.log(string.format("%s gets %d chips back from a game round that didn't end", profile, staked))
+				refunded = true
+			end
+			accounts[profile] = account
 		end
+	end
+	if refunded then
+		save()
 	end
 end
 

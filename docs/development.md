@@ -26,6 +26,8 @@ client/                          client mod (packed into Resources/Client/Career
                                    speed limit sign)
   ui/careerConvoy/icons.svg        every icon of the UI apps, in one file (see "Icons" below)
   ui/careerConvoy/wallpapers/      the phone's wallpapers (Settings app), one SVG each
+  ui/careerConvoy/casino/          the casino games, an HTML page each (blackjack/), shown by the
+                                   menu window in a frame
   levels/west_coast_usa/…          enlarged garage-computer zones (generated, see tools/zones) and
                                    the models of the signs, the billboard posters and the casino room
                                    (art/shapes/careerConvoy/, generated, see tools/signs and
@@ -121,6 +123,7 @@ the client file points there.
 | Loans | `loans.lua` | `loans.lua` | Phone: Bank | `convoy_loanRequest`, `convoy_loanTake`, `convoy_loanPayOff`, `convoy_loan`, `convoy_loanBook`, `convoy_loanBooked` |
 | Jobs | `jobs.lua`, `towJobs.lua`, `taxiJobs.lua`, `cashJobs.lua` | `jobs.lua`, `levels.lua`, `payouts.lua` | Phone: Jobs | `convoy_jobsRequest`, `convoy_jobs`, `convoy_jobGenerate`, `convoy_jobOffer`, `convoy_jobTake`, `convoy_jobGiveUp`, `convoy_jobDone`, `convoy_jobPaid`, `convoy_jobPaidAck` |
 | Casino chips | `chips.lua`, `casinoRoom.lua` | `chips.lua` | Menu: cashier | `convoy_chipsRequest`, `convoy_chipsBuy`, `convoy_chipsCashOut`, `convoy_chips`, `convoy_chipBook`, `convoy_chipBooked` |
+| Blackjack | `blackjack.lua`, `casinoRoom.lua` | `blackjack.lua`, `chips.lua` | Menu: game page | `convoy_blackjackOpen`, `convoy_blackjackBet`, `convoy_blackjackAction`, `convoy_blackjackClose`, `convoy_blackjack` |
 | Licenses | `licenses.lua` | `licenses.lua` | Menu: license shop | `convoy_licensesRequest`, `convoy_licenses`, `convoy_licenseBuy`, `convoy_licenseCharge`, `convoy_licenseChargeResult` |
 | Dialogs | `welcome.lua` | `util.lua` (`util.dialog`) | Menu: dialog | `convoy_dialog` |
 
@@ -296,7 +299,20 @@ Buy ─▶ convoy_chipsBuy {chips} ─▶ server: a booking −chips × $5 in co
 Cash out ─▶ convoy_chipsCashOut {chips} ─▶ server: chips taken at once, a booking +chips × $5
 ```
 
-`chips.lua` on the server keeps per profile the chips and the open bookings in `config/chips.json`, apart from the money (bookings as for loans, `bookings.lua`). Chips are whole, cost $5 each and can't be given to another player; changing is not limited. One purchase at a time. The client's `chips.lua` books with `money.receiveBooking` (kind `chips`) and shows the cashier; `casinoRoom.lua` opens it when you stand on the rug in front of the cashier's windows, marked only by lines around it (`cashier` in `casino_room.json`: two corners of the rug).
+`chips.lua` on the server keeps per profile the chips and the open bookings in `config/chips.json`, apart from the money (bookings as for loans, `bookings.lua`). Chips are whole, cost $5 each and can't be given to another player; changing is not limited. One purchase at a time. The client's `chips.lua` books with `money.receiveBooking` (kind `chips`) and shows the cashier; `casinoRoom.lua` opens it when you stand on the rug in front of the cashier's windows, marked only by lines around it (`cashier` in `casino_room.json`: two corners of the rug). It opens blackjack the same way from a square at each of the table's five stools (`blackjack` in `casino_room.json`: the stools, from `casino_interior.blackjack_seats`).
+
+### Blackjack
+
+```
+Stool at the blackjack table ─▶ convoy_blackjackOpen ─▶ convoy_blackjack (the table) ─▶ the game page
+Deal ─▶ convoy_blackjackBet {chips} ─▶ server: the chips staked at once, a fresh shuffled deck, 4 cards
+Hit, Stand, … ─▶ convoy_blackjackAction {action} ─▶ server: checks the move, plays the dealer, pays
+Close or leave ─▶ convoy_blackjackClose ─▶ server: stands on every hand, the dealer plays, pays
+```
+
+One player per table (only you see your game; the five stools are five zones of the same game). The server's `blackjack.lua` deals and checks every move; the page only shows the table and sends clicks. Rules: one fresh deck of 52 per round (shuffled with Fisher-Yates, so no card twice), the dealer stands on all 17 and peeks with an ace or a ten up, blackjack pays 3:2, double on the first two cards, split once (split aces get one card each), insurance (half the bet, pays 2:1) when the dealer shows an ace, surrender (half back) as the first move. Payouts are whole chips, rounded down; a round takes at most 100,000 chips, double, split and insurance included. The chips of a round are staked at once (`chips.stake`, `staked` in `config/chips.json`) and paid at its end (`chips.settle`); a round the server didn't finish (a restart) gives its stake back on load. The hidden dealer card goes to the client as `"??"` until it is turned. Leaving the server or closing the page stands on what is left.
+
+The page is `ui/careerConvoy/casino/blackjack/index.html` (with `blackjack.css`, `blackjack.js`). The client's `blackjack.lua` passes the table to the menu window (guihook `CareerConvoyGame` {game, state, guideSeen}, nothing: closed), which shows the game's page in a frame (`ui/careerConvoy/casino/<game>/index.html`) and talks to it by postMessage: the table in, the player's clicks (`bet`, `action`, `close`, `guideSeen`) out to `careerConvoy_<game>.uiBet`, `uiAction`, `uiClose`, `uiGuideSeen`. A new game is a new folder there with its own client and server module. The page deals the cards one by one from the shoe (CSS transforms, keyed by their code: a card is one element within a round), turns the dealer's card over and shows the result once the last card lies. A guide ("?") opens by itself until the player closed it once (`casinoGuidesSeen.<game>` in `state.json`).
 
 The Bank app (`bank.lua`) shows the career's own money history (`career_modules_playerAttributes.getFinancialHistory`, read again only when the money changed), the players for "Send" and `loans.state()`.
 

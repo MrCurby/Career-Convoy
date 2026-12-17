@@ -313,7 +313,8 @@ def cashier_rug(room_size):
 def make_layout():
     """What casinoRoom.lua needs, in m in the model (see the top):
     size [width, depth, height] inside; exit: the middle of the exit ring [x, y]; arrive: where
-    you come in [x, y]; cashier: two opposite corners of the rug in front of the cashier [x, y, x, y]; lights:
+    you come in [x, y]; cashier: two opposite corners of the rug in front of the cashier [x, y, x, y]; blackjack: the
+    middle of each stool at the blackjack table [[x, y], ...]; lights:
     one in each lamp [[x, y, z, radius m, brightness], ...]."""
     room_size = (ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT)
     door_x = -ROOM_WIDTH / 2 + casino_interior.DOOR_DEPTH
@@ -322,6 +323,7 @@ def make_layout():
         "exit": [round(door_x + EXIT_RING, 3), casino_interior.DOOR_Y],
         "arrive": [round(door_x + ARRIVE, 3), casino_interior.DOOR_Y],
         "cashier": cashier_rug(room_size),
+        "blackjack": [[round(value, 3) for value in seat] for seat in casino_interior.blackjack_seats_in_room()],
         "lights": [[round(value, 3) for value in light] for light in casino_interior.lights(room_size)],
     }
 

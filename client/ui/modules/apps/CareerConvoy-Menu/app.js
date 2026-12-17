@@ -44,7 +44,7 @@ careerConvoyMenuApp.directive('careerConvoyMenu', [function () {
 	};
 }]);
 
-careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', function ($scope, $element) {
+careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce', function ($scope, $element, $sce) {
 	// the day/night lengths − and + step through (minutes; the server allows 1..600)
 	var LENGTHS = [1, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90, 105, 120, 150, 180, 210, 240,
 		300, 360, 420, 480, 540, 600];
@@ -165,6 +165,54 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 		bngApi.engineLua('if careerConvoy_welcome then careerConvoy_welcome.uiDialogButton(' +
 			JSON.stringify(String(dialog.kind || "")) + ', ' + JSON.stringify(String(button.action || "")) + ') end');
 	};
+
+	// A casino game (guihook "CareerConvoyGame" from e.g. blackjack.lua: {game, state, guideSeen}, or
+	// nothing to close it): its own page (ui/careerConvoy/casino/<game>/index.html) in a frame over
+	// the screen, in the dialog host. The page and this window talk by postMessage: the table goes in
+	// ({type: 'state', state, guideSeen}); the player's clicks come out ({type: 'bet', chips},
+	// {type: 'action', action}, {type: 'close'}, {type: 'guideSeen'}) and go on to careerConvoy_<game>;
+	// {type: 'ready'}: the page loaded.
+	$scope.game = null;
+	$scope.gameUrl = null;
+	var gameState = null;
+	var guideSeen = false;
+	function gameFrame() {
+		return (dialogHost || $element[0]).querySelector('.convoy-menu-game');
+	}
+	function postToGame() {
+		var frame = gameFrame();
+		if (frame && frame.contentWindow && gameState) frame.contentWindow.postMessage({type: 'state', state: gameState, guideSeen: guideSeen}, '*');
+	}
+	onHook('CareerConvoyGame', function (event, data) {
+		$scope.$evalAsync(function () {
+			if (!data || !/^[a-z]+$/.test(String(data.game))) {
+				$scope.game = null;
+				gameState = null;
+				return;
+			}
+			if ($scope.game !== data.game) {
+				$scope.game = data.game;
+				$scope.gameUrl = $sce.trustAsResourceUrl('/ui/careerConvoy/casino/' + data.game + '/index.html');
+			}
+			gameState = data.state || null;
+			guideSeen = data.guideSeen === true;
+			setTimeout(postToGame, 0);
+		});
+	});
+	function onGameMessage(event) {
+		var frame = gameFrame();
+		var message = event.data || {};
+		if (!frame || event.source !== frame.contentWindow || !$scope.game) return;
+		var call = null;
+		if (message.type === 'ready') postToGame();
+		else if (message.type === 'bet') call = 'uiBet(' + Number(message.chips) + ')';
+		else if (message.type === 'action' && /^[a-zA-Z]+$/.test(String(message.action))) call = 'uiAction(' + JSON.stringify(message.action) + ')';
+		else if (message.type === 'close') call = 'uiClose()';
+		else if (message.type === 'guideSeen') call = 'uiGuideSeen()';
+		if (call) bngApi.engineLua('if careerConvoy_' + $scope.game + ' then careerConvoy_' + $scope.game + '.' + call + ' end');
+	}
+	window.addEventListener('message', onGameMessage);
+	$scope.$on('$destroy', function () { window.removeEventListener('message', onGameMessage); });
 
 	// license shop (licenses.lua): "Buy" next to a license; the dialog stays open and Lua updates it
 	$scope.buy = function (item) {
@@ -481,4 +529,6 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 	bngApi.engineLua('if careerConvoy_menu then careerConvoy_menu.uiRequest() end');
 	// fetch an open dialog (e.g. if it arrived while the main menu had hidden the apps)
 	bngApi.engineLua('if careerConvoy_welcome then careerConvoy_welcome.uiRequestDialog() end');
+	// and an open casino game
+	bngApi.engineLua('if careerConvoy_blackjack then careerConvoy_blackjack.uiRequest() end');
 }]);

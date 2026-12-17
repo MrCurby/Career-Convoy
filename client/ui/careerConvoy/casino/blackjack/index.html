@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<!-- Career-Convoy :: the casino's blackjack table (an HTML game, see blackjack.js) -->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Blackjack</title>
+	<link rel="stylesheet" href="blackjack.css">
+</head>
+<body>
+	<div class="game">
+		<header class="bar">
+			<div class="title">Blackjack</div>
+			<div class="balance"><span class="balance-chip"></span><b id="chips">0</b> chips</div>
+			<button class="round-button" id="helpButton" title="How to play">?</button>
+			<button class="round-button" id="closeButton" title="Get up">&#x2715;</button>
+		</header>
+
+		<main class="felt" id="felt">
+			<div class="felt-print">
+				<div class="felt-arc">Blackjack pays 3 to 2</div>
+				<div class="felt-line">Dealer stands on 17 &middot; Insurance pays 2 to 1</div>
+			</div>
+			<div class="shoe" id="shoe"><div class="shoe-card"></div></div>
+			<div class="dealer-info" id="dealerInfo"><span class="name">Dealer</span><span class="total" id="dealerTotal"></span></div>
+			<div class="bet-spot" id="betSpot">
+				<div class="bet-stack" id="betStack"></div>
+				<div class="bet-amount" id="betAmount">Place a bet</div>
+			</div>
+			<div id="handInfos"></div>
+			<div id="cards"></div>
+			<div class="banner" id="banner"></div>
+		</main>
+
+		<footer class="controls">
+			<div class="control-row" id="betControls">
+				<div class="chip-rack" id="chipRack"></div>
+				<div class="buttons">
+					<button class="button" id="clearButton">Clear</button>
+					<button class="button" id="rebetButton">Rebet</button>
+					<button class="button main" id="dealButton">Deal</button>
+				</div>
+			</div>
+			<div class="control-row" id="playControls">
+				<div class="buttons wide">
+					<button class="button main" data-action="hit">Hit</button>
+					<button class="button main" data-action="stand">Stand</button>
+					<button class="button" data-action="double">Double</button>
+					<button class="button" data-action="split">Split</button>
+					<button class="button" data-action="surrender">Surrender</button>
+				</div>
+			</div>
+			<div class="control-row" id="insuranceControls">
+				<div class="question" id="insuranceQuestion">Insurance?</div>
+				<div class="buttons">
+					<button class="button main" data-action="insurance">Yes</button>
+					<button class="button" data-action="noInsurance">No</button>
+				</div>
+			</div>
+		</footer>
+
+		<div class="guide" id="guide" hidden>
+			<div class="guide-card">
+				<h1>How to play</h1>
+				<section>
+					<h2>Goal</h2>
+					<p>Get closer to 21 than the dealer, without going over.</p>
+				</section>
+				<section>
+					<h2>Card values</h2>
+					<p>2 to 10 count as shown. J, Q and K count 10. An ace counts 1 or 11.</p>
+				</section>
+				<section>
+					<h2>A round</h2>
+					<p>Click chips to bet, then Deal. You and the dealer get two cards. One dealer card stays face down.</p>
+				</section>
+				<section>
+					<h2>Your moves</h2>
+					<ul>
+						<li><b>Hit</b> take a card.</li>
+						<li><b>Stand</b> keep your cards.</li>
+						<li><b>Double</b> double your bet and take one last card.</li>
+						<li><b>Split</b> two cards of the same value become two hands, each with your bet. Once per round.</li>
+						<li><b>Surrender</b> give up at the start and get half your bet back.</li>
+						<li><b>Insurance</b> when the dealer shows an ace: bet half your bet that the dealer has blackjack.</li>
+					</ul>
+				</section>
+				<section>
+					<h2>The dealer</h2>
+					<p>Draws on 16 or less, stands on 17 or more.</p>
+				</section>
+				<section>
+					<h2>Payouts</h2>
+					<ul>
+						<li><b>Blackjack</b> (an ace and a 10, J, Q or K) pays 3 to 2.</li>
+						<li><b>Win</b> pays 1 to 1. A tie gives your bet back.</li>
+						<li><b>Insurance</b> pays 2 to 1.</li>
+					</ul>
+					<p>At most 100,000 chips per round. Odd payouts are rounded down. Every round uses a fresh deck.</p>
+				</section>
+				<section>
+					<h2>Getting up</h2>
+					<p>Closing the table stands on your cards. Change chips at the cashier.</p>
+				</section>
+				<button class="button main" id="guideClose">Got it</button>
+			</div>
+		</div>
+	</div>
+	<script src="blackjack.js"></script>
+</body>
+</html>

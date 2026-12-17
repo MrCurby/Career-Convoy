@@ -698,6 +698,180 @@ do
 	leave(21)
 end
 
+--== Blackjack: the server deals from one fresh deck, checks every move and pays in chips ==
+do
+	local blackjack = require("careerConvoy.blackjack")
+	local realShuffle = blackjack.shuffle
+	-- the next deck starts with these cards (you, the dealer, you, the dealer, then the draws)
+	local function stack(cards)
+		blackjack.shuffle = function(deck)
+			local order, used = {}, {}
+			for _, card in ipairs(cards) do
+				table.insert(order, card)
+				used[card] = true
+			end
+			for _, card in ipairs(deck) do
+				if not used[card] then
+					table.insert(order, card)
+				end
+			end
+			return order
+		end
+	end
+	local function readChips()
+		local file = io.open(chipsFile)
+		local text = file:read("*a")
+		file:close()
+		return json.decode(text).profiles.noah
+	end
+	local function table22()
+		return lastTo(22, "convoy_blackjack")
+	end
+	local function bet(count)
+		convoy_blackjackBet(22, json.encode({ chips = count }))
+		return table22()
+	end
+	local function act(action)
+		convoy_blackjackAction(22, json.encode({ action = action }))
+		return table22()
+	end
+	join(22, "Noah")
+	convoy_chipsBuy(22, json.encode({ chips = 200000 }))
+	convoy_chipBooked(22, json.encode({ id = lastTo(22, "convoy_chipBook").id, ok = true }))
+	convoy_blackjackOpen(22, "{}")
+	check(table22().chips == 200000 and table22().phase == "bet", "blackjack: the table with your chips")
+
+	-- a fresh deck: 52 different cards
+	local dealt = nil
+	blackjack.shuffle = function(deck)
+		dealt = {}
+		for _, card in ipairs(deck) do
+			dealt[card] = true
+		end
+		dealt.count = #deck
+		return realShuffle(deck)
+	end
+	local state = bet(10)
+	local distinct = 0
+	for _ in pairs(dealt) do
+		distinct = distinct + 1
+	end
+	check(dealt.count == 52 and distinct == 53 and dealt.AS and dealt["10H"] and dealt.KC, "blackjack: a deck of 52 different cards")
+	check(
+		#state.hands[1].cards == 2 and #state.dealer.cards == 2 and state.dealer.cards[2] == "??"
+			or state.phase == "bet",
+		"blackjack: two cards each, the dealer's second face down"
+	)
+	convoy_blackjackClose(22)
+	check(table22().phase == "bet" and readChips().staked == 0, "blackjack: getting up ends the round")
+
+	local before = table22().chips
+	for _, wrong in ipairs({ 0, 2.5, -5, 100001 }) do
+		bet(wrong)
+	end
+	check(table22().chips == before and table22().phase == "bet", "blackjack: only whole bets from 1 to 100,000")
+
+	-- a win pays 1:1, the bet is taken at once
+	stack({ "10S", "10H", "9S", "7D" })
+	state = bet(100)
+	check(state.phase == "play" and state.chips == before - 100 and readChips().staked == 100, "blackjack: the bet is staked at once")
+	check(state.actions.hit and state.actions.stand and state.actions.double and not state.actions.split, "blackjack: hit, stand, double; no split without a pair")
+	act("split")
+	check(table22().phase == "play" and #table22().hands == 1, "blackjack: a move that isn't allowed does nothing")
+	state = act("stand")
+	check(state.phase == "bet" and state.hands[1].result == "win" and state.payout == 200, "blackjack: 19 against 17 wins 1:1")
+	check(state.chips == before + 100 and readChips().staked == 0, "blackjack: the win is in your chips")
+
+	-- blackjack pays 3:2, rounded down to whole chips
+	before = state.chips
+	stack({ "AS", "9H", "KD", "7C" })
+	state = bet(5)
+	check(state.phase == "bet" and state.hands[1].result == "blackjack" and state.payout == 12, "blackjack: 3:2, rounded down (5 -> 12)")
+	check(state.dealer.cards[2] == "7C", "blackjack: the dealer's card is shown at the end")
+
+	-- the dealer draws to 16 and busts
+	stack({ "10S", "10H", "8S", "6D", "9C" })
+	bet(100)
+	state = act("stand")
+	check(#state.dealer.cards == 3 and state.dealer.total == 25 and state.hands[1].result == "win", "blackjack: the dealer draws on 16 and busts")
+
+	-- double: one card, twice the bet
+	before = state.chips
+	stack({ "6S", "10H", "5S", "7D", "10C" })
+	bet(100)
+	state = act("double")
+	check(state.hands[1].bet == 200 and #state.hands[1].cards == 3 and state.hands[1].result == "win" and state.payout == 400, "blackjack: double, 21 wins twice the bet")
+	check(state.chips == before + 200, "blackjack: a won double gives 200 more")
+
+	-- split: two hands, each with the bet; 21 there is no blackjack
+	before = state.chips
+	stack({ "8S", "10H", "8D", "7C", "3S", "10D", "10S" })
+	bet(100)
+	state = act("split")
+	check(#state.hands == 2 and state.hands[2].bet == 100 and state.chips == before - 200, "blackjack: a split stakes the bet again")
+	check(not state.actions.split and not state.actions.surrender, "blackjack: split only once, no surrender after it")
+	state = act("hit")
+	check(state.active == 2, "blackjack: 21 ends the first hand")
+	state = act("stand")
+	check(state.hands[1].result == "win" and state.hands[2].result == "win" and state.payout == 400, "blackjack: both split hands win 1:1")
+
+	-- split aces get one card each
+	stack({ "AS", "10H", "AD", "7C", "KS", "9D" })
+	bet(100)
+	state = act("split")
+	check(state.phase == "bet" and #state.hands[1].cards == 2 and #state.hands[2].cards == 2, "blackjack: split aces get one card each")
+	check(state.hands[1].result == "win" and state.payout == 400, "blackjack: 21 on split aces pays 1:1")
+
+	-- insurance: half the bet, pays 2:1 when the dealer has blackjack
+	before = state.chips
+	stack({ "10S", "AH", "9S", "KD" })
+	state = bet(100)
+	check(state.phase == "insurance" and state.actions.insurance and state.actions.noInsurance and not state.actions.hit, "blackjack: insurance first with the dealer's ace up")
+	state = act("insurance")
+	check(state.phase == "bet" and state.hands[1].result == "lose" and state.payout == 150, "blackjack: dealer blackjack, insurance pays 2:1")
+	check(state.chips == before, "blackjack: insured, nothing lost")
+	stack({ "10S", "AH", "9S", "7D" })
+	bet(100)
+	state = act("noInsurance")
+	check(state.phase == "play", "blackjack: no dealer blackjack, the round goes on")
+	act("stand")
+
+	-- the dealer's blackjack with a ten up ends the round at once
+	stack({ "10S", "KH", "9S", "AD" })
+	state = bet(100)
+	check(state.phase == "bet" and state.hands[1].result == "lose" and #state.dealer.cards == 2, "blackjack: the dealer looks for blackjack with a ten up")
+
+	-- surrender: half back
+	before = state.chips
+	stack({ "10S", "10H", "6S", "7D" })
+	bet(100)
+	state = act("surrender")
+	check(state.hands[1].result == "surrender" and state.payout == 50 and state.chips == before - 50, "blackjack: surrender gives half back")
+
+	-- at most 100,000 chips per round
+	stack({ "6S", "10H", "5S", "7D" })
+	state = bet(100000)
+	check(state.phase == "play" and not state.actions.double, "blackjack: no double over 100,000 in a round")
+	act("stand")
+
+	-- a restart in the middle of a round: the round is void, the stake comes back
+	before = table22().chips
+	stack({ "10S", "10H", "6S", "7D" })
+	bet(300)
+	check(readChips().staked == 300, "chips.json: the stake of the round is kept")
+	onInit()
+	convoy_chipsRequest(22)
+	check(lastTo(22, "convoy_chips").chips == before and readChips().staked == 0, "blackjack: after a restart the stake of an open round comes back")
+
+	-- leaving in the middle of a round ends it (stand)
+	blackjack = require("careerConvoy.blackjack")
+	stack({ "10S", "10H", "9S", "7D" })
+	convoy_blackjackBet(22, json.encode({ chips = 100 }))
+	leave(22)
+	check(readChips().staked == 0 and readChips().chips == before + 100, "blackjack: leaving stands, the round is paid")
+	blackjack.shuffle = realShuffle
+end
+
 --== Jobs ==
 do
 	local function offer(from, pay, tier)
