@@ -1,11 +1,13 @@
 -- Career-Convoy :: signLights: lights on the building signs
 --
--- Drawn every frame with debugDrawer (like the job markers) while you are within RANGE m of a
--- sign whose <sign>.json has a layout (buildingSigns.lua places the signs, tools/signs/ writes
--- the layout):
---   bulbs     the marquee bulbs around the edge light up in turns. The pattern changes every
---             SHOW_EVERY s: a chase around the sign, filling up and emptying, all blinking
---             together, every other bulb in turns.
+-- While you are within RANGE m of a sign (buildingSigns.lua places the signs, tools/signs/
+-- writes their <sign>.json):
+--   bulbs     the marquee bulbs around the edge light up in turns, drawn every frame with
+--             debugDrawer (like the job markers) where the <sign>.json has a layout. The
+--             pattern changes every SHOW_EVERY s: a chase around the sign, filling up and
+--             emptying, all blinking together, every other bulb in turns.
+--   blink     a sign whose <sign>.json says blink (the glowing arrows on the casino's billboard)
+--             is shown and hidden in turns, ARROW_BLINK s each; out of range it stays shown.
 -- Positions in the layout are m on the sign's front: right and up from its middle, seen from
 -- the front.
 
@@ -17,12 +19,14 @@ local RANGE = 150 -- m from the sign the lights are drawn
 local SHOW_EVERY = 8 -- s per bulb pattern
 local CHASE_SPEED = 9 -- bulbs per second a chase moves
 local BLINK = 0.45 -- s on and off when blinking
+local ARROW_BLINK = 0.6 -- s a blinking sign is shown, then hidden
 
 local BULB_ON = { 1, 0.93, 0.7 }
 local BULB_GLOW = { 1, 0.62, 0.15 }
 local BULB_OFF = { 0.32, 0.18, 0.07 }
 
 local clock = 0
+local hidden = {} -- name -> true: a blinking sign that is hidden right now
 local broken = false -- drawing failed once: logged, not tried again
 
 -- Whether bulb `bulbIndex` (from 0) of `bulbCount` is lit, per pattern.
@@ -86,10 +90,18 @@ local function draw()
 	if not me then
 		return
 	end
-	for _, sign in pairs(signs.placed()) do
+	for name, sign in pairs(signs.placed()) do
 		local offsetX, offsetY, offsetZ = me.x - sign.pos.x, me.y - sign.pos.y, me.z - sign.pos.z
-		if offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ <= RANGE * RANGE and hasLayout(sign.model) then
+		local near = offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ <= RANGE * RANGE
+		if near and hasLayout(sign.model) then
 			drawBulbs(sign)
+		end
+		if sign.model.blink == true then
+			local hide = near and clock % (2 * ARROW_BLINK) >= ARROW_BLINK
+			if hide ~= (hidden[name] == true) then
+				sign.object:setHidden(hide)
+				hidden[name] = hide or nil
+			end
 		end
 	end
 end
@@ -106,6 +118,11 @@ function signLights.onUpdate(dtReal)
 		broken = true
 		util.log("E", "signs", "drawing the sign lights failed: " .. tostring(errorMessage))
 	end
+end
+
+-- The map goes away and its signs with it: placed again, they are shown.
+function signLights.onClientEndMission()
+	hidden = {}
 end
 
 function signLights.onExtensionLoaded()

@@ -36,7 +36,7 @@
 --   cashJobs       the cash transport jobs, a job type: cash from several stops to the vault,
 --                  robbers on the way; the cash bag (key F)
 --   speedLimit     the speed limit of the road you drive on, as a sign (bottom right)
---   buildingSigns  signs on buildings of a map (the casino sign on West Coast USA)
+--   buildingSigns  signs on buildings and billboards of a map (the casino's on West Coast USA)
 --   signLights     lights on those signs: running, blinking bulbs around the edge
 --   casinoRoom     the room inside the casino on West Coast USA: walk in and out on foot
 --   cleanup        UI layouts: removes Mileage leftovers (red "Unknown app" boxes) and adds the

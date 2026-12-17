@@ -3,7 +3,8 @@
 A model is a list of faces: (material, normals, corners, texture points), each face a flat
 polygon (usually 3 or 4 corners) counter-clockwise seen from the side it faces; normals is one
 normal for the whole face or one per corner (smooth shading). model() writes them as a Collada
-file the game reads (base00 > start01 > <node>), material() one entry of a main.materials.json.
+file the game reads (base00 > start01 > <node>), material() one entry of a main.materials.json;
+new_files() and write() put the files in place.
 
 The shapes (box, lathe, tube, ellipsoid, prism, panel) add faces to a list; moved() turns and
 shifts them. Canvas draws a picture in m, Atlas packs many pictures and plain colors into one
@@ -11,8 +12,11 @@ shifts them. Canvas draws a picture in m, Atlas packs many pictures and plain co
 
 Not run on its own: the scripts import it (sys.path gets this folder).
 """
+import glob
+import hashlib
 import io
 import math
+import os
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
@@ -600,6 +604,24 @@ def model(name, node, faces, colors, collision=None):
             collision_node,
         )
     )
+
+
+def new_files(folder, prefix, contents):
+    """The stem (`prefix`_<id>) for a model's files, <id> from their `contents` (bytes): changed
+    content gets new file names, so the game's cache can't show an old version. The files of an
+    older version (`prefix`* in `folder`) are removed."""
+    digest = hashlib.sha256()
+    for content in contents:
+        digest.update(content)
+    os.makedirs(folder, exist_ok=True)
+    for old in glob.glob(os.path.join(folder, prefix + "*")):
+        os.remove(old)
+    return prefix + "_" + digest.hexdigest()[:8]
+
+
+def write(folder, name, data):
+    with open(os.path.join(folder, name), "wb" if isinstance(data, bytes) else "w") as file:
+        file.write(data)
 
 
 def material(name, persistent_id, stage):

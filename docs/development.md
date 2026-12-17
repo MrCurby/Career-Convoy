@@ -27,7 +27,7 @@ client/                          client mod (packed into Resources/Client/Career
   ui/careerConvoy/icons.svg        every icon of the UI apps, in one file (see "Icons" below)
   ui/careerConvoy/wallpapers/      the phone's wallpapers (Settings app), one SVG each
   levels/west_coast_usa/…          enlarged garage-computer zones (generated, see tools/zones) and
-                                   the models of the building signs and the casino room
+                                   the models of the signs, the billboard posters and the casino room
                                    (art/shapes/careerConvoy/, generated, see tools/signs and
                                    tools/casino)
 Resources/Server/CareerConvoy/   server plugin: main.lua wires up the modules in lua/careerConvoy/
@@ -339,7 +339,7 @@ The mod ships a modified copy of a West Coast USA level file (`career_garage/gar
 
 ### Building signs
 
-`buildingSigns.lua` hangs signs on buildings when the map is ready: the casino sign on West Coast USA. Each sign only knows the building's door and the rough direction out of it (`SIGNS`); rays find the flat facade, and the sign hangs flat on it, centered over the door, `LIFT` m above the ground. The model, its picture and its materials come from `python3 tools/signs/make_casino_sign.py` (needs Pillow). Their file names carry a hash of the content, so a changed sign never meets an old copy in a player's game cache, and `casino_sign.json` names the current model; a new sign gets its own script there and an entry in `SIGNS`. `signLights.lua` draws lights on the signs with debugDrawer while you are near: running and blinking marquee bulbs around the edge. Where they go comes from the layout in `casino_sign.json` (the bulbs, in m on the sign's front), written by the same script, so the lights sit exactly on the printed bulbs.
+`buildingSigns.lua` hangs signs on buildings when the map is ready: the casino sign on West Coast USA. Each sign only knows the building's door and the rough direction out of it (`SIGNS`); rays find the flat facade, and the sign hangs flat on it, centered over the door, `LIFT` m above the ground. The model, its picture and its materials come from `python3 tools/signs/make_casino_sign.py` (needs Pillow). Their file names carry a hash of the content, so a changed sign never meets an old copy in a player's game cache, and `casino_sign.json` names the current model; a new sign gets its own script there and an entry in `SIGNS`. A poster on a billboard needs no search: `python3 tools/signs/make_casino_billboard.py` builds the casino's posters (an arrow to the way in and "CASINO") already turned and sized for the two faces of the billboard south of the casino (taken from the map's `billboards.dae`), and the entry places the model `at` the billboard's own place, 3 cm in front of the ads. The arrows blink: the posters show them dark, and a second model, only the glowing arrows, lies on them (`casino_billboard_arrows.json` says `blink`); `signLights.lua` shows and hides it in turns while you are near. The scripts share writing the files with a hash in their names (`game_models.new_files`). `signLights.lua` draws lights on the signs with debugDrawer while you are near: running and blinking marquee bulbs around the edge. Where they go comes from the layout in `casino_sign.json` (the bulbs, in m on the sign's front), written by the same script, so the lights sit exactly on the printed bulbs.
 
 ### Casino room
 

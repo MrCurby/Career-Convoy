@@ -17,8 +17,6 @@ old sign after an update. Files of an older sign are removed.
 
 Needs python3 with Pillow and the DejaVu Sans Bold font. Run: python3 tools/signs/make_casino_sign.py
 """
-import glob
-import hashlib
 import io
 import json
 import math
@@ -210,22 +208,14 @@ def make_materials(picture):
     return json.dumps(materials, indent=2) + "\n"
 
 
-def write(name, data):
-    with open(os.path.join(OUTPUT_FOLDER, name), "wb" if isinstance(data, bytes) else "w") as file:
-        file.write(data)
-
-
 if __name__ == "__main__":
-    os.makedirs(OUTPUT_FOLDER, exist_ok=True)
     picture = make_picture()
     model = make_model()
-    stem = "casino_sign_" + hashlib.sha256(picture + model.encode()).hexdigest()[:8]
-    for old in glob.glob(os.path.join(OUTPUT_FOLDER, "casino_sign*")):
-        os.remove(old)
-    write(stem + ".png", picture)
-    write(stem + ".dae", model)
-    write("main.materials.json", make_materials(GAME_FOLDER + "/" + stem + ".png"))
+    stem = game_models.new_files(OUTPUT_FOLDER, "casino_sign", [picture, model.encode()])
+    game_models.write(OUTPUT_FOLDER, stem + ".png", picture)
+    game_models.write(OUTPUT_FOLDER, stem + ".dae", model)
+    game_models.write(OUTPUT_FOLDER, "main.materials.json", make_materials(GAME_FOLDER + "/" + stem + ".png"))
     sign = {"shape": GAME_FOLDER + "/" + stem + ".dae"}
     sign.update(make_layout())
-    write("casino_sign.json", json.dumps(sign) + "\n")
+    game_models.write(OUTPUT_FOLDER, "casino_sign.json", json.dumps(sign) + "\n")
     print("written to " + os.path.relpath(OUTPUT_FOLDER, ROOT) + " (" + stem + ")")

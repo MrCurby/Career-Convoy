@@ -26,8 +26,6 @@ room are removed.
 
 Needs python3 with Pillow. Run: python3 tools/casino/make_casino_room.py
 """
-import glob
-import hashlib
 import json
 import math
 import os
@@ -328,33 +326,22 @@ def make_layout():
     }
 
 
-def write(name, data):
-    with open(os.path.join(OUTPUT_FOLDER, name), "wb" if isinstance(data, bytes) else "w") as file:
-        file.write(data)
-
-
 if __name__ == "__main__":
-    os.makedirs(OUTPUT_FOLDER, exist_ok=True)
     atlas = game_models.Atlas(ATLAS_WIDTH)
     casino_interior.add_pictures(atlas)
     atlas.pack()
     pictures = {CARPET: draw_carpet(), WALLPAPER: draw_wall(), CEILING: draw_ceiling(), casino_interior.FURNITURE: game_models.png(atlas.image)}
     model, furniture = make_models(atlas)
-    content = hashlib.sha256(model.encode() + furniture.encode())
-    for picture in pictures.values():
-        content.update(picture)
-    stem = "casino_room_" + content.hexdigest()[:8]
-    for old in glob.glob(os.path.join(OUTPUT_FOLDER, "casino_room*")):
-        os.remove(old)
+    stem = game_models.new_files(OUTPUT_FOLDER, "casino_room", [model.encode() + furniture.encode()] + list(pictures.values()))
     picture_paths = {}
     for material, picture in pictures.items():
         file_name = "%s_%s.png" % (stem, material.rsplit("_", 1)[1])
-        write(file_name, picture)
+        game_models.write(OUTPUT_FOLDER, file_name, picture)
         picture_paths[material] = GAME_FOLDER + "/" + file_name
-    write(stem + ".dae", model)
-    write(stem + "_furniture.dae", furniture)
-    write("main.materials.json", make_materials(picture_paths))
+    game_models.write(OUTPUT_FOLDER, stem + ".dae", model)
+    game_models.write(OUTPUT_FOLDER, stem + "_furniture.dae", furniture)
+    game_models.write(OUTPUT_FOLDER, "main.materials.json", make_materials(picture_paths))
     room = {"shape": GAME_FOLDER + "/" + stem + ".dae", "furniture": GAME_FOLDER + "/" + stem + "_furniture.dae"}
     room.update(make_layout())
-    write("casino_room.json", json.dumps(room) + "\n")
+    game_models.write(OUTPUT_FOLDER, "casino_room.json", json.dumps(room) + "\n")
     print("written to " + os.path.relpath(OUTPUT_FOLDER, ROOT) + " (" + stem + ")")
