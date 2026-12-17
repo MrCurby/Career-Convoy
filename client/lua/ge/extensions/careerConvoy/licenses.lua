@@ -163,14 +163,6 @@ end
 
 --== The marker ====================================================================
 
--- The game caches its points of interest; clearing makes it ask again (shows or hides ours).
-local function refreshPois()
-	local pois = rawget(_G, "gameplay_rawPois")
-	if pois and type(pois.clear) == "function" then
-		pois.clear()
-	end
-end
-
 -- The game collects the points of interest of a map (markers, big map, minimap).
 function licenses.onGetRawPoiListForLevel(level, elements)
 	local office = OFFICES[level]
@@ -215,12 +207,12 @@ end
 --== Hooks =====================================================================
 
 function licenses.onCareerActive()
-	refreshPois()
+	util.refreshPois()
 end
 
 function licenses.onBeamMPServerLeave()
 	list = nil
-	refreshPois()
+	util.refreshPois()
 end
 
 function licenses.onExtensionLoaded()

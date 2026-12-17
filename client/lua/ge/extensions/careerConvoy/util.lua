@@ -5,6 +5,7 @@
 --   isMP             true on a BeamMP server (otherwise the mod does nothing)
 --   careerActive     the career is running
 --   saveCareer       save the running career at once (after money changed hands)
+--   refreshPois      the game asks the mod's map markers again (shows or hides them)
 --   send / on        message to the server / handler for server messages
 --   decode           read JSON safely (broken data -> nil instead of a crash)
 --   toast            short notification in the game
@@ -44,7 +45,16 @@ function util.careerActive()
 	return career_career and type(career_career.isActive) == "function" and career_career.isActive() == true
 end
 
---- Saves the running career at once (after money changed hands). Logs under `tag` if that fails.
+--- The game caches the points of interest (map markers); clearing makes it ask the extensions
+-- again (onGetRawPoiListForLevel), so a marker shows up or goes away.
+function util.refreshPois()
+	local pois = rawget(_G, "gameplay_rawPois")
+	if pois and type(pois.clear) == "function" then
+		pois.clear()
+	end
+end
+
+-- Saves the running career at once (after money changed hands). Logs under `tag` if that fails.
 function util.saveCareer(tag)
 	local saveSystem = rawget(_G, "career_saveSystem")
 	if not saveSystem or type(saveSystem.saveCurrent) ~= "function" then

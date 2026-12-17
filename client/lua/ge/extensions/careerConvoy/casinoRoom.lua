@@ -5,6 +5,8 @@
 -- cashier, hidden inside the casino building. Two models: the room with its door, which collides
 -- as it looks, and the furniture, which collides only with plain blocks for the tables, the slot
 -- machines and the cashier (no edge to get stuck on; stools you walk through).
+-- On the big map and the minimap a casino pin marks the entrance (no marker on the ground: the
+-- column there is the way in).
 -- It lies across the building behind its entrance (MIDDLE, turned with FACING): its front wall
 -- faces the street like the building's front. It is placed when the map is ready (like the
 -- building signs) and removed when you leave the server; then the game builds its collision
@@ -41,6 +43,10 @@ local ZONE_RADIUS = 0.9 -- m: the column outside and the ring inside
 local WAIT = 1.5 -- s to stand in the column or the ring
 
 local LIGHT_COLOR = "1 0.7 0.42 1" -- warm, like old bulbs
+
+local POI = "careerConvoyCasino" -- id and type of the point of interest on the map
+local ICON = "casino" -- big map pin (the game's icon atlas)
+local LIST_ICON = "diceD6" -- big map list (the UI's icon font, other names than the atlas)
 
 local room = nil -- {objects, middle = {x, y, z}, turn (radians), layout = casino_room.json}
 local lights = {} -- the light objects while you are inside
@@ -229,6 +235,33 @@ end
 
 --== Hooks =====================================================================
 
+-- The game collects the points of interest of a map: only a pin on the big map and the minimap.
+function casinoRoom.onGetRawPoiListForLevel(level, elements)
+	if level ~= LEVEL or not util.isMP() or not util.careerActive() then
+		return
+	end
+	local entrance = outside(ENTRANCE_OUT)
+	local position = vec3(entrance.x, entrance.y, entrance.z)
+	table.insert(elements, {
+		id = POI,
+		data = { type = POI, id = POI, date = 0 },
+		markerInfo = {
+			bigmapMarker = {
+				pos = position,
+				icon = ICON,
+				cardIcon = LIST_ICON,
+				name = "Casino",
+				description = "Walk in at the door.",
+				previews = {},
+			},
+		},
+	})
+end
+
+function casinoRoom.onCareerActive()
+	util.refreshPois()
+end
+
 function casinoRoom.onWorldReadyState(state)
 	local level = type(getCurrentLevelIdentifier) == "function" and getCurrentLevelIdentifier() or nil
 	if state ~= 2 or level ~= LEVEL or not util.isMP() then
@@ -259,6 +292,7 @@ end
 
 function casinoRoom.onBeamMPServerLeave()
 	removeRoom()
+	util.refreshPois()
 end
 
 function casinoRoom.onExtensionLoaded()
