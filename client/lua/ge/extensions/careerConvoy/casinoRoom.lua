@@ -15,11 +15,14 @@
 --         Stand in it for WAIT s and you are inside, next to the door.
 --   out   the ring on the floor at the door inside: stand in it for WAIT s and you are outside,
 --         in front of the door again.
+--   cashier  a ring in front of the cashier's windows: stand in it for WAIT s and the cashier
+--         opens (chips.lua); once more only after you stepped out of it.
 --   light while you are inside, a light shines from each lamp: over the tables, at the cashier and
 --         on the wall columns (only then: lights cost frames).
--- casino_room.json (written by the same tool) names the model and says where the ring, the place
--- you arrive at and the lights are (each with its radius and brightness), in m in the room: x
--- right, y towards the back wall, seen from the front wall; 0, 0 is the middle of the floor.
+-- casino_room.json (written by the same tool) names the models and says where the exit ring, the
+-- place you arrive at, the cashier's ring and the lights are (each with its radius and
+-- brightness), in m in the room: x right, y towards the back wall, seen from the front wall; 0, 0
+-- is the middle of the floor.
 
 local casinoRoom = {}
 
@@ -50,7 +53,8 @@ local LIST_ICON = "doorIn" -- big map list (the UI's icon font, other names than
 
 local room = nil -- {objects, middle = {x, y, z}, turn (radians), layout = casino_room.json}
 local lights = {} -- the light objects while you are inside
-local standing = 0 -- s you stand in the column or the ring
+local standing = 0 -- s you stand in the column or a ring
+local used = nil -- the label of the ring you used and still stand in (it waits until you step out)
 local broken = false -- the update failed once: logged, not tried again
 
 --== Where things are ===========================================================
@@ -201,6 +205,31 @@ local function mayEnter()
 	return util.careerActive() and not (jobs and jobs.getActive())
 end
 
+local function openCashier()
+	local chips = util.extension("careerConvoy_chips")
+	if chips then
+		chips.openCashier()
+	end
+end
+
+-- The rings you can stand in now: {point, label, action, ceiling (inside: the room's ceiling)}.
+local function zonesFor(walking, inside)
+	if inside then
+		local exit, cashier, ceiling = room.layout.exit, room.layout.cashier, room.layout.size[3]
+		local zones = { { point = toWorld(exit[1], exit[2], 0), label = "Leave", action = goOut, ceiling = ceiling } }
+		if cashier then
+			table.insert(
+				zones,
+				{ point = toWorld(cashier[1], cashier[2], 0), label = "Cashier", action = openCashier, ceiling = ceiling }
+			)
+		end
+		return zones
+	elseif walking and mayEnter() then
+		return { { point = outside(ENTRANCE_OUT), label = "Walk in", action = goIn } }
+	end
+	return {}
+end
+
 local function update(seconds)
 	local walking = util.walkingPosition()
 	local inside = walking and isInside(walking)
@@ -209,27 +238,30 @@ local function update(seconds)
 	elseif not inside and #lights > 0 then
 		lightsOff()
 	end
-	local zone, label, action, ceiling
-	if inside then
-		local exit = room.layout.exit
-		zone, label, action, ceiling = toWorld(exit[1], exit[2], 0), "Leave", goOut, room.layout.size[3]
-	elseif walking and mayEnter() then
-		zone, label, action = outside(ENTRANCE_OUT), "Walk in", goIn
-	else
+	local jobs = util.extension("careerConvoy_jobs")
+	local standingIn = nil
+	for _, zone in ipairs(zonesFor(walking, inside)) do
+		local offsetX, offsetY = walking.x - zone.point.x, walking.y - zone.point.y
+		local inZone = offsetX * offsetX + offsetY * offsetY <= ZONE_RADIUS * ZONE_RADIUS
+			and math.abs(walking.z - zone.point.z) < 2
+		if inZone then
+			standingIn = zone
+		end
+		-- a ring that was used waits until you step out of it
+		local waitLeft = inZone and used ~= zone.label and math.max(0, WAIT - standing) or nil
+		if jobs then
+			jobs.drawDropOff(zone.point, ZONE_RADIUS, zone.label, waitLeft, "Casino", zone.ceiling)
+		end
+	end
+	if not standingIn or used == standingIn.label then
 		standing = 0
+		used = standingIn and used or nil
 		return
 	end
-	local offsetX, offsetY = walking.x - zone.x, walking.y - zone.y
-	local inZone = offsetX * offsetX + offsetY * offsetY <= ZONE_RADIUS * ZONE_RADIUS
-		and math.abs(walking.z - zone.z) < 2
-	standing = inZone and standing + seconds or 0
-	local jobs = util.extension("careerConvoy_jobs")
-	if jobs then
-		jobs.drawDropOff(zone, ZONE_RADIUS, label, inZone and math.max(0, WAIT - standing) or nil, "Casino", ceiling)
-	end
+	standing = standing + seconds
 	if standing >= WAIT then
-		standing = 0
-		action()
+		standing, used = 0, standingIn.label
+		standingIn.action()
 	end
 end
 
@@ -287,7 +319,7 @@ end
 
 -- The map goes away and the room with it.
 function casinoRoom.onClientEndMission()
-	lights, room, standing = {}, nil, 0
+	lights, room, standing, used = {}, nil, 0, nil
 end
 
 function casinoRoom.onBeamMPServerLeave()

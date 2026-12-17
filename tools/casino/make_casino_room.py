@@ -306,13 +306,16 @@ def make_materials(pictures):
 def make_layout():
     """What casinoRoom.lua needs, in m in the model (see the top):
     size [width, depth, height] inside; exit: the middle of the exit ring [x, y]; arrive: where
-    you come in [x, y]; lights: one in each lamp [[x, y, z, radius m, brightness], ...]."""
+    you come in [x, y]; cashier: the ring in front of the cashier's middle window [x, y]; lights:
+    one in each lamp [[x, y, z, radius m, brightness], ...]."""
+    room_size = (ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT)
     door_x = -ROOM_WIDTH / 2 + casino_interior.DOOR_DEPTH
     return {
         "size": [ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT],
         "exit": [round(door_x + EXIT_RING, 3), casino_interior.DOOR_Y],
         "arrive": [round(door_x + ARRIVE, 3), casino_interior.DOOR_Y],
-        "lights": [[round(value, 3) for value in light] for light in casino_interior.lights((ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT))],
+        "cashier": [round(value, 3) for value in casino_interior.wall_point(casino_interior.CASHIER_QUEUE, "right", casino_interior.CASHIER_Y, room_size)[:2]],
+        "lights": [[round(value, 3) for value in light] for light in casino_interior.lights(room_size)],
     }
 
 

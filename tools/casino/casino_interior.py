@@ -36,6 +36,7 @@ SLOT_MACHINES_X = (-1.35, -0.45, 0.45, 1.35)  # in a row at the back wall
 PILASTERS = [(wall, along) for wall, places in (("back", (-6, -2.2, 2.2, 6)), ("front", (-6, -2.2, 2.2, 6)), ("left", (4, 0.6, -2.2)), ("right", (4, 0.6, -2.2))) for along in places]
 WALL_LAMP = [0, -0.3, 2.14]  # m: the light in a column's lamp, built on the wall (see on_wall)
 CASHIER_LAMP = [0, -1.18, 2.42]  # m: the light strip over the cashier's counter
+CASHIER_QUEUE = [0, -2.0, 0]  # m: where you stand to change chips, between the rope lines
 
 # name: (color, material)
 COLORS = {

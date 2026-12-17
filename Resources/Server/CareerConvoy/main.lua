@@ -13,6 +13,7 @@
 --   config       the settings (DEFAULTS) and how they survive updates
 --   players      who is on the server, the player list (Players tab, name tags)
 --   profiles     a fixed save (profile) per BeamMP account
+--   bookings     money the server has a player's client book, exactly once (loans, chips)
 --   settings     the settings each player gets, and changing them live (console, menu)
 --   join         a player joins, gets the settings and starts the career
 --   commands     chat commands (/...) and console commands (convoy ...) of every module
@@ -27,6 +28,7 @@
 --   loans        loans from the bank, paid back by the hour of play, booked exactly once
 --   levels       every player's job levels, which unlock harder and better-paid jobs
 --   licenses     job licenses for sale, and who owns which
+--   chips        casino chips: how many each player has, buying and cashing out
 --   payouts      the pay of finished jobs, credited exactly once
 --   jobs         the shared list of jobs: every job goes to one player
 --
@@ -51,6 +53,7 @@
 --   progress.json    job levels: XP per profile and job type
 --   licenses.json    who owns which job license, per profile
 --   loans.json       loans per profile: what is left, the steps that are open, open bookings
+--   chips.json       casino chips per profile, open bookings
 --
 -- "dev" here; a release stamps its version in when packaging (tools/package.sh)
 local VERSION = "dev"
@@ -61,6 +64,7 @@ local MODULES = {
 	"config",
 	"players",
 	"profiles",
+	"bookings",
 	"settings",
 	"join",
 	"commands",
@@ -74,6 +78,7 @@ local MODULES = {
 	"loans",
 	"levels",
 	"licenses",
+	"chips",
 	"payouts",
 	"jobs",
 }

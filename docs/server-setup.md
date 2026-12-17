@@ -137,6 +137,7 @@ After an update:
 - **Job levels** in `config/progress.json` are kept.
 - **Licenses** players bought in `config/licenses.json` are kept.
 - **Loans** in `config/loans.json` are kept: what is left, the time played toward the next rate, and money not booked yet.
+- **Casino chips** in `config/chips.json` are kept, with money not booked yet.
 - A **broken `config.json`**, for example one with a typo, is saved as `config.json.broken` instead of being overwritten.
 
 ## Manual installation and updates

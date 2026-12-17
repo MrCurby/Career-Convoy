@@ -9,11 +9,9 @@
 --            is left. A rate is always taken, also when the money goes below $0.
 --   pay off  the rest at once ("Pay off"), only with enough money.
 -- Money lives in the player's save, so every change – the loan itself, a rate, paying off – is a
--- booking: kept in config/loans.json together with the loan and sent until the player's client
--- confirms it (convoy_loanBooked; every RESEND s while they play, at once when they are back).
--- The client books each id once and keeps the ids in its career save (money.lua), so a crash, a
--- lost message or a server restart never books twice or loses one. Only paying off can be refused
--- (not enough money); then nothing changes. No rates are taken while it waits for the answer.
+-- booking (bookings.lua): kept in config/loans.json together with the loan and sent until the
+-- player's client confirms it (convoy_loanBooked). Only paying off can be refused (not enough
+-- money); then nothing changes. No rates are taken while it waits for the answer.
 -- server.loans = false: nobody can take a new loan; loans already taken are still paid back.
 --
 -- loans.json: {version = 1, profiles = {[profile] = {unlocked, loan, bookings}}}
@@ -31,6 +29,7 @@
 --   in   convoy_loanBooked   {id, ok}  booked (ok) or refused (only paying off, not enough money)
 
 local util = require("careerConvoy.util")
+local bookings = require("careerConvoy.bookings")
 local config = require("careerConvoy.config")
 local players = require("careerConvoy.players")
 local profiles = require("careerConvoy.profiles")
@@ -41,21 +40,16 @@ local FILE = "loans.json"
 local STEPS = { 5000, 10000, 25000, 50000 } -- $ per step
 local HOURS = { 5, 10, 20 } -- the player picks in how many rates (one per hour of play)
 local RATE_SECONDS = 3600 -- s of play per rate
-local RESEND = 10 -- s between sending an open booking again
 local SAVE_EVERY = 60 -- s of play between saving the time played (a crash loses at most that)
-local LABEL_MAX = 64
+local BOOK = "convoy_loanBook"
 
 local accounts = {} -- profile -> {unlocked, loan, bookings}
-local bookingCounter = 0
 
 local function save()
 	local stored = {}
 	for profile, account in pairs(accounts) do
-		local bookings = {}
-		for id, booking in pairs(account.bookings) do
-			bookings[id] = { amount = booking.amount, label = booking.label, payOff = booking.payOff }
-		end
-		stored[profile] = { unlocked = account.unlocked, loan = account.loan, bookings = bookings }
+		stored[profile] =
+			{ unlocked = account.unlocked, loan = account.loan, bookings = bookings.stored(account.bookings) }
 	end
 	util.writeJson(FILE, { version = 1, profiles = stored })
 end
@@ -118,29 +112,11 @@ function loans.send(player_id, note)
 	})
 end
 
--- Sends a booking to the player of its profile, if their career runs (again until confirmed).
-local function sendBooking(profile, id, booking)
-	local player_id = profiles.playerOf(profile)
-	if not player_id then
-		return
-	end
-	booking.sentAt = util.now()
-	util.send(
-		player_id,
-		"convoy_loanBook",
-		{ id = id, amount = booking.amount, label = booking.label, payOff = booking.payOff }
-	)
-end
-
 -- A new booking for the profile, saved together with the loan as it is now, then sent.
 local function book(profile, amount, label, payOff)
-	bookingCounter = bookingCounter + 1
-	-- unique across server restarts: the clients keep the ids they booked
-	local id = string.format("%d-%d", os.time(), bookingCounter)
-	local booking = { amount = amount, label = label, payOff = payOff == true }
-	accountOf(profile).bookings[id] = booking
+	local id, booking = bookings.add(accountOf(profile).bookings, amount, label, { payOff = payOff == true })
 	save()
-	sendBooking(profile, id, booking)
+	bookings.send(profile, BOOK, id, booking)
 end
 
 -- An hour of play is over: one rate, the last one is what is left.
@@ -187,18 +163,7 @@ function loans.load()
 					takenAt = tonumber(loan.takenAt) or 0,
 				}
 			end
-			if type(stored.bookings) == "table" then
-				for id, booking in pairs(stored.bookings) do
-					local amount = type(booking) == "table" and tonumber(booking.amount)
-					if type(id) == "string" and amount and amount ~= 0 then
-						account.bookings[id] = {
-							amount = amount,
-							label = util.checkedText(booking.label, LABEL_MAX) or "Loan",
-							payOff = booking.payOff == true,
-						}
-					end
-				end
-			end
+			account.bookings = bookings.loaded(stored.bookings, "Loan")
 			accounts[profile] = account
 		end
 	end
@@ -206,7 +171,6 @@ end
 
 -- Every second: an hour of play makes a rate; open bookings go out again.
 function loans.tick()
-	local now = util.now()
 	for _, player_id in ipairs(players.playing()) do
 		local profile = profiles.ofPlayer(player_id)
 		local account = accounts[profile]
@@ -220,11 +184,7 @@ function loans.tick()
 					save()
 				end
 			end
-			for id, booking in pairs(account.bookings) do
-				if now - (booking.sentAt or -math.huge) >= RESEND then
-					sendBooking(profile, id, booking)
-				end
-			end
+			bookings.resend(profile, BOOK, account.bookings)
 		end
 	end
 end
@@ -235,9 +195,7 @@ function loans.leave(player_id)
 	if not account then
 		return
 	end
-	for _, booking in pairs(account.bookings) do
-		booking.sentAt = nil
-	end
+	bookings.sendWhenBack(account.bookings)
 	if account.loan then
 		save()
 	end
@@ -319,22 +277,23 @@ end
 
 -- The client booked (ok) or refused: {id, ok}
 function loans.events.convoy_loanBooked(player_id, data)
-	local message = util.decodeTable(data)
 	local profile = profiles.ofPlayer(player_id)
 	local account = profile and accounts[profile]
-	local booking = account and message and type(message.id) == "string" and account.bookings[message.id]
+	local booking, ok = nil, false
+	if account then
+		booking, ok = bookings.answer(account.bookings, data)
+	end
 	if not booking then
 		return
 	end
-	account.bookings[message.id] = nil
 	local note = nil
-	if booking.payOff and message.ok == true and account.loan then
+	if booking.payOff and ok and account.loan then
 		util.log(string.format("%s paid off a loan (%s)", players.name(player_id), util.dollars(-booking.amount)))
 		finish(account)
 		util.notify(player_id, "Loan paid back!", "check")
 	elseif booking.payOff then
 		note = "Not enough money."
-	elseif message.ok ~= true then
+	elseif not ok then
 		util.log(
 			string.format(
 				"%s's client refused a loan booking of %s",

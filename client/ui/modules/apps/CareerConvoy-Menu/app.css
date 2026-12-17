@@ -121,6 +121,11 @@
 .convoy-menu .convoy-menu-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .convoy-menu .convoy-menu-dialog-btn { height: auto; font-size: 13px; padding: 6px 14px; line-height: 1.2; }
 
+/* the casino's cashier */
+.convoy-menu .convoy-menu-cashier { margin: 8px 0 4px; }
+.convoy-menu .convoy-menu-cashier-chips { font-size: 26px; color: #f2c14e; font-variant-numeric: tabular-nums; }
+.convoy-menu .convoy-menu-cashier-actions { justify-content: flex-start; }
+
 /* the cash bag: bundles on the left, dragged onto the bag (or the vault) on the right */
 .convoy-menu .convoy-menu-bag { display: flex; gap: 14px; margin: 10px 0 4px; }
 .convoy-menu .convoy-menu-bag-side {

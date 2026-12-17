@@ -172,6 +172,21 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 			JSON.stringify(String(item.buy)) + ') end');
 	};
 
+	// the casino's cashier (chips.lua): pick an amount, then buy or cash out; Lua updates the dialog
+	$scope.cashierAmounts = [10, 100, 1000, 10000, 100000];
+	$scope.cashier = {amount: 100};
+	$scope.canBuy = function () {
+		var cashier = $scope.dialog && $scope.dialog.cashier;
+		if (!cashier || cashier.buying) return false;
+		return cashier.cash === null || cashier.cash === undefined || cashier.cash >= $scope.cashier.amount * cashier.price;
+	};
+	$scope.cashierBuy = function () {
+		bngApi.engineLua('if careerConvoy_chips then careerConvoy_chips.uiBuy(' + Number($scope.cashier.amount) + ') end');
+	};
+	$scope.cashierCashOut = function (amount) {
+		bngApi.engineLua('if careerConvoy_chips then careerConvoy_chips.uiCashOut(' + Number(amount) + ') end');
+	};
+
 	// cash bag (cashJobs.lua): a bundle (at the vault: a bag, with its amount) is grabbed with the
 	// mouse and dropped onto the right side; each one dropped there goes to Lua, which sends the bag
 	// again (or closes it when it is done)

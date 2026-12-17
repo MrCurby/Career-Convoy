@@ -18,6 +18,7 @@ local payoutsFile = configDir .. "/payouts.json"
 local transfersFile = configDir .. "/transfers.json"
 local progressFile = configDir .. "/progress.json"
 local loansFile = configDir .. "/loans.json"
+local chipsFile = configDir .. "/chips.json"
 
 local sent = {} -- {to, event, data}
 local chats = {} -- {to, text}
@@ -631,6 +632,72 @@ do
 	leave(20)
 end
 
+--== Casino chips: bought only once the money is booked, cashed out at once; kept until confirmed ==
+do
+	local function readChips()
+		local file = io.open(chipsFile)
+		if not file then
+			return {}
+		end
+		local text = file:read("*a")
+		file:close()
+		return json.decode(text)
+	end
+	join(21, "Mia")
+	convoy_chipsRequest(21)
+	local state = lastTo(21, "convoy_chips")
+	check(state and state.chips == 0 and state.price == 5 and state.buying == 0, "chips: none at first, $5 each")
+	convoy_chipsBuy(21, json.encode({ chips = 0 }))
+	convoy_chipsBuy(21, json.encode({ chips = 2.5 }))
+	convoy_chipsBuy(21, json.encode({ chips = -10 }))
+	check(countTo(21, "convoy_chipBook") == 0, "chips: only whole chips, at least one")
+
+	convoy_chipsBuy(21, json.encode({ chips = 100 }))
+	local purchase = lastTo(21, "convoy_chipBook")
+	state = lastTo(21, "convoy_chips")
+	check(purchase and purchase.amount == -500 and purchase.chips == 100, "chips: 100 chips cost $500")
+	check(state.chips == 0 and state.buying == 100, "chips: not yours before the money is booked")
+	convoy_chipsBuy(21, json.encode({ chips = 50 }))
+	check(countTo(21, "convoy_chipBook") == 1, "chips: one purchase at a time")
+	fakeTime = fakeTime + 11
+	convoy_tick()
+	check(
+		countTo(21, "convoy_chipBook") == 2 and lastTo(21, "convoy_chipBook").id == purchase.id,
+		"chips: sent again until confirmed"
+	)
+
+	convoy_chipBooked(21, json.encode({ id = purchase.id, ok = false }))
+	state = lastTo(21, "convoy_chips")
+	check(state.chips == 0 and state.buying == 0 and state.message == "Not enough money.", "chips: refused, no chips")
+
+	convoy_chipsBuy(21, json.encode({ chips = 100 }))
+	purchase = lastTo(21, "convoy_chipBook")
+	convoy_chipBooked(21, json.encode({ id = purchase.id, ok = true }))
+	convoy_chipBooked(21, json.encode({ id = purchase.id, ok = true }))
+	state = lastTo(21, "convoy_chips")
+	check(state.chips == 100 and state.buying == 0, "chips: booked once, 100 chips (an answer twice counts once)")
+	local saved = readChips().profiles.mia
+	check(saved.chips == 100 and next(saved.bookings) == nil, "chips.json: 100 chips, nothing open")
+
+	convoy_chipsCashOut(21, json.encode({ chips = 150 }))
+	check(lastTo(21, "convoy_chips").message == "Not enough chips.", "chips: can't cash out more than you have")
+	convoy_chipsCashOut(21, json.encode({ chips = 40 }))
+	local payout = lastTo(21, "convoy_chipBook")
+	check(payout.amount == 200 and payout.chips == 40, "chips: 40 chips cashed out are $200")
+	check(lastTo(21, "convoy_chips").chips == 60, "chips: taken at once")
+	saved = readChips().profiles.mia
+	check(saved.chips == 60 and saved.bookings[payout.id].amount == 200, "chips.json: 60 chips, the payout kept")
+
+	-- a restart keeps the chips and sends the open payout again
+	onInit()
+	convoy_tick()
+	check(lastTo(21, "convoy_chipBook").id == payout.id, "chips: after a restart the open payout is sent again")
+	convoy_chipBooked(21, json.encode({ id = payout.id, ok = true }))
+	saved = readChips().profiles.mia
+	check(saved.chips == 60 and next(saved.bookings) == nil, "chips.json: paid out, 60 chips left")
+	leave(21)
+end
+
 --== Jobs ==
 do
 	local function offer(from, pay, tier)
@@ -1216,6 +1283,7 @@ os.remove(payoutsFile)
 os.remove(transfersFile)
 os.remove(progressFile)
 os.remove(loansFile)
+os.remove(chipsFile)
 
 --== Saving: a failed save keeps the old file, a good one leaves no .tmp behind ==
 do
