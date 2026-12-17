@@ -15,12 +15,13 @@
 --         Stand in it for WAIT s and you are inside, next to the door.
 --   out   the ring on the floor at the door inside: stand in it for WAIT s and you are outside,
 --         in front of the door again.
---   cashier  a ring in front of the cashier's windows: stand in it for WAIT s and the cashier
---         opens (chips.lua); once more only after you stepped out of it.
+--   cashier  a small square on the rug in front of the cashier's windows (only lines on the floor,
+--         green while you stand in it): stand in it for WAIT s and the cashier opens (chips.lua);
+--         once more only after you stepped out of it.
 --   light while you are inside, a light shines from each lamp: over the tables, at the cashier and
 --         on the wall columns (only then: lights cost frames).
 -- casino_room.json (written by the same tool) names the models and says where the exit ring, the
--- place you arrive at, the cashier's ring and the lights are (each with its radius and
+-- place you arrive at, the cashier's square and the lights are (each with its radius and
 -- brightness), in m in the room: x right, y towards the back wall, seen from the front wall; 0, 0
 -- is the middle of the floor.
 
@@ -44,6 +45,7 @@ local ENTRANCE_OUT = 1.5 -- m in front of the door: the middle of the column to 
 local ARRIVE_OUT = 3.5 -- m in front of the door: where you come out
 local ZONE_RADIUS = 0.9 -- m: the column outside and the ring inside
 local WAIT = 1.5 -- s to stand in the column or the ring
+local CASHIER_HALF = 0.55 -- m: half the side of the cashier's square
 
 local LIGHT_COLOR = "1 0.7 0.42 1" -- warm, like old bulbs
 
@@ -54,7 +56,7 @@ local LIST_ICON = "doorIn" -- big map list (the UI's icon font, other names than
 local room = nil -- {objects, middle = {x, y, z}, turn (radians), layout = casino_room.json}
 local lights = {} -- the light objects while you are inside
 local standing = 0 -- s you stand in the column or a ring
-local used = nil -- the label of the ring you used and still stand in (it waits until you step out)
+local used = nil -- the label of the zone you used and still stand in (it waits until you step out)
 local broken = false -- the update failed once: logged, not tried again
 
 --== Where things are ===========================================================
@@ -212,22 +214,61 @@ local function openCashier()
 	end
 end
 
--- The rings you can stand in now: {point, label, action, ceiling (inside: the room's ceiling)}.
+-- The zones you can stand in now: {point, label, action, ceiling (inside: the room's ceiling)};
+-- a square on the floor also has `square` (its middle in the room, right and back).
 local function zonesFor(walking, inside)
 	if inside then
 		local exit, cashier, ceiling = room.layout.exit, room.layout.cashier, room.layout.size[3]
 		local zones = { { point = toWorld(exit[1], exit[2], 0), label = "Leave", action = goOut, ceiling = ceiling } }
 		if cashier then
-			table.insert(
-				zones,
-				{ point = toWorld(cashier[1], cashier[2], 0), label = "Cashier", action = openCashier, ceiling = ceiling }
-			)
+			table.insert(zones, {
+				point = toWorld(cashier[1], cashier[2], 0),
+				square = { right = cashier[1], back = cashier[2] },
+				label = "Cashier",
+				action = openCashier,
+			})
 		end
 		return zones
 	elseif walking and mayEnter() then
 		return { { point = outside(ENTRANCE_OUT), label = "Walk in", action = goIn } }
 	end
 	return {}
+end
+
+local function inZone(zone, walking)
+	if math.abs(walking.z - zone.point.z) >= 2 then
+		return false
+	end
+	if zone.square then
+		local right, back = toRoom(walking)
+		return math.abs(right - zone.square.right) <= CASHIER_HALF and math.abs(back - zone.square.back) <= CASHIER_HALF
+	end
+	local offsetX, offsetY = walking.x - zone.point.x, walking.y - zone.point.y
+	return offsetX * offsetX + offsetY * offsetY <= ZONE_RADIUS * ZONE_RADIUS
+end
+
+-- The cashier's square: thin lines on the floor, blue, green while you stand in it.
+local function drawSquare(zone, waiting)
+	if not (debugDrawer and ColorF and vec3) then
+		return
+	end
+	local middle, half = zone.square, CASHIER_HALF
+	local corners = {
+		toWorld(middle.right - half, middle.back - half, 0.03),
+		toWorld(middle.right + half, middle.back - half, 0.03),
+		toWorld(middle.right + half, middle.back + half, 0.03),
+		toWorld(middle.right - half, middle.back + half, 0.03),
+	}
+	local red, green, blue = 0.25, 0.55, 1
+	if waiting then
+		red, green, blue = 0.3, 0.9, 0.45
+	end
+	for index, from in ipairs(corners) do
+		local to = corners[index % #corners + 1]
+		local fromPoint, toPoint = vec3(from.x, from.y, from.z), vec3(to.x, to.y, to.z)
+		debugDrawer:drawCylinder(fromPoint, toPoint, 0.025, ColorF(red, green, blue, 0.95))
+		debugDrawer:drawCylinder(fromPoint, toPoint, 0.07, ColorF(red, green, blue, 0.15))
+	end
 end
 
 local function update(seconds)
@@ -241,15 +282,15 @@ local function update(seconds)
 	local jobs = util.extension("careerConvoy_jobs")
 	local standingIn = nil
 	for _, zone in ipairs(zonesFor(walking, inside)) do
-		local offsetX, offsetY = walking.x - zone.point.x, walking.y - zone.point.y
-		local inZone = offsetX * offsetX + offsetY * offsetY <= ZONE_RADIUS * ZONE_RADIUS
-			and math.abs(walking.z - zone.point.z) < 2
-		if inZone then
+		local standsIn = inZone(zone, walking)
+		if standsIn then
 			standingIn = zone
 		end
-		-- a ring that was used waits until you step out of it
-		local waitLeft = inZone and used ~= zone.label and math.max(0, WAIT - standing) or nil
-		if jobs then
+		-- a zone that was used waits until you step out of it
+		local waitLeft = standsIn and used ~= zone.label and math.max(0, WAIT - standing) or nil
+		if zone.square then
+			drawSquare(zone, waitLeft ~= nil)
+		elseif jobs then
 			jobs.drawDropOff(zone.point, ZONE_RADIUS, zone.label, waitLeft, "Casino", zone.ceiling)
 		end
 	end
