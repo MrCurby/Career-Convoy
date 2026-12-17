@@ -5,7 +5,7 @@
 -- cashier, hidden inside the casino building. Two models: the room with its door, which collides
 -- as it looks, and the furniture, which collides only with plain blocks for the tables, the slot
 -- machines and the cashier (no edge to get stuck on; stools you walk through).
--- On the big map and the minimap a casino pin marks the entrance (no marker on the ground: the
+-- On the big map and the minimap a pin marks the entrance (no marker on the ground: the
 -- column there is the way in).
 -- It lies across the building behind its entrance (MIDDLE, turned with FACING): its front wall
 -- faces the street like the building's front. It is placed when the map is ready (like the
@@ -45,8 +45,8 @@ local WAIT = 1.5 -- s to stand in the column or the ring
 local LIGHT_COLOR = "1 0.7 0.42 1" -- warm, like old bulbs
 
 local POI = "careerConvoyCasino" -- id and type of the point of interest on the map
-local ICON = "casino" -- big map pin (the game's icon atlas)
-local LIST_ICON = "diceD6" -- big map list (the UI's icon font, other names than the atlas)
+local ICON = "poi_entrance_round" -- big map pin, like the license office's (the game's icon atlas)
+local LIST_ICON = "doorIn" -- big map list (the UI's icon font, other names than the atlas)
 
 local room = nil -- {objects, middle = {x, y, z}, turn (radians), layout = casino_room.json}
 local lights = {} -- the light objects while you are inside
