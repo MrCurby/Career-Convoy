@@ -13,11 +13,11 @@
 --         Stand in it for WAIT s and you are inside, next to the door.
 --   out   the ring on the floor at the door inside: stand in it for WAIT s and you are outside,
 --         in front of the door again.
---   light while you are inside, lights hang over the tables, the machines and the cashier (only
---         then: lights cost frames).
+--   light while you are inside, a light shines from each lamp: over the tables, at the cashier and
+--         on the wall columns (only then: lights cost frames).
 -- casino_room.json (written by the same tool) names the model and says where the ring, the place
--- you arrive at and the lights are, in m in the room: x right, y towards the back wall, seen from
--- the front wall; 0, 0 is the middle of the floor.
+-- you arrive at and the lights are (each with its radius and brightness), in m in the room: x
+-- right, y towards the back wall, seen from the front wall; 0, 0 is the middle of the floor.
 
 local casinoRoom = {}
 
@@ -40,9 +40,7 @@ local ARRIVE_OUT = 3.5 -- m in front of the door: where you come out
 local ZONE_RADIUS = 0.9 -- m: the column outside and the ring inside
 local WAIT = 1.5 -- s to stand in the column or the ring
 
-local LIGHT_RADIUS = 7 -- m
-local LIGHT_BRIGHTNESS = 1.2
-local LIGHT_COLOR = "1 0.86 0.66 1"
+local LIGHT_COLOR = "1 0.7 0.42 1" -- warm, like old bulbs
 
 local room = nil -- {objects, middle = {x, y, z}, turn (radians), layout = casino_room.json}
 local lights = {} -- the light objects while you are inside
@@ -134,8 +132,8 @@ local function lightsOn()
 	for index, spot in ipairs(room.layout.lights or {}) do
 		local light = createObject("PointLight")
 		local position = toWorld(spot[1], spot[2], spot[3])
-		light:setField("radius", 0, tostring(LIGHT_RADIUS))
-		light:setField("brightness", 0, tostring(LIGHT_BRIGHTNESS))
+		light:setField("radius", 0, tostring(spot[4]))
+		light:setField("brightness", 0, tostring(spot[5]))
 		light:setField("color", 0, LIGHT_COLOR)
 		light:setField("castShadows", 0, "0")
 		light:setPosRot(position.x, position.y, position.z, 0, 0, 0, 1)

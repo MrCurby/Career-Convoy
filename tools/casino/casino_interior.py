@@ -32,6 +32,10 @@ ROULETTE = (-4.6, 2.6)
 BLACKJACK = (4.6, 2.9)
 POKER = (1.2, -2.6)
 SLOT_MACHINES_X = (-1.35, -0.45, 0.45, 1.35)  # in a row at the back wall
+# the wooden columns with a lamp on them: (wall, m along it, see on_wall)
+PILASTERS = [(wall, along) for wall, places in (("back", (-6, -2.2, 2.2, 6)), ("front", (-6, -2.2, 2.2, 6)), ("left", (4, 0.6, -2.2)), ("right", (4, 0.6, -2.2))) for along in places]
+WALL_LAMP = [0, -0.3, 2.14]  # m: the light in a column's lamp, built on the wall (see on_wall)
+CASHIER_LAMP = [0, -1.18, 2.42]  # m: the light strip over the cashier's counter
 
 # name: (color, material)
 COLORS = {
@@ -255,10 +259,7 @@ def draw_blackjack_felt():
         angle = math.radians(25 + spot * 130 / 6)
         center = (math.cos(angle) * 1.03, math.sin(angle) * 1.03)
         canvas.ellipse(center, 0.08, 0.08, None, CREAM, 0.008)
-    canvas.text_on_arc((0, 0), 0.8, "BLACKJACK PAYS 3 TO 2", 0.06, CREAM)
     canvas.arc((0, 0), 0.7, 40, 140, CREAM, 0.004)
-    canvas.arc((0, 0), 0.58, 40, 140, CREAM, 0.004)
-    canvas.text_on_arc((0, 0), 0.62, "INSURANCE PAYS 2 TO 1", 0.04, CREAM)
     return canvas.picture()
 
 
@@ -266,7 +267,6 @@ def draw_poker_felt():
     canvas = felt_canvas(stadium(2.56, 1.16))
     canvas.lines(stadium(2.0, 0.66) + stadium(2.0, 0.66)[:1], CREAM, 0.006)
     canvas.lines(stadium(1.92, 0.58) + stadium(1.92, 0.58)[:1], CREAM, 0.003)
-    canvas.text((0, -0.2), "Texas Hold'em", 0.06, CREAM, "serif-italic")
     canvas.text((0, -0.42), "♠  ♥  ♣  ♦", 0.05, CREAM, "symbol")
     for slot in range(5):
         left = -0.19 + slot * 0.095 - 0.035
@@ -829,7 +829,7 @@ def cashier(builder):
     for line_z in (2.5, 3.0):
         box(faces, paint("gold"), (3.06, 0.16, 0.04), (0, -1.24, line_z))
     panel(faces, GLOW, atlas.corners("cashier sign"), (0, -1.312, 2.75), (1, 0, 0), (0, 0, 1), 1.6, 0.3)
-    box(faces, paint("lamp"), (2.8, 0.04, 0.02), (0, -1.18, 2.46))
+    box(faces, paint("lamp"), (2.8, 0.04, 0.02), (CASHIER_LAMP[0], CASHIER_LAMP[1], 2.46))
     # gold bars over the counter, open at the windows
     bar_x = -1.36
     while bar_x <= 1.361:
@@ -961,7 +961,7 @@ def pilaster(builder):
         box(faces, paint("dark wood"), (0.025, 0.02, 2.6), (flute_x, -0.085, 1.75))
     box(faces, paint("gold"), (0.1, 0.02, 0.18), (0, -0.09, 2.05))
     rod(faces, paint("gold"), (0, -0.09, 2.07), (0, -0.27, 2.07), 0.012, sides=8)
-    lathe(faces, paint("lamp"), [(0.03, 0), (0.09, 0.12), (0.085, 0.125), (0.025, 0.005)], (0, -0.27, 2.07), segments=16)
+    lathe(faces, paint("lamp"), [(0.03, 0), (0.09, 0.12), (0.085, 0.125), (0.025, 0.005)], (WALL_LAMP[0], -0.27, 2.07), segments=16)
     return faces
 
 
@@ -1046,6 +1046,11 @@ def bar_lamp(builder, position, width):
     return moved(faces, 0, (position[0], position[1], 0))
 
 
+def wall_point(point, wall, along, room_size):
+    """Where `point` of something built on a wall (see on_wall) is in the room."""
+    return on_wall([(FURNITURE, [[0, 0, 1]], [point], [])], wall, along, room_size)[0][2][0]
+
+
 def on_wall(faces, wall, along, room_size):
     """`faces` built on a wall (+y the wall, -y the room, +x the viewer's right) moved onto the
     room's `wall` ("back", "front", "left", "right"), `along` m along it (x of the back and the
@@ -1094,9 +1099,8 @@ def make_faces(atlas, room_size):
     # one block for the row, from the buttons to the wall, the levers included
     row_left, row_right = SLOT_MACHINES_X[0] - 0.34, SLOT_MACHINES_X[-1] + 0.42
     box(collision, block, (row_right - row_left, 0.76, 2.4), ((row_left + row_right) / 2, depth / 2 - 0.38, 1.2))
-    for wall, places in (("back", (-6, -2.2, 2.2, 6)), ("front", (-6, -2.2, 2.2, 6)), ("left", (4, 0.6, -2.2)), ("right", (4, 0.6, -2.2))):
-        for along in places:
-            furniture += on_wall(pilaster(builder), wall, along, room_size)
+    for wall, along in PILASTERS:
+        furniture += on_wall(pilaster(builder), wall, along, room_size)
     for wall, along, height, name, size in (
         ("back", -4.1, 2.15, "suits", (0.9, 1.15)),
         ("back", 4.1, 2.15, "lucky", (0.9, 1.15)),
@@ -1118,12 +1122,16 @@ def make_faces(atlas, room_size):
 
 
 # where the room's lights hang: over the tables, the slot machines, the cashier and the door
-LIGHTS = [
-    (ROULETTE[0], ROULETTE[1], 2.5),
-    (BLACKJACK[0], BLACKJACK[1] - 0.55, 2.5),
-    (POKER[0], POKER[1], 2.5),
-    (0, 4.4, 2.8),
-    (5.6, CASHIER_Y, 2.8),
-    (-5.4, DOOR_Y + 0.6, 2.8),
-    (0, 0.6, 3.0),
-]
+def lights(room_size):
+    """Where the lights are, one in each lamp: [x, y, z, radius m, brightness]. Bright ones under
+    the table lamps, a softer one at the cashier's lamp, small ones in the wall lamps."""
+    width, depth = room_size[0], room_size[1]
+    result = [
+        [ROULETTE[0], ROULETTE[1], 2.6, 6, 1.6],
+        [BLACKJACK[0], BLACKJACK[1] - 0.55, 2.6, 6, 1.6],
+        [POKER[0], POKER[1], 2.58, 6, 1.6],
+        wall_point(CASHIER_LAMP, "right", CASHIER_Y, room_size) + [4, 1.0],
+    ]
+    for wall, along in PILASTERS:
+        result.append(wall_point(WALL_LAMP, wall, along, room_size) + [3.5, 0.7])
+    return result
