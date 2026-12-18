@@ -76,7 +76,7 @@ button { font-family: inherit; }
 	position: relative; width: 52px; height: 52px; border-radius: 50%; border: none; cursor: pointer;
 	display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800;
 	color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
-	transition: transform 0.12s;
+	transition: transform 0.12s; isolation: isolate; /* its label stays under a chip lying on it */
 }
 .chip::before {
 	content: ""; position: absolute; inset: 4px; border-radius: 50%; border: 3px dashed rgba(255, 255, 255, 0.85);
