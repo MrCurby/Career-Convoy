@@ -7,7 +7,9 @@ file the game reads (base00 > start01 > <node>), material() one entry of a main.
 new_files() and write() put the files in place.
 
 The shapes (box, lathe, tube, ellipsoid, prism, panel) add faces to a list; moved() turns and
-shifts them. Canvas draws a picture in m, Atlas packs many pictures and plain colors into one
+shifts them. A shape's paint is (material, texture point): one color of the atlas. Tubes and the
+sides of prisms also take (material, texture point, grain): grain(along, around) gives the texture
+point of a picture laid along the shape (wood grain), `along` 0..1 for every GRAIN_LENGTH m. Canvas draws a picture in m, Atlas packs many pictures and plain colors into one
 (the model then needs one picture for all of them).
 
 Not run on its own: the scripts import it (sys.path gets this folder).
@@ -21,6 +23,7 @@ import os
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 SUPERSAMPLING = 2  # pictures are drawn this many times larger, then scaled down (smooth edges)
+GRAIN_LENGTH = 1.0  # m of a shape one grain picture covers along it (then it starts again)
 
 
 # == Vectors ==================================================================
@@ -163,13 +166,19 @@ def tube(faces, paint, points, radius, closed=False, sides=10):
         other = cross(tangent, side)
         directions = [add(scaled(side, math.cos(2 * math.pi * step / sides)), scaled(other, math.sin(2 * math.pi * step / sides))) for step in range(sides)]
         rings.append([(add(point, scaled(direction, radius)), direction) for direction in directions])
-    pairs = list(zip(rings, rings[1:])) + ([(rings[-1], rings[0])] if closed else [])
-    for ring_from, ring_to in pairs:
+    pairs = list(zip(rings, rings[1:], points, points[1:])) + ([(rings[-1], rings[0], points[-1], points[0])] if closed else [])
+    for ring_from, ring_to, point_from, point_to in pairs:
+        along = min(1.0, math.dist(point_to, point_from) / GRAIN_LENGTH)
         for step in range(sides):
             following = (step + 1) % sides
             corners = [ring_from[step][0], ring_from[following][0], ring_to[following][0], ring_to[step][0]]
             normals = [ring_from[step][1], ring_from[following][1], ring_to[following][1], ring_to[step][1]]
-            add_face(faces, paint[0], corners, normals, [paint[1]] * 4)
+            if len(paint) > 2:
+                around, around_next = step / sides, (step + 1) / sides
+                texture_points = [paint[2](0, around), paint[2](0, around_next), paint[2](along, around_next), paint[2](along, around)]
+            else:
+                texture_points = [paint[1]] * 4
+            add_face(faces, paint[0], corners, normals, texture_points)
     if not closed:
         for ring, tangent in ((rings[0], scaled(tangents[0], -1)), (rings[-1], tangents[-1])):
             add_face(faces, paint[0], [corner for corner, _ in ring], [tangent] * sides, [paint[1]] * sides)
@@ -252,7 +261,13 @@ def prism(faces, paint, outline, bottom, top, smooth_degrees=40, top_picture=Non
             normals.append(normalized(add(own, neighbour)) if dot(own, neighbour) > limit else own)
         first, second = outline[index], outline[following]
         corners = [[first[0], first[1], bottom], [second[0], second[1], bottom], [second[0], second[1], top], [first[0], first[1], top]]
-        add_face(faces, paint[0], corners, [normals[0], normals[1], normals[1], normals[0]], [paint[1]] * 4)
+        if len(paint) > 2:
+            along = min(1.0, math.hypot(second[0] - first[0], second[1] - first[1]) / GRAIN_LENGTH)
+            upward = min(1.0, (top - bottom) / GRAIN_LENGTH)
+            texture_points = [paint[2](0, 0), paint[2](along, 0), paint[2](along, upward), paint[2](0, upward)]
+        else:
+            texture_points = [paint[1]] * 4
+        add_face(faces, paint[0], corners, [normals[0], normals[1], normals[1], normals[0]], texture_points)
     top_material, texture_point_of = top_picture or (paint[0], lambda point_x, point_y: paint[1])
     flat(faces, top_material, outline, top, texture_point_of)
     flat(faces, paint[0], outline, bottom, lambda point_x, point_y: paint[1], facing_up=False)

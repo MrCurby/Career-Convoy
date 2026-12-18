@@ -17,6 +17,7 @@ import random
 
 import game_models
 from game_models import Canvas, box, ellipsoid, lathe, moved, panel, prism, rod, tube
+from PIL import Image
 
 FURNITURE = "careerConvoy_casinoRoom_furniture"
 METAL = "careerConvoy_casinoRoom_metal"
@@ -46,7 +47,6 @@ COLORS = {
     "light wood": ((154, 100, 52), FURNITURE),
     "door wood": ((84, 32, 22), FURNITURE),
     "cream": ((226, 210, 178), FURNITURE),
-    "leather": ((22, 11, 7), FURNITURE),
     "seat leather": ((107, 16, 32), FURNITURE),
     "black": ((12, 12, 12), FURNITURE),
     "white": ((250, 250, 250), FURNITURE),
@@ -324,6 +324,25 @@ def draw_royal_painting():
     return canvas.picture()
 
 
+def draw_wood_grain():
+    """Dark wood with its grain running across (left to right): for the tables' edges."""
+    width, height = 512, 256
+    choice = random.Random(11)
+    waves = [(choice.uniform(0.004, 0.012), choice.uniform(0, 6.3), choice.uniform(3, 9)) for _ in range(3)]
+    rings = [choice.uniform(0.9, 1.6) for _ in range(height)]
+    image = Image.new("RGB", (width, height))
+    pixels = image.load()
+    for pixel_y in range(height):
+        for pixel_x in range(width):
+            # the grain bends a little along the board
+            bent = pixel_y + sum(amplitude * math.sin(pixel_x * speed + phase) for speed, phase, amplitude in waves)
+            line = 0.5 + 0.5 * math.sin(bent * 0.32 * rings[int(bent) % height])
+            fine = choice.uniform(-0.06, 0.06)
+            shade = 0.72 + 0.28 * line ** 3 + fine
+            pixels[pixel_x, pixel_y] = (int(68 * shade), int(34 * shade), int(17 * shade))
+    return image
+
+
 def draw_dice_painting():
     canvas = gold_border(1.3, 0.9, (11, 42, 74))
     for center, size, turn, pips in (((0.49, 0.43), 0.32, 0.25, [(-1, 1), (0, 0), (1, -1)]), ((0.83, 0.47), 0.32, -0.3, [(-1, -1), (1, -1), (-1, 1), (1, 1)])):
@@ -467,6 +486,7 @@ def add_pictures(atlas):
     """Puts every color and picture of the room's inside into `atlas`."""
     for name, (color, _) in COLORS.items():
         atlas.add_color(name, color)
+    atlas.add("wood grain", draw_wood_grain())
     atlas.add("felt roulette", draw_roulette_felt())
     atlas.add("felt blackjack", draw_blackjack_felt())
     atlas.add("felt poker", draw_poker_felt())
@@ -510,6 +530,10 @@ class Builder:
     def paint(self, name):
         return (COLORS[name][1], self.atlas.color(name))
 
+    def grain(self, name):
+        """A paint with the grain of picture `name` along the shape (tubes, sides of prisms)."""
+        return (FURNITURE, self.atlas.color(name), lambda along, around: self.atlas.point(name, along, around))
+
     def picture_of(self, name, outline):
         """(material, texture_point_of) that lays picture `name` over `outline`'s bounds."""
         left, bottom, width, height = bounds(outline)
@@ -545,10 +569,10 @@ class Builder:
         tube(faces, self.paint(color), [list(point) + [height] for point in outline], radius, closed=True, sides=6)
 
     def table_top(self, faces, base, top, felt, felt_picture):
-        """The dark under part, the wooden top and the felt on it (outlines), with gold trims along
-        the under part, the top's lower edge and around the felt."""
+        """The dark under part, the wooden top (dark wood with its grain) and the felt on it
+        (outlines), with gold trims along the under part, the top's lower edge and around the felt."""
         prism(faces, self.paint("dark wood"), base, 0.7, 0.83)
-        prism(faces, self.paint("wood"), top, 0.81, TABLE_TOP)
+        prism(faces, self.grain("wood grain"), top, 0.81, TABLE_TOP, top_picture=self.picture_of("wood grain", top))
         prism(faces, self.paint("felt"), felt, TABLE_TOP, TABLE_TOP + 0.032, top_picture=self.picture_of(felt_picture, felt))
         self.table_trims(faces, base, top, felt, TABLE_TOP + 0.032)
 
@@ -580,7 +604,7 @@ def roulette(builder):
         rod(faces, paint("chrome"), (-1.3, leg_y, 0.2), (1.3, leg_y, 0.2), 0.014, sides=8)
     builder.table_top(faces, rounded_rectangle(3.0, 1.15, 0.22), rounded_rectangle(3.25, 1.4, 0.3), rounded_rectangle(3.02, 1.17, 0.2), "felt roulette")
     rail = rounded_rectangle(3.13, 1.28, 0.26)
-    tube(faces, paint("leather"), [list(point) + [0.97] for point in rail], 0.055, closed=True)
+    tube(faces, builder.grain("wood grain"), [list(point) + [0.97] for point in rail], 0.055, closed=True)
     builder.ring(faces, "gold", rail, 0.913, 0.012)
     felt_top = TABLE_TOP + 0.032
     # the croupier's rake and the marker on the last winning number
@@ -646,10 +670,10 @@ def blackjack(builder):
     corner_x, corner_y = kidney_corner(1.31, 1.98)
     start = math.atan2(corner_y, corner_x)
     rail = [[math.cos(angle) * 1.31, math.sin(angle) * 1.31, 0.97] for angle in (start + (math.pi - 2 * start) * step / 64 for step in range(65))]
-    tube(faces, paint("leather"), rail, 0.055)
+    tube(faces, builder.grain("wood grain"), rail, 0.055)
     tube(faces, paint("gold"), [[point_x, point_y, 0.913] for point_x, point_y, _ in rail], 0.012, sides=6)
     for end in (rail[0], rail[-1]):
-        ellipsoid(faces, paint("leather"), end, (0.055, 0.055, 0.055), segments=10)
+        ellipsoid(faces, builder.grain("wood grain"), end, (0.055, 0.055, 0.055), segments=10)
     felt_top = TABLE_TOP + 0.032
     # the table's sign on the dealer's side
     box(faces, paint("gold"), (0.05, 0.03, 0.02), (0.36, 0.36, felt_top + 0.01))
@@ -714,7 +738,7 @@ def poker(builder):
     builder.table_trims(faces, stadium(2.85, 1.45), stadium(3.05, 1.65), felt, felt_top)
     builder.ring(faces, "gold", stadium(2.74, 1.34), TABLE_TOP + 0.031, 0.004)
     rail = stadium(2.9, 1.5)
-    tube(faces, paint("leather"), [list(point) + [0.97] for point in rail], 0.055, closed=True)
+    tube(faces, builder.grain("wood grain"), [list(point) + [0.97] for point in rail], 0.055, closed=True)
     builder.ring(faces, "gold", rail, 0.913, 0.012)
     for pedestal_x in (-0.75, 0.75):
         for band_z in (0.1, 0.6):
@@ -1085,7 +1109,7 @@ def on_wall(faces, wall, along, room_size):
     return moved(faces, turn, offset)
 
 
-COLLISION_TOP = 1.03  # m: the tables' blocks you bump into reach up to their padded edge
+COLLISION_TOP = 1.03  # m: the tables' blocks you bump into reach up to their rounded edge
 
 
 def make_faces(atlas, room_size):
