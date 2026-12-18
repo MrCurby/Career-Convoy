@@ -152,7 +152,7 @@ function slots.events.convoy_slotsSpin(player_id, data)
 	machine.spin, machine.stops, machine.bet, machine.win, machine.winLine = machine.spin + 1, stops, bet, win, winLine
 	chips.settle(profiles.ofPlayer(player_id), bet, win)
 	if win >= bet * 50 then
-		util.log("I", "slots", string.format("%s wins %d chips on a %d chip spin", players.name(player_id), win, bet))
+		util.log(string.format("%s wins %d chips on a %d chip slots spin", players.name(player_id), win, bet))
 	end
 	send(player_id)
 end

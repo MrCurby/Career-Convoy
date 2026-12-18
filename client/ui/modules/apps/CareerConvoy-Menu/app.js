@@ -170,7 +170,7 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 	// or nothing to close it): its own page (ui/careerConvoy/casino/<game>/index.html) in a frame over
 	// the screen, in the dialog host. The page and this window talk by postMessage: the game's state
 	// goes in ({type: 'state', state, guideSeen, volume}); the player's clicks come out ({type: 'bet',
-	// chips}, {type: 'action', action}, {type: 'close'}) and go on to careerConvoy_<game>,
+	// chips, spot (roulette)}, {type: 'action', action}, {type: 'close'}) and go on to careerConvoy_<game>,
 	// {type: 'guideSeen'} and {type: 'volume', volume} to careerConvoy_casinoGames; {type: 'ready'}:
 	// the page loaded.
 	$scope.game = null;
@@ -208,7 +208,7 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 		if (!frame || event.source !== frame.contentWindow || !$scope.game) return;
 		var call = null;
 		if (message.type === 'ready') postToGame();
-		else if (message.type === 'bet') call = 'uiBet(' + Number(message.chips) + ')';
+		else if (message.type === 'bet') call = 'uiBet(' + Number(message.chips) + (/^[a-z0-9-]+$/.test(String(message.spot)) ? ', ' + JSON.stringify(message.spot) : '') + ')';
 		else if (message.type === 'action' && /^[a-zA-Z]+$/.test(String(message.action))) call = 'uiAction(' + JSON.stringify(message.action) + ')';
 		else if (message.type === 'close') call = 'uiClose()';
 		if (call) bngApi.engineLua('if careerConvoy_' + $scope.game + ' then careerConvoy_' + $scope.game + '.' + call + ' end');

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- Career-Convoy :: the casino's roulette table (an HTML game, see roulette.js) -->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Roulette</title>
+	<link rel="stylesheet" href="../casino.css">
+	<link rel="stylesheet" href="roulette.css">
+</head>
+<body>
+	<div class="game">
+		<header class="bar">
+			<div class="title">Roulette</div>
+			<div class="balance"><span class="balance-chip"></span><b id="chips">0</b> chips</div>
+			<button class="round-button" id="volumeButton" title="Sound"></button>
+			<button class="round-button" id="helpButton" title="How to play">?</button>
+			<button class="round-button" id="closeButton" title="Get up">&#x2715;</button>
+		</header>
+
+		<main class="felt">
+			<section class="wheel-side">
+				<div class="wheel" id="wheel">
+					<div class="wheel-disc" id="wheelDisc"></div>
+					<div class="ball-track" id="ballTrack"><div class="ball" id="ball"></div></div>
+				</div>
+				<div class="status" id="status">
+					<div class="status-ring" id="statusRing"><span id="statusTime"></span></div>
+					<div class="status-text" id="statusText">Place your bets</div>
+				</div>
+				<div class="history" id="history"></div>
+			</section>
+			<section class="board-side" id="boardSide">
+				<div class="board" id="board"></div>
+				<div class="players" id="players"></div>
+			</section>
+			<div class="banner" id="banner"></div>
+		</main>
+
+		<footer class="controls">
+			<div class="control-row shown">
+				<div class="chip-rack" id="chipRack"></div>
+				<div class="buttons">
+					<button class="button" id="clearButton">Clear</button>
+					<button class="button" id="rebetButton">Rebet</button>
+				</div>
+			</div>
+		</footer>
+
+		<div class="guide" id="guide" hidden>
+			<div class="guide-card">
+				<h1>How to play</h1>
+				<section>
+					<h2>Goal</h2>
+					<p>Guess where the ball lands: 0 to 36.</p>
+				</section>
+				<section>
+					<h2>A round</h2>
+					<p>Pick a chip, then click the table. The first bet starts the timer for everyone. When it runs out, the wheel spins: no more bets.</p>
+				</section>
+				<section>
+					<h2>Payouts</h2>
+					<table class="payouts">
+						<tr><td><b>Number</b></td><td>click a number</td><td>35 to 1</td></tr>
+						<tr><td><b>Split</b></td><td>the line between two numbers</td><td>17 to 1</td></tr>
+						<tr><td><b>Street</b></td><td>the edge below three numbers</td><td>11 to 1</td></tr>
+						<tr><td><b>Corner</b></td><td>where four numbers meet (also 0 to 3)</td><td>8 to 1</td></tr>
+						<tr><td><b>Six line</b></td><td>the edge below, on a line</td><td>5 to 1</td></tr>
+						<tr><td><b>Dozen, column</b></td><td>a 12 field or a 2 to 1 field</td><td>2 to 1</td></tr>
+						<tr><td><b>Red, black</b></td><td>also odd, even, 1-18, 19-36</td><td>1 to 1</td></tr>
+					</table>
+					<p>On 0 all bets but those on 0 lose. At most 100,000 chips per round.</p>
+				</section>
+				<section>
+					<h2>Together</h2>
+					<p>Everyone at the table plays the same round. Each player's chips have their own color. Getting up leaves your bets in play.</p>
+				</section>
+				<button class="button main" id="guideClose">Got it</button>
+			</div>
+		</div>
+	</div>
+	<script src="../casino.js"></script>
+	<script src="roulette.js"></script>
+</body>
+</html>

@@ -613,10 +613,21 @@ def roulette(builder):
     lathe(faces, paint("chrome"), [(0, 0), (0.018, 0), (0.018, 0.012), (0.006, 0.02), (0.006, 0.05), (0.012, 0.058), (0, 0.062)], (0.83, -0.08, felt_top), segments=12)
     for position, count, color in (((0.33, 0.3), 4, "chip red"), ((0.63, 0.15), 6, "chip blue"), ((0.48, -0.05), 3, "chip green"), ((1.03, -0.15), 5, "chip black")):
         builder.chip_stack(faces, position, felt_top, count, color)
-    for stool_x in (-0.1, 0.55, 1.2):
-        builder.stool(stools, (stool_x, -1.05), (0, 0))
+    for seat in roulette_seats():
+        builder.stool(stools, seat, (0, 0))
     faces += moved(roulette_wheel(builder), 0, (WHEEL_X, 0, felt_top))
     return faces, stools
+
+
+def roulette_seats():
+    """The roulette table's seven stools (m from its middle): three along each long side, one at
+    the end away from the wheel."""
+    return [(stool_x, -1.05) for stool_x in (-0.1, 0.55, 1.2)] + [(stool_x, 1.05) for stool_x in (-0.1, 0.55, 1.2)] + [(1.95, 0)]
+
+
+def roulette_seats_in_room():
+    """The roulette stools in the room [x, y] (the table stands as built, see make_faces)."""
+    return [[ROULETTE[0] + seat_x, ROULETTE[1] + seat_y] for seat_x, seat_y in roulette_seats()]
 
 
 def roulette_wheel(builder):

@@ -19,11 +19,12 @@
 --         stand on it for WAIT s and the cashier opens (chips.lua); once more only after you
 --         stepped off it.
 --   blackjack  the same around each stool at the blackjack table: the game opens (blackjack.lua).
+--   roulette  the same around each stool at the roulette table: the table opens (roulette.lua).
 --   slots   the same around the stool of each slot machine: the game opens (slots.lua).
 --   light while you are inside, a light shines from each lamp: over the tables, at the cashier and
 --         on the wall columns (only then: lights cost frames).
 -- casino_room.json (written by the same tool) names the models and says where the exit ring, the
--- place you arrive at, the cashier's rug, the blackjack stools, the slot machines' stools and the lights are (each with its radius and
+-- place you arrive at, the cashier's rug, the blackjack and roulette stools, the slot machines' stools and the lights are (each with its radius and
 -- brightness), in m in the room: x right, y towards the back wall, seen from the front wall; 0, 0
 -- is the middle of the floor.
 
@@ -216,17 +217,13 @@ local function openCashier()
 	end
 end
 
-local function openBlackjack()
-	local blackjack = util.extension("careerConvoy_blackjack")
-	if blackjack then
-		blackjack.open()
-	end
-end
-
-local function openSlots()
-	local slots = util.extension("careerConvoy_slots")
-	if slots then
-		slots.open()
+-- What opens casino game `game` (its extension careerConvoy_<game>).
+local function gameOpener(game)
+	return function()
+		local extension = util.extension("careerConvoy_" .. game)
+		if extension then
+			extension.open()
+		end
 	end
 end
 
@@ -260,10 +257,13 @@ local function zonesFor(walking, inside)
 			})
 		end
 		for seat, middle in ipairs(room.layout.blackjack or {}) do
-			table.insert(zones, seatZone(middle, "Blackjack " .. seat, openBlackjack))
+			table.insert(zones, seatZone(middle, "Blackjack " .. seat, gameOpener("blackjack")))
+		end
+		for seat, middle in ipairs(room.layout.roulette or {}) do
+			table.insert(zones, seatZone(middle, "Roulette " .. seat, gameOpener("roulette")))
 		end
 		for machine, middle in ipairs(room.layout.slots or {}) do
-			table.insert(zones, seatZone(middle, "Slots " .. machine, openSlots))
+			table.insert(zones, seatZone(middle, "Slots " .. machine, gameOpener("slots")))
 		end
 		return zones
 	elseif walking and mayEnter() then

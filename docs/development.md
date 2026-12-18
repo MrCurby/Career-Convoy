@@ -26,9 +26,9 @@ client/                          client mod (packed into Resources/Client/Career
                                    speed limit sign)
   ui/careerConvoy/icons.svg        every icon of the UI apps, in one file (see "Icons" below)
   ui/careerConvoy/wallpapers/      the phone's wallpapers (Settings app), one SVG each
-  ui/careerConvoy/casino/          the casino games, an HTML page each (blackjack/, slots/), shown
-                                   by the menu window in a frame; casino.js and casino.css: what
-                                   every page shares
+  ui/careerConvoy/casino/          the casino games, an HTML page each (blackjack/, slots/,
+                                   roulette/), shown by the menu window in a frame; casino.js and
+                                   casino.css: what every page shares
   levels/west_coast_usa/…          enlarged garage-computer zones (generated, see tools/zones) and
                                    the models of the signs, the billboard posters and the casino room
                                    (art/shapes/careerConvoy/, generated, see tools/signs and
@@ -126,6 +126,7 @@ the client file points there.
 | Casino chips | `chips.lua`, `casinoRoom.lua` | `chips.lua` | Menu: cashier | `convoy_chipsRequest`, `convoy_chipsBuy`, `convoy_chipsCashOut`, `convoy_chips`, `convoy_chipBook`, `convoy_chipBooked` |
 | Blackjack | `blackjack.lua`, `casinoGames.lua`, `casinoRoom.lua` | `blackjack.lua`, `chips.lua` | Menu: game page | `convoy_blackjackOpen`, `convoy_blackjackBet`, `convoy_blackjackAction`, `convoy_blackjackClose`, `convoy_blackjack` |
 | Slots | `slots.lua`, `casinoGames.lua`, `casinoRoom.lua` | `slots.lua`, `chips.lua` | Menu: game page | `convoy_slotsOpen`, `convoy_slotsSpin`, `convoy_slots` |
+| Roulette | `roulette.lua`, `casinoGames.lua`, `casinoRoom.lua` | `roulette.lua`, `chips.lua` | Menu: game page | `convoy_rouletteOpen`, `convoy_rouletteBet`, `convoy_rouletteAction`, `convoy_rouletteClose`, `convoy_roulette` |
 | Licenses | `licenses.lua` | `licenses.lua` | Menu: license shop | `convoy_licensesRequest`, `convoy_licenses`, `convoy_licenseBuy`, `convoy_licenseCharge`, `convoy_licenseChargeResult` |
 | Dialogs | `welcome.lua` | `util.lua` (`util.dialog`) | Menu: dialog | `convoy_dialog` |
 
@@ -301,7 +302,7 @@ Buy ─▶ convoy_chipsBuy {chips} ─▶ server: a booking −chips × $5 in co
 Cash out ─▶ convoy_chipsCashOut {chips} ─▶ server: chips taken at once, a booking +chips × $5
 ```
 
-`chips.lua` on the server keeps per profile the chips and the open bookings in `config/chips.json`, apart from the money (bookings as for loans, `bookings.lua`). Chips are whole, cost $5 each and can't be given to another player; changing is not limited. One purchase at a time. The client's `chips.lua` books with `money.receiveBooking` (kind `chips`) and shows the cashier; `casinoRoom.lua` opens it when you stand on the rug in front of the cashier's windows, marked only by lines around it (`cashier` in `casino_room.json`: two corners of the rug). It opens blackjack the same way from a square at each of the table's five stools (`blackjack` in `casino_room.json`: the stools, from `casino_interior.blackjack_seats`), and the slot machine from a square at the stool of each of the four machines (`slots`, from `casino_interior.slot_machine_stools_in_room`).
+`chips.lua` on the server keeps per profile the chips and the open bookings in `config/chips.json`, apart from the money (bookings as for loans, `bookings.lua`). Chips are whole, cost $5 each and can't be given to another player; changing is not limited. One purchase at a time. The client's `chips.lua` books with `money.receiveBooking` (kind `chips`) and shows the cashier; `casinoRoom.lua` opens it when you stand on the rug in front of the cashier's windows, marked only by lines around it (`cashier` in `casino_room.json`: two corners of the rug). It opens blackjack the same way from a square at each of the table's five stools (`blackjack` in `casino_room.json`: the stools, from `casino_interior.blackjack_seats`), the roulette table from a square at each of its seven stools (`roulette`, from `casino_interior.roulette_seats_in_room`), and the slot machine from a square at the stool of each of the four machines (`slots`, from `casino_interior.slot_machine_stools_in_room`).
 
 ### Blackjack
 
@@ -318,7 +319,7 @@ The page is `ui/careerConvoy/casino/blackjack/index.html` (with `blackjack.css`,
 
 ### Casino game pages
 
-Every casino game is an HTML page, `ui/careerConvoy/casino/<game>/index.html`. The client's `casinoGames.lua` keeps which page is open (one at a time) and the last state the server sent for each game (`casinoGames.receive`, called by the game's own module on its server message); it passes it to the menu window (guihook `CareerConvoyGame` {game, state, guideSeen, volume}, nothing: closed), which shows the page in a frame and talks to it by postMessage: the state in, the player's clicks (`bet`, `action`, `close`) out to `careerConvoy_<game>.uiBet`, `uiAction`, `uiClose`, and `guideSeen` and `volume` to `casinoGames.uiGuideSeen`, `uiVolume`. The game's module (`blackjack.lua`, `slots.lua`) only sends the moves to the server. `casino/casino.js` and `casino/casino.css` hold what every page shares: the bar (title, chips, sound, ? and ✕), the buttons, the banner, the guide, which opens by itself until the player closed it once (`casinoGuidesSeen.<game>` in `state.json`), and the sounds: made in the page with Web Audio (`casino.play(name)`: chips, cards, reels, wins; no sound files), loud, quiet or off with the speaker button, one choice for all games (`casinoVolume` in `state.json`). A new game is a new folder there with its own client and server module.
+Every casino game is an HTML page, `ui/careerConvoy/casino/<game>/index.html`. The client's `casinoGames.lua` keeps which page is open (one at a time) and the last state the server sent for each game (`casinoGames.receive`, called by the game's own module on its server message); it passes it to the menu window (guihook `CareerConvoyGame` {game, state, guideSeen, volume}, nothing: closed), which shows the page in a frame and talks to it by postMessage: the state in, the player's clicks (`bet`, `action`, `close`) out to `careerConvoy_<game>.uiBet`, `uiAction`, `uiClose`, and `guideSeen` and `volume` to `casinoGames.uiGuideSeen`, `uiVolume`. The game's module (`blackjack.lua`, `slots.lua`, `roulette.lua`) only sends the moves to the server; roulette's bet also names its spot (`bet` {chips, spot} becomes `uiBet(chips, spot)`). `casino/casino.js` and `casino/casino.css` hold what every page shares: the bar (title, chips, sound, ? and ✕), the buttons, the chips to bet with (`casino.CHIP_VALUES`, `chipElement`, `chipsOf`), the banner, the guide, which opens by itself until the player closed it once (`casinoGuidesSeen.<game>` in `state.json`), and the sounds: made in the page with Web Audio (`casino.play(name)`: chips, cards, reels, wins; no sound files), loud, quiet or off with the speaker button, one choice for all games (`casinoVolume` in `state.json`). A new game is a new folder there with its own client and server module.
 
 ### Slots
 
@@ -328,6 +329,19 @@ Spin ─▶ convoy_slotsSpin {chips} ─▶ server: the bet staked, three random
 ```
 
 The server's `slots.lua` spins and pays; the page only shows it. Three reels, one line (the middle row); every reel is the same strip of 32 symbols (`REEL`) and stops at random. `PAYS` lists the wins, highest first (any 7, any bar; cherries count from the left), and the first that matches pays the bet times its number. Strip and wins are set to pay back about 95 % (the server test goes through all 32,768 stops and checks 94 to 96 %). The page gets the strip and the wins from the server, so it shows exactly what is played, and which line won (`winLine`). Bets: 1 to 100 in steps (`BETS`). The page (`slots/slots.js`) turns the reels down to the server's stops one after the other; Auto spins 10, 25 or 50 times and stops on a win of 50 times the bet, when the chips run out, or with Stop.
+
+### Roulette
+
+```
+Stool at the roulette table ─▶ convoy_rouletteOpen ─▶ convoy_roulette (the table) to everyone sitting there
+Click on the board ─▶ convoy_rouletteBet {spot, chips} ─▶ server: staked at once; the first bet starts the timer
+Clear, Rebet ─▶ convoy_rouletteAction {action} ─▶ server: your bets back, or your last round's bets again
+Timer up (tick) ─▶ the number is drawn, the wheel turns ─▶ the ball lands: every player's bets are paid
+```
+
+One table for everyone: the server's `roulette.lua` keeps one round, and everyone with the page open (`convoy_rouletteOpen` until `convoy_rouletteClose` or leaving) gets it after every change, with their own chips and which bets are theirs. A European wheel (0 to 36). A bet lies on a spot, a set of numbers (`SPOTS`, 157 of them: named by their numbers like `"17-20"`, or a word like `"red"`, `"dozen1"`, `"column1"`); it pays 36 / (numbers) times the bet, so every spot pays back 36 of 37 (the server test checks each). The round waits until the first bet, then gives `BET_TIME` (20) s for everyone, spins (`SPIN_TIME`, the number is drawn at once and sent, the page turns the wheel to it), shows the result (`RESULT_TIME`) and waits again (`roulette.tick` moves it on). Bets are staked at once and settled when the ball lands, also for players who closed the page or left; a player's bets of one round are at most 100,000 chips. Each player at the table (up to 8) gets a seat, which is the color of their chips on the board.
+
+The page (`roulette/roulette.js`) lays out the board in cells and finds the spot under the mouse: a number, the line between two (split), a crossing (corner), the edge below a column of three (street) or below a line (six line); the covered numbers light up. The guide holds the payouts (there is no room on the board).
 
 The Bank app (`bank.lua`) shows the career's own money history (`career_modules_playerAttributes.getFinancialHistory`, read again only when the money changed), the players for "Send" and `loans.state()`.
 

@@ -15,7 +15,7 @@
 // chips, every card, the dealer's card turning over, a jingle for a win.
 
 (function () {
-	var CHIP_VALUES = [1, 5, 25, 100, 500, 1000, 5000, 25000];
+	var CHIP_VALUES = casino.CHIP_VALUES;
 	var CARD_DELAY = 420; // ms between two cards
 	var TURN_TIME = 650; // ms after the last card until totals and results show (it has turned over)
 	var CARD_GAP = 30; // px between the cards of a hand (they lie over each other)
@@ -41,31 +41,10 @@
 	var formatted = casino.formatted;
 	var hideBanner = casino.hideBanner;
 	var showBanner = casino.showBanner;
+	var chipElement = casino.chipElement;
+	var chipsOf = casino.chipsOf;
 
 	//== Small helpers ========================================================
-
-	function shortValue(value) {
-		return value >= 1000 ? (value / 1000) + 'K' : String(value);
-	}
-
-	function chipElement(value, tag) {
-		var chip = document.createElement(tag || 'div');
-		chip.className = 'chip value-' + value;
-		chip.innerHTML = '<span>' + shortValue(value) + '</span>';
-		return chip;
-	}
-
-	// The chips that make up `count`, biggest first.
-	function chipsOf(count) {
-		var result = [];
-		for (var index = CHIP_VALUES.length - 1; index >= 0; index--) {
-			while (count >= CHIP_VALUES[index] && result.length < 12) {
-				result.push(CHIP_VALUES[index]);
-				count -= CHIP_VALUES[index];
-			}
-		}
-		return result;
-	}
 
 	function cardSize() {
 		var style = getComputedStyle(document.documentElement);

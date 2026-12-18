@@ -1,4 +1,4 @@
-// Career-Convoy :: what every casino game page needs (blackjack/, slots/ load it before their own)
+// Career-Convoy :: what every casino game page needs (blackjack/, slots/, roulette/ load it before their own)
 //
 // A game page runs in a frame of the Career-Convoy menu window and talks to it by postMessage
 // (see app.js there): the game's state comes in ({type: 'state', state, guideSeen, volume}); the
@@ -8,6 +8,9 @@
 // The page has a bar with #volumeButton, #helpButton and #closeButton, a guide #guide with
 // #guideClose and a banner #banner. casino.start(onState) wires them up: onState(state) gets every
 // state; the guide opens by itself with the first one if the player hasn't closed it before.
+//
+// Chips: casino.CHIP_VALUES, the chips there are; chipElement(value) one of them, chipsOf(count) the
+// chips that make up a count (the look: ../casino.css).
 //
 // Sounds: casino.play(name) plays one of SOUNDS, made right here with the browser's Web Audio (no
 // sound files). The speaker button steps through VOLUME_ORDER (loud, quiet, off); the menu window
@@ -35,6 +38,36 @@ var casino = (function () {
 	function formatted(count) {
 		return Number(count || 0).toLocaleString('en-US');
 	}
+
+	//== Chips ================================================================
+
+	var CHIP_VALUES = [1, 5, 25, 100, 500, 1000, 5000, 25000];
+
+	// 25000 -> "25K"
+	function shortValue(value) {
+		return value >= 1000 ? (value / 1000) + 'K' : String(value);
+	}
+
+	function chipElement(value, tag) {
+		var chip = document.createElement(tag || 'div');
+		chip.className = 'chip value-' + value;
+		chip.innerHTML = '<span>' + shortValue(value) + '</span>';
+		return chip;
+	}
+
+	// The chips that make up `count`, biggest first (at most 12).
+	function chipsOf(count) {
+		var result = [];
+		for (var index = CHIP_VALUES.length - 1; index >= 0; index--) {
+			while (count >= CHIP_VALUES[index] && result.length < 12) {
+				result.push(CHIP_VALUES[index]);
+				count -= CHIP_VALUES[index];
+			}
+		}
+		return result;
+	}
+
+	//== The page =============================================================
 
 	function openGuide(open) {
 		document.getElementById('guide').hidden = !open;
@@ -83,7 +116,8 @@ var casino = (function () {
 	}
 
 	// A burst of noise through a band filter: options frequency (of the filter), sweepTo (the filter's
-	// frequency at the end), gain, attack (s until it is loudest; else at once).
+	// frequency at the end), sharpness (the filter's Q: high rings like a hard body; default 0.8),
+	// gain, attack (s until it is loudest; else at once).
 	function noise(start, length, options) {
 		var samples = Math.ceil(audio.sampleRate * length);
 		var buffer = audio.createBuffer(1, samples, audio.sampleRate);
@@ -96,7 +130,7 @@ var casino = (function () {
 		filter.type = 'bandpass';
 		filter.frequency.setValueAtTime(options.frequency || 2000, start);
 		if (options.sweepTo) filter.frequency.exponentialRampToValueAtTime(options.sweepTo, start + length);
-		filter.Q.value = 0.8;
+		filter.Q.value = options.sharpness || 0.8;
 		if (options.attack) {
 			envelope.gain.setValueAtTime(0.0001, start);
 			envelope.gain.exponentialRampToValueAtTime(options.gain || 0.3, start + options.attack);
@@ -108,6 +142,14 @@ var casino = (function () {
 		filter.connect(envelope);
 		envelope.connect(output);
 		source.start(start);
+	}
+
+	// A small hard ball hitting wood: a sharp click and the short ring of the wood (loudness: gain).
+	function woodClack(start, gain) {
+		var body = 1900 + Math.random() * 500;
+		noise(start, 0.012, {frequency: 4500, gain: gain});
+		noise(start, 0.045, {frequency: body, sharpness: 18, gain: gain * 2.2});
+		noise(start, 0.03, {frequency: body * 1.7, sharpness: 14, gain: gain * 1.2});
 	}
 
 	// Notes one after the other, `step` s apart.
@@ -128,6 +170,8 @@ var casino = (function () {
 		card: function (now) { noise(now, 0.28, {frequency: 1400, sweepTo: 500, gain: 0.22, attack: 0.07}); },
 		flip: function (now) { noise(now, 0.07, {frequency: 3200, gain: 0.25}); noise(now + 0.09, 0.06, {frequency: 2600, gain: 0.2}); },
 		tick: function (now) { noise(now, 0.025, {frequency: 1500, gain: 0.18}); },
+		// the ball hopping between the pockets: a hard click on wood
+		bounce: function (now) { woodClack(now, 0.18); },
 		stop: function (now) {
 			tone(150, now, 0.14, {type: 'sine', gain: 0.5, slideTo: 70});
 			noise(now, 0.05, {frequency: 900, gain: 0.35});
@@ -185,6 +229,6 @@ var casino = (function () {
 
 	return {
 		post: post, formatted: formatted, openGuide: openGuide, showBanner: showBanner, hideBanner: hideBanner,
-		play: play, start: start
+		play: play, start: start, CHIP_VALUES: CHIP_VALUES, shortValue: shortValue, chipElement: chipElement, chipsOf: chipsOf
 	};
 })();

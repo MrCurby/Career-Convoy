@@ -31,6 +31,7 @@
 --   chips        casino chips: how many each player has, buying and cashing out
 --   blackjack    the casino's blackjack table: the server deals and checks every move
 --   slots        the casino's slot machines: the server spins and pays
+--   roulette     the casino's roulette table, shared by everyone: the server takes bets and spins
 --   payouts      the pay of finished jobs, credited exactly once
 --   jobs         the shared list of jobs: every job goes to one player
 --
@@ -83,6 +84,7 @@ local MODULES = {
 	"chips",
 	"blackjack",
 	"slots",
+	"roulette",
 	"payouts",
 	"jobs",
 }

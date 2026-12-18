@@ -965,6 +965,103 @@ do
 	leave(23)
 end
 
+--== Roulette: one table for everyone, bets until the wheel spins, every spot pays back 36 of 37 ==
+do
+	local roulette = require("careerConvoy.roulette")
+	local realNumber = roulette.randomNumber
+	local function readChips(profile)
+		local file = io.open(chipsFile)
+		local text = file:read("*a")
+		file:close()
+		return json.decode(text).profiles[profile]
+	end
+	local function table24()
+		return lastTo(24, "convoy_roulette")
+	end
+	local function table25()
+		return lastTo(25, "convoy_roulette")
+	end
+	local function bet(id, spot, count)
+		convoy_rouletteBet(id, json.encode({ spot = spot, chips = count }))
+	end
+	local function seconds(count)
+		for _ = 1, count do
+			fakeTime = fakeTime + 1
+			convoy_tick()
+		end
+	end
+
+	-- every spot: what one chip brings back over the 37 numbers
+	local spots, fair = 0, true
+	for spot in pairs(roulette.spots()) do
+		local back = 0
+		for number = 0, 36 do
+			back = back + roulette.payout(spot, 1, number)
+		end
+		spots = spots + 1
+		fair = fair and back == 36
+	end
+	check(spots == 157 and fair, "roulette: 157 spots, each pays back 36 of 37 (" .. spots .. ")")
+	check(roulette.payout("17", 10, 17) == 360 and roulette.payout("17-20", 10, 20) == 180, "roulette: a number pays 35 to 1, a split 17 to 1")
+	check(roulette.payout("red", 10, 1) == 20 and roulette.payout("red", 10, 0) == 0, "roulette: red pays 1 to 1, the 0 loses")
+	check(roulette.payout("column1", 10, 34) == 30 and roulette.payout("0-1-2-3", 10, 0) == 90, "roulette: a column pays 2 to 1, the first four 8 to 1")
+
+	join(24, "Rosa")
+	join(25, "Timo")
+	for _, id in ipairs({ 24, 25 }) do
+		convoy_chipsBuy(id, json.encode({ chips = 1000 }))
+		convoy_chipBooked(id, json.encode({ id = lastTo(id, "convoy_chipBook").id, ok = true }))
+	end
+	bet(24, "17", 10)
+	check(table24() == nil, "roulette: no bets without the table open")
+	convoy_rouletteOpen(24, "{}")
+	convoy_rouletteOpen(25, "{}")
+	check(table24().phase == "waiting" and #table24().players == 2 and table24().players[1].seat ~= table24().players[2].seat, "roulette: both sit at the table, each with a color")
+
+	bet(24, "17", 10)
+	bet(24, "red", 50)
+	check(table25().phase == "betting" and table25().secondsLeft == 20 and #table25().bets == 2, "roulette: the first bet starts the timer, everyone sees it")
+	check(table24().chips == 940 and readChips("rosa").staked == 60, "roulette: a bet is staked at once")
+	bet(25, "nine", 10)
+	bet(25, "black", 0)
+	bet(25, "black", 1001)
+	check(#table25().bets == 2 and table25().chips == 1000, "roulette: only real spots and counts")
+
+	bet(25, "black", 100)
+	seconds(5)
+	convoy_rouletteAction(25, json.encode({ action = "clear" }))
+	check(table25().chips == 1000 and readChips("timo").staked == 0 and #table25().bets == 2, "roulette: clear gives your bets back")
+	bet(25, "black", 100)
+	leave(25)
+	check(#table24().players == 2, "roulette: who leaves keeps their bets on the felt")
+
+	roulette.randomNumber = function()
+		return 17
+	end
+	seconds(14)
+	check(table24().phase == "betting", "roulette: bets until the time is up")
+	seconds(1)
+	check(table24().phase == "spinning" and table24().number == 17, "roulette: then the wheel spins")
+	bet(24, "17", 10)
+	check(table24().message == "No more bets." and table24().chips == 940, "roulette: no bets while it spins")
+
+	seconds(8)
+	local state = table24()
+	check(state.phase == "result" and state.history[1] == 17, "roulette: the ball landed")
+	check(state.chips == 940 + 360 and readChips("rosa").staked == 0, "roulette: 17 pays 35 to 1, red loses on the black 17")
+	check(readChips("timo").chips == 1100 and readChips("timo").staked == 0, "roulette: a bet of a player who left is settled too")
+	seconds(6)
+	check(table24().phase == "waiting" and #table24().bets == 0 and #table24().players == 1 and table24().canRebet, "roulette: the next round waits")
+
+	convoy_rouletteAction(24, json.encode({ action = "rebet" }))
+	check(#table24().bets == 2 and table24().chips == 1300 - 60, "roulette: rebet puts the last round's bets back")
+	convoy_rouletteAction(24, json.encode({ action = "clear" }))
+	bet(24, "17", 2000)
+	check(table24().message == "Not enough chips." and table24().chips == 1300, "roulette: not more than you have")
+	roulette.randomNumber = realNumber
+	leave(24)
+end
+
 --== Jobs ==
 do
 	local function offer(from, pay, tier)
