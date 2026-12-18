@@ -216,6 +216,10 @@ grep -i -E "careerConvoy|Instability|FATAL" ~/.local/share/BeamNG/BeamNG.drive/c
 
 Logs can contain your user name and folder paths. Check before you post.
 
+## License
+
+Career-Convoy is free to use on any BeamMP server, and you may change it for your own servers. Publishing a changed version needs our permission: ask on [Discord](https://discord.gg/29393BNWBt). We're happy to allow reworks and add-ons with real work in them. Details: [LICENSE](LICENSE).
+
 ## Credits
 
 Career-Convoy is a community mod and is not affiliated with BeamNG GmbH or the BeamMP team.
