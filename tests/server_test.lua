@@ -872,6 +872,99 @@ do
 	blackjack.shuffle = realShuffle
 end
 
+--== Slots: the server spins, pays by the table and pays back about 95 % ==
+do
+	local slots = require("careerConvoy.slots")
+	local realStop = slots.randomStop
+	local reel = slots.reel()
+	-- the next spin stops on these symbols (the first stop of each on the strip)
+	local function stopOn(symbols)
+		local stops = {}
+		for index, symbol in ipairs(symbols) do
+			for stop, onReel in ipairs(reel) do
+				if onReel == symbol and not stops[index] then
+					stops[index] = stop
+				end
+			end
+		end
+		local next = 0
+		slots.randomStop = function()
+			next = next + 1
+			return stops[next]
+		end
+	end
+	local function readChips()
+		local file = io.open(chipsFile)
+		local text = file:read("*a")
+		file:close()
+		return json.decode(text).profiles.lena
+	end
+	local function machine23()
+		return lastTo(23, "convoy_slots")
+	end
+	local function spin(count)
+		convoy_slotsSpin(23, json.encode({ chips = count }))
+		return machine23()
+	end
+
+	-- every stop of the three reels: what goes in against what comes back
+	local paid, spins = 0, 0
+	for first = 1, #reel do
+		for second = 1, #reel do
+			for third = 1, #reel do
+				paid = paid + slots.paysFor({ reel[first], reel[second], reel[third] })
+				spins = spins + 1
+			end
+		end
+	end
+	check(paid / spins > 0.94 and paid / spins < 0.96, "slots: the machine pays back 94 to 96 % (" .. paid / spins .. ")")
+
+	join(23, "Lena")
+	convoy_chipsBuy(23, json.encode({ chips = 20000 }))
+	convoy_chipBooked(23, json.encode({ id = lastTo(23, "convoy_chipBook").id, ok = true }))
+	convoy_slotsOpen(23, "{}")
+	check(machine23().chips == 20000 and #machine23().reel == 32 and machine23().spin == 0, "slots: the machine with your chips and its reel")
+
+	stopOn({ "lemon", "star", "bar" })
+	local state = spin(100)
+	check(state.chips == 19900 and state.win == 0 and state.spin == 1 and readChips().staked == 0, "slots: a losing spin takes the bet")
+	check(reel[state.stops[1]] == "lemon" and reel[state.stops[3]] == "bar", "slots: the page gets where the reels stopped")
+
+	stopOn({ "redSeven", "redSeven", "redSeven" })
+	state = spin(5)
+	check(state.chips == 19900 - 5 + 5000 and state.win == 5000 and state.winLine == 1, "slots: three red 7s pay 1000 times the bet")
+
+	stopOn({ "blueSeven", "redSeven", "blueSeven" })
+	state = spin(10)
+	check(state.win == 750, "slots: three mixed 7s pay 75 times")
+
+	stopOn({ "bar", "doubleBar", "bar" })
+	check(spin(10).win == 100, "slots: three mixed bars pay 10 times")
+
+	stopOn({ "cherries", "cherries", "lemon" })
+	check(spin(10).win == 50, "slots: two cherries from the left pay 5 times")
+
+	stopOn({ "lemon", "cherries", "cherries" })
+	check(spin(10).win == 0, "slots: cherries only count from the left")
+
+	before = machine23().chips
+	stopOn({ "lemon", "lemon", "lemon" })
+	spin(7)
+	spin(-5)
+	spin(250)
+	check(machine23().chips == before and machine23().spin == 6, "slots: only the bets of the list")
+	stopOn({ "lemon", "star", "bar" })
+	while machine23().chips >= 100 do
+		stopOn({ "lemon", "star", "bar" })
+		spin(100)
+	end
+	before = machine23().chips
+	state = spin(100)
+	check(state.message == "Not enough chips." and state.chips == before and readChips().staked == 0, "slots: not enough chips, no spin")
+	slots.randomStop = realStop
+	leave(23)
+end
+
 --== Jobs ==
 do
 	local function offer(from, pay, tier)

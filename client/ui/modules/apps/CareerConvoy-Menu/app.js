@@ -166,22 +166,24 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 			JSON.stringify(String(dialog.kind || "")) + ', ' + JSON.stringify(String(button.action || "")) + ') end');
 	};
 
-	// A casino game (guihook "CareerConvoyGame" from e.g. blackjack.lua: {game, state, guideSeen}, or
-	// nothing to close it): its own page (ui/careerConvoy/casino/<game>/index.html) in a frame over
-	// the screen, in the dialog host. The page and this window talk by postMessage: the table goes in
-	// ({type: 'state', state, guideSeen}); the player's clicks come out ({type: 'bet', chips},
-	// {type: 'action', action}, {type: 'close'}, {type: 'guideSeen'}) and go on to careerConvoy_<game>;
-	// {type: 'ready'}: the page loaded.
+	// A casino game (guihook "CareerConvoyGame" from casinoGames.lua: {game, state, guideSeen, volume},
+	// or nothing to close it): its own page (ui/careerConvoy/casino/<game>/index.html) in a frame over
+	// the screen, in the dialog host. The page and this window talk by postMessage: the game's state
+	// goes in ({type: 'state', state, guideSeen, volume}); the player's clicks come out ({type: 'bet',
+	// chips}, {type: 'action', action}, {type: 'close'}) and go on to careerConvoy_<game>,
+	// {type: 'guideSeen'} and {type: 'volume', volume} to careerConvoy_casinoGames; {type: 'ready'}:
+	// the page loaded.
 	$scope.game = null;
 	$scope.gameUrl = null;
 	var gameState = null;
 	var guideSeen = false;
+	var gameVolume = 'loud';
 	function gameFrame() {
 		return (dialogHost || $element[0]).querySelector('.convoy-menu-game');
 	}
 	function postToGame() {
 		var frame = gameFrame();
-		if (frame && frame.contentWindow && gameState) frame.contentWindow.postMessage({type: 'state', state: gameState, guideSeen: guideSeen}, '*');
+		if (frame && frame.contentWindow && gameState) frame.contentWindow.postMessage({type: 'state', state: gameState, guideSeen: guideSeen, volume: gameVolume}, '*');
 	}
 	onHook('CareerConvoyGame', function (event, data) {
 		$scope.$evalAsync(function () {
@@ -196,6 +198,7 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 			}
 			gameState = data.state || null;
 			guideSeen = data.guideSeen === true;
+			gameVolume = data.volume || 'loud';
 			setTimeout(postToGame, 0);
 		});
 	});
@@ -208,8 +211,12 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 		else if (message.type === 'bet') call = 'uiBet(' + Number(message.chips) + ')';
 		else if (message.type === 'action' && /^[a-zA-Z]+$/.test(String(message.action))) call = 'uiAction(' + JSON.stringify(message.action) + ')';
 		else if (message.type === 'close') call = 'uiClose()';
-		else if (message.type === 'guideSeen') call = 'uiGuideSeen()';
 		if (call) bngApi.engineLua('if careerConvoy_' + $scope.game + ' then careerConvoy_' + $scope.game + '.' + call + ' end');
+		if (message.type === 'guideSeen') bngApi.engineLua('if careerConvoy_casinoGames then careerConvoy_casinoGames.uiGuideSeen(' + JSON.stringify($scope.game) + ') end');
+		if (message.type === 'volume' && /^(loud|quiet|off)$/.test(String(message.volume))) {
+			gameVolume = message.volume;
+			bngApi.engineLua('if careerConvoy_casinoGames then careerConvoy_casinoGames.uiVolume(' + JSON.stringify(message.volume) + ') end');
+		}
 	}
 	window.addEventListener('message', onGameMessage);
 	$scope.$on('$destroy', function () { window.removeEventListener('message', onGameMessage); });
@@ -530,5 +537,5 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 	// fetch an open dialog (e.g. if it arrived while the main menu had hidden the apps)
 	bngApi.engineLua('if careerConvoy_welcome then careerConvoy_welcome.uiRequestDialog() end');
 	// and an open casino game
-	bngApi.engineLua('if careerConvoy_blackjack then careerConvoy_blackjack.uiRequest() end');
+	bngApi.engineLua('if careerConvoy_casinoGames then careerConvoy_casinoGames.uiRequest() end');
 }]);

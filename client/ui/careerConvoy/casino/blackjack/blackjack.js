@@ -1,20 +1,18 @@
 // Career-Convoy :: the casino's blackjack table (the HTML page)
 //
 // Only shows the table and sends what the player clicks: the server deals and checks every move
-// (Resources/Server/.../blackjack.lua). The page runs in a frame of the Career-Convoy menu window
-// and talks to it by postMessage (see app.js there):
-//   in   {type: 'state', state, guideSeen}   guideSeen: the player closed the guide before (else it
-//                                  opens by itself); the table: chips, roundMax, round (counts the
-//                                  rounds), phase ("bet", "insurance", "play"),
-//                                  dealer {cards, total}, hands [{cards, bet, total, soft, doubled,
-//                                  result, back}], active, insurance, payout, actions {hit: true, ...}
-//   out  {type: 'ready'}  {type: 'bet', chips}  {type: 'action', action}  {type: 'close'}
-//        {type: 'guideSeen'} (the guide was closed: it no longer opens by itself)
+// (Resources/Server/.../blackjack.lua). Talking to the menu window, the bar, the guide and the
+// banner: ../casino.js.
+//   in   the table: chips, roundMax, round (counts the rounds), phase ("bet", "insurance", "play"),
+//        dealer {cards, total}, hands [{cards, bet, total, soft, doubled, result, back}], active,
+//        insurance, payout, actions {hit: true, ...}
+//   out  {type: 'bet', chips}  {type: 'action', action}
 // Cards are codes like "AS" or "10H" ("??": the dealer's card face down). Every round has a fresh
 // deck, so within a round a code is one card on the table: each card is one element, found by its
 // code (a new round number clears the felt first). A new
 // table is played out step by step (CARD_DELAY apart): cards fly from the shoe to their place,
-// the dealer's card turns over, and the result shows when the last card lies.
+// the dealer's card turns over, and the result shows when the last card lies. Sounds (casino.play):
+// chips, every card, the dealer's card turning over, a jingle for a win.
 
 (function () {
 	var CHIP_VALUES = [1, 5, 25, 100, 500, 1000, 5000, 25000];
@@ -40,29 +38,11 @@
 	var firstTable = true; // the first table after the page opened lies there at once
 	var bet = 0; // the bet being put together
 	var lastBet = 0;
-	var guideChecked = false; // the first table said whether the guide opens by itself
-
-	//== Talking to the menu window ===========================================
-
-	function post(message) {
-		if (window.parent && window.parent !== window) window.parent.postMessage(message, '*');
-	}
-
-	window.addEventListener('message', function (event) {
-		var message = event.data || {};
-		if (message.type !== 'state' || !message.state) return;
-		if (!guideChecked) {
-			guideChecked = true;
-			if (!message.guideSeen) openGuide(true);
-		}
-		receive(message.state);
-	});
+	var formatted = casino.formatted;
+	var hideBanner = casino.hideBanner;
+	var showBanner = casino.showBanner;
 
 	//== Small helpers ========================================================
-
-	function formatted(count) {
-		return Number(count || 0).toLocaleString('en-US');
-	}
 
 	function shortValue(value) {
 		return value >= 1000 ? (value / 1000) + 'K' : String(value);
@@ -208,6 +188,7 @@
 		var codes = Object.keys(cardElements);
 		if (!codes.length) return;
 		steps.push(function () {
+			casino.play('card');
 			codes.forEach(function (code, index) {
 				var element = cardElements[code];
 				setTimeout(function () {
@@ -227,6 +208,7 @@
 	function dealStep(code, handIndex, faceDown) {
 		steps.push(function () {
 			var element = newCard(code);
+			casino.play('card');
 			if (handIndex === null) shown.dealer.push(code);
 			else {
 				while (shown.hands.length <= handIndex) shown.hands.push([]);
@@ -279,6 +261,7 @@
 				shown.dealer[1] = hole;
 				setFace(element, hole);
 				turnUp(element);
+				casino.play('flip');
 			});
 		}
 		dealerCards.forEach(function (code, index) {
@@ -355,7 +338,7 @@
 			var hand = hands[handIndex];
 			if (!hand) return;
 			var handInfo = document.createElement('div');
-			handInfo.className = 'hand-handInfo' + (table.phase === 'play' && hands.length > 1 && table.active === handIndex + 1 ? ' active' : '');
+			handInfo.className = 'hand-info' + (table.phase === 'play' && hands.length > 1 && table.active === handIndex + 1 ? ' active' : '');
 			handInfo.style.left = handMiddle(handIndex, shown.hands.length) + 'px';
 			handInfo.style.top = (handsTop() + cardSize().height + 14) + 'px';
 			var complete = !busy && codes.length === hand.cards.length;
@@ -378,21 +361,14 @@
 		});
 	}
 
-	function hideBanner() {
-		document.getElementById('banner').className = 'banner';
-	}
-
-	function showBanner(text, kind) {
-		var banner = document.getElementById('banner');
-		banner.textContent = text;
-		banner.className = 'banner shown ' + (kind || '');
-	}
-
 	// The round's end: what came back against what was bet.
 	function showResult() {
 		var staked = (table.insurance || 0);
 		table.hands.forEach(function (hand) { staked += hand.bet; });
 		var back = table.payout || 0;
+		if (table.hands.length === 1 && table.hands[0].result === 'blackjack') casino.play('bigWin');
+		else if (back > staked) casino.play('win');
+		else if (back < staked) casino.play('lose');
 		if (table.hands.length === 1 && table.hands[0].result === 'blackjack') showBanner('Blackjack! +' + formatted(back - staked));
 		else if (back > staked) showBanner('You win +' + formatted(back - staked));
 		else if (back === staked) showBanner('Push', 'push');
@@ -468,6 +444,7 @@
 	function addChip(value) {
 		if (busy || bet + value > betLimit()) return;
 		bet += value;
+		casino.play('chip');
 		clearFelt();
 		updateControls();
 	}
@@ -481,42 +458,35 @@
 	});
 
 	document.getElementById('clearButton').addEventListener('click', function () {
+		casino.play('click');
 		bet = 0;
 		updateControls();
 	});
 	document.getElementById('rebetButton').addEventListener('click', function () {
 		if (busy) return;
 		bet = Math.min(lastBet, betLimit());
+		casino.play('chip');
 		clearFelt();
 		updateControls();
 	});
 	document.getElementById('dealButton').addEventListener('click', function () {
 		if (bet < 1 || busy) return;
+		casino.play('click');
 		lastBet = bet;
-		post({type: 'bet', chips: bet});
+		casino.post({type: 'bet', chips: bet});
 		bet = 0;
 		hideBanner();
 		updateControls();
 	});
 	document.querySelectorAll('[data-action]').forEach(function (button) {
 		button.addEventListener('click', function () {
-			if (!busy && !button.disabled) post({type: 'action', action: button.dataset.action});
+			if (busy || button.disabled) return;
+			casino.play('click');
+			casino.post({type: 'action', action: button.dataset.action});
 		});
 	});
 
-	//== The guide and getting up =============================================
-
-	function openGuide(open) {
-		document.getElementById('guide').hidden = !open;
-	}
-	document.getElementById('helpButton').addEventListener('click', function () { openGuide(true); });
-	document.getElementById('guideClose').addEventListener('click', function () {
-		openGuide(false);
-		post({type: 'guideSeen'});
-	});
-	document.getElementById('closeButton').addEventListener('click', function () { post({type: 'close'}); });
-
 	window.addEventListener('resize', layout);
 	updateControls();
-	post({type: 'ready'});
+	casino.start(receive);
 })();

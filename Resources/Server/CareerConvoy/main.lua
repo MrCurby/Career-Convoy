@@ -30,6 +30,7 @@
 --   licenses     job licenses for sale, and who owns which
 --   chips        casino chips: how many each player has, buying and cashing out
 --   blackjack    the casino's blackjack table: the server deals and checks every move
+--   slots        the casino's slot machines: the server spins and pays
 --   payouts      the pay of finished jobs, credited exactly once
 --   jobs         the shared list of jobs: every job goes to one player
 --
@@ -81,6 +82,7 @@ local MODULES = {
 	"licenses",
 	"chips",
 	"blackjack",
+	"slots",
 	"payouts",
 	"jobs",
 }

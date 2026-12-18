@@ -32,6 +32,7 @@ ROULETTE = (-4.6, 2.6)
 BLACKJACK = (4.6, 2.9)
 POKER = (1.2, -2.6)
 SLOT_MACHINES_X = (-1.35, -0.45, 0.45, 1.35)  # in a row at the back wall
+SLOT_STOOL = 0.85  # m in front of a slot machine's middle: its stool
 # the wooden columns with a lamp on them: (wall, m along it, see on_wall)
 PILASTERS = [(wall, along) for wall, places in (("back", (-6, -2.2, 2.2, 6)), ("front", (-6, -2.2, 2.2, 6)), ("left", (4, 0.6, -2.2)), ("right", (4, 0.6, -2.2))) for along in places]
 WALL_LAMP = [0, -0.3, 2.14]  # m: the light in a column's lamp, built on the wall (see on_wall)
@@ -690,6 +691,14 @@ def blackjack_seats_in_room():
     return [[BLACKJACK[0] - seat_x, BLACKJACK[1] - seat_y] for seat_x, seat_y in blackjack_seats()]
 
 
+SLOT_MACHINE_FRONT = 0.76  # m from the back wall to the front of the slot machines (their block)
+
+
+def slot_machine_stools_in_room(depth):
+    """The stool in front of each slot machine [x, y] (the machines stand at the back wall)."""
+    return [[machine_x, depth / 2 - SLOT_MACHINE_FRONT / 2 - SLOT_STOOL] for machine_x in SLOT_MACHINES_X]
+
+
 def poker(builder):
     """(the table, its nine stools); the dealer at +y."""
     faces, stools = [], []
@@ -805,7 +814,7 @@ def slot_machine(builder, machine):
     rod(faces, paint("chrome"), (0.31, 0, 1.15), (0.36, 0, 1.15), 0.035)
     rod(faces, paint("chrome"), (0.385, 0, 1.15), (0.385, 0, 1.5), 0.012, sides=8)
     ellipsoid(faces, paint("chip red"), (0.385, 0, 1.52), (0.04, 0.04, 0.04), segments=12)
-    builder.stool(faces, (0, -0.85), (0, 0))
+    builder.stool(faces, (0, -SLOT_STOOL), (0, 0))
     return faces
 
 
@@ -1106,10 +1115,10 @@ def make_faces(atlas, room_size):
     box(booth, block, (3.04, 1.5, 3.0), (0, -0.75, 1.5))  # with the foot rail
     collision += on_wall(booth, "right", CASHIER_Y, room_size)
     for machine, machine_x in enumerate(SLOT_MACHINES_X):
-        furniture += moved(slot_machine(builder, machine), 0, (machine_x, depth / 2 - 0.38, 0))
+        furniture += moved(slot_machine(builder, machine), 0, (machine_x, depth / 2 - SLOT_MACHINE_FRONT / 2, 0))
     # one block for the row, from the buttons to the wall, the levers included
     row_left, row_right = SLOT_MACHINES_X[0] - 0.34, SLOT_MACHINES_X[-1] + 0.42
-    box(collision, block, (row_right - row_left, 0.76, 2.4), ((row_left + row_right) / 2, depth / 2 - 0.38, 1.2))
+    box(collision, block, (row_right - row_left, SLOT_MACHINE_FRONT, 2.4), ((row_left + row_right) / 2, depth / 2 - SLOT_MACHINE_FRONT / 2, 1.2))
     for wall, along in PILASTERS:
         furniture += on_wall(pilaster(builder), wall, along, room_size)
     for wall, along, height, name, size in (

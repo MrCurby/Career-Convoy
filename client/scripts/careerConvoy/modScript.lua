@@ -14,7 +14,9 @@
 --   money          money transfers between players (/pay, the Bank app), each booked exactly once
 --   loans          loans from the bank, paid back by the hour of play (the Bank app)
 --   chips          the casino's cashier: buying chips and cashing them out
+--   casinoGames    the page of the casino game you play (an HTML game over the screen)
 --   blackjack      the casino's blackjack table: passes the HTML game's moves to the server
+--   slots          the casino's slot machines: passes the HTML game's bets to the server
 --   environment    time of day from the server, environment locked in the pause menu
 --   menu           settings in the Career-Convoy menu (traffic, options) – apply to everyone;
 --                  menu key
@@ -79,7 +81,9 @@ loadPersistent("careerConvoy/couplings")
 loadPersistent("careerConvoy/money")
 loadPersistent("careerConvoy/loans")
 loadPersistent("careerConvoy/chips")
+loadPersistent("careerConvoy/casinoGames")
 loadPersistent("careerConvoy/blackjack")
+loadPersistent("careerConvoy/slots")
 loadPersistent("careerConvoy/environment")
 loadPersistent("careerConvoy/menu")
 loadPersistent("careerConvoy/players")
