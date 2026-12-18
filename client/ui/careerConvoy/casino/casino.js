@@ -9,6 +9,8 @@
 // #guideClose and a banner #banner. casino.start(onState) wires them up: onState(state) gets every
 // state; the guide opens by itself with the first one if the player hasn't closed it before.
 //
+// Lists from the server: casino.list(value) (the server sends an empty one as an object).
+//
 // Chips: casino.CHIP_VALUES, the chips there are; chipElement(value) one of them, chipsOf(count) the
 // chips that make up a count (the look: ../casino.css).
 //
@@ -65,6 +67,11 @@ var casino = (function () {
 			}
 		}
 		return result;
+	}
+
+	// A list from the server: the server sends an empty one as an object ({}), which becomes [].
+	function list(value) {
+		return Array.isArray(value) ? value : [];
 	}
 
 	//== The page =============================================================
@@ -228,7 +235,7 @@ var casino = (function () {
 	}
 
 	return {
-		post: post, formatted: formatted, openGuide: openGuide, showBanner: showBanner, hideBanner: hideBanner,
+		post: post, list: list, formatted: formatted, openGuide: openGuide, showBanner: showBanner, hideBanner: hideBanner,
 		play: play, start: start, CHIP_VALUES: CHIP_VALUES, shortValue: shortValue, chipElement: chipElement, chipsOf: chipsOf
 	};
 })();

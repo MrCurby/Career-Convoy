@@ -148,16 +148,11 @@
 		return codes;
 	}
 
-	// A list from the server (an empty one may come as an object).
-	function list(value) {
-		return Array.isArray(value) ? value : [];
-	}
-
 	function normalized(state) {
 		state.dealer = state.dealer || {};
-		state.dealer.cards = list(state.dealer.cards);
-		state.hands = list(state.hands);
-		state.hands.forEach(function (hand) { hand.cards = list(hand.cards); });
+		state.dealer.cards = casino.list(state.dealer.cards);
+		state.hands = casino.list(state.hands);
+		state.hands.forEach(function (hand) { hand.cards = casino.list(hand.cards); });
 		state.actions = state.actions || {};
 		return state;
 	}

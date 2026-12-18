@@ -222,7 +222,7 @@
 		if (!table) return;
 		var piles = {}; // spot -> seat -> {chips, mine}
 		var order = [];
-		(table.bets || []).forEach(function (bet) {
+		table.bets.forEach(function (bet) {
 			if (!piles[bet.spot]) { piles[bet.spot] = {}; order.push(bet.spot); }
 			var pile = piles[bet.spot][bet.seat] || (piles[bet.spot][bet.seat] = {chips: 0, mine: bet.mine});
 			pile.chips += bet.chips;
@@ -401,7 +401,7 @@
 		showBets();
 		updateControls();
 		if (!table || table.phase !== 'result') return;
-		var me = (table.players || []).filter(function (player) { return player.you; })[0];
+		var me = table.players.filter(function (player) { return player.you; })[0];
 		if (!me || !me.bet) return;
 		if (me.win > 0) {
 			casino.showBanner('You win ' + formatted(me.win));
@@ -426,6 +426,9 @@
 	}
 
 	function receive(state) {
+		state.history = casino.list(state.history);
+		state.bets = casino.list(state.bets);
+		state.players = casino.list(state.players);
 		var before = table; // the state before this one (null: the page just opened)
 		table = state;
 		deadline = performance.now() + (state.secondsLeft || 0) * 1000;
