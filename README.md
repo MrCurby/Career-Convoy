@@ -6,7 +6,7 @@
 
 **Play the BeamNG.drive career together on a BeamMP server.**
 
-One shared world (same traffic, same time of day, same traffic lights), while every player keeps their **own save** on their own PC. Plus optional extras for playing together.
+One shared world (same traffic, same time of day, same traffic lights), while every player keeps their **own save** on their own PC. Plus lots to do together: towing, taxi and cash transport jobs, a phone with bank and garage, rope and winch and more.
 
 [![Latest release](https://img.shields.io/github/v/release/MrCurby/Career-Convoy?label=release)](https://github.com/MrCurby/Career-Convoy/releases/latest)
 ![BeamNG.drive 0.39+](https://img.shields.io/badge/BeamNG.drive-0.39%2B-orange)
@@ -23,7 +23,7 @@ One shared world (same traffic, same time of day, same traffic lights), while ev
 
 The BeamNG career is made for playing alone. On a multiplayer server lots goes wrong: loading your career deletes your friends' cars, everyone has a different time of day, your traffic carries your name tag, and so on.
 
-**Career-Convoy fixes that.** It's a small BeamMP server mod for playing the normal career with friends:
+**Career-Convoy fixes that.** It's a BeamMP server mod for playing the career with friends:
 
 - Join, and your career **starts by itself**. Nothing to set up.
 - Play like always: buy cars, do deliveries and missions, use your garage.
@@ -32,7 +32,7 @@ The BeamNG career is made for playing alone. On a multiplayer server lots goes w
 
 **Made for a few friends**, not big public servers. Hang out, enjoy the career, nothing breaks.
 
-**Fixes plus extras.** The fixes make the career work with more than one player and always run. On top come **extras for playing together**, like shared fuel prices, finding your friends or a rope and winch. The server can switch each extra off.
+**Fixes plus a lot to do together.** The fixes make the career work with more than one player and always run. On top come **extras for playing together**: towing, taxi and cash transport jobs with their own levels, a phone with Bank and Garage apps, sending money and loans, fuel prices you can lower by making deliveries, finding your friends and a rope and winch. The server can switch each extra off.
 
 Players **install nothing**. BeamMP downloads the mod when they join.
 
@@ -164,7 +164,7 @@ Manual install, backups, rollback and switching from Mileage: **[docs/server-set
 
 ## Status and known limits
 
-Career-Convoy is still growing. Tested with **BeamNG.drive 0.40.5**, **BeamMP 4.23.1** and **BeamMP-Server 3.9.3** on Linux. Joining, career start, traffic, buying cars, shared time and garage computers were tested with real players.
+Career-Convoy is actively developed, with regular releases. Tested with **BeamNG.drive 0.40.5**, **BeamMP 4.23.1** and **BeamMP-Server 3.9.3** on Linux. Joining, career start, traffic, buying cars, shared time and garage computers were tested with real players.
 
 Good to know:
 
@@ -178,11 +178,11 @@ Good to know:
 
 <div align="center">
 
-Questions, ideas, or looking for people to drive with? Come say hi.
+Questions, ideas or looking for people to drive with? Come say hi.
 
 <a href="https://discord.gg/29393BNWBt"><img src="https://img.shields.io/badge/Join%20our%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join our Discord"></a>
 
-New releases are posted there too.
+New releases and sneak peeks are posted there too. Got an idea? Drop it in the suggestions channel and help shape what comes next.
 
 </div>
 
