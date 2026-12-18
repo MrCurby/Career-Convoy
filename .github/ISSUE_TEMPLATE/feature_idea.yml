@@ -1,0 +1,27 @@
+name: Feature idea
+description: An idea for something new in Career-Convoy, or a change to something that's there.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping shape Career-Convoy! Ideas are welcome in the suggestions channel on [Discord](https://discord.gg/29393BNWBt) too.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What should Career-Convoy do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: What would it make better, or which problem does it solve?
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Examples, sketches, screenshots or other mods that do it well.
