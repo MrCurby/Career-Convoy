@@ -1,0 +1,70 @@
+name: Bug report
+description: Something in Career-Convoy doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Bug already reported? Add to that issue instead. One issue per problem, please.
+  - type: input
+    id: version
+    attributes:
+      label: Career-Convoy version
+      description: The server console shows it on start.
+      placeholder: e.g. 0.41.7
+    validations:
+      required: true
+  - type: input
+    id: game-versions
+    attributes:
+      label: BeamNG.drive and BeamMP versions
+      placeholder: e.g. BeamNG.drive 0.40.5, BeamMP 4.23.1
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Server owner or player?
+      options:
+        - Player
+        - Server owner
+        - Both
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What goes wrong?
+      description: What exactly happens, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Workaround
+      description: If you found one.
+  - type: textarea
+    id: log
+    attributes:
+      label: Lines from beamng.log
+      description: |
+        The lines with `CareerConvoy` from your `beamng.log`. The game overwrites it on the next start, so copy it first.
+        Windows: `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\beamng.log`
+        Linux: `~/.local/share/BeamNG/BeamNG.drive/current/beamng.log`
+        Logs can contain your user name and folder paths. Check before you post.
+      render: text
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshots or clips
+      description: If you can. Drag the files in here.
