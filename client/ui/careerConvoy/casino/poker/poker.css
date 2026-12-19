@@ -1,7 +1,7 @@
 /* Career-Convoy :: the casino's poker tables: the list of lobbies with the form for a new one, and
    a lobby's table: an oval felt with the cards in the middle and up to nine seats around it (placed
-   by poker.js, yours at the bottom). The bar, the buttons, the chips, the cards, the banner and the
-   guide: ../casino.css. */
+   by poker.js, yours at the bottom). The bar, the buttons, the chips, the cards and the guide:
+   ../casino.css. */
 :root {
 	--card-width: 64px;
 	--card-height: 90px;

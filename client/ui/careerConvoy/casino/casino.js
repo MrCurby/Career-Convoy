@@ -4,12 +4,13 @@
 // (see app.js there): the game's state comes in ({type: 'state', state, guideSeen, volume}); the
 // page sends {type: 'ready'} once it is loaded, {type: 'close'} (the ✕ in the bar),
 // {type: 'guideSeen'} (the guide was closed: it no longer opens by itself), {type: 'volume',
-// volume} (the speaker button) and its own moves ({type: 'bet', chips}, {type: 'action', action,
+// volume} (the speaker button), {type: 'typing', typing} (a text field got or lost the keyboard:
+// the game then lets keys through to it) and its own moves ({type: 'bet', chips}, {type: 'action', action,
 // value, text}: value a number, text a short text).
 // The page has a bar with #volumeButton, #helpButton and #closeButton, a guide #guide with
-// #guideClose and, if it uses showBanner, a banner #banner. casino.start(onState) wires them up:
-// onState(state) gets every state; the guide opens by itself with the first one if the player
-// hasn't closed it before.
+// #guideClose and a banner #banner. casino.start(onState) wires them up: onState(state) gets every
+// state; the guide opens by itself with the first one if the player hasn't closed it before, and a
+// note from the server (state.message: "Not enough chips.") shows in the banner for a moment.
 //
 // Lists from the server: casino.list(value) (the server sends an empty one as an object).
 //
@@ -26,6 +27,7 @@
 var casino = (function () {
 	var VOLUMES = {loud: 0.8, quiet: 0.3, off: 0};
 	var VOLUME_ORDER = ['loud', 'quiet', 'off'];
+	var NOTE_TIME = 3500; // ms a note from the server shows
 	var SPEAKER = '<path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>';
 	var VOLUME_ICONS = {
 		loud: SPEAKER + '<path d="M15 8.5a4.5 4.5 0 0 1 0 7M17.5 6a8 8 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>',
@@ -240,6 +242,18 @@ var casino = (function () {
 
 	//== Start ================================================================
 
+	// A note from the server shows for a moment; a banner the game shows meanwhile stays.
+	function showNote(text) {
+		showBanner(text, 'push');
+		setTimeout(function () {
+			if (document.getElementById('banner').textContent === text) hideBanner();
+		}, NOTE_TIME);
+	}
+
+	function isTextField(element) {
+		return element.tagName === 'TEXTAREA' || (element.tagName === 'INPUT' && /^(text|number|password|search)$/.test(element.type));
+	}
+
 	function start(onState) {
 		var firstState = true; // the first state says whether the guide opens and the volume
 		window.addEventListener('message', function (event) {
@@ -252,6 +266,7 @@ var casino = (function () {
 				showVolume();
 			}
 			onState(message.state);
+			if (typeof message.state.message === 'string') showNote(message.state.message);
 		});
 		document.getElementById('volumeButton').addEventListener('click', function () {
 			volume = VOLUME_ORDER[(VOLUME_ORDER.indexOf(volume) + 1) % VOLUME_ORDER.length];
@@ -265,6 +280,12 @@ var casino = (function () {
 			post({type: 'guideSeen'});
 		});
 		document.getElementById('closeButton').addEventListener('click', function () { post({type: 'close'}); });
+		document.addEventListener('focusin', function (event) {
+			if (isTextField(event.target)) post({type: 'typing', typing: true});
+		});
+		document.addEventListener('focusout', function (event) {
+			if (isTextField(event.target)) post({type: 'typing', typing: false});
+		});
 		showVolume();
 		post({type: 'ready'});
 	}

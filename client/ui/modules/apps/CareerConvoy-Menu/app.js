@@ -174,12 +174,19 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 	// a name, a password; sent percent-encoded, so it is safe in Lua)}, {type: 'close'}) and go on to
 	// careerConvoy_<game>,
 	// {type: 'guideSeen'} and {type: 'volume', volume} to careerConvoy_casinoGames; {type: 'ready'}:
-	// the page loaded.
+	// the page loaded; {type: 'typing', typing}: a text field has the keyboard (setCEFTyping, as the
+	// game's own text fields do; off again when the page closes).
 	$scope.game = null;
 	$scope.gameUrl = null;
 	var gameState = null;
 	var guideSeen = false;
 	var gameVolume = 'loud';
+	var gameTyping = false;
+	function setGameTyping(typing) {
+		if (gameTyping === typing) return;
+		gameTyping = typing;
+		bngApi.engineLua('setCEFTyping(' + typing + ')');
+	}
 	function gameFrame() {
 		return (dialogHost || $element[0]).querySelector('.convoy-menu-game');
 	}
@@ -192,6 +199,7 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 			if (!data || !/^[a-z]+$/.test(String(data.game))) {
 				$scope.game = null;
 				gameState = null;
+				setGameTyping(false);
 				return;
 			}
 			if ($scope.game !== data.game) {
@@ -218,6 +226,7 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 		}
 		else if (message.type === 'close') call = 'uiClose()';
 		if (call) bngApi.engineLua('if careerConvoy_' + $scope.game + ' then careerConvoy_' + $scope.game + '.' + call + ' end');
+		if (message.type === 'typing') setGameTyping(message.typing === true);
 		if (message.type === 'guideSeen') bngApi.engineLua('if careerConvoy_casinoGames then careerConvoy_casinoGames.uiGuideSeen(' + JSON.stringify($scope.game) + ') end');
 		if (message.type === 'volume' && /^(loud|quiet|off)$/.test(String(message.volume))) {
 			gameVolume = message.volume;
@@ -225,7 +234,10 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 		}
 	}
 	window.addEventListener('message', onGameMessage);
-	$scope.$on('$destroy', function () { window.removeEventListener('message', onGameMessage); });
+	$scope.$on('$destroy', function () {
+		window.removeEventListener('message', onGameMessage);
+		setGameTyping(false);
+	});
 
 	// The casino's jukebox (jukebox.lua): its music plays here, so it goes on with the jukebox
 	// closed. Guihook "CareerConvoyMusic" {src, position (s into the song), title} is the song that

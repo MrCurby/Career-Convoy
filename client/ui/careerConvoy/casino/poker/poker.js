@@ -14,8 +14,7 @@
 // sends {type: 'action', action, value, text}: create (text: the settings as JSON), join (value:
 // the lobby, text: its password), sit, standUp, start, back, leave, fold, check, call, raise
 // (value: the bet to raise to), allIn. A move picked ahead (Check / Fold, Call any) is sent once
-// it is your turn. A note from the server (state.message) shows in the banner. Sounds
-// (casino.play): cards, chips, your turn, a win.
+// it is your turn. Sounds (casino.play): cards, chips, your turn, a win.
 
 (function () {
 	var SEAT_COUNT = 9;
@@ -39,7 +38,6 @@
 	var leaveAsked = 0; // performance.now() "Leave table" was clicked once (a running tournament asks twice)
 	var preMove = null; // the move picked ahead: 'checkFold', 'callAny' or null
 	var preMoveHand = null; // the hand it was picked in
-	var noteTimer = null; // hides the server's last note
 	var shown = {handCount: null, board: 0, betTotal: 0, toAct: null, result: null};
 	// the table is drawn anew with every state, so the deal goes on from when it began: a card's
 	// animation starts that much earlier (a negative delay)
@@ -539,17 +537,9 @@
 
 	//== A new state ==========================================================
 
-	// A note from the server ("Wrong password.", "You win 6,000 chips!") shows for a moment.
-	function showNote(text) {
-		casino.showBanner(text, 'push');
-		clearTimeout(noteTimer);
-		noteTimer = setTimeout(casino.hideBanner, 3500);
-	}
-
 	function onState(newState) {
 		state = newState;
 		receivedAt = performance.now();
-		if (state.message) showNote(state.message);
 		element('chips').textContent = formatted(state.chips);
 		var table = state.view === 'table';
 		element('listView').hidden = table;

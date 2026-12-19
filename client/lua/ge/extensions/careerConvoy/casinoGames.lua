@@ -6,7 +6,8 @@
 -- jukebox.lua) sends the player's moves to the server; what the server sends back (the game's
 -- state) comes here (receive) and goes on to the page while it is open. One page at a time. Each page's guide opens by itself until the player closed it
 -- once (casinoGuidesSeen.<game> in state.json); the sound's volume (loud, quiet, off) is one for
--- all games (casinoVolume in state.json).
+-- all games (casinoVolume in state.json). While a page is open the player can't walk, jump or
+-- drive (the game's action filter, as its own menus do).
 -- open(game), close(game), receive(game, data); uiRequest, uiGuideSeen, uiVolume: what the menu
 -- window asks.
 
@@ -15,14 +16,35 @@ local casinoGames = {}
 local util
 
 local VOLUMES = { loud = true, quiet = true, off = true }
+-- what is blocked while a page is open: walking (its own keys), getting in or out, driving
+local BLOCKED_GROUP = "careerConvoyCasinoGame"
+local BLOCKED_ACTIONS = {
+	"walkUp", "walkDown", "walkLeft", "walkRight", "walkUpDown", "walkLeftRight",
+	"sprintHold", "crouchToggle", "jump", "toggleWalkingMode",
+	"accelerate", "brake", "accelerate_brake", "steer_left", "steer_right", "steering",
+}
 
 local openGame = nil -- the game whose page is open
 local states = {} -- game -> the last state the server sent
+
+local controlsBlocked = false
+
+-- Blocks or frees walking and driving (only when that changes: every state comes through here).
+local function blockControls(blocked)
+	local filter = core_input_actionFilter
+	if blocked == controlsBlocked or not filter then
+		return
+	end
+	controlsBlocked = blocked
+	filter.setGroup(BLOCKED_GROUP, BLOCKED_ACTIONS)
+	filter.addAction(0, BLOCKED_GROUP, blocked)
+end
 
 local function trigger()
 	if not (guihooks and type(guihooks.trigger) == "function") then
 		return
 	end
+	blockControls(openGame ~= nil)
 	if not openGame then
 		guihooks.trigger("CareerConvoyGame", nil)
 		return
@@ -47,14 +69,15 @@ function casinoGames.close(game)
 	end
 end
 
---- The server sent the state of `game` (JSON): kept, shown if its page is open, a message as a toast.
+--- The server sent the state of `game` (JSON): kept, shown if its page is open (its note in the
+--- page's banner), else its note as a toast.
 function casinoGames.receive(game, data)
 	local message = util.decode(data)
 	if type(message) ~= "table" then
 		return
 	end
 	states[game] = message
-	if type(message.message) == "string" then
+	if type(message.message) == "string" and openGame ~= game then
 		util.toast("warning", message.message)
 	end
 	if openGame == game then
@@ -106,6 +129,10 @@ end
 
 function casinoGames.onExtensionLoaded()
 	util = extensions.careerConvoy_util
+end
+
+function casinoGames.onExtensionUnloaded()
+	blockControls(false)
 end
 
 casinoGames.onInit = function()
