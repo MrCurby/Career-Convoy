@@ -4,9 +4,11 @@
 -- to the menu window, which plays the music file (ui/careerConvoy/casino/jukebox/music/) at that
 -- place: guihook CareerConvoyMusic {src, position, title} (nothing: no song). How loud it is depends
 -- on where you are (casinoRoom.jukeboxHearing): in the room the same everywhere; outside, through
--- the walls, at most OUTSIDE_MOST and muffled, quieter the farther away, gone after OUTSIDE_REACH m. That times the player's own volume (jukeboxVolume in
--- state.json, 0 to 100, DEFAULT_VOLUME at first) goes out as guihook CareerConvoyMusicVolume
--- {volume (0 to 1), muffled}, a few times a second when it changed.
+-- the walls, at most OUTSIDE_MOST and muffled, quieter the farther away, gone after OUTSIDE_REACH m.
+-- That times the player's own volume (jukeboxVolume in state.json, 0 to 100, DEFAULT_VOLUME at
+-- first; squared, because the ear hears in ratios: so the slider's lower half is still quiet) goes
+-- out as guihook CareerConvoyMusicVolume {volume (0 to 1), muffled}, a few times a second when it
+-- changed.
 -- The jukebox's page (ui/careerConvoy/casino/jukebox/, opened by casinoGames.lua when you stand in
 -- front of the box, casinoRoom.lua) shows the songs and the queue; its clicks come here.
 -- open(): step up to the box; uiAction (queue, moveUp, volume), uiClose: what the page asks for.
@@ -59,7 +61,7 @@ end
 
 local function sendVolume()
 	local loudness, muffled = loudnessHere()
-	local volume = math.floor(loudness * ownVolume() / 100 * 100 + 0.5) / 100
+	local volume = math.floor(loudness * (ownVolume() / 100) ^ 2 * 10000 + 0.5) / 10000
 	if sentVolume and sentVolume.volume == volume and sentVolume.muffled == muffled then
 		return
 	end
