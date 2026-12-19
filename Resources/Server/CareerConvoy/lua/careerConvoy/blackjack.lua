@@ -2,7 +2,7 @@
 --
 -- Every player plays alone against the dealer, with their chips (chips.lua). The server deals and
 -- checks every move; the client only shows the table (an HTML game, blackjack.js) and sends what
--- the player clicks. Each round uses a fresh deck of 52 cards, shuffled, so no card comes twice.
+-- the player clicks. Each round uses a fresh deck of 52 cards (cards.lua), so no card comes twice.
 --
 -- Rules: blackjack pays 3:2, a win 1:1. The dealer draws to 16 and stands on every 17. On the first
 -- two cards the player may double (one card more, twice the bet) and split two cards of the same
@@ -26,13 +26,12 @@ local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
 local profiles = require("careerConvoy.profiles")
 local chips = require("careerConvoy.chips")
+local cards = require("careerConvoy.cards")
 
 local blackjack = {}
 
 local ROUND_MAX = 100000 -- chips all bets of one round may come to
 local DEALER_STANDS = 17
-local RANKS = { "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K" }
-local SUITS = { "S", "H", "D", "C" }
 local HIDDEN = "??" -- the dealer's second card before it is shown
 
 -- player_id -> {profile, deck, dealer = {cards}, hands = {{cards, bet, done, doubled, split, result, back}},
@@ -42,9 +41,7 @@ local tables = {}
 
 --== Cards =====================================================================
 
-local function rankOf(card)
-	return card:sub(1, -2)
-end
+local rankOf = cards.rankOf
 
 local function valueOf(card)
 	local rank = rankOf(card)
@@ -55,9 +52,9 @@ local function valueOf(card)
 end
 
 --- A hand's best total and whether an ace counts 11 in it (soft).
-function blackjack.total(cards)
+function blackjack.total(handCards)
 	local total, aces = 0, 0
-	for _, card in ipairs(cards) do
+	for _, card in ipairs(handCards) do
 		total = total + valueOf(card)
 		if rankOf(card) == "A" then
 			aces = aces + 1
@@ -71,26 +68,6 @@ end
 
 local function isBlackjack(hand)
 	return #hand.cards == 2 and not hand.split and blackjack.total(hand.cards) == 21
-end
-
---- The cards of `deck` in a random order (Fisher-Yates); tests put in their own order.
-function blackjack.shuffle(deck)
-	for index = #deck, 2, -1 do
-		local other = math.random(index)
-		deck[index], deck[other] = deck[other], deck[index]
-	end
-	return deck
-end
-
--- A fresh deck of 52 cards, shuffled: every card once.
-local function newDeck()
-	local deck = {}
-	for _, suit in ipairs(SUITS) do
-		for _, rank in ipairs(RANKS) do
-			table.insert(deck, rank .. suit)
-		end
-	end
-	return blackjack.shuffle(deck)
 end
 
 local function draw(game)
@@ -379,7 +356,7 @@ function blackjack.events.convoy_blackjackBet(player_id, data)
 		send(player_id, "Not enough chips.")
 		return
 	end
-	game.deck = newDeck()
+	game.deck = cards.newDeck()
 	game.round = game.round + 1
 	game.staked, game.insurance, game.payout, game.holeShown = bet, 0, nil, false
 	game.hands = { { cards = {}, bet = bet } }

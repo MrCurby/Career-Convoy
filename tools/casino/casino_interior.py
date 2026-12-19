@@ -774,6 +774,16 @@ def slot_machine_stools_in_room(depth):
     return [[machine_x, depth / 2 - SLOT_MACHINE_FRONT / 2 - SLOT_STOOL] for machine_x in SLOT_MACHINES_X]
 
 
+def poker_seats():
+    """The poker table's nine stools (m from its middle), around it from the dealer (+y)."""
+    return [stadium_point(4.0, 2.6, seat / 10) for seat in range(1, 10)]
+
+
+def poker_seats_in_room():
+    """The poker stools in the room [x, y] (the table stands as built, see make_faces)."""
+    return [[POKER[0] + seat_x, POKER[1] + seat_y] for seat_x, seat_y in poker_seats()]
+
+
 def poker(builder):
     """(the table, its nine stools); the dealer at +y."""
     faces, stools = [], []
@@ -805,8 +815,7 @@ def poker(builder):
     for slot, color in enumerate(["chip red", "chip blue", "chip green", "chip black", "chip white"]):
         rod(faces, paint(color), (-0.18 + slot * 0.09, 0.425, TABLE_TOP + 0.07), (-0.18 + slot * 0.09, 0.515, TABLE_TOP + 0.07), 0.02)
     seat_colors = [None, "chip red", "chip blue", "chip green", "chip black", "chip purple", "chip red", "chip blue", "chip black", "chip green"]
-    for seat in range(1, 10):
-        seat_point = stadium_point(4.0, 2.6, seat / 10)
+    for seat, seat_point in enumerate(poker_seats(), 1):
         chip_point = stadium_point(2.1, 0.7, seat / 10)
         hand_point = stadium_point(2.36, 0.96, seat / 10)
         builder.stool(stools, seat_point, (0, 0))

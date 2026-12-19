@@ -20,6 +20,7 @@
 --         stepped off it.
 --   blackjack  the same around each stool at the blackjack table: the game opens (blackjack.lua).
 --   roulette  the same around each stool at the roulette table: the table opens (roulette.lua).
+--   poker   the same around each stool at the poker table: its lobbies open (poker.lua).
 --   slots   the same around the stool of each slot machine: the game opens (slots.lua).
 --   jukebox the same in front of the jukebox: it opens (jukebox.lua, which also asks
 --         jukeboxHearing() how far you are from its sound).
@@ -28,8 +29,9 @@
 --         screens (only then: lights cost frames); the jukebox's light slowly runs
 --         through the colors (JUKEBOX_CYCLE).
 -- casino_room.json (written by the same tool) names the models and says where the exit ring, the
--- place you arrive at, the cashier's rug, the blackjack and roulette stools, the slot machines' stools, the jukebox (where you
--- stand, where its sound and its light are) and the lights are (each with its radius and
+-- place you arrive at, the cashier's rug, the blackjack, roulette and poker stools, the slot
+-- machines' stools, the jukebox (where you stand, where its sound and its light are) and the
+-- lights are (each with its radius and
 -- brightness), in m in the room: x right, y towards the back wall, seen from the front wall; 0, 0
 -- is the middle of the floor.
 
@@ -302,6 +304,9 @@ local function zonesFor(walking, inside)
 		end
 		for seat, middle in ipairs(room.layout.roulette or {}) do
 			table.insert(zones, seatZone(middle, "Roulette " .. seat, gameOpener("roulette")))
+		end
+		for seat, middle in ipairs(room.layout.poker or {}) do
+			table.insert(zones, seatZone(middle, "Poker " .. seat, gameOpener("poker")))
 		end
 		for machine, middle in ipairs(room.layout.slots or {}) do
 			table.insert(zones, seatZone(middle, "Slots " .. machine, gameOpener("slots")))

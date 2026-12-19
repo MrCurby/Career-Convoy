@@ -20,7 +20,6 @@
 	var TURN_TIME = 650; // ms after the last card until totals and results show (it has turned over)
 	var CARD_GAP = 30; // px between the cards of a hand (they lie over each other)
 	var HIDDEN = '??';
-	var SUITS = {S: '♠', H: '♥', D: '♦', C: '♣'};
 	var RESULT_TEXT = {win: 'Win', lose: 'Lose', push: 'Push', bust: 'Bust', blackjack: 'Blackjack', surrender: 'Surrender'};
 
 	var felt = document.getElementById('felt');
@@ -102,28 +101,9 @@
 
 	//== Cards ================================================================
 
-	function faceHtml(code) {
-		var rank = code.slice(0, -1);
-		var suit = SUITS[code.slice(-1)] || '';
-		var corner = '<span class="rank">' + rank + '</span><span class="suit">' + suit + '</span>';
-		var middle = /[JQK]/.test(rank)
-			? '<div class="pip face">' + rank + '<small>' + suit + '</small></div>'
-			: '<div class="pip">' + suit + '</div>';
-		return '<div class="corner top">' + corner + '</div>' + middle + '<div class="corner bottom">' + corner + '</div>';
-	}
-
-	function setFace(element, code) {
-		var face = element.querySelector('.card-face');
-		face.className = 'card-face' + (/[HD]$/.test(code) ? ' red' : '');
-		face.innerHTML = code === HIDDEN ? '' : faceHtml(code);
-	}
-
 	// A new card in the shoe, face down; it is dealt by the next layout().
 	function newCard(code) {
-		var element = document.createElement('div');
-		element.className = 'card face-down';
-		element.innerHTML = '<div class="card-inner"><div class="card-face"></div><div class="card-back"></div></div>';
-		setFace(element, code);
+		var element = casino.cardElement(code === HIDDEN ? null : code);
 		moveTo(element, shoePlace());
 		cardLayer.appendChild(element);
 		cardElements[code] = element;
@@ -233,7 +213,7 @@
 				delete cardElements[HIDDEN];
 				cardElements[hole] = element;
 				shown.dealer[1] = hole;
-				setFace(element, hole);
+				casino.setCardFace(element, hole);
 				turnUp(element);
 				casino.play('flip');
 			});

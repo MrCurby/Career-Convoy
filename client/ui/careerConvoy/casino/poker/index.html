@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<!-- Career-Convoy :: the casino's poker tables: the list of lobbies and your lobby's table (an HTML game, see poker.js) -->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Poker</title>
+	<link rel="stylesheet" href="../casino.css">
+	<link rel="stylesheet" href="poker.css">
+</head>
+<body>
+	<div class="game">
+		<header class="bar">
+			<div class="title" id="title">Poker</div>
+			<div class="blinds-info" id="blindsInfo"></div>
+			<div class="balance"><span class="balance-chip"></span><b id="chips">0</b> chips</div>
+			<button class="round-button" id="volumeButton" title="Sound"></button>
+			<button class="round-button" id="helpButton" title="How to play">?</button>
+			<button class="round-button" id="closeButton" title="Step away">&#x2715;</button>
+		</header>
+
+		<!-- the lobbies -->
+		<main class="lobby-room" id="listView">
+			<section class="panel lobbies">
+				<div class="panel-head">
+					<h2>Tables</h2>
+					<button class="button main" id="newButton">New table</button>
+				</div>
+				<div class="lobby-head"><span></span><span>Table</span><span>Game</span><span>Blinds</span><span>Buy-in</span><span>Seats</span><span></span></div>
+				<div class="lobby-list" id="lobbyList"></div>
+			</section>
+			<section class="panel create" id="createPanel" hidden>
+				<h2>New table</h2>
+				<label>Name <input id="createName" maxlength="24" placeholder="My table"></label>
+				<label>Password <input id="createPassword" maxlength="24" placeholder="None: open to all"></label>
+				<div class="field">
+					<span>Game</span>
+					<div class="toggle" id="createMode">
+						<button data-mode="cash" class="chosen">Cash game</button>
+						<button data-mode="tournament">Tournament</button>
+					</div>
+				</div>
+				<div class="field-row">
+					<div class="field">
+						<span>Small blind</span>
+						<input type="number" id="createSmallBlind" min="1" value="5">
+						<small id="bigBlindNote"></small>
+					</div>
+					<div class="field">
+						<span>Buy-in</span>
+						<input type="number" id="createBuyIn" min="1" value="1000">
+						<small id="buyInNote"></small>
+					</div>
+				</div>
+				<div class="field">
+					<span>AI players</span>
+					<div class="stepper">
+						<button id="botsLess">&minus;</button><b id="createBots">0</b><button id="botsMore">+</button>
+					</div>
+				</div>
+				<div class="buttons">
+					<button class="button" id="createCancel">Cancel</button>
+					<button class="button main" id="createOpen">Open table</button>
+				</div>
+			</section>
+		</main>
+
+		<!-- your lobby's table -->
+		<main class="felt-room" id="tableView" hidden>
+			<div class="table-oval" id="tableOval">
+				<div class="middle">
+					<div class="board" id="board"></div>
+					<div class="pot" id="pot"></div>
+				</div>
+			</div>
+			<div class="seats" id="seats"></div>
+			<div class="flights" id="flights"></div>
+		</main>
+
+		<footer class="controls">
+			<div class="control-row" id="listControls">
+				<div class="hint">Pick a table or open a new one.</div>
+			</div>
+			<div class="control-row" id="moveControls">
+				<div class="buttons">
+					<button class="button" id="foldButton">Fold</button>
+					<button class="button" id="callButton">Call</button>
+				</div>
+				<div class="raise">
+					<button class="button small" id="halfPotButton">&frac12; pot</button>
+					<button class="button small" id="potButton">Pot</button>
+					<input type="range" id="raiseSlider">
+					<input type="number" id="raiseAmount">
+					<button class="button main" id="raiseButton">Raise</button>
+					<button class="button" id="allInButton">All in</button>
+				</div>
+			</div>
+			<div class="control-row" id="waitControls">
+				<div class="hint" id="waitText"></div>
+				<div class="buttons">
+					<button class="button pre-move" id="checkFoldButton">Check / Fold</button>
+					<button class="button pre-move" id="callAnyButton">Call any</button>
+					<button class="button main" id="backButton">I'm back</button>
+					<button class="button main" id="startButton">Start</button>
+					<button class="button main" id="sitButton">Sit down</button>
+					<button class="button" id="standButton">Stand up</button>
+					<button class="button" id="leaveButton">Leave table</button>
+				</div>
+			</div>
+		</footer>
+		<div class="banner" id="banner"></div>
+
+		<div class="guide" id="password" hidden>
+			<div class="guide-card small-card">
+				<h1>Password</h1>
+				<p id="passwordFor"></p>
+				<input id="passwordInput" maxlength="24">
+				<div class="buttons">
+					<button class="button" id="passwordCancel">Cancel</button>
+					<button class="button main" id="passwordJoin">Join</button>
+				</div>
+			</div>
+		</div>
+
+		<div class="guide" id="guide" hidden>
+			<div class="guide-card">
+				<h1>How to play</h1>
+				<section>
+					<h2>Goal</h2>
+					<p>Texas Hold'em: make the best five cards out of your two and the five in the middle, or make everyone else fold.</p>
+				</section>
+				<section>
+					<h2>A hand</h2>
+					<p>The two players after the <b>D</b> button pay the blinds. You get two cards. Then come three cards (the flop), one more (the turn) and the last one (the river), with a round of betting before each and after the last.</p>
+				</section>
+				<section>
+					<h2>Your move</h2>
+					<ul>
+						<li><b>Fold</b>: give up the hand.</li>
+						<li><b>Check</b> or <b>Call</b>: stay in for what the others bet.</li>
+						<li><b>Raise</b>: bet more. <b>All in</b>: bet everything.</li>
+						<li>You have 20 seconds. Then you check, or fold to a bet.</li>
+						<li>Miss two turns and you sit out until you are back.</li>
+						<li>Not your turn yet? Pick Check / Fold or Call any ahead.</li>
+					</ul>
+				</section>
+				<section>
+					<h2>Best hands</h2>
+					<p>Royal flush (A K Q J 10 of one suit), straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, pair, high card.</p>
+				</section>
+				<section>
+					<h2>Tables</h2>
+					<ul>
+						<li><b>Cash game</b>: come and go any time. Your stack turns back into chips.</li>
+						<li><b>Tournament</b>: everyone pays the buy-in. Blinds double every 5 minutes. The last player left wins all buy-ins.</li>
+						<li>AI players bring the casino's chips. The casino keeps nothing.</li>
+					</ul>
+				</section>
+				<button class="button main" id="guideClose">Got it</button>
+			</div>
+		</div>
+	</div>
+	<script src="../casino.js"></script>
+	<script src="poker.js"></script>
+</body>
+</html>

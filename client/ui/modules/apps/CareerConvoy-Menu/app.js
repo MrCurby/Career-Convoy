@@ -170,8 +170,9 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 	// or nothing to close it): its own page (ui/careerConvoy/casino/<game>/index.html) in a frame over
 	// the screen, in the dialog host. The page and this window talk by postMessage: the game's state
 	// goes in ({type: 'state', state, guideSeen, volume}); the player's clicks come out ({type: 'bet',
-	// chips, spot (roulette)}, {type: 'action', action, value (a number, the jukebox)}, {type: 'close'})
-	// and go on to careerConvoy_<game>,
+	// chips, spot (roulette)}, {type: 'action', action, value (a number: the jukebox, poker), text (poker:
+	// a name, a password; sent percent-encoded, so it is safe in Lua)}, {type: 'close'}) and go on to
+	// careerConvoy_<game>,
 	// {type: 'guideSeen'} and {type: 'volume', volume} to careerConvoy_casinoGames; {type: 'ready'}:
 	// the page loaded.
 	$scope.game = null;
@@ -211,7 +212,9 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 		if (message.type === 'ready') postToGame();
 		else if (message.type === 'bet') call = 'uiBet(' + Number(message.chips) + (/^[a-z0-9-]+$/.test(String(message.spot)) ? ', ' + JSON.stringify(message.spot) : '') + ')';
 		else if (message.type === 'action' && /^[a-zA-Z]+$/.test(String(message.action))) {
-			call = 'uiAction(' + JSON.stringify(message.action) + (isFinite(message.value) && message.value !== null ? ', ' + Number(message.value) : '') + ')';
+			var value = isFinite(message.value) && message.value !== null ? String(Number(message.value)) : 'nil';
+			var text = typeof message.text === 'string' ? ', "' + encodeURIComponent(message.text.slice(0, 400)) + '"' : '';
+			call = 'uiAction(' + JSON.stringify(message.action) + ', ' + value + text + ')';
 		}
 		else if (message.type === 'close') call = 'uiClose()';
 		if (call) bngApi.engineLua('if careerConvoy_' + $scope.game + ' then careerConvoy_' + $scope.game + '.' + call + ' end');

@@ -701,12 +701,13 @@ end
 --== Blackjack: the server deals from one fresh deck, checks every move and pays in chips ==
 do
 	local blackjack = require("careerConvoy.blackjack")
-	local realShuffle = blackjack.shuffle
+	local cards = require("careerConvoy.cards")
+	local realShuffle = cards.shuffle
 	-- the next deck starts with these cards (you, the dealer, you, the dealer, then the draws)
-	local function stack(cards)
-		blackjack.shuffle = function(deck)
+	local function stack(first)
+		cards.shuffle = function(deck)
 			local order, used = {}, {}
-			for _, card in ipairs(cards) do
+			for _, card in ipairs(first) do
 				table.insert(order, card)
 				used[card] = true
 			end
@@ -743,7 +744,7 @@ do
 
 	-- a fresh deck: 52 different cards
 	local dealt = nil
-	blackjack.shuffle = function(deck)
+	cards.shuffle = function(deck)
 		dealt = {}
 		for _, card in ipairs(deck) do
 			dealt[card] = true
@@ -869,7 +870,7 @@ do
 	convoy_blackjackBet(22, json.encode({ chips = 100 }))
 	leave(22)
 	check(readChips().staked == 0 and readChips().chips == before + 100, "blackjack: leaving stands, the round is paid")
-	blackjack.shuffle = realShuffle
+	cards.shuffle = realShuffle
 end
 
 --== Slots: the server spins, pays by the table and pays back about 95 % ==
@@ -1060,6 +1061,272 @@ do
 	check(table24().message == "Not enough chips." and table24().chips == 1300, "roulette: not more than you have")
 	roulette.randomNumber = realNumber
 	leave(24)
+end
+
+--== Poker: lobbies, blinds, side pots, every chip back to its player, the tournament's prize ==
+do
+	local poker = require("careerConvoy.poker")
+	local cards = require("careerConvoy.cards")
+	local realShuffle = cards.shuffle
+	-- the next deck starts with these cards (dealt one at a time from the seat after the button,
+	-- then the board)
+	local function stack(first)
+		cards.shuffle = function(deck)
+			local order, used = {}, {}
+			for _, card in ipairs(first) do
+				table.insert(order, card)
+				used[card] = true
+			end
+			for _, card in ipairs(deck) do
+				if not used[card] then
+					table.insert(order, card)
+				end
+			end
+			return order
+		end
+	end
+	local function readChips(profile)
+		local file = io.open(chipsFile)
+		local text = file:read("*a")
+		file:close()
+		return json.decode(text).profiles[profile]
+	end
+	local function view(id)
+		return lastTo(id, "convoy_poker")
+	end
+	local function seconds(count)
+		for _ = 1, count do
+			fakeTime = fakeTime + 1
+			convoy_tick()
+		end
+	end
+	local function act(id, action, amount)
+		convoy_pokerAction(id, json.encode({ action = action, amount = amount }))
+	end
+	local function stackOf(id, seat)
+		return view(id).seats[seat].stack
+	end
+
+	-- the hands rank as they should
+	local function score(list)
+		return (poker.evaluate(list))
+	end
+	local ranked = {
+		{ "AS", "KS", "QS", "JS", "10S", "2D", "3C" }, -- straight flush
+		{ "9S", "9H", "9D", "9C", "2S", "3D", "4C" }, -- four of a kind
+		{ "8S", "8H", "8D", "2C", "2S", "5D", "6C" }, -- full house
+		{ "2H", "7H", "9H", "JH", "KH", "3S", "4D" }, -- flush
+		{ "5S", "6H", "7D", "8C", "9S", "2D", "KC" }, -- straight
+		{ "AS", "2H", "3D", "4C", "5S", "9D", "KC" }, -- the lowest straight
+		{ "7S", "7H", "7D", "2C", "9S", "JD", "KC" }, -- three of a kind
+		{ "7S", "7H", "4D", "4C", "9S", "JD", "KC" }, -- two pair
+		{ "AS", "AH", "4D", "5C", "9S", "JD", "KC" }, -- pair, king kicker
+		{ "AD", "AC", "4D", "5C", "9S", "JD", "QC" }, -- pair, queen kicker
+		{ "AS", "QH", "4D", "5C", "9S", "JD", "2C" }, -- high card
+	}
+	local inOrder = true
+	for index = 2, #ranked do
+		if score(ranked[index - 1]) <= score(ranked[index]) then
+			inOrder = false
+		end
+	end
+	check(inOrder, "poker: hands rank from straight flush to high card, kickers count")
+	local _, name = poker.evaluate(ranked[3])
+	check(name == "Full house", "poker: a hand has its name")
+	_, name = poker.evaluate(ranked[1])
+	check(name == "Royal flush", "poker: the ace high straight flush is a royal flush")
+	check(score({ "2S", "3S", "4H", "5D", "6C" }) == score({ "2H", "3H", "4S", "5C", "6D" }), "poker: the same hand in other suits ties")
+
+	-- the others left before the last one put anything in: the blinds are still won
+	local pots = poker.pots({
+		{ seat = 1, committed = 5, folded = true },
+		{ seat = 2, committed = 10, folded = true },
+		{ seat = 3, committed = 0 },
+	})
+	check(#pots == 1 and pots[1].amount == 15 and pots[1].seats[1] == 3, "poker: the others left: the one still in wins the blinds")
+
+	-- side pots: an all-in only wins what it covered, a folded seat's chips stay in
+	pots = poker.pots({
+		{ seat = 1, committed = 100 },
+		{ seat = 2, committed = 300 },
+		{ seat = 3, committed = 300 },
+		{ seat = 4, committed = 50, folded = true },
+	})
+	check(
+		#pots == 2 and pots[1].amount == 350 and #pots[1].seats == 3 and pots[2].amount == 400 and #pots[2].seats == 2,
+		"poker: a main pot of 350 for three, a side pot of 400 for two"
+	)
+
+	join(31, "Rita")
+	join(32, "Sven")
+	join(33, "Tara")
+	for _, id in ipairs({ 31, 32, 33 }) do
+		convoy_chipsBuy(id, json.encode({ chips = 10000 }))
+		convoy_chipBooked(id, json.encode({ id = lastTo(id, "convoy_chipBook").id, ok = true }))
+	end
+	convoy_pokerOpen(31, "{}")
+	check(view(31).view == "list" and #view(31).lobbies == 0, "poker: the list of lobbies, none yet")
+
+	local function create(id, settings)
+		convoy_pokerOpen(id, "{}")
+		convoy_pokerCreate(id, json.encode(settings))
+	end
+	create(31, { name = "Cash", password = "pw", mode = "cash", buyIn = 50, smallBlind = 5, bots = 0 })
+	check(view(31).view == "list", "poker: the buy-in is at least 10 big blinds")
+	create(31, { name = "Cash", password = "pw", mode = "cash", buyIn = 1000, smallBlind = 5, bots = 0 })
+	check(view(31).view == "table" and view(31).mySeat == 1 and view(31).isHost, "poker: a new lobby, its host sits down")
+	check(view(31).chips == 9000 and readChips("rita").staked == 1000, "poker: the buy-in is taken")
+	local lobbyId = view(31).lobby.id
+	convoy_pokerOpen(32, "{}")
+	check(view(32).lobbies[1].locked and view(32).lobbies[1].bigBlind == 10, "poker: others see it in the list, with a lock")
+	convoy_pokerJoin(32, json.encode({ lobby = lobbyId, password = "no" }))
+	check(view(32).view == "list" and view(32).message == "Wrong password.", "poker: not without the password")
+	convoy_pokerJoin(32, json.encode({ lobby = lobbyId, password = "pw" }))
+	check(view(32).view == "table" and view(32).mySeat == nil and view(32).canSit, "poker: joining only watches")
+	check(readChips("sven").staked == 0, "poker: watching costs nothing")
+	convoy_pokerSit(32, "{}")
+	convoy_pokerOpen(33, "{}")
+	convoy_pokerJoin(33, json.encode({ lobby = lobbyId, password = "pw" }))
+	convoy_pokerSit(33, "{}")
+	check(view(33).mySeat == 3 and view(32).mySeat == 2, "poker: they sit down")
+
+	-- the button is at Rita: Sven the small blind, Tara the big blind, Rita first
+	stack({ "AS", "2C", "KD", "AH", "7D", "KH", "3S", "8C", "9H", "JD", "4C" })
+	seconds(1)
+	check(view(31).toAct == 1 and stackOf(31, 2) == 995 and stackOf(31, 3) == 990, "poker: the blinds are posted")
+	check(#view(31).seats[1].cards == 2 and view(31).seats[2].cards == nil and view(31).seats[2].hidden, "poker: you see only your own cards")
+	act(32, "call")
+	act(31, "raise", 15)
+	check(view(31).toAct == 1 and stackOf(31, 1) == 1000, "poker: no move out of turn, no raise below the minimum")
+	act(31, "raise", 30)
+	act(32, "call")
+	act(33, "fold")
+	check(view(31).street == "flop" and #view(31).board == 3 and view(31).pot == 70, "poker: the flop")
+	check(view(31).toAct == 2, "poker: after the flop the first seat after the button starts")
+	act(32, "check")
+	act(31, "raise", 100)
+	act(32, "call")
+	act(32, "check")
+	act(31, "check")
+	act(32, "raise", 200)
+	act(31, "fold")
+	check(stackOf(31, 2) == 1140 and stackOf(31, 1) == 870 and stackOf(31, 3) == 990, "poker: won by a fold, the bet nobody called goes back")
+	convoy_pokerStandUp(32, "{}")
+	check(view(32).chips == 10140 and readChips("sven").staked == 0 and view(32).mySeat == nil, "poker: standing up turns the stack back into chips")
+
+	-- heads-up: the button (Tara) is the small blind and starts; the time runs out: she folds
+	seconds(3)
+	check(view(31).button == 3 and view(31).toAct == 3 and stackOf(31, 3) == 985, "poker: two players: the button posts the small blind")
+	seconds(19)
+	check(view(31).toAct == 3, "poker: 20 seconds for a move")
+	seconds(1)
+	check(stackOf(31, 1) == 875 and stackOf(31, 3) == 985, "poker: the time is up: fold to a bet")
+
+	-- all in and a tie: both play the board, the pot is split
+	stack({ "2C", "2D", "3C", "3D", "10S", "JH", "QD", "KC", "AD" })
+	seconds(3)
+	check(view(31).toAct == 1, "poker: the next hand, Rita starts on the button")
+	act(31, "allIn")
+	act(33, "call")
+	check(stackOf(31, 1) == 875 and stackOf(31, 3) == 985, "poker: a tie splits the pot")
+	check(view(31).seats[3].cards and view(31).seats[3].handName == "Straight", "poker: a showdown shows the cards")
+
+	-- Tara goes all in, Rita can only call 865 of it: the rest goes back to Tara
+	stack({ "AS", "2C", "AH", "3D", "KS", "KD", "9C", "8S", "5H" })
+	seconds(7)
+	act(33, "allIn")
+	check(view(31).toAct == 1 and view(31).moves.call == 865, "poker: calling an all-in for less")
+	act(31, "call")
+	check(stackOf(31, 1) == 1750 and stackOf(31, 3) == 110, "poker: the winner takes what was covered")
+
+	stack({ "2C", "AS", "3D", "AH", "KS", "KD", "9C", "8S", "5H" })
+	seconds(7)
+	act(31, "allIn")
+	act(33, "call")
+	check(stackOf(31, 1) == 1860 and stackOf(31, 3) == 0, "poker: a player runs out of chips")
+	seconds(7)
+	check(view(33).canRebuy and view(31).toAct == nil, "poker: broke: buy in again or watch")
+	convoy_pokerSit(33, "{}")
+	check(view(33).chips == 8000 and stackOf(33, 3) == 1000 and readChips("tara").staked == 2000, "poker: buying in again")
+
+	convoy_pokerLeave(31, "{}")
+	check(view(31).chips == 10860 and readChips("rita").staked == 0 and view(31).view == "list", "poker: leaving: the stack back as chips")
+	check(view(32).isHost and not view(33).isHost, "poker: the next player is the host (one watching too)")
+	convoy_pokerClose(32)
+	convoy_pokerClose(33)
+	check(readChips("tara").chips == 9000 and readChips("tara").staked == 0, "poker: stepping away from the table pays out too")
+	check(#view(31).lobbies == 0, "poker: a lobby without players closes")
+	cards.shuffle = realShuffle
+
+	-- a tournament: everyone pays the buy-in, the last one left wins all of them
+	create(31, { mode = "tournament", buyIn = 500, smallBlind = 10, bots = 0 })
+	lobbyId = view(31).lobby.id
+	check(view(31).lobby.name == "Rita's table" and not view(31).lobby.locked, "poker: a public lobby with the host's name")
+	convoy_pokerJoin(32, json.encode({ lobby = lobbyId }))
+	convoy_pokerSit(32, "{}")
+	convoy_pokerOpen(33, "{}")
+	convoy_pokerJoin(33, json.encode({ lobby = lobbyId }))
+	convoy_pokerSit(33, "{}")
+	convoy_pokerStart(32, "{}")
+	check(view(31).street == nil and view(31).canStart, "poker: only the host starts it")
+	stack({ "2C", "3D", "AS", "7H", "4D", "AH", "KS", "KD", "9C", "8S", "5H" })
+	convoy_pokerStart(31, "{}")
+	check(view(31).street == "preflop" and view(31).lobby.running, "poker: the tournament runs")
+	convoy_pokerStandUp(33, "{}")
+	check(readChips("tara").chips == 8500 and readChips("tara").staked == 0, "poker: leaving a tournament: the stack stays in the prize")
+	act(31, "allIn")
+	act(32, "call")
+	seconds(7)
+	check(readChips("rita").chips == 11860 and readChips("rita").staked == 0, "poker: the winner gets every buy-in (Rita: 1500 for 500)")
+	check(readChips("sven").chips == 9640 and readChips("sven").staked == 0, "poker: out of chips: out of the tournament")
+	check(view(31).result and view(31).street == nil and view(31).canSit, "poker: the table is set for the next one")
+	convoy_pokerClose(31)
+	convoy_pokerClose(32)
+	convoy_pokerClose(33)
+
+	-- with AI players: their chips come from the casino, yours come back to you
+	create(31, { mode = "cash", buyIn = 1000, smallBlind = 10, bots = 3 })
+	check(view(31).seats[2].ai and view(31).seats[4].ai and view(31).seats[5].empty, "poker: three AI players sit down")
+	seconds(240)
+	local last = stackOf(31, 1)
+	convoy_pokerLeave(31, "{}")
+	check(readChips("rita").chips == 11860 - 1000 + last and readChips("rita").staked == 0, "poker: after hands against the AI your stack comes back")
+	check(#view(31).lobbies == 0, "poker: the AI players don't keep a lobby open")
+	convoy_pokerClose(31)
+
+	-- Tara lets her time run out twice in a row: she sits out (no cards), until she is back
+	create(32, { mode = "cash", buyIn = 1000, smallBlind = 5, bots = 0 })
+	convoy_pokerOpen(33, "{}")
+	convoy_pokerJoin(33, json.encode({ lobby = view(32).lobby.id }))
+	convoy_pokerSit(33, "{}")
+	local function playSven(untilDone)
+		for _ = 1, 300 do
+			if untilDone() then
+				return
+			end
+			if view(32).toAct == 1 then
+				act(32, view(32).moves.check and "check" or "call")
+			else
+				seconds(1)
+			end
+		end
+	end
+	playSven(function()
+		return view(33).away
+	end)
+	check(view(33).away and view(32).seats[2].away, "poker: two turns run out in a row: away")
+	playSven(function()
+		return view(32).street == nil
+	end)
+	check(view(32).seats[2].cards == nil and view(32).seats[2].hidden == nil, "poker: away in a cash game: no cards")
+	convoy_pokerBack(33, "{}")
+	seconds(1)
+	check(view(33).away == nil and view(33).seats[2].cards ~= nil, "poker: back: dealt in again")
+	convoy_pokerClose(32)
+	convoy_pokerClose(33)
+	leave(31)
+	leave(32)
+	leave(33)
 end
 
 --== Jukebox: the same song for everyone, a queue paid with chips, no song changed while it plays ==

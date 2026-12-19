@@ -2,9 +2,9 @@
 --
 -- Every casino game is an HTML page (ui/careerConvoy/casino/<game>/), shown over the screen by
 -- the Career-Convoy menu window (guihook CareerConvoyGame: {game, state, guideSeen, volume},
--- nothing: closed). The game's own module (blackjack.lua, slots.lua, roulette.lua, jukebox.lua) sends the player's moves to the server;
--- what the server sends back (the game's state) comes here (receive) and goes on to the page while
--- it is open. One page at a time. Each page's guide opens by itself until the player closed it
+-- nothing: closed). The game's own module (blackjack.lua, slots.lua, roulette.lua, poker.lua,
+-- jukebox.lua) sends the player's moves to the server; what the server sends back (the game's
+-- state) comes here (receive) and goes on to the page while it is open. One page at a time. Each page's guide opens by itself until the player closed it
 -- once (casinoGuidesSeen.<game> in state.json); the sound's volume (loud, quiet, off) is one for
 -- all games (casinoVolume in state.json).
 -- open(game), close(game), receive(game, data); uiRequest, uiGuideSeen, uiVolume: what the menu

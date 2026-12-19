@@ -1,5 +1,6 @@
 /* Career-Convoy :: the look every casino game page shares: the bar on top (title, chips, sound, ? and ✕),
-   the controls below with their buttons, the chips to bet with, the banner over the game and the guide. */
+   the controls below with their buttons, the chips to bet with, playing cards, the banner over the
+   game and the guide. */
 :root {
 	--gold: #f2c14e;
 	--orange: #ff8018;
@@ -112,6 +113,40 @@ button { font-family: inherit; }
 .guide ul { padding-left: 18px; }
 .guide b { color: var(--gold); }
 .guide .button { margin-top: 16px; float: right; }
+
+/*== Playing cards (casino.cardElement): --card-width and --card-height set their size; a card
+   turns over when it loses .face-down. The size of the corners and the middle goes with it. ==*/
+.card { width: var(--card-width); height: var(--card-height); font-size: calc(var(--card-width) / 8.4); }
+.card-inner {
+	position: relative; width: 100%; height: 100%; transform-style: preserve-3d;
+	transition: transform 0.5s ease-in-out;
+}
+.card.face-down .card-inner { transform: rotateY(180deg); }
+.card-face, .card-back {
+	position: absolute; inset: 0; border-radius: 7px; backface-visibility: hidden;
+	box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+.card-back { transform: rotateY(180deg); }
+.card-back, .card-pattern {
+	background:
+		repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.09) 0 6px, transparent 6px 12px),
+		repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.09) 0 6px, transparent 6px 12px),
+		#8e1b25;
+	border: 4px solid #f4efe4; box-shadow: inset 0 0 0 2px var(--gold);
+}
+.card-face {
+	background: linear-gradient(160deg, #ffffff, #efeae0); color: #16181d;
+	font-family: Georgia, "Times New Roman", serif;
+}
+.card-face.red { color: #c3202f; }
+.corner { position: absolute; display: flex; flex-direction: column; align-items: center; line-height: 1; font-weight: 700; }
+.corner .rank { font-size: 2.1em; }
+.corner .suit { font-size: 1.7em; }
+.corner.top { left: 0.6em; top: 0.6em; }
+.corner.bottom { right: 0.6em; bottom: 0.6em; transform: rotate(180deg); }
+.pip { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: 4.4em; }
+.pip.face { font-size: 3.6em; font-weight: 700; }
+.pip.face small { display: block; font-size: 0.72em; margin-top: -0.1em; }
 
 @keyframes pop {
 	from { transform: scale(0.4); opacity: 0; }

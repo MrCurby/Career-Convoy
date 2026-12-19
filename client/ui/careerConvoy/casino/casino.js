@@ -1,18 +1,23 @@
-// Career-Convoy :: what every casino game page needs (blackjack/, slots/, roulette/ load it before their own)
+// Career-Convoy :: what every casino game page needs (each game's page loads it before its own)
 //
 // A game page runs in a frame of the Career-Convoy menu window and talks to it by postMessage
 // (see app.js there): the game's state comes in ({type: 'state', state, guideSeen, volume}); the
 // page sends {type: 'ready'} once it is loaded, {type: 'close'} (the ✕ in the bar),
 // {type: 'guideSeen'} (the guide was closed: it no longer opens by itself), {type: 'volume',
-// volume} (the speaker button) and its own moves ({type: 'bet', chips}, {type: 'action', action}).
+// volume} (the speaker button) and its own moves ({type: 'bet', chips}, {type: 'action', action,
+// value, text}: value a number, text a short text).
 // The page has a bar with #volumeButton, #helpButton and #closeButton, a guide #guide with
-// #guideClose and a banner #banner. casino.start(onState) wires them up: onState(state) gets every
-// state; the guide opens by itself with the first one if the player hasn't closed it before.
+// #guideClose and, if it uses showBanner, a banner #banner. casino.start(onState) wires them up:
+// onState(state) gets every state; the guide opens by itself with the first one if the player
+// hasn't closed it before.
 //
 // Lists from the server: casino.list(value) (the server sends an empty one as an object).
 //
 // Chips: casino.CHIP_VALUES, the chips there are; chipElement(value) one of them, chipsOf(count) the
 // chips that make up a count (the look: ../casino.css).
+//
+// Playing cards: cardElement(code) a card face down ("AS", "10H"; null: none yet), setCardFace(element,
+// code) what it shows (the look: ../casino.css).
 //
 // Sounds: casino.play(name) plays one of SOUNDS, made right here with the browser's Web Audio (no
 // sound files). The speaker button steps through VOLUME_ORDER (loud, quiet, off); the menu window
@@ -67,6 +72,36 @@ var casino = (function () {
 			}
 		}
 		return result;
+	}
+
+	//== Playing cards ========================================================
+
+	var SUITS = {S: '\u2660', H: '\u2665', D: '\u2666', C: '\u2663'};
+
+	function faceHtml(code) {
+		var rank = code.slice(0, -1);
+		var suit = SUITS[code.slice(-1)] || '';
+		var corner = '<span class="rank">' + rank + '</span><span class="suit">' + suit + '</span>';
+		var middle = /[JQK]/.test(rank)
+			? '<div class="pip face">' + rank + '<small>' + suit + '</small></div>'
+			: '<div class="pip">' + suit + '</div>';
+		return '<div class="corner top">' + corner + '</div>' + middle + '<div class="corner bottom">' + corner + '</div>';
+	}
+
+	// Shows card `code` ("AS", "10H"; null: none, the face stays empty) on a card's face.
+	function setCardFace(element, code) {
+		var face = element.querySelector('.card-face');
+		face.className = 'card-face' + (/[HD]$/.test(code || '') ? ' red' : '');
+		face.innerHTML = code ? faceHtml(code) : '';
+	}
+
+	// A card, face down (it turns over when it loses .face-down); the look: ../casino.css.
+	function cardElement(code) {
+		var element = document.createElement('div');
+		element.className = 'card face-down';
+		element.innerHTML = '<div class="card-inner"><div class="card-face"></div><div class="card-back"></div></div>';
+		setCardFace(element, code);
+		return element;
 	}
 
 	// A list from the server: the server sends an empty one as an object ({}), which becomes [].
@@ -236,6 +271,7 @@ var casino = (function () {
 
 	return {
 		post: post, list: list, formatted: formatted, openGuide: openGuide, showBanner: showBanner, hideBanner: hideBanner,
-		play: play, start: start, CHIP_VALUES: CHIP_VALUES, shortValue: shortValue, chipElement: chipElement, chipsOf: chipsOf
+		play: play, start: start, CHIP_VALUES: CHIP_VALUES, shortValue: shortValue, chipElement: chipElement, chipsOf: chipsOf,
+		cardElement: cardElement, setCardFace: setCardFace
 	};
 })();
