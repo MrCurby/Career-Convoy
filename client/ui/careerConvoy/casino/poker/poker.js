@@ -422,9 +422,9 @@
 	}
 
 	function drawBlinds() {
-		var info = element('blindsInfo');
+		var blindsInfo = element('blindsInfo');
 		if (state.view !== 'table') {
-			info.textContent = '';
+			blindsInfo.textContent = '';
 			return;
 		}
 		var lobby = state.lobby;
@@ -433,7 +433,7 @@
 			text += ' \u00b7 up in ' + mmss(state.blindsUpIn - (performance.now() - receivedAt) / 1000);
 		}
 		if (state.prize) text += ' \u00b7 Prize ' + formatted(state.prize) + ' \u00b7 ' + state.playersLeft + ' left';
-		info.textContent = text;
+		blindsInfo.textContent = text;
 	}
 
 	//== Controls =============================================================
