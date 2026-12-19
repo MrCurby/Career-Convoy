@@ -3,9 +3,8 @@
 -- The server (its jukebox.lua) says which song plays and how far it is; this file passes that on
 -- to the menu window, which plays the music file (ui/careerConvoy/casino/jukebox/music/) at that
 -- place: guihook CareerConvoyMusic {src, position, title} (nothing: no song). How loud it is depends
--- on where you are (casinoRoom.jukeboxHearing): in the room full next to the box (NEAR m) and
--- quieter the farther away, at least INSIDE_LEAST; outside, through the walls, at most OUTSIDE_MOST
--- and muffled, gone after OUTSIDE_REACH m. That times the player's own volume (jukeboxVolume in
+-- on where you are (casinoRoom.jukeboxHearing): in the room the same everywhere; outside, through
+-- the walls, at most OUTSIDE_MOST and muffled, quieter the farther away, gone after OUTSIDE_REACH m. That times the player's own volume (jukeboxVolume in
 -- state.json, 0 to 100, DEFAULT_VOLUME at first) goes out as guihook CareerConvoyMusicVolume
 -- {volume (0 to 1), muffled}, a few times a second when it changed.
 -- The jukebox's page (ui/careerConvoy/casino/jukebox/, opened by casinoGames.lua when you stand in
@@ -21,15 +20,15 @@ local util
 local GAME = "jukebox" -- the page's folder and this extension's name after careerConvoy_
 local MUSIC = "/ui/careerConvoy/casino/jukebox/music/"
 local DEFAULT_VOLUME = 30
-local NEAR = 2.5 -- m: closer to the box the music is at full volume
-local INSIDE_LEAST = 0.2 -- the music anywhere in the room, at least
 local OUTSIDE_MOST = 0.12 -- the music outside, right at the walls
 local OUTSIDE_REACH = 45 -- m from the box: outside, farther away it is gone
 local VOLUME_STEP = 0.25 -- s between two looks at where you are
+local REQUEST_STEP = 3 -- s between two asks for the jukebox while the server sent none yet
 
 local jukeboxState = nil -- what the server sent last
 local sinceReceived = 0 -- s since then (the song went on)
 local volumeWait = 0 -- s until the next look
+local requestWait = 0 -- s until the next ask
 local sentVolume = nil -- {volume, muffled} the menu window has
 
 local function games()
@@ -53,7 +52,7 @@ local function loudnessHere()
 		return 0, false
 	end
 	if inside then
-		return math.max(INSIDE_LEAST, math.min(1, NEAR / math.max(distance, 0.1))), false
+		return 1, false
 	end
 	return OUTSIDE_MOST * math.max(0, 1 - distance / OUTSIDE_REACH), true
 end
@@ -128,18 +127,21 @@ end
 
 --== Hooks =====================================================================
 
--- Your career runs: the server sends the jukebox, so its music plays.
-function jukebox.onCareerActive(active)
-	if active then
-		util.send("convoy_jukeboxRequest", {})
-	end
-end
-
+-- While your career runs and the server sent no jukebox yet, it is asked for it every
+-- REQUEST_STEP s (the first asks can come before the server knows your career runs).
 function jukebox.onUpdate(dtReal)
 	local seconds = tonumber(dtReal) or 0
 	sinceReceived = sinceReceived + seconds
+	if not jukeboxState then
+		requestWait = requestWait - seconds
+		if requestWait <= 0 and util.careerActive() then
+			requestWait = REQUEST_STEP
+			util.send("convoy_jukeboxRequest", {})
+		end
+		return
+	end
 	volumeWait = volumeWait - seconds
-	if volumeWait > 0 or not jukeboxState then
+	if volumeWait > 0 then
 		return
 	end
 	volumeWait = VOLUME_STEP
