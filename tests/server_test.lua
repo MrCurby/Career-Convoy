@@ -1062,6 +1062,84 @@ do
 	leave(24)
 end
 
+--== Jukebox: the same song for everyone, a queue paid with chips, no song changed while it plays ==
+do
+	local jukebox = require("careerConvoy.jukebox")
+	package.loaded["careerConvoy.jukeboxSongs"] = {
+		{ title = "First", file = "First.ogg", seconds = 10 },
+		{ title = "Second", file = "Second.ogg", seconds = 20 },
+	}
+	jukebox.load()
+	local function readChips(profile)
+		local file = io.open(chipsFile)
+		local text = file:read("*a")
+		file:close()
+		return json.decode(text).profiles[profile]
+	end
+	local function box(id)
+		return lastTo(id, "convoy_jukebox")
+	end
+	local function seconds(count)
+		for _ = 1, count do
+			fakeTime = fakeTime + 1
+			convoy_tick()
+		end
+	end
+	local function queueSong(id, song)
+		convoy_jukeboxQueue(id, json.encode({ song = song }))
+	end
+
+	join(26, "Ida")
+	join(27, "Omar")
+	join(28, "Paul")
+	for _, id in ipairs({ 26, 27 }) do
+		convoy_chipsBuy(id, json.encode({ chips = 100 }))
+		convoy_chipBooked(id, json.encode({ id = lastTo(id, "convoy_chipBook").id, ok = true }))
+	end
+	convoy_jukeboxRequest(26, "{}")
+	check(box(26).song == 1 and box(26).elapsed == 0 and #box(26).songs == 2 and box(26).price == 5, "jukebox: the first song plays from the start")
+
+	queueSong(26, 2)
+	check(box(26).chips == 95 and readChips("ida").chips == 95 and readChips("ida").staked == 0, "jukebox: a song in the queue costs 5 chips")
+	check(#box(27).queue == 1 and box(27).queue[1].song == 2 and box(27).queue[1].name == "Ida" and box(26).queue[1].mine, "jukebox: everyone sees the queue")
+	check(box(26).song == 1, "jukebox: the song that plays doesn't change")
+	queueSong(27, 3)
+	queueSong(27, 1.5)
+	queueSong(27, "1")
+	check(#box(27).queue == 2 and box(27).chips == 95, "jukebox: only songs of the list")
+
+	convoy_jukeboxMoveUp(27, json.encode({ place = 2, song = 2 }))
+	convoy_jukeboxMoveUp(27, json.encode({ place = 1, song = 2 }))
+	check(box(27).queue[1].song == 2 and box(27).chips == 95, "jukebox: moves only the song the player saw, not past the first")
+	convoy_jukeboxMoveUp(27, json.encode({ place = 2, song = 1 }))
+	check(box(26).queue[1].song == 1 and box(26).queue[2].song == 2 and box(27).chips == 90, "jukebox: one place up costs 5 chips")
+
+	queueSong(28, 1)
+	check(box(28).message == "Not enough chips." and #box(28).queue == 2, "jukebox: not without the chips")
+
+	seconds(9)
+	check(box(26).song == 1 and #box(26).queue == 2, "jukebox: a song plays to its end")
+	seconds(1)
+	check(box(26).song == 1 and box(26).elapsed == 0 and #box(26).queue == 1, "jukebox: then the first song of the queue")
+	seconds(10)
+	check(box(26).song == 2 and #box(26).queue == 0, "jukebox: then the next one of the queue")
+	seconds(20)
+	check(box(26).song == 2, "jukebox: with the queue empty the list goes on (after the first, the second)")
+	seconds(20)
+	check(box(26).song == 1, "jukebox: after the last song the list starts again")
+
+	convoy_chipsBuy(26, json.encode({ chips = 100 }))
+	convoy_chipBooked(26, json.encode({ id = lastTo(26, "convoy_chipBook").id, ok = true }))
+	for _ = 1, 20 do
+		queueSong(26, 1)
+	end
+	queueSong(26, 2)
+	check(#box(26).queue == 20 and box(26).message == "The queue is full." and readChips("ida").chips == 95, "jukebox: at most 20 songs wait")
+	leave(26)
+	leave(27)
+	leave(28)
+end
+
 --== Jobs ==
 do
 	local function offer(from, pay, tier)

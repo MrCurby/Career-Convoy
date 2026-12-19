@@ -21,10 +21,14 @@
 --   blackjack  the same around each stool at the blackjack table: the game opens (blackjack.lua).
 --   roulette  the same around each stool at the roulette table: the table opens (roulette.lua).
 --   slots   the same around the stool of each slot machine: the game opens (slots.lua).
+--   jukebox the same in front of the jukebox: it opens (jukebox.lua, which also asks
+--         jukeboxHearing() how far you are from its sound).
 --   light while you are inside, a light shines from each lamp: over the tables, at the cashier and
---         on the wall columns (only then: lights cost frames).
+--         on the wall columns (only then: lights cost frames); the jukebox's light slowly runs
+--         through the colors (JUKEBOX_CYCLE).
 -- casino_room.json (written by the same tool) names the models and says where the exit ring, the
--- place you arrive at, the cashier's rug, the blackjack and roulette stools, the slot machines' stools and the lights are (each with its radius and
+-- place you arrive at, the cashier's rug, the blackjack and roulette stools, the slot machines' stools, the jukebox (where you
+-- stand, where its sound and its light are) and the lights are (each with its radius and
 -- brightness), in m in the room: x right, y towards the back wall, seen from the front wall; 0, 0
 -- is the middle of the floor.
 
@@ -51,6 +55,8 @@ local WAIT = 1.5 -- s to stand in the column or the ring
 local SEAT_HALF = 0.35 -- m: half the side of the square around a stool
 
 local LIGHT_COLOR = "1 0.7 0.42 1" -- warm, like old bulbs
+local JUKEBOX_CYCLE = 24 -- s the jukebox's light takes through all colors
+local COLOR_STEP = 0.1 -- s between two changes of its color
 
 local POI = "careerConvoyCasino" -- id and type of the point of interest on the map
 local ICON = "poi_entrance_round" -- big map pin, like the license office's (the game's icon atlas)
@@ -58,6 +64,8 @@ local LIST_ICON = "doorIn" -- big map list (the UI's icon font, other names than
 
 local room = nil -- {objects, middle = {x, y, z}, turn (radians), layout = casino_room.json}
 local lights = {} -- the light objects while you are inside
+local jukeboxLight = nil -- the jukebox's light (one of lights)
+local colorWait = 0 -- s until its color changes again
 local standing = 0 -- s you stand in the column or a ring
 local used = nil -- the label of the zone you used and still stand in (it waits until you step out)
 local broken = false -- the update failed once: logged, not tried again
@@ -155,6 +163,37 @@ local function lightsOn()
 		light:registerObject(OBJECT_NAME .. "Light" .. index)
 		table.insert(lights, light)
 	end
+	local spot = room.layout.jukeboxLight
+	if spot then
+		jukeboxLight = createObject("PointLight")
+		local position = toWorld(spot[1], spot[2], spot[3])
+		jukeboxLight:setField("radius", 0, tostring(spot[4]))
+		jukeboxLight:setField("brightness", 0, tostring(spot[5]))
+		jukeboxLight:setField("castShadows", 0, "0")
+		jukeboxLight:setPosRot(position.x, position.y, position.z, 0, 0, 0, 1)
+		jukeboxLight:registerObject(OBJECT_NAME .. "JukeboxLight")
+		table.insert(lights, jukeboxLight)
+	end
+end
+
+-- The jukebox's light a little further through the colors of the rainbow.
+local function cycleJukeboxLight(seconds)
+	colorWait = colorWait - seconds
+	if not jukeboxLight or colorWait > 0 then
+		return
+	end
+	colorWait = COLOR_STEP
+	local hue = (os.clock() / JUKEBOX_CYCLE) % 1 * 6
+	local rising = hue % 1
+	local color = ({
+		{ 1, rising, 0 },
+		{ 1 - rising, 1, 0 },
+		{ 0, 1, rising },
+		{ 0, 1 - rising, 1 },
+		{ rising, 0, 1 },
+		{ 1, 0, 1 - rising },
+	})[math.floor(hue) + 1]
+	jukeboxLight:setField("color", 0, string.format("%.2f %.2f %.2f 1", color[1], color[2], color[3]))
 end
 
 local function lightsOff()
@@ -163,7 +202,7 @@ local function lightsOff()
 			light:delete()
 		end)
 	end
-	lights = {}
+	lights, jukeboxLight = {}, nil
 end
 
 local function removeRoom()
@@ -265,6 +304,9 @@ local function zonesFor(walking, inside)
 		for machine, middle in ipairs(room.layout.slots or {}) do
 			table.insert(zones, seatZone(middle, "Slots " .. machine, gameOpener("slots")))
 		end
+		if room.layout.jukebox then
+			table.insert(zones, seatZone(room.layout.jukebox, "Jukebox", gameOpener("jukebox")))
+		end
 		return zones
 	elseif walking and mayEnter() then
 		return { { point = outside(ENTRANCE_OUT), label = "Walk in", action = goIn } }
@@ -317,6 +359,7 @@ local function update(seconds)
 	elseif not inside and #lights > 0 then
 		lightsOff()
 	end
+	cycleJukeboxLight(seconds)
 	local jobs = util.extension("careerConvoy_jobs")
 	local standingIn = nil
 	for _, zone in ipairs(zonesFor(walking, inside)) do
@@ -342,6 +385,17 @@ local function update(seconds)
 		standing, used = 0, standingIn.label
 		standingIn.action()
 	end
+end
+
+--- How far you are (your vehicle, or you on foot) from the jukebox's sound (m), and whether you are
+--- in the room; nil when there is no room or no jukebox.
+function casinoRoom.jukeboxHearing()
+	local sound = room and room.layout.jukeboxSound
+	local position = sound and util.myPosition()
+	if not position then
+		return nil
+	end
+	return util.distance(position, toWorld(sound[1], sound[2], sound[3])), isInside(position)
 end
 
 --== Hooks =====================================================================
@@ -398,7 +452,7 @@ end
 
 -- The map goes away and the room with it.
 function casinoRoom.onClientEndMission()
-	lights, room, standing, used = {}, nil, 0, nil
+	lights, jukeboxLight, room, standing, used = {}, nil, nil, 0, nil
 end
 
 function casinoRoom.onBeamMPServerLeave()

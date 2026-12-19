@@ -32,6 +32,7 @@
 --   blackjack    the casino's blackjack table: the server deals and checks every move
 --   slots        the casino's slot machines: the server spins and pays
 --   roulette     the casino's roulette table, shared by everyone: the server takes bets and spins
+--   jukebox      the casino's jukebox: the same song for everyone, a queue paid with chips
 --   payouts      the pay of finished jobs, credited exactly once
 --   jobs         the shared list of jobs: every job goes to one player
 --
@@ -85,6 +86,7 @@ local MODULES = {
 	"blackjack",
 	"slots",
 	"roulette",
+	"jukebox",
 	"payouts",
 	"jobs",
 }
@@ -93,6 +95,7 @@ local MODULES = {
 for _, name in ipairs(MODULES) do
 	package.loaded["careerConvoy." .. name] = nil
 end
+package.loaded["careerConvoy.jukeboxSongs"] = nil -- the jukebox's songs, a data file of jukebox.lua
 
 local util = require("careerConvoy.util")
 util.VERSION = VERSION

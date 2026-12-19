@@ -8,7 +8,8 @@ and drawn pictures (felts, cards, signs, paintings), shown with three materials:
 METAL (gold, chrome) and GLOW (lamps, screens, signs).
 
 Roulette back left, blackjack back right, four slot machines at the back wall, poker in front,
-the cashier on the right wall opposite the door (on the left wall, near the front).
+the cashier on the right wall opposite the door (on the left wall, near the front), the jukebox in
+the middle of the front wall.
 
 Needs Pillow; imported by make_casino_room.py.
 """
@@ -39,6 +40,12 @@ PILASTERS = [(wall, along) for wall, places in (("back", (-6, -2.2, 2.2, 6)), ("
 WALL_LAMP = [0, -0.3, 2.14]  # m: the light in a column's lamp, built on the wall (see on_wall)
 CASHIER_LAMP = [0, -1.18, 2.42]  # m: the light strip over the cashier's counter
 CASHIER_RUG = ((0, -2.15), (2.6, 1.5))  # m: the rug you stand on to change chips: middle, size (built on the wall)
+# the jukebox, built on the front wall (see on_wall): where you stand to open it, where its music
+# comes from and its light that runs through the colors (casinoRoom.lua)
+JUKEBOX_SPOT = [0, -1.15]
+JUKEBOX_SOUND = [0, -0.4, 1.0]
+JUKEBOX_LIGHT = [0, -0.75, 1.35]
+NEON = ["neon red", "neon orange", "neon yellow", "neon green", "neon cyan", "neon blue", "neon violet"]  # the jukebox's tubes, in order
 
 # name: (color, material)
 COLORS = {
@@ -75,6 +82,13 @@ COLORS = {
     "bulb": ((255, 240, 192), GLOW),
     "arch": ((255, 32, 64), GLOW),
     "strip": ((255, 0, 255), GLOW),
+    "neon red": ((255, 40, 90), GLOW),
+    "neon orange": ((255, 140, 30), GLOW),
+    "neon yellow": ((255, 225, 60), GLOW),
+    "neon green": ((60, 240, 120), GLOW),
+    "neon cyan": ((40, 220, 255), GLOW),
+    "neon blue": ((70, 110, 255), GLOW),
+    "neon violet": ((190, 70, 255), GLOW),
     "button red": ((255, 48, 48), GLOW),
     "button yellow": ((255, 192, 32), GLOW),
     "button blue": ((48, 160, 255), GLOW),
@@ -460,6 +474,24 @@ def draw_exchange_screen():
     return canvas.picture()
 
 
+def draw_jukebox_window():
+    """The jukebox's window: a record on its turntable in the dark, a few song cards beside it."""
+    canvas = canvas_for(0.6, 0.36, 800, (14, 10, 34))
+    canvas.ellipse((0.3, 0.17), 0.125, 0.125, (16, 16, 18))
+    for groove in (0.11, 0.095, 0.08, 0.065):
+        canvas.arc((0.3, 0.17), groove, 0, 360, (44, 44, 52), 0.002)
+    canvas.ellipse((0.3, 0.17), 0.04, 0.04, RED, GOLD, 0.004)
+    canvas.ellipse((0.3, 0.17), 0.006, 0.006, CREAM)
+    canvas.line((0.47, 0.31), (0.36, 0.2), (200, 200, 210), 0.008)
+    for side in (-1, 1):
+        for row in range(4):
+            left = 0.3 + side * 0.245 - 0.035
+            bottom = 0.05 + row * 0.07
+            canvas.rectangle(left, bottom, left + 0.07, bottom + 0.05, CREAM)
+            canvas.line((left + 0.01, bottom + 0.025), (left + 0.06, bottom + 0.025), RED, 0.004)
+    return canvas.picture()
+
+
 def draw_rug():
     canvas = canvas_for(2.6, 1.5, 150, (14, 26, 58))
     canvas.outline(0.07, 0.07, 2.53, 1.43, GOLD, 0.05)
@@ -508,6 +540,8 @@ def add_pictures(atlas):
     atlas.add("exit sign", draw_sign(0.46, 0.16, "EXIT", (255, 255, 255), (20, 150, 70), "sans"))
     atlas.add("exchange", draw_exchange_screen())
     atlas.add("rug", draw_rug())
+    atlas.add("jukebox window", draw_jukebox_window())
+    atlas.add("jukebox sign", draw_sign(0.42, 0.09, "JUKEBOX", (255, 207, 106), (20, 4, 10)))
     atlas.add("marble", draw_marble())
     atlas.add("painting suits", draw_suits_painting())
     atlas.add("painting lucky", draw_lucky_painting())
@@ -960,6 +994,56 @@ def frame(faces, paint, center, width, height, thickness, depth):
 # == The door and the walls ===================================================
 
 
+def jukebox(builder):
+    """The jukebox, built on the wall (+y), its front towards -y: a wooden cabinet with a round top,
+    tubes in the colors of the rainbow along its arch and its sides, a window with a record, a row
+    of buttons and a gold grille over the speaker."""
+    faces = []
+    paint, atlas = builder.paint, builder.atlas
+    width, depth, body_top, radius = 0.9, 0.5, 1.05, 0.45
+    middle_y = -depth / 2 - 0.02
+    front = middle_y - depth / 2
+    box(faces, paint("dark wood"), (width + 0.04, depth + 0.04, 0.1), (0, middle_y, 0.05))
+    box(faces, paint("wood"), (width, depth, body_top - 0.1), (0, middle_y, (body_top + 0.1) / 2))
+    arch = []
+    prism(arch, paint("wood"), [(math.cos(math.pi * step / 32) * radius, math.sin(math.pi * step / 32) * radius) for step in range(33)], -depth / 2, depth / 2)
+    faces += moved(arch, 0, (0, middle_y, body_top), tilt=math.pi / 2)
+    # the tubes: a rainbow over the arch, on two rings, running on down both sides
+    for ring_radius, order in ((radius - 0.03, NEON), (radius - 0.1, NEON[::-1])):
+        for index, color in enumerate(order):
+            angles = [math.pi * (index + share) / len(order) for share in (0, 0.25, 0.5, 0.75, 1)]
+            points = [[math.cos(angle) * ring_radius, front - 0.015, body_top + math.sin(angle) * ring_radius] for angle in angles]
+            tube(faces, paint(color), points, 0.014, sides=8)
+    for side, order in ((-1, NEON[::-1]), (1, NEON)):
+        side_x = side * (radius - 0.03)
+        step = (body_top - 0.14) / len(order)
+        for index, color in enumerate(order):
+            top = body_top - index * step
+            rod(faces, paint(color), (side_x, front - 0.015, top), (side_x, front - 0.015, top - step), 0.014, sides=8)
+    # the window with the record, its sign above
+    panel(faces, GLOW, atlas.corners("jukebox window"), (0, front - 0.003, 1.02), (1, 0, 0), (0, 0, 1), 0.56, 0.34)
+    frame(faces, paint("chrome"), (0, front - 0.006, 1.02), 0.6, 0.38, 0.025, 0.012)
+    panel(faces, GLOW, atlas.corners("jukebox sign"), (0, front - 0.003, 1.29), (1, 0, 0), (0, 0, 1), 0.3, 0.064)
+    # the buttons to pick a song
+    box(faces, paint("chrome"), (0.56, 0.012, 0.07), (0, front - 0.006, 0.76))
+    for index in range(10):
+        color = ("button white", "button red")[index % 2]
+        box(faces, paint(color), (0.035, 0.012, 0.03), (-0.235 + index * 0.0522, front - 0.014, 0.76))
+    # the grille over the speaker
+    box(faces, paint("black"), (0.56, 0.006, 0.42), (0, front - 0.003, 0.42))
+    frame(faces, paint("gold"), (0, front - 0.007, 0.42), 0.6, 0.46, 0.03, 0.012)
+    for index in range(11):
+        bar_x = -0.25 + index * 0.05
+        rod(faces, paint("gold"), (bar_x, front - 0.01, 0.22), (bar_x, front - 0.01, 0.62), 0.006, sides=6)
+    box(faces, paint("chrome"), (width, 0.006, 0.04), (0, front - 0.003, 0.12))
+    return faces
+
+
+def jukebox_in_room(point, room_size):
+    """A point of the jukebox (built on the front wall, see JUKEBOX_SPOT) in the room."""
+    return wall_point(point, "front", 0, room_size)
+
+
 def door(builder):
     """The double door the players come in by, on a wall (+y), its front towards -y."""
     faces = []
@@ -1149,6 +1233,10 @@ def make_faces(atlas, room_size):
     booth = []
     box(booth, block, (3.04, 1.5, 3.0), (0, -0.75, 1.5))  # with the foot rail
     collision += on_wall(booth, "right", CASHIER_Y, room_size)
+    furniture += on_wall(jukebox(builder), "front", 0, room_size)
+    jukebox_block = []
+    box(jukebox_block, block, (0.94, 0.56, 1.5), (0, -0.29, 0.75))
+    collision += on_wall(jukebox_block, "front", 0, room_size)
     for machine, machine_x in enumerate(SLOT_MACHINES_X):
         furniture += moved(slot_machine(builder, machine), 0, (machine_x, depth / 2 - SLOT_MACHINE_FRONT / 2, 0))
     # one block for the row, from the buttons to the wall, the levers included
@@ -1163,7 +1251,7 @@ def make_faces(atlas, room_size):
         ("left", 2.3, 2.15, "dice", (1.3, 0.9)),
         ("right", 2.3, 2.15, "chips", (1.3, 0.9)),
         ("right", -0.8, 2.15, "blackjack", (0.9, 1.15)),
-        ("front", 0, 2.1, "roulette", (2.6, 1.0)),
+        ("front", 0, 2.62, "roulette", (2.6, 1.0)),  # over the jukebox
         ("front", -4.1, 2.15, "lucky", (0.9, 1.15)),
         ("front", 4.1, 2.15, "suits", (0.9, 1.15)),
     ):

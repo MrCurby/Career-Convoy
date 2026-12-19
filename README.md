@@ -226,3 +226,8 @@ Logs can contain your user name and folder paths. Check them before you post.
 ## Credits
 
 Career-Convoy is a community mod and is not affiliated with BeamNG GmbH or the BeamMP team.
+
+The casino's jukebox plays music by Kevin MacLeod ([incompetech.com](https://incompetech.com)),
+licensed under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/):
+"Apero Hour", "Boogie Party", "Enter the Party", "Jazz Brunch", "Modern Jazz Samba" and
+"Who Likes to Party".

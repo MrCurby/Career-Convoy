@@ -104,6 +104,16 @@ function chips.stake(player_id, count)
 	return true
 end
 
+--- The player pays `count` chips for something that gives none back (the jukebox's queue): true,
+--- or false when they haven't that many. Saved at once.
+function chips.spend(player_id, count)
+	if not chips.stake(player_id, count) then
+		return false
+	end
+	chips.settle(profiles.ofPlayer(player_id), count, 0)
+	return true
+end
+
 --- A game's round is over: its `staked` chips leave the stake and `back` chips (the stake that
 --- came back and the win) go to the profile. Saved at once.
 function chips.settle(profile, staked, back)

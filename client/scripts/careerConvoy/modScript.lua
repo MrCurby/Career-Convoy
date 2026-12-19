@@ -18,6 +18,7 @@
 --   blackjack      the casino's blackjack table: passes the HTML game's moves to the server
 --   slots          the casino's slot machines: passes the HTML game's bets to the server
 --   roulette       the casino's roulette table, shared by everyone: passes the HTML game's bets
+--   jukebox        the casino's jukebox: the same music for everyone, quieter the farther away
 --   environment    time of day from the server, environment locked in the pause menu
 --   menu           settings in the Career-Convoy menu (traffic, options) – apply to everyone;
 --                  menu key
@@ -86,6 +87,7 @@ loadPersistent("careerConvoy/casinoGames")
 loadPersistent("careerConvoy/blackjack")
 loadPersistent("careerConvoy/slots")
 loadPersistent("careerConvoy/roulette")
+loadPersistent("careerConvoy/jukebox")
 loadPersistent("careerConvoy/environment")
 loadPersistent("careerConvoy/menu")
 loadPersistent("careerConvoy/players")
