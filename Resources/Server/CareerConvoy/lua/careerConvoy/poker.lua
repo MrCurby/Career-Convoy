@@ -962,6 +962,17 @@ end
 
 --== Between hands ==============================================================
 
+-- A count for players to read: 12500 -> "12,500".
+local function withCommas(count)
+	local text = tostring(math.floor(count))
+	local before
+	repeat
+		before = text
+		text = text:gsub("^(%d+)(%d%d%d)", "%1,%2")
+	until text == before
+	return text
+end
+
 -- After a hand: seats that left go, broke players of a tournament are out, AI players of a cash
 -- game buy in again, a tournament with one player left is won. Returns notes for players
 -- {{player_id, text}}.
@@ -990,14 +1001,26 @@ local function tidyUp(lobby)
 	local left = countSeats(lobby, function(seat)
 		return seat.stack > 0
 	end)
+	-- out of chips: who had more before the hand (all of it is in `committed`) places better;
+	-- the same count, the same place
+	local out = {}
 	for index = 1, SEATS do
 		local seat = lobby.seats[index]
 		if seat and seat.stack == 0 then
-			settleSeat(lobby, seat)
-			if seat.player_id then
-				table.insert(notes, { seat.player_id, "You are out: place " .. (left + 1) .. "." })
-			end
+			table.insert(out, seat)
 			lobby.seats[index] = nil
+		end
+	end
+	for _, seat in ipairs(out) do
+		local better = 0
+		for _, other in ipairs(out) do
+			if other.committed > seat.committed then
+				better = better + 1
+			end
+		end
+		settleSeat(lobby, seat)
+		if seat.player_id then
+			table.insert(notes, { seat.player_id, "You are out: place " .. (left + better + 1) .. "." })
 		end
 	end
 	if left > 1 then
@@ -1011,10 +1034,10 @@ local function tidyUp(lobby)
 		local prize = winner.stack + lobby.prize
 		if not winner.ai then
 			chips.settle(winner.profile, winner.staked, prize)
-			table.insert(notes, { winner.player_id, "You win " .. prize .. " chips!" })
+			table.insert(notes, { winner.player_id, "You win " .. withCommas(prize) .. " chips!" })
 		end
 		util.log(string.format("%s won a poker tournament: %d chips", winner.name, prize))
-		lobby.result = { text = winner.name .. " wins the tournament: " .. prize .. " chips" }
+		lobby.result = { text = winner.name .. " wins the tournament: " .. withCommas(prize) .. " chips" }
 		lobby.seats[winnerIndex] = nil
 	end
 	-- the table is set again: the AI players sit down, the players may buy in for the next one

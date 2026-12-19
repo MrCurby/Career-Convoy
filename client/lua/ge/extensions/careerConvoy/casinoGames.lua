@@ -70,7 +70,7 @@ function casinoGames.close(game)
 end
 
 --- The server sent the state of `game` (JSON): kept, shown if its page is open (its note in the
---- page's banner), else its note as a toast.
+--- page's banner), else its note as a toast. The note shows once: the state is kept without it.
 function casinoGames.receive(game, data)
 	local message = util.decode(data)
 	if type(message) ~= "table" then
@@ -83,6 +83,7 @@ function casinoGames.receive(game, data)
 	if openGame == game then
 		trigger()
 	end
+	message.message = nil
 end
 
 --- From the menu window (it was rebuilt): show the open page again.
