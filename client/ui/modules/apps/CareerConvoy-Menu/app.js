@@ -229,22 +229,27 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 	// plays now (nothing: none); it starts at `position` and only jumps there again when it is more
 	// than MUSIC_DRIFT s off. "CareerConvoyMusicVolume" {volume (0 to 1), muffled}: how loud, and
 	// muffled (outside, through the walls) only the low notes come through (MUFFLED_FREQUENCY).
+	// The game's browser can't stream a music file to an <audio> element (its local:// pages
+	// can't), so the whole file is loaded like any other file and decoded with Web Audio; only the
+	// song that plays is kept.
 	var MUSIC_DRIFT = 1.5;
 	var MUFFLED_FREQUENCY = 600; // Hz
-	var music = null; // {audio, context, filter, gain}, made with the first song
+	// Hz the songs are decoded at: their own rate; at the sound card's (up to 192,000) a song of
+	// 5 minutes would take half a gigabyte
+	var MUSIC_RATE = 44100;
+	var music = null; // {context, filter, gain}, made with the first song
 	var musicVolume = {volume: 0, muffled: false};
-	function musicPlayer() {
+	var song = null; // {src, buffer, source (what plays it now), startedAt (the context's time at its start)}
+	var loadingSong = null; // the src that is being loaded
+	function musicOutput() {
 		if (music) return music;
-		var audio = new Audio();
-		audio.preload = 'auto';
-		var context = new (window.AudioContext || window.webkitAudioContext)();
+		var context = new (window.AudioContext || window.webkitAudioContext)({sampleRate: MUSIC_RATE});
 		var filter = context.createBiquadFilter();
 		filter.type = 'lowpass';
 		var gain = context.createGain();
-		context.createMediaElementSource(audio).connect(filter);
 		filter.connect(gain);
 		gain.connect(context.destination);
-		music = {audio: audio, context: context, filter: filter, gain: gain};
+		music = {context: context, filter: filter, gain: gain};
 		applyMusicVolume();
 		return music;
 	}
@@ -254,28 +259,65 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 		music.gain.gain.setTargetAtTime(musicVolume.volume, now, 0.15);
 		music.filter.frequency.setTargetAtTime(musicVolume.muffled ? MUFFLED_FREQUENCY : 20000, now, 0.15);
 	}
-	function playMusic(position) {
-		var audio = music.audio;
-		if (Math.abs(audio.currentTime - position) > MUSIC_DRIFT) audio.currentTime = position;
-		if (music.context.state === 'suspended') music.context.resume();
-		if (audio.paused) audio.play().catch(function () {});
+	function stopSong() {
+		if (!song || !song.source) return;
+		song.source.stop();
+		song.source.disconnect();
+		song.source = null;
+	}
+	// The song (loaded) from `position` s on.
+	function startSong(position) {
+		var output = musicOutput();
+		stopSong();
+		if (output.context.state === 'suspended') output.context.resume();
+		if (position >= song.buffer.duration) return;
+		var source = output.context.createBufferSource();
+		source.buffer = song.buffer;
+		source.connect(output.filter);
+		source.start(0, position);
+		song.source = source;
+		song.startedAt = output.context.currentTime - position;
+	}
+	function loadSong(file, position) {
+		var asked = performance.now();
+		loadingSong = file;
+		var request = new XMLHttpRequest();
+		request.open('GET', file);
+		request.responseType = 'arraybuffer';
+		function failed(why) {
+			console.warn('Career-Convoy jukebox: ' + file + ' ' + why);
+			if (loadingSong === file) loadingSong = null;
+		}
+		request.onload = function () {
+			if (loadingSong !== file) return;
+			if (!request.response || !request.response.byteLength) return failed('came empty');
+			musicOutput().context.decodeAudioData(request.response, function (buffer) {
+				if (loadingSong !== file) return;
+				loadingSong = null;
+				stopSong();
+				song = {src: file, buffer: buffer, source: null, startedAt: 0};
+				startSong(position + (performance.now() - asked) / 1000);
+			}, function () { failed("can't be decoded"); });
+		};
+		request.onerror = function () { failed("can't be loaded"); };
+		request.send();
 	}
 	onHook('CareerConvoyMusic', function (event, data) {
 		if (!data || typeof data.src !== 'string' || !/^\/ui\/careerConvoy\/casino\/jukebox\/music\/[^\/]+$/.test(data.src)) {
-			if (music) music.audio.pause();
+			loadingSong = null;
+			stopSong();
+			song = null;
 			return;
 		}
-		var player = musicPlayer();
 		var position = Math.max(0, Number(data.position) || 0);
-		if (player.audio.getAttribute('src') !== data.src) {
-			player.audio.src = data.src;
-			player.audio.addEventListener('loadedmetadata', function start() {
-				player.audio.removeEventListener('loadedmetadata', start);
-				playMusic(position);
-			});
-			player.audio.load();
-		} else {
-			playMusic(position);
+		if (song && song.src === data.src) {
+			var playing = music.context.currentTime - song.startedAt;
+			if (!song.source || Math.abs(playing - position) > MUSIC_DRIFT) startSong(position);
+			else if (music.context.state === 'suspended') music.context.resume();
+		} else if (loadingSong !== data.src) {
+			stopSong();
+			song = null;
+			loadSong(data.src, position);
 		}
 	});
 	onHook('CareerConvoyMusicVolume', function (event, data) {
@@ -283,9 +325,10 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 		applyMusicVolume();
 	});
 	$scope.$on('$destroy', function () {
-		if (!music) return;
-		music.audio.pause();
-		music.context.close();
+		stopSong();
+		song = null;
+		loadingSong = null;
+		if (music) music.context.close();
 		music = null;
 	});
 

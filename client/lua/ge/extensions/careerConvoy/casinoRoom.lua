@@ -24,7 +24,8 @@
 --   jukebox the same in front of the jukebox: it opens (jukebox.lua, which also asks
 --         jukeboxHearing() how far you are from its sound).
 --   light while you are inside, a light shines from each lamp: over the tables, at the cashier and
---         on the wall columns (only then: lights cost frames); the jukebox's light slowly runs
+--         on the wall columns, a faint green one at the exit sign, a soft one at the slot machines'
+--         screens (only then: lights cost frames); the jukebox's light slowly runs
 --         through the colors (JUKEBOX_CYCLE).
 -- casino_room.json (written by the same tool) names the models and says where the exit ring, the
 -- place you arrive at, the cashier's rug, the blackjack and roulette stools, the slot machines' stools, the jukebox (where you
@@ -54,7 +55,7 @@ local ZONE_RADIUS = 0.9 -- m: the column outside and the ring inside
 local WAIT = 1.5 -- s to stand in the column or the ring
 local SEAT_HALF = 0.35 -- m: half the side of the square around a stool
 
-local LIGHT_COLOR = "1 0.7 0.42 1" -- warm, like old bulbs
+local LIGHT_COLOR = "1 0.7 0.42 1" -- warm, like old bulbs (a light of the layout may have its own)
 local JUKEBOX_CYCLE = 24 -- s the jukebox's light takes through all colors
 local COLOR_STEP = 0.1 -- s between two changes of its color
 
@@ -157,7 +158,8 @@ local function lightsOn()
 		local position = toWorld(spot[1], spot[2], spot[3])
 		light:setField("radius", 0, tostring(spot[4]))
 		light:setField("brightness", 0, tostring(spot[5]))
-		light:setField("color", 0, LIGHT_COLOR)
+		local color = type(spot[6]) == "table" and string.format("%s %s %s 1", spot[6][1], spot[6][2], spot[6][3]) or LIGHT_COLOR
+		light:setField("color", 0, color)
 		light:setField("castShadows", 0, "0")
 		light:setPosRot(position.x, position.y, position.z, 0, 0, 0, 1)
 		light:registerObject(OBJECT_NAME .. "Light" .. index)

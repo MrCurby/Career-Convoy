@@ -45,7 +45,10 @@ end
 -- How loud the music is where you are (0 to 1, before your own volume), and whether it is muffled.
 local function loudnessHere()
 	local room = util.extension("careerConvoy_casinoRoom")
-	local distance, inside = room and room.jukeboxHearing()
+	if not room then
+		return 0, false
+	end
+	local distance, inside = room.jukeboxHearing()
 	if not distance then
 		return 0, false
 	end

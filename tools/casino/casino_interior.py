@@ -8,8 +8,8 @@ and drawn pictures (felts, cards, signs, paintings), shown with three materials:
 METAL (gold, chrome) and GLOW (lamps, screens, signs).
 
 Roulette back left, blackjack back right, four slot machines at the back wall, poker in front,
-the cashier on the right wall opposite the door (on the left wall, near the front), the jukebox in
-the middle of the front wall.
+the cashier on the right wall opposite the door (on the left wall, near the front), the jukebox on
+the door's wall, to the right of the door seen from inside.
 
 Needs Pillow; imported by make_casino_room.py.
 """
@@ -35,12 +35,18 @@ BLACKJACK = (4.6, 2.9)
 POKER = (1.2, -2.6)
 SLOT_MACHINES_X = (-1.35, -0.45, 0.45, 1.35)  # in a row at the back wall
 SLOT_STOOL = 0.85  # m in front of a slot machine's middle: its stool
+SLOT_SCREEN_LIGHT = (-0.55, 1.5)  # m in front of a slot machine's middle and up: the soft glow of its screens
+SCREEN_WHITE = [0.8, 0.88, 1]  # its color, a cool white (red, green, blue, 0 to 1)
 # the wooden columns with a lamp on them: (wall, m along it, see on_wall)
 PILASTERS = [(wall, along) for wall, places in (("back", (-6, -2.2, 2.2, 6)), ("front", (-6, -2.2, 2.2, 6)), ("left", (4, 0.6, -2.2)), ("right", (4, 0.6, -2.2))) for along in places]
 WALL_LAMP = [0, -0.3, 2.14]  # m: the light in a column's lamp, built on the wall (see on_wall)
 CASHIER_LAMP = [0, -1.18, 2.42]  # m: the light strip over the cashier's counter
+EXIT_LIGHT = [0, -0.3, DOOR_HEIGHT + 0.25]  # m: the soft green glow of the exit sign over the door (built on the wall)
+EXIT_GREEN = [0.25, 1, 0.45]  # its color (red, green, blue, 0 to 1)
 CASHIER_RUG = ((0, -2.15), (2.6, 1.5))  # m: the rug you stand on to change chips: middle, size (built on the wall)
-# the jukebox, built on the front wall (see on_wall): where you stand to open it, where its music
+# the jukebox: its wall and m along it (see on_wall), right of the door between the column with the
+# lamp and the painting; built on the wall: where you stand to open it, where its music
+JUKEBOX_PLACE = ("left", -1.3)
 # comes from and its light that runs through the colors (casinoRoom.lua)
 JUKEBOX_SPOT = [0, -1.15]
 JUKEBOX_SOUND = [0, -0.4, 1.0]
@@ -1040,8 +1046,8 @@ def jukebox(builder):
 
 
 def jukebox_in_room(point, room_size):
-    """A point of the jukebox (built on the front wall, see JUKEBOX_SPOT) in the room."""
-    return wall_point(point, "front", 0, room_size)
+    """A point of the jukebox (built on its wall, see JUKEBOX_SPOT) in the room."""
+    return wall_point(point, *JUKEBOX_PLACE, room_size)
 
 
 def door(builder):
@@ -1233,10 +1239,10 @@ def make_faces(atlas, room_size):
     booth = []
     box(booth, block, (3.04, 1.5, 3.0), (0, -0.75, 1.5))  # with the foot rail
     collision += on_wall(booth, "right", CASHIER_Y, room_size)
-    furniture += on_wall(jukebox(builder), "front", 0, room_size)
+    furniture += on_wall(jukebox(builder), *JUKEBOX_PLACE, room_size)
     jukebox_block = []
     box(jukebox_block, block, (0.94, 0.56, 1.5), (0, -0.29, 0.75))
-    collision += on_wall(jukebox_block, "front", 0, room_size)
+    collision += on_wall(jukebox_block, *JUKEBOX_PLACE, room_size)
     for machine, machine_x in enumerate(SLOT_MACHINES_X):
         furniture += moved(slot_machine(builder, machine), 0, (machine_x, depth / 2 - SLOT_MACHINE_FRONT / 2, 0))
     # one block for the row, from the buttons to the wall, the levers included
@@ -1251,7 +1257,7 @@ def make_faces(atlas, room_size):
         ("left", 2.3, 2.15, "dice", (1.3, 0.9)),
         ("right", 2.3, 2.15, "chips", (1.3, 0.9)),
         ("right", -0.8, 2.15, "blackjack", (0.9, 1.15)),
-        ("front", 0, 2.62, "roulette", (2.6, 1.0)),  # over the jukebox
+        ("front", 0, 2.1, "roulette", (2.6, 1.0)),
         ("front", -4.1, 2.15, "lucky", (0.9, 1.15)),
         ("front", 4.1, 2.15, "suits", (0.9, 1.15)),
     ):
@@ -1266,15 +1272,20 @@ def make_faces(atlas, room_size):
 
 # where the room's lights hang: over the tables, the slot machines, the cashier and the door
 def lights(room_size):
-    """Where the lights are, one in each lamp: [x, y, z, radius m, brightness]. Bright ones under
-    the table lamps, a softer one at the cashier's lamp, small ones in the wall lamps."""
+    """Where the lights are, one in each lamp: [x, y, z, radius m, brightness], warm white, or with
+    a color [..., [red, green, blue]]. Bright ones under the table lamps, a softer one at the
+    cashier's lamp, small ones in the wall lamps, a faint green one at the exit sign, a soft one at
+    the screens of each slot machine."""
     width, depth = room_size[0], room_size[1]
     result = [
         [ROULETTE[0], ROULETTE[1], 2.6, 6, 1.6],
         [BLACKJACK[0], BLACKJACK[1] - 0.55, 2.6, 6, 1.6],
         [POKER[0], POKER[1], 2.58, 6, 1.6],
         wall_point(CASHIER_LAMP, "right", CASHIER_Y, room_size) + [4, 1.0],
+        wall_point(EXIT_LIGHT, "left", DOOR_Y, room_size) + [1.6, 0.35, EXIT_GREEN],
     ]
     for wall, along in PILASTERS:
         result.append(wall_point(WALL_LAMP, wall, along, room_size) + [3.5, 0.7])
+    for machine_x in SLOT_MACHINES_X:
+        result.append([machine_x, depth / 2 - SLOT_MACHINE_FRONT / 2 + SLOT_SCREEN_LIGHT[0], SLOT_SCREEN_LIGHT[1], 1.8, 0.4, SCREEN_WHITE])
     return result

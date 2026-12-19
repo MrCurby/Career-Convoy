@@ -317,7 +317,8 @@ def make_layout():
     middle of each stool at that table [[x, y], ...]; slots: the middle of the stool in front of
     each slot machine [[x, y], ...]; jukebox: where you stand to open it [x, y]; jukeboxSound:
     where its music comes from [x, y, z]; jukeboxLight: its light that runs through the colors [x,
-    y, z, radius m, brightness]; lights: one in each lamp [[x, y, z, radius m, brightness], ...]."""
+    y, z, radius m, brightness]; lights: one in each lamp [[x, y, z, radius m, brightness], ...], some with a color [...,
+    [red, green, blue]] (else warm white)."""
     room_size = (ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT)
     door_x = -ROOM_WIDTH / 2 + casino_interior.DOOR_DEPTH
     return {
@@ -331,7 +332,7 @@ def make_layout():
         "jukebox": [round(value, 3) for value in casino_interior.jukebox_in_room(casino_interior.JUKEBOX_SPOT + [0], room_size)[:2]],
         "jukeboxSound": [round(value, 3) for value in casino_interior.jukebox_in_room(casino_interior.JUKEBOX_SOUND, room_size)],
         "jukeboxLight": [round(value, 3) for value in casino_interior.jukebox_in_room(casino_interior.JUKEBOX_LIGHT, room_size)] + [4, 1.3],
-        "lights": [[round(value, 3) for value in light] for light in casino_interior.lights(room_size)],
+        "lights": [[round(value, 3) if isinstance(value, float) else value for value in light] for light in casino_interior.lights(room_size)],
     }
 
 
