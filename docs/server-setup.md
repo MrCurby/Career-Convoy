@@ -118,6 +118,8 @@ Resources/Server/CareerConvoy/lua/          its modules
 README.md
 ```
 
+Unpack the release zip in your server folder. Don't put it into `Resources/Client` as it is.
+
 Your settings (`Resources/Server/CareerConvoy/config/`) aren't in the zip, so unpacking over an old install is always safe.
 
 1. Upload the zip from your PC:
