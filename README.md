@@ -6,7 +6,7 @@
 
 **Play the BeamNG.drive career together on a BeamMP server.**
 
-One shared world (same traffic, same time of day, same traffic lights), while every player keeps their **own save** on their own PC. Plus lots to do together: towing, taxi and cash transport jobs, a phone with bank and garage, rope and winch and more.
+One shared world (same traffic, same time of day, same traffic lights), while every player keeps their **own save** on their own PC. Plus lots to do together: towing, taxi and cash transport jobs, a phone with bank and garage, rope and winch, a casino and more.
 
 [![Latest release](https://img.shields.io/github/v/release/MrCurby/Career-Convoy?label=release)](https://github.com/MrCurby/Career-Convoy/releases/latest)
 ![BeamNG.drive 0.39+](https://img.shields.io/badge/BeamNG.drive-0.39%2B-orange)
@@ -32,7 +32,7 @@ The BeamNG career is made for playing alone. On a multiplayer server lots goes w
 
 **Made for a few friends**, not big public servers. Hang out, enjoy the career, nothing breaks.
 
-**Fixes plus a lot to do together.** The fixes make the career work with more than one player and always run. On top come **extras for playing together**: towing, taxi and cash transport jobs with their own levels, a phone with Bank and Garage apps, sending money and loans, fuel prices you can lower by making deliveries, finding your friends and a rope and winch. The server can switch each extra off.
+**Fixes plus a lot to do together.** The fixes make the career work with more than one player and always run. On top come **extras for playing together**: towing, taxi and cash transport jobs with their own levels, a phone with Bank and Garage apps, sending money and loans, fuel prices you can lower by making deliveries, finding your friends and a rope and winch. The server can switch most extras off.
 
 Players **install nothing**. BeamMP downloads the mod when they join.
 
@@ -53,7 +53,7 @@ Without these the career breaks or acts weird on a server.
 
 ### Extras: more to do together
 
-On by default unless noted, and each one can be switched off.
+On by default unless noted; most can be switched off.
 
 | | What it does | Can be turned off? |
 |---|---|---|
@@ -69,6 +69,7 @@ On by default unless noted, and each one can be switched off.
 | <img src="docs/icons/car.svg" width="20" height="20" alt=""> **Towing jobs** | Broken-down cars, one list for everyone: take a job, tow the car to a shop, get paid. New damage costs pay. Your level grows and unlocks harder, better-paid jobs. | Yes |
 | <img src="docs/icons/users.svg" width="20" height="20" alt=""> **Taxi jobs** | Pick up people in any car and drive them somewhere. Smooth rides pay best. Its own level, with better rides too. | Yes |
 | <img src="docs/icons/money.svg" width="20" height="20" alt=""> **Cash transport jobs** | Load cash at several stops (a little drag-and-drop game) and bring it to the vault on West Coast USA. Robbers chase you: keep moving or lose cash. Three levels of its own. | Yes |
+| <img src="docs/icons/money.svg" width="20" height="20" alt=""> **Casino** | On West Coast USA: walk in, buy chips and play blackjack, roulette, poker (with friends and AI) and slots. A jukebox plays the same music for everyone. | No |
 | <img src="docs/icons/traffic-light.svg" width="20" height="20" alt=""> **Speed limit sign** | Shows the road's speed limit at the bottom right, in km/h or mph, and warns when you're too fast. Off by default; turn it on in the phone's Settings. | Yes |
 | <img src="docs/icons/money.svg" width="20" height="20" alt=""> **Bank app** | Your money and what it went on, by day. Send money to a player (or `/pay <name> <amount>`): they accept on their phone, and it arrives exactly once. Take a $5,000 to $50,000 loan and pay it back per hour of play. | Yes (sending money and new loans each) |
 | <img src="docs/icons/message.svg" width="20" height="20" alt=""> **Welcome dialog** | A quick overview when you join. Turn it off or on in the phone's Settings. | Yes |
