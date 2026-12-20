@@ -14,12 +14,14 @@
 -- position and speed go to the roped vehicle every frame, the rope's pull comes back (onRopePull)
 -- and goes on to the anchor vehicle (anchorPull), so it feels the load. Nothing hooks on by
 -- itself: the app asks where it would hook on and the player decides.
---   straps        a strap is short and stiff and holds its load all the time, and its pull reaches
---                 the anchor vehicle a few frames late (through the GE side). Passed on as it is,
---                 that late pull rocks a trailer, and with four straps it rocks itself up. So for a
---                 strap the anchor's speed (STRAP_VEL_SMOOTH) and the pull passed on
---                 (STRAP_PULL_SMOOTH) are smoothed: the steady load gets through, the late shaking
---                 doesn't. A tow rope passes both on as they are
+--   anchor on a vehicle
+--                 each vehicle has its own Lua, so only the roped vehicle computes the rope; its
+--                 pull reaches the anchor vehicle a few frames late (through the GE side). A rope
+--                 or strap is stiff, so that late pull swings both vehicles: they rock each other
+--                 up (a tow truck and the car on its ramp, a trailer with four straps). So the
+--                 anchor's speed (ANCHOR_VELOCITY_SMOOTH) and the pull passed on
+--                 (ANCHOR_PULL_SMOOTH) are smoothed: the steady load and every jolt's push get
+--                 through, the late shaking doesn't. Same for tow ropes and straps
 --   hook points   for a loose end (wantHookPoints): a few times per second your vehicles near it
 --                 are asked (anchorNear) for their tow hitches (shown as rings) and the point
 --                 where it would hook on – a tow hitch within 0.7 m, otherwise the nearest sturdy
@@ -80,8 +82,8 @@ local HOOK_KEEP = 0.6 -- s an answer counts without a new one
 local HOOK_REACH = 1 -- m: an answer whose point is farther from the anchor is old
 local MESSAGE_AGAIN = 1 -- s: the same message again within this time is not shown twice
 local ANCHOR_TELEPORT = 10 -- m/s: an anchor node faster than its vehicle by this much jumped
-local STRAP_VEL_SMOOTH = 0.15 -- s: a strap's anchor speed is smoothed over about this long
-local STRAP_PULL_SMOOTH = 0.25 -- s: a strap's pull on its anchor vehicle is smoothed over about this long
+local ANCHOR_VELOCITY_SMOOTH = 0.15 -- s: the speed of an anchor on a vehicle is smoothed over about this long
+local ANCHOR_PULL_SMOOTH = 0.25 -- s: the pull on an anchor vehicle is smoothed over about this long
 
 -- what the vehicle reports with onRopeLost(id, ropeId, reason), per kind
 local LOST_MESSAGES = {
@@ -501,7 +503,7 @@ end
 
 -- The anchor node's speed: from its movement since the last frame (it includes the vehicle's
 -- turning, which matters for a short strap), the vehicle's own speed when there is no last frame
--- or the node jumped. A strap's is smoothed (see "straps" at the top).
+-- or the node jumped. Smoothed (see "anchor on a vehicle" at the top).
 local function anchorVelocity(tiedRope, anchorVehicle, anchorPoint, simulationSeconds)
 	local anchor = tiedRope.anchorOnVehicle
 	local vehVel = type(anchorVehicle.getVelocity) == "function" and util.plainVector(anchorVehicle:getVelocity())
@@ -519,10 +521,7 @@ local function anchorVelocity(tiedRope, anchorVehicle, anchorPoint, simulationSe
 			velocity = moved
 		end
 	end
-	if tiedRope.kind ~= rope.STRAP then
-		return velocity
-	end
-	anchor.velocity = smooth(anchor.velocity, velocity, simulationSeconds, STRAP_VEL_SMOOTH)
+	anchor.velocity = smooth(anchor.velocity, velocity, simulationSeconds, ANCHOR_VELOCITY_SMOOTH)
 	return anchor.velocity
 end
 
@@ -667,23 +666,26 @@ function rope.onRopeLost(id, ropeId, reason)
 	rope.release(tiedRope, LOST_MESSAGES[tiedRope.kind][tonumber(reason)] or LOST_MESSAGES[tiedRope.kind].silent)
 end
 
---- The roped vehicle reports the rope's pull on the anchor (N): on to the anchor vehicle (a
---- strap's smoothed, see "straps" at the top).
+--- The roped vehicle reports the rope's pull on the anchor (N): smoothed, on to the anchor vehicle
+--- (see "anchor on a vehicle" at the top).
 function rope.onRopePull(id, ropeId, pullX, pullY, pullZ)
 	local tiedRope = ropes[ropeId]
 	if not tiedRope or tiedRope.vehicleId ~= id or not tiedRope.anchorOnVehicle then
 		return
 	end
 	local pull = { x = tonumber(pullX) or 0, y = tonumber(pullY) or 0, z = tonumber(pullZ) or 0 }
-	if tiedRope.kind == rope.STRAP then
-		local anchor = tiedRope.anchorOnVehicle
-		anchor.pull = smooth(anchor.pull, pull, clock - (anchor.pullAt or clock), STRAP_PULL_SMOOTH)
-		anchor.pullAt = clock
-		pull = anchor.pull
-	end
+	local anchor = tiedRope.anchorOnVehicle
+	anchor.pull = smooth(anchor.pull, pull, clock - (anchor.pullAt or clock), ANCHOR_PULL_SMOOTH)
+	anchor.pullAt = clock
 	sendToVehicle(
-		tiedRope.anchorOnVehicle.id,
-		string.format("careerConvoyRope.anchorPull(%d, %.1f, %.1f, %.1f)", ropeId, pull.x, pull.y, pull.z)
+		anchor.id,
+		string.format(
+			"careerConvoyRope.anchorPull(%d, %.1f, %.1f, %.1f)",
+			ropeId,
+			anchor.pull.x,
+			anchor.pull.y,
+			anchor.pull.z
+		)
 	)
 end
 
