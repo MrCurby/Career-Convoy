@@ -160,7 +160,8 @@ local function lightsOn()
 		local position = toWorld(spot[1], spot[2], spot[3])
 		light:setField("radius", 0, tostring(spot[4]))
 		light:setField("brightness", 0, tostring(spot[5]))
-		local color = type(spot[6]) == "table" and string.format("%s %s %s 1", spot[6][1], spot[6][2], spot[6][3]) or LIGHT_COLOR
+		local color = type(spot[6]) == "table" and string.format("%s %s %s 1", spot[6][1], spot[6][2], spot[6][3])
+			or LIGHT_COLOR
 		light:setField("color", 0, color)
 		light:setField("castShadows", 0, "0")
 		light:setPosRot(position.x, position.y, position.z, 0, 0, 0, 1)
@@ -392,6 +393,11 @@ local function update(seconds)
 		standing, used = 0, standingIn.label
 		standingIn.action()
 	end
+end
+
+--- Whether the casino is on this map and open (the room is placed): the welcome dialog names it then.
+function casinoRoom.isPlaced()
+	return room ~= nil
 end
 
 --- How far you are (your vehicle, or you on foot) from the jukebox's sound (m), and whether you are

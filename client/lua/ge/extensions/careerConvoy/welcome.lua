@@ -1,7 +1,7 @@
 -- Career-Convoy :: welcome dialog on join
 --
 -- A few seconds after the career has finished loading, the Career-Convoy menu window shows
--- a dialog with the most important features. Buttons:
+-- a dialog with the most important features (the casino only on a map that has it). Buttons:
 --   "Got it"            closes the dialog (it comes back on the next join)
 --   "Don't show again"  remembers that in settings/careerConvoy/state.json (welcomeHidden) on
 --                       this PC – the dialog no longer shows on join
@@ -27,18 +27,24 @@ local waitTime = 0 -- seconds since "career finished loading" while the dialog i
 welcome.TITLE = "Welcome to Career-Convoy"
 
 --- Content of the welcome dialog (plain text, no HTML – the window builds the layout).
+--- The casino line only on a map with the casino (casinoRoom.lua).
 function welcome.content()
+	local items = {
+		{ head = "Your save:", text = "money, cars and progress stay yours." },
+		{ head = "One world:", text = "same traffic, time and traffic lights." },
+		{ head = "Menu (F7):", text = "time, traffic, options, players." },
+		{ head = "Phone (F4):", text = "Jobs, Tow and Fuel apps." },
+		{ head = "Chat:", text = "/pay <name> <amount> sends money." },
+	}
+	local casinoRoom = util.extension("careerConvoy_casinoRoom")
+	if casinoRoom and casinoRoom.isPlaced() then
+		table.insert(items, { head = "Casino:", text = "cards and slots. Find it on the map." })
+	end
 	return {
 		kind = "welcome",
 		title = welcome.TITLE,
 		intro = "Play the BeamNG career together.",
-		items = {
-			{ head = "Your save:", text = "money, cars and progress stay yours." },
-			{ head = "One world:", text = "same traffic, time and traffic lights." },
-			{ head = "Menu (F7):", text = "time, traffic, options, players." },
-			{ head = "Phone (F4):", text = "Jobs, Tow and Fuel apps." },
-			{ head = "Chat:", text = "/pay <name> <amount> sends money." },
-		},
+		items = items,
 		outro = "Click the steering wheel in the menu to see this again.",
 		buttons = {
 			{ label = "Don't show again", action = "never" },

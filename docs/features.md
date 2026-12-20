@@ -17,6 +17,7 @@ Everything you see and use in the game. All game texts are in English.
 - [Towing jobs](#towing-jobs)
 - [Taxi jobs](#taxi-jobs)
 - [Cash transport jobs](#cash-transport-jobs)
+- [Casino](#casino)
 - [Speed limit sign](#speed-limit-sign)
 - [Phone](#phone)
 - [Bank app: money, sending money, loans](#bank-app-money-sending-money-loans)
@@ -329,6 +330,29 @@ Pick up cash at several stops (casino, jewelry store, gas stations, dealers) and
   | 3 | 5,000 XP | 4–6 stops | $3,000–5,000 |
 
 - Giving up, the 30 minutes and new jobs work like towing.
+
+## Casino
+
+A casino on **West Coast USA** to play with friends: cards, roulette, slots and a jukebox.
+
+**Getting in:** on foot, walk into the **column of light** at the casino's door and stand there a moment. The **Casino** pin on the big map, the sign with running lights and the billboard with blinking arrows show the way. The **ring** by the door inside takes you out again. Not while you have a job.
+
+**Chips:** stand on the rug in front of the **cashier** to buy chips or cash them in. A chip costs $5. Chips stay yours until you cash them in, also after you leave. The server keeps them, so they're per server. You can't give chips to others.
+
+**Games:** stand by a stool and the game opens.
+
+- **Blackjack:** you alone against the dealer. Blackjack pays 3:2. Double, split, insurance and surrender as usual.
+- **Roulette:** one table for everyone, 0 to 36. The first bet starts 20 seconds for everyone to bet, then the wheel spins.
+- **Poker:** Texas Hold'em with friends and AI players, up to 9 at a table. Open a table (public or with a password, cash game or tournament, buy-in, blinds, how many AI) or join one. The casino keeps nothing; what you win from the AI is real.
+- **Slots:** three reels, bets from 1 to 100 chips.
+- **Jukebox:** the same music for everyone, quieter the farther you are. Add a song for 5 chips, or move one up.
+
+Good to know:
+
+- Each game shows a short guide the first time; **?** opens it again. The speaker button sets the sound for all games: loud, quiet or off. **✕** gets you up.
+- While a game is open you can't walk or drive.
+- At most 100,000 chips per round (blackjack, roulette) or buy-in (poker).
+- The server restarts mid-round? Your bet comes back.
 
 ## Speed limit sign
 
