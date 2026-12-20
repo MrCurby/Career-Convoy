@@ -120,12 +120,7 @@ end
 
 -- The car you look at, or nil and a message.
 local function cargoInView()
-	local cameraPosition, viewDirection = rope.cameraPos(), rope.viewDir()
-	local found = cameraPosition
-		and viewDirection
-		and rope.vehicleOnRay(cameraPosition, viewDirection, function(vehicle, id)
-			return rope.canRope(vehicle, id)
-		end)
+	local found = rope.aimedVehicle()
 	if not found then
 		return nil, "Look at the car"
 	end

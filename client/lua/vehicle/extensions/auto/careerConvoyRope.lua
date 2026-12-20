@@ -46,7 +46,7 @@ local careerConvoyRope = {}
 --     vehicle. The GE side sends its position and speed every frame; between two messages it moves
 --     on at that speed (so a fast tow doesn't jolt the rope), the rope's damping works on the speed
 --     between the two vehicles, and the pull on the anchor vehicle goes back every frame
---     (onRopePull) – the GE side hands it on, so the other vehicle feels the load
+--     (onRopePull) – the GE side hands it on, smoothed, so the other vehicle feels the load
 --   * the rope snaps above ROPE_BREAK times the vehicle's weight: only a shock load does that, e.g.
 --     a vehicle that drops or drives into the taut rope; the winch alone can't break it
 -- Ropes are computed at the physics rate (onPhysicsStep, about 2000 times per second, switched on
