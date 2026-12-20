@@ -137,13 +137,12 @@ local function attachAtView()
 		rope.message("Ropes are off on this server")
 		return false
 	end
-	local cameraPosition, viewDirection = rope.cameraPos(), rope.viewDir()
-	local found = cameraPosition and viewDirection and rope.vehicleOnRay(cameraPosition, viewDirection)
-	local ok, errorMessage = rope.canRope(found and found.vehicle, found and found.id)
-	if not ok then
+	local found, errorMessage = rope.aimedVehicle()
+	if not found then
 		rope.message(errorMessage)
 		return false
 	end
+	local cameraPosition, viewDirection = found.cameraPosition, found.viewDirection
 	-- the vehicle ties the rope to the node closest to the aim line and reports it (onRopeTied)
 	attach(found.id, function(ropeId)
 		return string.format(
@@ -196,10 +195,8 @@ local function towTarget()
 		end
 		return vehicle, towRope.vehicleId
 	end
-	local cameraPosition, viewDirection = rope.cameraPos(), rope.viewDir()
-	local found = cameraPosition and viewDirection and rope.vehicleOnRay(cameraPosition, viewDirection)
-	local ok, errorMessage = rope.canRope(found and found.vehicle, found and found.id)
-	if not ok then
+	local found, errorMessage = rope.aimedVehicle()
+	if not found then
 		return nil, errorMessage
 	end
 	return found.vehicle, found.id

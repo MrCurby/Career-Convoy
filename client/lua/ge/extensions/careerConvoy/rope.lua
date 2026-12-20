@@ -243,6 +243,28 @@ function rope.vehicleOnRay(cameraPosition, viewDirection, accept)
 	return best
 end
 
+--- The vehicle you aim at (the middle of the view; the cursor is on the phone) that can take a rope:
+--- {vehicle, id, along, miss, cameraPosition, viewDirection}, or nil and a message. The preview and
+--- the apps use the same, so a rope goes where the blue ball shows. A vehicle that can't take one
+--- (you on foot, e.g. standing on a trailer; the car you sit in) doesn't hide the one behind it.
+function rope.aimedVehicle()
+	local cameraPosition, viewDirection = rope.cameraPos(), rope.viewDir()
+	if not (cameraPosition and viewDirection) then
+		return nil, "Look at one of your vehicles"
+	end
+	local found = rope.vehicleOnRay(cameraPosition, viewDirection, rope.canRope)
+	if found then
+		found.cameraPosition, found.viewDirection = cameraPosition, viewDirection
+		return found
+	end
+	-- why not: what the vehicle closest to the aim line says (not you on foot)
+	local nearest = rope.vehicleOnRay(cameraPosition, viewDirection, function(vehicle)
+		return util.modelOf(vehicle) ~= "unicycle"
+	end)
+	local _, errorMessage = rope.canRope(nearest and nearest.vehicle, nearest and nearest.id)
+	return nil, errorMessage
+end
+
 -- A vehicle's position now {x, y, z}, or nil.
 local function vehiclePosition(vehicle)
 	return vehicle and type(vehicle.getPosition) == "function" and util.plainVector(vehicle:getPosition()) or nil
@@ -791,15 +813,11 @@ local function updateProbe(seconds)
 		return
 	end
 	sinceProbe = 0
-	-- the apps aim with the middle of the view (the cursor is on the phone)
-	local cameraPosition, viewDirection = rope.cameraPos(), rope.viewDir()
-	if not (cameraPosition and viewDirection) then
-		return
-	end
-	local found = rope.vehicleOnRay(cameraPosition, viewDirection, rope.canRope)
+	local found = rope.aimedVehicle()
 	if not found then
 		return
 	end
+	local cameraPosition, viewDirection = found.cameraPosition, found.viewDirection
 	sendToVehicle(
 		found.id,
 		string.format(
