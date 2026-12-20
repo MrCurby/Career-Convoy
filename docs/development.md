@@ -26,9 +26,15 @@ client/                          client mod (packed into Resources/Client/Career
                                    (the speed limit sign)
   ui/careerConvoy/icons.svg        every icon of the UI apps, in one file (see "Icons" below)
   ui/careerConvoy/wallpapers/      the phone's wallpapers (Settings app), one SVG each
+  ui/careerConvoy/casino/          the casino games, an HTML page each (blackjack/, slots/,
+                                   roulette/, poker/, jukebox/ with its music files in
+                                   jukebox/music/),
+                                   shown by the menu window in a frame; casino.js and casino.css:
+                                   what every page shares
   levels/west_coast_usa/…          enlarged garage-computer zones (generated, see tools/zones) and
-                                   the models of the building signs (art/shapes/careerConvoy/,
-                                   generated, see tools/signs)
+                                   the models of the signs, the billboard posters and the casino room
+                                   (art/shapes/careerConvoy/, generated, see tools/signs and
+                                   tools/casino)
 Resources/Server/CareerConvoy/   server plugin: main.lua wires up the modules in lua/careerConvoy/
 tests/                           tests for money, saved data and server settings, the language check
 tools/                           build, test, package, release and server scripts
@@ -147,10 +153,16 @@ the client file points there.
 | Purchases (licenses, garage spaces) | `money.lua` | `purchases.lua` | – | `convoy_purchaseCharge`, `convoy_purchaseChargeResult` |
 | Licenses | `licenses.lua`, `garage.lua` (Dealer and Import License) | `licenses.lua` | Menu: license shop, Phone: Garage | `convoy_licensesRequest`, `convoy_licenses`, `convoy_licenseBuy` |
 | Garage spaces | `garage.lua` | `garage.lua` | Phone: Garage | `convoy_garageRequest`, `convoy_garageSpacesBuy`, `convoy_garage` |
+| Casino chips | `chips.lua`, `casinoRoom.lua` | `chips.lua` | Menu: cashier | `convoy_chipsRequest`, `convoy_chipsBuy`, `convoy_chipsCashOut`, `convoy_chips`, `convoy_chipBook`, `convoy_chipBooked` |
+| Blackjack | `blackjack.lua`, `casinoGames.lua`, `casinoRoom.lua` | `blackjack.lua`, `cards.lua`, `chips.lua` | Menu: game page | `convoy_blackjackOpen`, `convoy_blackjackBet`, `convoy_blackjackAction`, `convoy_blackjackClose`, `convoy_blackjack` |
+| Slots | `slots.lua`, `casinoGames.lua`, `casinoRoom.lua` | `slots.lua`, `chips.lua` | Menu: game page | `convoy_slotsOpen`, `convoy_slotsSpin`, `convoy_slots` |
+| Roulette | `roulette.lua`, `casinoGames.lua`, `casinoRoom.lua` | `roulette.lua`, `chips.lua` | Menu: game page | `convoy_rouletteOpen`, `convoy_rouletteBet`, `convoy_rouletteAction`, `convoy_rouletteClose`, `convoy_roulette` |
+| Poker | `poker.lua`, `casinoGames.lua`, `casinoRoom.lua` | `poker.lua`, `cards.lua`, `chips.lua` | Menu: game page | `convoy_pokerOpen`, `convoy_pokerCreate`, `convoy_pokerJoin`, `convoy_pokerSit`, `convoy_pokerStandUp`, `convoy_pokerStart`, `convoy_pokerAction`, `convoy_pokerBack`, `convoy_pokerLeave`, `convoy_pokerClose`, `convoy_poker` |
+| Jukebox | `jukebox.lua`, `casinoGames.lua`, `casinoRoom.lua` | `jukebox.lua`, `jukeboxSongs.lua`, `chips.lua` | Menu: game page, music | `convoy_jukeboxRequest`, `convoy_jukeboxQueue`, `convoy_jukeboxMoveUp`, `convoy_jukebox` |
 | Dialogs | `welcome.lua` | `util.lua` (`util.dialog`) | Menu: dialog | `convoy_dialog` |
 
 Only on the client: `protect`, `garageComputers`, `sendRate`, `nodeGrabber`, `rope`, `ropeRemote`, `tow`,
-`straps`, `phone`, `bank`, `speedLimit`, `buildingSigns`, `signLights`, `cleanup` (see `modScript.lua`).
+`straps`, `phone`, `bank`, `speedLimit`, `buildingSigns`, `signLights`, `casinoRoom`, `cleanup` (see `modScript.lua`).
 Only on the server, the shared core: `util`, `config`, `profiles`, `commands`.
 
 ### Server modules
@@ -317,7 +329,91 @@ every hour of play (career running on the server): a booking −rate, the same w
 Pay off ─▶ a booking −rest with payOff: the client refuses it without the money; ok ─▶ loan done
 ```
 
-`loans.lua` on the server keeps per profile the loan (`left`, `rate`, the seconds played since the last rate), the steps that are open and the open bookings, all in `config/loans.json`, so a change of the loan and its booking are saved in one write. A booking is sent every 10 s and at once when the player is back, until the client confirms it. The client books it with `money.book` (kind `loan`, the ids in the same `careerConvoyPayments.json` as transfers), so it is booked exactly once. While a pay-off waits for its answer, no rate is taken. Paying a loan back (by rates or at once) opens the next step.
+`loans.lua` on the server keeps per profile the loan (`left`, `rate`, the seconds played since the last rate), the steps that are open and the open bookings, all in `config/loans.json`, so a change of the loan and its booking are saved in one write. The bookings are handled by `bookings.lua`, which loans and casino chips share: a booking is sent every 10 s and at once when the player is back, until the client confirms it. The client books it with `money.receiveBooking` (here kind `loan`, the ids in the same `careerConvoyPayments.json` as transfers), so it is booked exactly once. While a pay-off waits for its answer, no rate is taken. Paying a loan back (by rates or at once) opens the next step.
+
+### Casino chips
+
+```
+Cashier rug in the casino ─▶ the cashier (a dialog of the menu window) ─▶ convoy_chipsRequest
+Buy ─▶ convoy_chipsBuy {chips} ─▶ server: a booking −chips × $5 in config/chips.json ─▶ convoy_chipBook
+       client books it once (refused without the money) ─▶ convoy_chipBooked ─▶ ok: the chips are yours
+Cash out ─▶ convoy_chipsCashOut {chips} ─▶ server: chips taken at once, a booking +chips × $5
+```
+
+`chips.lua` on the server keeps per profile the chips and the open bookings in `config/chips.json`, apart from the money (bookings as for loans, `bookings.lua`). Chips are whole, cost $5 each and can't be given to another player; changing is not limited. One purchase at a time. The client's `chips.lua` books with `money.receiveBooking` (kind `chips`) and shows the cashier; `casinoRoom.lua` opens it when you stand on the rug in front of the cashier's windows, marked only by lines around it (`cashier` in `casino_room.json`: two corners of the rug). It opens blackjack the same way from a square at each of the table's five stools (`blackjack` in `casino_room.json`: the stools, from `casino_interior.blackjack_seats`), the roulette table from a square at each of its seven stools (`roulette`, from `casino_interior.roulette_seats_in_room`), the poker lobbies from a square at each of the poker table's nine stools (`poker`, from `casino_interior.poker_seats_in_room`), the slot machine from a square at the stool of each of the four machines (`slots`, from `casino_interior.slot_machine_stools_in_room`), and the jukebox from a square in front of it (`jukebox`, from `casino_interior.JUKEBOX_SPOT`).
+
+### Blackjack
+
+```
+Stool at the blackjack table ─▶ convoy_blackjackOpen ─▶ convoy_blackjack (the table) ─▶ the game page
+Deal ─▶ convoy_blackjackBet {chips} ─▶ server: the chips staked at once, a fresh shuffled deck, 4 cards
+Hit, Stand, … ─▶ convoy_blackjackAction {action} ─▶ server: checks the move, plays the dealer, pays
+Close or leave ─▶ convoy_blackjackClose ─▶ server: stands on every hand, the dealer plays, pays
+```
+
+One player per table (only you see your game; the five stools are five zones of the same game). The server's `blackjack.lua` deals and checks every move; the page only shows the table and sends clicks. Rules: one fresh deck of 52 per round (`cards.lua`, shared with poker: shuffled with Fisher-Yates, so no card twice), the dealer stands on all 17 and peeks with an ace or a ten up, blackjack pays 3:2, double on the first two cards, split once (split aces get one card each), insurance (half the bet, pays 2:1) when the dealer shows an ace, surrender (half back) as the first move. Payouts are whole chips, rounded down; a round takes at most 100,000 chips, double, split and insurance included. The chips of a round are staked at once (`chips.stake`, `staked` in `config/chips.json`) and paid at its end (`chips.settle`); a round the server didn't finish (a restart) gives its stake back on load. The hidden dealer card goes to the client as `"??"` until it is turned. Leaving the server or closing the page stands on what is left.
+
+The page is `ui/careerConvoy/casino/blackjack/index.html` (with `blackjack.css`, `blackjack.js`). It deals the cards one by one from the shoe (CSS transforms, keyed by their code: a card is one element within a round), turns the dealer's card over and shows the result once the last card lies.
+
+### Casino game pages
+
+Every casino game is an HTML page, `ui/careerConvoy/casino/<game>/index.html`. The client's `casinoGames.lua` keeps which page is open (one at a time) and the last state the server sent for each game (`casinoGames.receive`, called by the game's own module on its server message); it passes it to the menu window (guihook `CareerConvoyGame` {game, state, guideSeen, volume}, nothing: closed), which shows the page in a frame and talks to it by postMessage: the state in, the player's clicks (`bet`, `action`, `close`) out to `careerConvoy_<game>.uiBet`, `uiAction` (`action` {action, value, text} becomes `uiAction(action, value, text)`: value a number (the jukebox's volume, poker's raise), text a short text (poker's lobby settings and password), sent percent-encoded so nothing in it can break the Lua call), `uiClose`, and `guideSeen` and `volume` to `casinoGames.uiGuideSeen`, `uiVolume`. While a page is open the player can't walk, jump or drive (`casinoGames.lua` blocks those actions with the game's `core_input_actionFilter`, as its own menus do). A text field on the page that gets the keyboard sends `typing`, and the menu window calls the game's `setCEFTyping(true)` (false when it loses it or the page closes), as the game's own text fields do; otherwise the keys go to the game, not the field. The game's module (`blackjack.lua`, `slots.lua`, `roulette.lua`, `poker.lua`, `jukebox.lua`) only sends the moves to the server; roulette's bet also names its spot (`bet` {chips, spot} becomes `uiBet(chips, spot)`). `casino/casino.js` and `casino/casino.css` hold what every page shares: the bar (title, chips, sound, ? and ✕), the buttons, the chips to bet with (`casino.CHIP_VALUES`, `chipElement`, `chipsOf`), playing cards (`casino.cardElement`, `setCardFace`), `casino.list` for the lists in a state (the server sends an empty one as `{}`), the banner (also for a note from the server, `state.message`; with the page closed the note is a toast instead), the guide, which opens by itself until the player closed it once (`casinoGuidesSeen.<game>` in `state.json`), and the sounds: made in the page with Web Audio (`casino.play(name)`: chips, cards, reels, wins; no sound files), loud, quiet or off with the speaker button, one choice for all games (`casinoVolume` in `state.json`). A new game is a new folder there with its own client and server module.
+
+### Slots
+
+```
+In front of a slot machine ─▶ convoy_slotsOpen ─▶ convoy_slots (the machine) ─▶ the game page
+Spin ─▶ convoy_slotsSpin {chips} ─▶ server: the bet staked, three random stops, the win paid at once
+```
+
+The server's `slots.lua` spins and pays; the page only shows it. Three reels, one line (the middle row); every reel is the same strip of 32 symbols (`REEL`) and stops at random. `PAYS` lists the wins, highest first (any 7, any bar; cherries count from the left), and the first that matches pays the bet times its number. Strip and wins are set to pay back about 95 % (the server test goes through all 32,768 stops and checks 94 to 96 %). The page gets the strip and the wins from the server, so it shows exactly what is played, and which line won (`winLine`). Bets: 1 to 100 in steps (`BETS`). The page (`slots/slots.js`) turns the reels down to the server's stops one after the other; Auto spins 10, 25 or 50 times and stops on a win of 50 times the bet, when the chips run out, or with Stop.
+
+### Roulette
+
+```
+Stool at the roulette table ─▶ convoy_rouletteOpen ─▶ convoy_roulette (the table) to everyone sitting there
+Click on the board ─▶ convoy_rouletteBet {spot, chips} ─▶ server: staked at once; the first bet starts the timer
+Clear, Rebet ─▶ convoy_rouletteAction {action} ─▶ server: your bets back, or your last round's bets again
+Timer up (tick) ─▶ the number is drawn, the wheel turns ─▶ the ball lands: every player's bets are paid
+```
+
+One table for everyone: the server's `roulette.lua` keeps one round, and everyone with the page open (`convoy_rouletteOpen` until `convoy_rouletteClose` or leaving) gets it after every change, with their own chips and which bets are theirs. A European wheel (0 to 36). A bet lies on a spot, a set of numbers (`SPOTS`, 157 of them: named by their numbers like `"17-20"`, or a word like `"red"`, `"dozen1"`, `"column1"`); it pays 36 / (numbers) times the bet, so every spot pays back 36 of 37 (the server test checks each). The round waits until the first bet, then gives `BET_TIME` (20) s for everyone, spins (`SPIN_TIME`, the number is drawn at once and sent, the page turns the wheel to it), shows the result (`RESULT_TIME`) and waits again (`roulette.tick` moves it on). Bets are staked at once and settled when the ball lands, also for players who closed the page or left; a player's bets of one round are at most 100,000 chips. Each player at the table (up to 8) gets a seat, which is the color of their chips on the board.
+
+The page (`roulette/roulette.js`) lays out the board in cells and finds the spot under the mouse: a number, the line between two (split), a crossing (corner), the edge below a column of three (street) or below a line (six line); the covered numbers light up. The guide holds the payouts (there is no room on the board).
+
+### Poker
+
+```
+Stool at the poker table ─▶ convoy_pokerOpen ─▶ convoy_poker (the list of lobbies) ─▶ the game page
+New table ─▶ convoy_pokerCreate {name, password, mode, buyIn, smallBlind, bots} ─▶ server: a lobby, you sit down
+Join ─▶ convoy_pokerJoin {lobby, password} ─▶ server: you watch the table
+Sit down ─▶ convoy_pokerSit ─▶ server: a free seat, the buy-in staked; you play from the next hand
+Fold, Check, Call, Raise, All in ─▶ convoy_pokerAction {action, amount} ─▶ server: checks it, deals on, pays
+Tick ─▶ a turn ran out (check, else fold), the AI's moves, the next hand ─▶ convoy_poker to the lobby
+I'm back ─▶ convoy_pokerBack ─▶ server: you play again after sitting out
+Stand up, Leave table, close ─▶ convoy_pokerStandUp / Leave / Close ─▶ server: your stack back as chips
+```
+
+Texas Hold'em, no limit, in lobbies: the server's `poker.lua` runs every lobby (at most `LOBBIES_MAX`), each with up to nine seats (the stools of the one poker table in the room; every lobby is played there). The host (who opened it; when they leave, the player with the lowest id) sets it up: a name, a password or none, a cash game or a tournament, the small blind (the big blind is twice that), the buy-in (at least 10 big blinds, at most 100,000 chips) and 0 to 8 AI players. A lobby without players closes. Everyone in a lobby gets its table after every change, with only their own cards (and at a showdown everyone's still in).
+
+A hand: the button moves to the next seat with chips, the two after it post the blinds (with two players the button is the small blind and acts first before the flop), two cards each from a fresh deck (`cards.lua`), betting rounds before the flop, the turn and the river and after it. A raise is at least the last raise; an all-in for less doesn't let those who already acted raise again. A bet nobody called goes back. Each turn has `TURN_TIME` (20) s; then the server checks, or folds to a bet. Who lets it run out `SIT_OUT_AFTER` (2) times in a row is away until they click "I'm back": in a cash game they get no cards (and pay no blinds), in a tournament they still do and check or fold at once, so nobody waits for them. The best five of seven cards win (`poker.evaluate`: one pass over the cards, fast enough for the AI); all-ins make side pots (`poker.pots`), a tie splits a pot and the odd chips go to the first winner after the button.
+
+Chips: a seat's buy-in is staked (`chips.stake`) and settled when the seat is left (`chips.settle` with its stack), so a server restart gives every buy-in back. Cash game: sit down or stand up any time (standing up in a hand folds it, its chips stay in the pot), buy in again when broke; the blinds stay. Tournament: everyone pays the buy-in as their stack, the host starts it (two seated or more), nobody sits down after that, the blinds double every `BLINDS_DOUBLE` (300) s; a player out of chips is out, one who leaves too (their stack stays in the prize); the last one left gets all buy-ins. The casino keeps nothing. AI players buy in with the casino's chips: what players win from them is real chips, what they win is gone (a tournament an AI wins pays nobody); in a cash game they buy in again when broke. The AI plays out `EQUITY_DEALS` random deals in its head to see how often its hand wins against the players still in, then raises with a strong hand, calls when the pot odds are right, folds otherwise, and now and then bluffs; it takes 3 to 5 s for a move, so the table doesn't rush.
+
+The page (`poker/poker.js`) shows the list of lobbies with the form for a new one, or the table: the seats around it with yours at the bottom, the bets, the button, the board and the pot, who won, a bar under the seat whose turn it is that runs down its 20 s for everyone (also while an AI thinks), and the moves you can make (the raise with a slider, half pot and pot); before your turn you can pick Check / Fold or Call any, sent as soon as it is your turn. Under your name stands what your cards make so far, a moment after they lie (`poker.describe`: "Pair of 8s", "Full house, Kings over 2s", a flush draw); at a showdown the cards that made the winning hand shine, without kickers (`poker.madeOf`, sent as `winningCards`) and the pot's chips slide over to who won. In a tournament the bar shows the prize (buy-in times the players at its start) and how many are left. The cards fly in from the middle of the table: a new hand's one at a time from the seat after the button, the board's one after the other. The table is drawn anew with every state, so a card's animation starts as far back as the deal already is (a negative delay) and doesn't start over.
+
+### Jukebox
+
+```
+Your career runs ─▶ convoy_jukeboxRequest ─▶ convoy_jukebox (song, how far it is, the queue) ─▶ the menu window plays it
+Queue (5 chips) ─▶ convoy_jukeboxQueue {song} ─▶ server: chips spent, the song at the end of the queue, everyone gets it
+▲ (5 chips) ─▶ convoy_jukeboxMoveUp {place, song} ─▶ server: the song one place up
+Song over (tick) ─▶ the first of the queue, else the next of the list ─▶ convoy_jukebox to everyone
+```
+
+The same music for everyone: the server's `jukebox.lua` keeps only which song plays since when and the queue (at most 20); it sends how far the song is, so every client plays it at the same place. A song always plays to its end; with nothing queued the list plays on, and after the last song it starts again. Queuing a song or moving one of the queue up costs 5 chips (`chips.spend`: gone, no stake). The songs are the MP3 or OGG files (Vorbis or Opus) in `ui/careerConvoy/casino/jukebox/music/` (their credits: the README and the jukebox's guide); the server needs their lengths, so `python3 tools/casino/list_songs.py` writes their titles (the file name, `_` as a space) and lengths into the server's `jukeboxSongs.lua`. Run it after adding, removing or renaming a song; `tools/test.sh` checks that the list matches the files. Every song goes into the mod zip, so many songs make every player's download bigger.
+
+BeamNG's sounds in the world only play the game's own sound banks, so the music plays in the menu window (`app.js`), also with the jukebox's page closed. The game's browser can't stream a file to an `<audio>` element (the request fails at its `local://` scheme, `OnProtocolExecution` in the log), so the song is loaded whole like any other file and decoded with Web Audio, at 44.1 kHz (at the sound card's rate a long song would take half a gigabyte; like this about 100 MB), and only the song that plays is kept. The client's `jukebox.lua` tells it the song (guihook `CareerConvoyMusic` {src, position, title}) and, a few times a second, how loud (`CareerConvoyMusicVolume` {volume, muffled}): from where you are (`casinoRoom.jukeboxHearing`, your vehicle or you on foot): in the room the same everywhere, outside through the walls only a little and muffled (a low-pass filter), quieter the farther from the box, gone after 45 m; times the player's own volume squared (`jukeboxVolume` in `state.json`, 30 % at first, the slider on the page; squared because the ear hears in ratios, so the lower half of the slider is still quiet). The box's light runs slowly through the colors (`casinoRoom.lua`, `JUKEBOX_CYCLE`).
 
 The Bank app (`bank.lua`) shows the career's own money history (`career_modules_playerAttributes.getFinancialHistory`, read again only when the money changed), the players for "Send" and `loans.state()`.
 
@@ -362,7 +458,11 @@ The mod ships a modified copy of a West Coast USA level file (`career_garage/gar
 
 ### Building signs
 
-`buildingSigns.lua` hangs signs on buildings when the map is ready: the casino sign on West Coast USA. Each sign only knows the building's door and the rough direction out of it (`SIGNS`); rays find the flat facade, and the sign hangs flat on it, centered over the door, `LIFT` m above the ground. The model, its picture and its materials come from `python3 tools/signs/make_casino_sign.py` (needs Pillow). Their file names carry a hash of the content, so a changed sign never meets an old copy in a player's game cache, and `casino_sign.json` names the current model; a new sign gets its own script there and an entry in `SIGNS`. `signLights.lua` draws lights on the signs with debugDrawer while you are near: running and blinking marquee bulbs around the edge. Where they go comes from the layout in `casino_sign.json` (the bulbs, in m on the sign's front), written by the same script, so the lights sit exactly on the printed bulbs.
+`buildingSigns.lua` hangs signs on buildings when the map is ready: the casino sign on West Coast USA. Each sign only knows the building's door and the rough direction out of it (`SIGNS`); rays find the flat facade, and the sign hangs flat on it, centered over the door, `LIFT` m above the ground. The model, its picture and its materials come from `python3 tools/signs/make_casino_sign.py` (needs Pillow). Their file names carry a hash of the content, so a changed sign never meets an old copy in a player's game cache, and `casino_sign.json` names the current model; a new sign gets its own script there and an entry in `SIGNS`. A poster on a billboard needs no search: `python3 tools/signs/make_casino_billboard.py` builds the casino's posters (an arrow to the way in and "CASINO") already turned and sized for the two faces of the billboard south of the casino (taken from the map's `billboards.dae`), and the entry places the model `at` the billboard's own place, 3 cm in front of the ads. The arrows blink: the posters show them dark, and a second model, only the glowing arrows, lies on them (`casino_billboard_arrows.json` says `blink`); `signLights.lua` shows and hides it in turns while you are near. The scripts share writing the files with a hash in their names (`game_models.new_files`). `signLights.lua` draws lights on the signs with debugDrawer while you are near: running and blinking marquee bulbs around the edge. Where they go comes from the layout in `casino_sign.json` (the bulbs, in m on the sign's front), written by the same script, so the lights sit exactly on the printed bulbs.
+
+### Casino room
+
+`casinoRoom.lua` places a room inside the casino building on West Coast USA when the map is ready (`MIDDLE`, turned by `FACING`, the direction the building's front faces: the room lies across the building behind its entrance, its front wall towards the street) and then has the game build its static collision again (`be:reloadStaticCollision`), because objects placed after loading have none. On foot in the career and without a job, a column of light stands in front of the door (`jobs.drawDropOff`); stand in it for `WAIT` s and you are teleported in (`spawn.safeTeleport`). A ring on the floor at the door inside takes you back out. A pin (the same as the license office's) marks the entrance on the big map and the minimap (a point of interest with only a `bigmapMarker`, no marker on the ground; `util.refreshPois()` makes the game ask for it again). Lights (PointLight) exist only while you are inside. The model, its pictures and its materials come from `python3 tools/casino/make_casino_room.py` (needs Pillow): the shell (floor, walls, ceiling) there, everything inside it (the door, the tables, the slot machines, the cashier, lamps and decor) from `tools/casino/casino_interior.py`. The inside is split in two models: the room with its door collides as it looks (`Visible Mesh`); the furniture (`furniture` in `casino_room.json`) collides only with its collision mesh (`Collision Mesh`, node `Colmesh-1`): plain blocks with straight sides for the tables, the slot machines and the cashier, because a rounded edge that sticks out catches players on foot. Stools and decor have none. The inside uses one picture, an atlas of plain colors and drawn pictures (felts, cards, signs, paintings, the wood grain of the tables' edges), with three materials: furniture, metal and glow. Like the signs, the file names carry a hash of the content. `casino_room.json` names the current model and holds the layout the Lua reads: the room's size, the exit ring, where you arrive, where the jukebox's music and its light come from and where the lights shine from (one in each lamp, with its radius and brightness; the exit sign's and the slot machines' screens' with their own color), in m in the room. The parts both generators share (shapes, pictures, the atlas, the Collada file, a material) are in `tools/game_models.py`.
 
 ## Known limitations
 

@@ -83,7 +83,7 @@ The mod only runs on a Career-Convoy server (BeamMP only loads it there). While 
 - **The server sets three game settings** (simple traffic cars, no mod cars in traffic, optionally simple cars for other players). Yours come back when you leave.
 - **Your UI gets the menu, the phone tab and the speed limit sign**, once. Remove them and they stay gone.
 - **Played with the Mileage mod before?** Its leftover apps show up as red "Unknown app" boxes. Career-Convoy removes them, after backing up the layout file.
-- **On West Coast USA the garage computer zones are bigger** (the mod brings a changed map file), and a casino sign with running lights hangs on a building.
+- **On West Coast USA the garage computer zones are bigger** (the mod brings a changed map file), a casino sign with running lights hangs on a building, and the billboard south of it shows the way in with blinking arrows.
 
 What stays after you leave:
 
@@ -223,3 +223,8 @@ Career-Convoy is free to use on any BeamMP server, and you may change it for you
 ## Credits
 
 Career-Convoy is a community mod and is not affiliated with BeamNG GmbH or the BeamMP team.
+
+The casino's jukebox plays music by Kevin MacLeod ([incompetech.com](https://incompetech.com)),
+licensed under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/):
+"Apero Hour", "Boogie Party", "Enter the Party", "Jazz Brunch", "Modern Jazz Samba" and
+"Who Likes to Party".

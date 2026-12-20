@@ -1,4 +1,5 @@
--- Career-Convoy :: buildingSigns: signs the mod hangs on buildings of a map
+-- Career-Convoy :: buildingSigns: signs the mod hangs on buildings of a map, and posters on its
+-- billboards
 --
 -- Each sign is a model of the mod (levels/<map>/art/shapes/careerConvoy/<sign>/, made by
 -- tools/signs/), placed when the map is ready and removed when you leave the server. Its file
@@ -11,6 +12,8 @@
 -- facade is hit by many rays at the same distance; window bars and pillars stick out of it and
 -- don't count. The direction where most rays hit one flat part wins, and the sign hangs flat
 -- on it, over the door (moved `shift` m to the right). Without such a facade it hangs in the rough direction.
+-- A poster on a billboard needs no search: its model is already turned and sized for its
+-- billboard and is placed `at` the billboard's own place.
 
 local buildingSigns = {}
 
@@ -19,7 +22,8 @@ local util
 local SIGN_DIR = "/levels/west_coast_usa/art/shapes/careerConvoy/"
 
 -- the signs per map: door = the building's entrance, facing = rough direction out of the door
--- (degrees: 0 north, 90 east, 180 south), shift = m to the right of the door (seen from the front)
+-- (degrees: 0 north, 90 east, 180 south), shift = m to the right of the door (seen from the front);
+-- a poster: at = the billboard's place instead
 local SIGNS = {
 	west_coast_usa = {
 		{
@@ -28,6 +32,18 @@ local SIGNS = {
 			door = { x = -507.005, y = 255.681, z = 102.587 },
 			facing = 157.5,
 			shift = 0.12,
+		},
+		-- "CASINO" and an arrow to the way in on both faces of the billboard south of it; the
+		-- glowing arrows on them blink (signLights.lua)
+		{
+			name = "careerConvoyCasinoBillboard",
+			model = SIGN_DIR .. "casino_billboard/casino_billboard.json",
+			at = { x = -516.104, y = 173.573, z = 99.438 },
+		},
+		{
+			name = "careerConvoyCasinoBillboardArrows",
+			model = SIGN_DIR .. "casino_billboard/casino_billboard_arrows.json",
+			at = { x = -516.104, y = 173.573, z = 99.438 },
 		},
 	},
 }
@@ -45,7 +61,7 @@ local MIN_FLAT = 5 -- rays that must hit one flat part to count as the facade
 local RAY_RANGE = 20 -- m a ray looks
 local GROUND_RAY = 3 -- m above and below the door the ground is looked for
 
-local placed = {} -- name -> {object, pos = {x, y, z} (middle), out = {x, y}, model = <sign>.json}
+local placed = {} -- name -> {object, pos = {x, y, z} (middle; a poster: `at`), out = {x, y} (not a poster), model = <sign>.json}
 
 -- The direction (x, y, length 1) of a heading in degrees.
 local function headingDirection(degrees)
@@ -135,24 +151,27 @@ local function place(sign)
 	if placed[sign.name] or scenetree.findObject(sign.name) then
 		return
 	end
-	local height = groundAt(sign.door) + LIFT
-	local position, out = onFacade(sign, height)
-	local shift = sign.shift or 0
-	position = { x = position.x - out.y * shift, y = position.y + out.x * shift }
-	local rotation = quatFromDir(vec3(out.x, out.y, 0), vec3(0, 0, 1))
 	local model = jsonReadFile(sign.model)
 	if type(model) ~= "table" or type(model.shape) ~= "string" then
 		util.log("W", "signs", sign.name .. ": no model in " .. sign.model)
 		return
 	end
+	local position, out, rotation = sign.at, nil, { x = 0, y = 0, z = 0, w = 1 }
+	if not position then
+		local height = groundAt(sign.door) + LIFT
+		local onWall
+		onWall, out = onFacade(sign, height)
+		local shift = sign.shift or 0
+		position = { x = onWall.x - out.y * shift, y = onWall.y + out.x * shift, z = height }
+		rotation = quatFromDir(vec3(out.x, out.y, 0), vec3(0, 0, 1))
+	end
 	local object = createObject("TSStatic")
 	object.shapeName = model.shape
-	object:setPosRot(position.x, position.y, height, rotation.x, rotation.y, rotation.z, rotation.w)
+	object:setPosRot(position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w)
 	object:registerObject(sign.name)
 	-- part of the map: the game removes it with the map
 	scenetree.MissionGroup:addObject(object)
-	placed[sign.name] =
-		{ object = object, pos = { x = position.x, y = position.y, z = height }, out = out, model = model }
+	placed[sign.name] = { object = object, pos = { x = position.x, y = position.y, z = position.z }, out = out, model = model }
 end
 
 local function placeAll()
@@ -177,8 +196,9 @@ local function removeAll()
 	end
 end
 
---- The signs hanging on this map: {[name] = {pos = {x, y, z} (middle), out = {x, y} (direction
---- its front faces), model = its <sign>.json}}. Don't change them.
+--- The signs hanging on this map: {[name] = {pos = {x, y, z} (middle; a poster: its billboard's
+--- place), out = {x, y} (direction its front faces; not for a poster), model = its <sign>.json}}.
+--- Don't change them.
 function buildingSigns.placed()
 	return placed
 end

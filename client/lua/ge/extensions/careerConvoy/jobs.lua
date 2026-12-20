@@ -1174,9 +1174,10 @@ local ZONE_INSIDE = 0.3 -- with the camera inside: the column this strong (it wo
 
 -- The ground below each point of the zone's edge: {x, y, z} for ZONE_SEGMENTS points, kept while the
 -- zone stays where it is (rays only once per zone).
-local zoneEdge = nil -- {x, y, z, radius, points}
+-- The rays start `rayUp` m above the zone's middle (under a ceiling: below it, or they find its top).
+local zoneEdge = nil -- {x, y, z, radius, rayUp, points}
 
-local function edgePoints(center, radius)
+local function edgePoints(center, radius, rayUp)
 	local cached = zoneEdge
 	if
 		cached
@@ -1184,6 +1185,7 @@ local function edgePoints(center, radius)
 		and cached.y == center.y
 		and cached.z == center.z
 		and cached.radius == radius
+		and cached.rayUp == rayUp
 	then
 		return cached.points
 	end
@@ -1191,10 +1193,10 @@ local function edgePoints(center, radius)
 	for index = 1, ZONE_SEGMENTS do
 		local angle = (index - 1) / ZONE_SEGMENTS * 2 * math.pi
 		local edgeX, edgeY = center.x + math.cos(angle) * radius, center.y + math.sin(angle) * radius
-		local hit = util.castRay(vec3(edgeX, edgeY, center.z + ZONE_RAY), vec3(0, 0, -1), 2 * ZONE_RAY)
-		points[index] = { x = edgeX, y = edgeY, z = hit and center.z + ZONE_RAY - hit or center.z }
+		local hit = util.castRay(vec3(edgeX, edgeY, center.z + rayUp), vec3(0, 0, -1), rayUp + ZONE_RAY)
+		points[index] = { x = edgeX, y = edgeY, z = hit and center.z + rayUp - hit or center.z }
 	end
-	zoneEdge = { x = center.x, y = center.y, z = center.z, radius = radius, points = points }
+	zoneEdge = { x = center.x, y = center.y, z = center.z, radius = radius, rayUp = rayUp, points = points }
 	return points
 end
 
@@ -1226,8 +1228,9 @@ end
 --- The drop-off zone at `center`, within MARKER_RANGE of you: a column of light of `radius` m standing on the
 --- ground and fading out upwards (a bright ring at its foot) with a sign ("<title> · <name>", title
 --- default "Drop-off"), blue; green while you stand in it, the sign counting down the s still to
---- wait (waitLeft; true: green without a count).
-function jobs.drawDropOff(center, radius, name, waitLeft, title)
+--- wait (waitLeft; true: green without a count). Indoors, `ceiling` is how many m above `center` the
+--- ceiling is: column and sign then stay below it.
+function jobs.drawDropOff(center, radius, name, waitLeft, title, ceiling)
 	local me = util.myPosition()
 	if not (debugDrawer and ColorF and vec3) or not me or distance2D(me, center) > MARKER_RANGE then
 		return
@@ -1236,7 +1239,9 @@ function jobs.drawDropOff(center, radius, name, waitLeft, title)
 	if waitLeft then
 		red, green, blue = 0.3, 0.9, 0.45
 	end
-	local points = edgePoints(center, radius)
+	local rayUp = ceiling and ceiling - 0.2 or ZONE_RAY
+	local columnHeight = ceiling and math.min(ZONE_HEIGHT, ceiling - 0.6) or ZONE_HEIGHT
+	local points = edgePoints(center, radius, rayUp)
 	local low = center.z
 	for _, point in ipairs(points) do
 		low = math.min(low, point.z)
@@ -1245,7 +1250,7 @@ function jobs.drawDropOff(center, radius, name, waitLeft, title)
 	-- the shells, tallest first: from below the lowest ground at the edge, so it never floats on a slope
 	local shell = ColorF(red, green, blue, ZONE_SHELL_ALPHA * strength)
 	for index = ZONE_SHELLS, 1, -1 do
-		local top = center.z + ZONE_HEIGHT * index / ZONE_SHELLS
+		local top = center.z + columnHeight * index / ZONE_SHELLS
 		debugDrawer:drawCylinder(vec3(center.x, center.y, low - 0.5), vec3(center.x, center.y, top), radius, shell)
 	end
 	-- the foot: a bright line with a soft glow around it
@@ -1253,7 +1258,7 @@ function jobs.drawDropOff(center, radius, name, waitLeft, title)
 	edgeRing(points, 0.05, 0.3, ColorF(red, green, blue, 0.15))
 	debugDrawer:drawCylinder(
 		vec3(center.x, center.y, center.z),
-		vec3(center.x, center.y, center.z + 4),
+		vec3(center.x, center.y, center.z + columnHeight),
 		0.08,
 		ColorF(red, green, blue, 0.7)
 	)
@@ -1263,7 +1268,7 @@ function jobs.drawDropOff(center, radius, name, waitLeft, title)
 		label = string.format("%s \194\183 %d s", title, math.max(1, math.ceil(waitLeft)))
 	end
 	debugDrawer:drawTextAdvanced(
-		vec3(center.x, center.y, center.z + 4.4),
+		vec3(center.x, center.y, center.z + columnHeight + 0.4),
 		String and String(label) or label,
 		ColorF(1, 1, 1, 1),
 		true,

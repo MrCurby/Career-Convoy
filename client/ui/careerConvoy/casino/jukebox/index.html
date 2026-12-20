@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<!-- Career-Convoy :: the casino's jukebox (an HTML page, see jukebox.js) -->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Jukebox</title>
+	<link rel="stylesheet" href="../casino.css">
+	<link rel="stylesheet" href="jukebox.css">
+</head>
+<body>
+	<div class="game">
+		<header class="bar">
+			<div class="title">Jukebox</div>
+			<div class="balance"><span class="balance-chip"></span><b id="chips">0</b> chips</div>
+			<button class="round-button" id="volumeButton" title="Sound"></button>
+			<button class="round-button" id="helpButton" title="How it works">?</button>
+			<button class="round-button" id="closeButton" title="Step away">&#x2715;</button>
+		</header>
+
+		<main class="lounge">
+			<section class="panel now">
+				<h2>Now playing</h2>
+				<div class="bars" id="bars"><i></i><i></i><i></i><i></i><i></i></div>
+				<div class="now-title" id="nowTitle">&nbsp;</div>
+				<div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+				<div class="now-time" id="nowTime">&nbsp;</div>
+			</section>
+			<section class="panel">
+				<h2>Up next</h2>
+				<div class="rows" id="queueRows"></div>
+			</section>
+			<section class="panel">
+				<h2>Songs</h2>
+				<div class="rows" id="songRows"></div>
+			</section>
+		</main>
+
+		<footer class="controls">
+			<div class="control-row shown">
+				<label class="music-volume">
+					<span>Music</span>
+					<input type="range" id="musicVolume" min="0" max="100" step="1" value="30">
+					<b id="musicVolumeValue">30%</b>
+				</label>
+			</div>
+		</footer>
+		<div class="banner" id="banner"></div>
+
+		<div class="guide" id="guide" hidden>
+			<div class="guide-card">
+				<h1>How it works</h1>
+				<section>
+					<h2>Pick a song</h2>
+					<p><b>Queue</b> puts a song at the end of the line, for <b>5 chips</b>. Everyone hears it.</p>
+				</section>
+				<section>
+					<h2>Move up</h2>
+					<p><b>&#9650;</b> moves a waiting song one place up, for <b>5 chips</b>.</p>
+				</section>
+				<section>
+					<h2>The music</h2>
+					<ul>
+						<li>A song always plays to its end.</li>
+						<li>With nothing queued, the list plays on.</li>
+						<li>Outside you hear it faintly.</li>
+					</ul>
+					<p class="credits">Music by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0.</p>
+				</section>
+				<button class="button main" id="guideClose">Got it</button>
+			</div>
+		</div>
+	</div>
+	<script src="../casino.js"></script>
+	<script src="jukebox.js"></script>
+</body>
+</html>

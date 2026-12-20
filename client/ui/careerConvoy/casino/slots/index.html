@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- Career-Convoy :: the casino's slot machine (an HTML game, see slots.js) -->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Slots</title>
+	<link rel="stylesheet" href="../casino.css">
+	<link rel="stylesheet" href="slots.css">
+</head>
+<body>
+	<div class="game">
+		<header class="bar">
+			<div class="title">Slots</div>
+			<div class="balance"><span class="balance-chip"></span><b id="chips">0</b> chips</div>
+			<button class="round-button" id="volumeButton" title="Sound"></button>
+			<button class="round-button" id="helpButton" title="How to play">?</button>
+			<button class="round-button" id="closeButton" title="Step away">&#x2715;</button>
+		</header>
+
+		<main class="hall">
+			<div class="cabinet">
+				<div class="marquee"><span>Lucky 7</span></div>
+				<div class="reel-frame">
+					<div class="reels" id="reels">
+						<div class="reel"><div class="strip"></div></div>
+						<div class="reel"><div class="strip"></div></div>
+						<div class="reel"><div class="strip"></div></div>
+					</div>
+					<div class="payline" id="payline"></div>
+				</div>
+				<div class="win-box"><span class="win-label">Win</span><b id="win">0</b></div>
+			</div>
+			<aside class="paytable">
+				<h2>Pays</h2>
+				<div id="payRows"></div>
+			</aside>
+			<div class="banner" id="banner"></div>
+		</main>
+
+		<footer class="controls">
+			<div class="control-row shown">
+				<div class="bet-box">
+					<button class="step-button" id="betDown" title="Less">&minus;</button>
+					<div class="bet-value"><span>Bet</span><b id="bet">1</b></div>
+					<button class="step-button" id="betUp" title="More">+</button>
+				</div>
+				<button class="button main spin-button" id="spinButton">Spin</button>
+				<div class="buttons" id="autoButtons">
+					<button class="button" data-auto="10">Auto 10</button>
+					<button class="button" data-auto="25">Auto 25</button>
+					<button class="button" data-auto="50">Auto 50</button>
+				</div>
+				<button class="button stop-button" id="stopButton" hidden>Stop</button>
+			</div>
+		</footer>
+
+		<div class="guide" id="guide" hidden>
+			<div class="guide-card">
+				<h1>How to play</h1>
+				<section>
+					<h2>Spin</h2>
+					<p>Pick your bet with &minus; and +, then Spin (or press Space).</p>
+				</section>
+				<section>
+					<h2>Winning</h2>
+					<p>Only the middle line counts. The table on the right shows every win for your bet.</p>
+					<ul>
+						<li><b>Any 7</b> is a red or a blue 7, <b>any BAR</b> one or two bars.</li>
+						<li><b>Cherries</b> count from the left: one on the first reel already wins.</li>
+						<li>Only the highest win of a line pays.</li>
+					</ul>
+				</section>
+				<section>
+					<h2>Auto</h2>
+					<p>Spins 10, 25 or 50 times with your bet. Stops on a big win, when your chips run out, or with Stop.</p>
+				</section>
+				<button class="button main" id="guideClose">Got it</button>
+			</div>
+		</div>
+	</div>
+	<script src="../casino.js"></script>
+	<script src="slots.js"></script>
+</body>
+</html>

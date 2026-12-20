@@ -13,6 +13,7 @@
 --   config       the settings (DEFAULTS) and how they survive updates
 --   players      who is on the server, the player list (Players tab, name tags)
 --   profiles     a fixed save (profile) per BeamMP account
+--   bookings     money the server has a player's client book, exactly once (loans, chips)
 --   settings     the settings each player gets, and changing them live (console, menu)
 --   join         a player joins, gets the settings and starts the career
 --   commands     chat commands (/...) and console commands (convoy ...) of every module
@@ -29,6 +30,12 @@
 --   levels       every player's job levels, which unlock harder and better-paid jobs
 --   licenses     licenses for sale (jobs, the dealer) and who owns which
 --   garage       garage spaces for sale (how many you bought is in your career save)
+--   chips        casino chips: how many each player has, buying and cashing out
+--   blackjack    the casino's blackjack table: the server deals and checks every move
+--   slots        the casino's slot machines: the server spins and pays
+--   roulette     the casino's roulette table, shared by everyone: the server takes bets and spins
+--   poker        the casino's Texas Hold'em lobbies, players and AI: the server deals and checks
+--   jukebox      the casino's jukebox: the same song for everyone, a queue paid with chips
 --   payouts      the pay of finished jobs, credited exactly once
 --   jobs         the shared list of jobs: every job goes to one player
 --
@@ -54,6 +61,7 @@
 --   purchases.json   purchases (licenses, garage spaces) the buyer's client hasn't paid yet
 --   licenses.json    who owns which license, per profile
 --   loans.json       loans per profile: what is left, the steps that are open, open bookings
+--   chips.json       casino chips per profile, chips in a game round, open bookings
 --
 -- "dev" here; a release stamps its version in when packaging (tools/package.sh)
 local VERSION = "dev"
@@ -64,6 +72,7 @@ local MODULES = {
 	"config",
 	"players",
 	"profiles",
+	"bookings",
 	"settings",
 	"join",
 	"commands",
@@ -79,6 +88,12 @@ local MODULES = {
 	"levels",
 	"licenses",
 	"garage",
+	"chips",
+	"blackjack",
+	"slots",
+	"roulette",
+	"poker",
+	"jukebox",
 	"payouts",
 	"jobs",
 }
@@ -87,6 +102,8 @@ local MODULES = {
 for _, name in ipairs(MODULES) do
 	package.loaded["careerConvoy." .. name] = nil
 end
+package.loaded["careerConvoy.jukeboxSongs"] = nil -- the jukebox's songs, a data file of jukebox.lua
+package.loaded["careerConvoy.cards"] = nil -- the deck of cards of blackjack.lua and poker.lua
 
 local util = require("careerConvoy.util")
 util.VERSION = VERSION

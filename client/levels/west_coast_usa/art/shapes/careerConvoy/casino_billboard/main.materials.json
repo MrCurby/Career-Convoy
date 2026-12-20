@@ -1,0 +1,53 @@
+{
+  "careerConvoy_casinoBillboard_face": {
+    "name": "careerConvoy_casinoBillboard_face",
+    "mapTo": "careerConvoy_casinoBillboard_face",
+    "class": "Material",
+    "persistentId": "4e8a1c2f-7b3d-4f9e-a5c6-1d2e3f4a5b03",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_billboard/casino_billboard_8604685b.png",
+        "emissiveMap": "/levels/west_coast_usa/art/shapes/careerConvoy/casino_billboard/casino_billboard_8604685b.png",
+        "emissiveFactor": [
+          0.6,
+          0.6,
+          0.6
+        ],
+        "roughnessFactor": 0.6,
+        "metallicFactor": 0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "careerConvoy_casinoBillboard_arrow": {
+    "name": "careerConvoy_casinoBillboard_arrow",
+    "mapTo": "careerConvoy_casinoBillboard_arrow",
+    "class": "Material",
+    "persistentId": "9d2b6e41-3c7a-4b58-8e1f-0a6c5d4b3e04",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1,
+          0.93,
+          0.7,
+          1
+        ],
+        "emissiveFactor": [
+          1,
+          0.93,
+          0.7
+        ],
+        "roughnessFactor": 0.5,
+        "metallicFactor": 0
+      },
+      {},
+      {},
+      {}
+    ]
+  }
+}

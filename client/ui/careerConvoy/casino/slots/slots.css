@@ -1,0 +1,106 @@
+/* Career-Convoy :: the casino's slot machine: a red cabinet with three reels behind glass, the
+   paytable next to it, bet and spin below. The bar, the buttons, the banner and the guide:
+   ../casino.css. */
+:root {
+	--cell: 104px; /* the height of one symbol on a reel; the window shows three */
+	--reel-width: 128px;
+}
+
+.hall {
+	position: relative; flex: 1; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 34px;
+	background: radial-gradient(ellipse at 40% 30%, #3b1a2c 0%, #1d0f18 60%, #120a10 100%);
+}
+
+/*== The cabinet ==*/
+.cabinet {
+	display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px 26px 20px;
+	border-radius: 22px 22px 14px 14px; background: linear-gradient(#b0182b, #6e0d1a);
+	border: 4px solid var(--gold); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6), inset 0 2px 0 rgba(255, 255, 255, 0.25);
+}
+.marquee {
+	position: relative; padding: 6px 30px; border-radius: 12px; background: #1b0b12;
+	border: 2px solid var(--gold); box-shadow: inset 0 0 18px rgba(242, 193, 78, 0.35);
+}
+.marquee span {
+	font-family: Georgia, "Times New Roman", serif; font-size: 30px; font-weight: 700; letter-spacing: 3px;
+	color: var(--gold); text-shadow: 0 0 10px rgba(242, 193, 78, 0.8);
+}
+.reel-frame {
+	position: relative; padding: 8px; border-radius: 10px; background: linear-gradient(#e3c26a, #9a7424);
+	box-shadow: inset 0 0 0 2px #5c4310, 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.reels { display: flex; gap: 6px; }
+.reel {
+	position: relative; width: var(--reel-width); height: calc(var(--cell) * 3); overflow: hidden; border-radius: 6px;
+	background: linear-gradient(#cfc8bb, #fffdf8 30%, #fffdf8 70%, #cfc8bb);
+}
+/* the glass: darker at the top and bottom, as if the reel curves away */
+.reel::after {
+	content: ""; position: absolute; inset: 0; pointer-events: none;
+	background: linear-gradient(rgba(0, 0, 0, 0.45), transparent 26%, transparent 74%, rgba(0, 0, 0, 0.45));
+}
+.strip { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+.strip.spinning { filter: blur(1.2px); }
+.cell { height: var(--cell); display: flex; align-items: center; justify-content: center; }
+.cell svg { width: 78px; height: 78px; }
+
+/* the line that counts, across the middle row; lit after a win */
+.payline {
+	position: absolute; left: -6px; right: -6px; top: 50%; height: 4px; margin-top: -2px; pointer-events: none;
+	background: rgba(200, 20, 40, 0.75); box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
+}
+.payline::before, .payline::after {
+	content: ""; position: absolute; top: -8px; border: 10px solid transparent;
+}
+.payline::before { left: -12px; border-left-color: #c8142b; }
+.payline::after { right: -12px; border-right-color: #c8142b; }
+.payline.won { background: var(--gold); box-shadow: 0 0 14px var(--gold), 0 0 4px #fff; animation: glow 0.6s ease-in-out 4 alternate; }
+.payline.won::before { border-left-color: var(--gold); }
+.payline.won::after { border-right-color: var(--gold); }
+
+.win-box {
+	display: flex; align-items: baseline; gap: 10px; min-width: 220px; justify-content: center; padding: 6px 18px;
+	border-radius: 8px; background: #1b0b12; border: 2px solid rgba(242, 193, 78, 0.6);
+}
+.win-label { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.7; }
+.win-box b { font-size: 26px; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+/*== The paytable ==*/
+.paytable {
+	width: 300px; padding: 14px 16px; border-radius: 12px; background: rgba(20, 10, 16, 0.85);
+	border: 2px solid rgba(242, 193, 78, 0.5); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.paytable h2 { margin: 0 0 8px; font-family: Georgia, "Times New Roman", serif; color: var(--gold); font-size: 22px; }
+.pay-row {
+	display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 6px; transition: background 0.3s;
+}
+.pay-row.won { background: rgba(242, 193, 78, 0.35); box-shadow: inset 0 0 0 1px var(--gold); }
+.pay-symbol {
+	width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
+	border-radius: 4px; background: #fffdf8;
+}
+.pay-symbol svg { width: 26px; height: 26px; }
+.pay-symbol.word { background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 9px; font-weight: 800; text-align: center; line-height: 1.05; }
+.pay-symbol.blank { background: transparent; }
+.pay-amount { margin-left: auto; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+/*== Bet and spin ==*/
+.bet-box { display: flex; align-items: center; gap: 8px; }
+.step-button {
+	width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3);
+	background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 22px; font-weight: 700; cursor: pointer;
+}
+.step-button:hover { background: rgba(255, 128, 24, 0.6); border-color: var(--orange); }
+.step-button[disabled] { opacity: 0.35; cursor: default; background: rgba(255, 255, 255, 0.12); }
+.bet-value { min-width: 96px; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.bet-value span { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.7; }
+.bet-value b { font-size: 22px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.spin-button { min-width: 150px; padding: 14px 24px; font-size: 20px; letter-spacing: 2px; text-transform: uppercase; }
+.stop-button { min-width: 190px; background: #b3261e; border-color: #e5534b; }
+.stop-button:hover { background: #d3362c; }
+.stop-button[hidden], .buttons[hidden] { display: none; }
+
+@keyframes glow {
+	from { opacity: 1; }
+	to { opacity: 0.45; }
+}

@@ -121,6 +121,21 @@
 .convoy-menu .convoy-menu-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .convoy-menu .convoy-menu-dialog-btn { height: auto; font-size: 13px; padding: 6px 14px; line-height: 1.2; }
 
+/* a casino game: its page in a frame over the screen */
+.convoy-menu .convoy-menu-game-overlay {
+	position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 100000; pointer-events: auto;
+	display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.55);
+}
+.convoy-menu .convoy-menu-game {
+	width: 94vw; max-width: 1180px; height: 90vh; max-height: 720px; border: none; border-radius: 12px;
+	box-shadow: 0 16px 60px rgba(0, 0, 0, 0.6); background: #0d3b26;
+}
+
+/* the casino's cashier */
+.convoy-menu .convoy-menu-cashier { margin: 8px 0 4px; }
+.convoy-menu .convoy-menu-cashier-chips { font-size: 26px; color: #f2c14e; font-variant-numeric: tabular-nums; }
+.convoy-menu .convoy-menu-cashier-actions { justify-content: flex-start; }
+
 /* the cash bag: bundles on the left, dragged onto the bag (or the vault) on the right */
 .convoy-menu .convoy-menu-bag { display: flex; gap: 14px; margin: 10px 0 4px; }
 .convoy-menu .convoy-menu-bag-side {

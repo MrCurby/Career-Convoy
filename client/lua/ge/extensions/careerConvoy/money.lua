@@ -2,12 +2,13 @@
 --
 -- The server drives /pay and "Send" in the Bank app: it asks whether the money is there, rings the
 -- receiver's phone, then has the sender debited and the receiver credited (or the sender refunded).
--- Each transfer id is booked at most once (money.book; loans.lua books a loan's money the same
--- way). What you buy from the server (a license, garage spaces) is paid here too: the server asks
--- for the price (convoy_purchaseCharge, again until answered) and each purchase id is booked once;
--- what is kept in the save (garage spaces: garage.lua, money.sells) is handed out in the same
--- booking, so it is saved with the money. Which ids were booked (or refused) is kept in the
--- career save (BOOKED_FILE), written together with the money, so a message that comes again –
+-- Each transfer id is booked at most once (money.book; the server's other bookings, a loan's
+-- money and casino chips, come through money.receiveBooking the same way). What you buy from the
+-- server (a license, garage spaces) is paid here too: the server asks for the price
+-- (convoy_purchaseCharge, again until answered) and each purchase id is booked once; what is kept
+-- in the save (garage spaces: garage.lua, money.sells) is handed out in the same booking, so it is
+-- saved with the money. Which ids were booked (or refused) is kept in the career save
+-- (BOOKED_FILE), written together with the money, so a message that comes again –
 -- also after a reconnect, a crash or a server restart – is only answered. With check the server
 -- only asks whether the id was booked: nothing is booked then, and an id not booked yet is
 -- refused for good.
@@ -23,7 +24,7 @@ local BOOKED_MAX = 200 -- ids kept per save (the newest)
 
 -- kind -> id -> true (booked) | false (refused)
 local function noIds()
-	return { debit = {}, credit = {}, loan = {}, purchase = {}, delivery = {} }
+	return { debit = {}, credit = {}, loan = {}, chips = {}, purchase = {}, delivery = {} }
 end
 local booked = noIds()
 local order = {} -- {kind, id} in the order they came, oldest first
@@ -60,10 +61,11 @@ local function answered(kind, message, event)
 end
 
 --- Books a change of money (below 0: taken from the save) once per id; `kind` keeps its own ids
---- ("debit", "credit", "loan", "purchase" from the server; "delivery": a car you called, garage.lua).
---- They are written with the career save, so a message that comes again is only answered. With
---- needsMoney it is refused – for good – without enough money. handOut (optional) runs once, just
---- before the money is booked, so what was bought is saved with it; false refuses – for good.
+--- ("debit", "credit", "loan", "chips", "purchase" from the server; "delivery": a car you called,
+--- garage.lua). They are written with the career save, so a message that comes again is only
+--- answered. With needsMoney it is refused – for good – without enough money. handOut (optional)
+--- runs once, just before the money is booked, so what was bought is saved with it; false refuses
+--- – for good.
 --- Returns:
 ---   true, nil, isNew   booked (isNew: just now, not before)
 ---   false, reason      refused, now or before
@@ -89,6 +91,30 @@ function money.book(kind, id, amount, label, needsMoney, handOut)
 	remember(kind, id, true)
 	util.saveCareer("money")
 	return true, nil, true
+end
+
+--- A booking of the server's bookings.lua ({id, amount (below 0: taken from the save), label} and
+--- the feature's own fields): booked once (money.book with `kind`) and answered with `answerEvent`
+--- {id, ok}; one booked just now shows a toast. refusable(message): whether it may be refused
+--- without enough money. Returns the message once it is answered, nil if not (the server sends it
+--- again).
+function money.receiveBooking(kind, answerEvent, data, defaultLabel, refusable)
+	local message = util.decode(data)
+	local amount = message and tonumber(message.amount)
+	if not message or type(message.id) ~= "string" or not amount or amount == 0 or amount ~= math.floor(amount) then
+		return nil
+	end
+	local label = type(message.label) == "string" and message.label:sub(1, 64) or defaultLabel
+	local ok, _, isNew = money.book(kind, message.id, amount, label, refusable(message))
+	if ok == nil then
+		return nil
+	end
+	util.send(answerEvent, { id = message.id, ok = ok })
+	if isNew then
+		local sign = amount > 0 and "+" or ""
+		util.toast(amount < 0 and "info" or "success", sign .. util.dollars(amount) .. " · " .. label)
+	end
+	return message
 end
 
 local function receiveFunds(data)

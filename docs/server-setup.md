@@ -103,7 +103,7 @@ After an update:
 
 - **Players** get the new client mod from BeamMP on their next join. Someone with an old cached version sees a dialog to restart BeamNG and reconnect.
 - **Settings** in `config/config.json` stay. Values you never touched move to the new default, values you changed stay. The console lists what changed.
-- **Everything players own stays:** save mapping (`profiles.json`), unpaid jobs (`payouts.json`, paid on next join), unfinished transfers (`transfers.json`), job levels (`progress.json`), licenses (`licenses.json`), unfinished purchases (`purchases.json`) and loans (`loans.json`), all in `config/`. Garage spaces live in each player's career save, like money and cars.
+- **Everything players own stays:** save mapping (`profiles.json`), unpaid jobs (`payouts.json`, paid on next join), unfinished transfers (`transfers.json`), job levels (`progress.json`), licenses (`licenses.json`), unfinished purchases (`purchases.json`), loans (`loans.json`) and casino chips (`chips.json`), all in `config/`. Garage spaces live in each player's career save, like money and cars. Chips in a blackjack round that a restart cut off go back to the player.
 - A **broken `config.json`** (a typo, say) is kept as `config.json.broken` instead of being overwritten.
 
 ## Manual installation and updates

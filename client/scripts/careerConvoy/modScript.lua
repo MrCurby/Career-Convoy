@@ -14,6 +14,13 @@
 --   couplings      trailers and dollies stay coupled on every PC
 --   money          money transfers between players (/pay, the Bank app), each booked exactly once
 --   loans          loans from the bank, paid back by the hour of play (the Bank app)
+--   chips          the casino's cashier: buying chips and cashing them out
+--   casinoGames    the page of the casino game you play (an HTML game over the screen)
+--   blackjack      the casino's blackjack table: passes the HTML game's moves to the server
+--   slots          the casino's slot machines: passes the HTML game's bets to the server
+--   roulette       the casino's roulette table, shared by everyone: passes the HTML game's bets
+--   poker          the casino's Texas Hold'em lobbies: passes the HTML game's moves to the server
+--   jukebox        the casino's jukebox: the same music for everyone, quieter the farther away
 --   environment    time of day from the server, environment locked in the pause menu
 --   menu           settings in the Career-Convoy menu (traffic, options) – apply to everyone;
 --                  menu key
@@ -39,8 +46,9 @@
 --   cashJobs       the cash transport jobs, a job type: cash from several stops to the vault,
 --                  robbers on the way; the cash bag (key F)
 --   speedLimit     the speed limit of the road you drive on, as a sign (bottom right)
---   buildingSigns  signs on buildings of a map (the casino sign on West Coast USA)
+--   buildingSigns  signs on buildings and billboards of a map (the casino's on West Coast USA)
 --   signLights     lights on those signs: running, blinking bulbs around the edge
+--   casinoRoom     the room inside the casino on West Coast USA: walk in and out on foot
 --   cleanup        UI layouts: removes Mileage leftovers (red "Unknown app" boxes) and adds the
 --                  Career-Convoy apps to the career layout once
 --   join           join flow: get settings, start the career, report the result
@@ -50,7 +58,8 @@
 --
 -- Also in the mod: levels/west_coast_usa/.../garage_interactions/items.level.json – larger zones
 -- at the garage computers (replaces the map file of the same name),
--- levels/west_coast_usa/art/shapes/careerConvoy/ – the models of the building signs, the vehicle
+-- levels/west_coast_usa/art/shapes/careerConvoy/ – the models of the building signs and the casino
+-- room, the vehicle
 -- Lua in lua/vehicle/extensions/auto/, and the UI apps ui/modules/apps/CareerConvoy-Menu/
 -- (Career-Convoy menu), ui/modules/apps/CareerConvoy-Phone/ (the phone, own tab) and
 -- ui/modules/apps/CareerConvoy-SpeedLimit/ (the speed limit sign).
@@ -78,6 +87,13 @@ loadPersistent("careerConvoy/sendRate")
 loadPersistent("careerConvoy/couplings")
 loadPersistent("careerConvoy/money")
 loadPersistent("careerConvoy/loans")
+loadPersistent("careerConvoy/chips")
+loadPersistent("careerConvoy/casinoGames")
+loadPersistent("careerConvoy/blackjack")
+loadPersistent("careerConvoy/slots")
+loadPersistent("careerConvoy/roulette")
+loadPersistent("careerConvoy/poker")
+loadPersistent("careerConvoy/jukebox")
 loadPersistent("careerConvoy/environment")
 loadPersistent("careerConvoy/menu")
 loadPersistent("careerConvoy/players")
@@ -99,5 +115,6 @@ loadPersistent("careerConvoy/cashJobs")
 loadPersistent("careerConvoy/speedLimit")
 loadPersistent("careerConvoy/buildingSigns")
 loadPersistent("careerConvoy/signLights")
+loadPersistent("careerConvoy/casinoRoom")
 loadPersistent("careerConvoy/cleanup")
 loadPersistent("careerConvoy/join")

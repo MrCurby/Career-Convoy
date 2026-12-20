@@ -17,17 +17,19 @@ old sign after an update. Files of an older sign are removed.
 
 Needs python3 with Pillow and the DejaVu Sans Bold font. Run: python3 tools/signs/make_casino_sign.py
 """
-import glob
-import hashlib
 import io
 import json
 import math
 import os
+import sys
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.dirname(HERE))
+import game_models  # noqa: E402  (tools/game_models.py)
+
 GAME_FOLDER = "/levels/west_coast_usa/art/shapes/careerConvoy/casino_sign"
 OUTPUT_FOLDER = os.path.join(ROOT, "client", GAME_FOLDER.lstrip("/"))
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -171,190 +173,49 @@ def make_layout():
 
 def box_faces():
     """The six sides as (material, normal, 4 corners counter-clockwise seen from outside, texture points)."""
-    half_width, half_depth, half_height = WIDTH / 2, DEPTH / 2, HEIGHT / 2
     faces = []
-    for axis in range(3):
-        for sign in (1, -1):
-            normal = [0, 0, 0]
-            normal[axis] = sign
-            # the two other axes span the side
-            u_axis, v_axis = [other_axis for other_axis in range(3) if other_axis != axis]
-            half = (half_width, half_depth, half_height)
-            corners = []
-            for corner_u, corner_v in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-                corner = [0.0, 0.0, 0.0]
-                corner[axis] = sign * half[axis]
-                corner[u_axis] = corner_u * half[u_axis]
-                corner[v_axis] = corner_v * half[v_axis]
-                corners.append(corner)
-            if dot(cross(sub(corners[1], corners[0]), sub(corners[2], corners[0])), normal) < 0:
-                corners.reverse()
-            if axis == 1 and sign == 1:
-                # the front: seen from +Y the viewer's right is -X; the picture's left is at +X
-                texture_points = [(0.5 - corner[0] / WIDTH, 0.5 + corner[2] / HEIGHT) for corner in corners]
-                faces.append((FACE, normal, corners, texture_points))
-            else:
-                faces.append((FRAME, normal, corners, [(0, 0)] * 4))
+    for normal, corners in game_models.box_sides((WIDTH, DEPTH, HEIGHT)):
+        if normal == [0, 1, 0]:
+            # the front: seen from +Y the viewer's right is -X; the picture's left is at +X
+            texture_points = [(0.5 - corner[0] / WIDTH, 0.5 + corner[2] / HEIGHT) for corner in corners]
+            faces.append((FACE, normal, corners, texture_points))
+        else:
+            faces.append((FRAME, normal, corners, [(0, 0)] * 4))
     return faces
 
 
-def sub(first, second):
-    return [first[axis] - second[axis] for axis in range(3)]
-
-
-def cross(first, second):
-    return [first[1] * second[2] - first[2] * second[1], first[2] * second[0] - first[0] * second[2], first[0] * second[1] - first[1] * second[0]]
-
-
-def dot(first, second):
-    return sum(first[axis] * second[axis] for axis in range(3))
-
-
-def number_list(values):
-    return " ".join("%g" % value for value in values)
-
-
 def make_model():
-    faces = box_faces()
-    positions, normals, texture_points = [], [], []
-    triangle_corners = {FACE: [], FRAME: []}
-    for material, normal, corners, face_texture_points in faces:
-        first = len(positions)
-        for corner, texture_point in zip(corners, face_texture_points):
-            positions.append(corner)
-            normals.append(normal)
-            texture_points.append(texture_point)
-        for one, two, three in ((0, 1, 2), (0, 2, 3)):
-            triangle_corners[material] += [first + one, first + two, first + three]
-
-    def triangles(material):
-        indices = " ".join("%d %d %d" % (index, index, index) for index in triangle_corners[material])
-        return (
-            '<triangles material="%s" count="%d">'
-            '<input semantic="VERTEX" source="#casinoSign-vertices" offset="0"/>'
-            '<input semantic="NORMAL" source="#casinoSign-normals" offset="1"/>'
-            '<input semantic="TEXCOORD" source="#casinoSign-uvs" offset="2" set="0"/>'
-            "<p>%s</p></triangles>" % (material, len(triangle_corners[material]) // 3, indices)
-        )
-
-    def source(name, values, parameters):
-        flat = [value for item in values for value in item]
-        accessor = "".join('<param name="%s" type="float"/>' % parameter for parameter in parameters)
-        return (
-            '<source id="casinoSign-%s"><float_array id="casinoSign-%s-array" count="%d">%s</float_array>'
-            '<technique_common><accessor source="#casinoSign-%s-array" count="%d" stride="%d">%s'
-            "</accessor></technique_common></source>"
-            % (name, name, len(flat), number_list(flat), name, len(values), len(parameters), accessor)
-        )
-
-    def effect(material, color):
-        return (
-            '<effect id="%s-effect"><profile_COMMON><technique sid="common"><lambert>'
-            '<diffuse><color sid="diffuse">%s 1</color></diffuse>'
-            "</lambert></technique></profile_COMMON></effect>" % (material, number_list(color))
-        )
-
-    dae = (
-        '<?xml version="1.0" encoding="utf-8"?>\n'
-        '<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">'
-        '<asset><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>'
-        "<library_effects>%s%s</library_effects>"
-        "<library_materials>"
-        '<material id="%s" name="%s"><instance_effect url="#%s-effect"/></material>'
-        '<material id="%s" name="%s"><instance_effect url="#%s-effect"/></material>'
-        "</library_materials>"
-        '<library_geometries><geometry id="casinoSign-mesh" name="casinoSign"><mesh>%s%s%s'
-        '<vertices id="casinoSign-vertices"><input semantic="POSITION" source="#casinoSign-positions"/></vertices>'
-        "%s%s</mesh></geometry></library_geometries>"
-        '<library_visual_scenes><visual_scene id="Scene" name="Scene">'
-        '<node id="base00" name="base00"><node id="start01" name="start01">'
-        '<node id="casinoSign2" name="casinoSign2">'
-        '<instance_geometry url="#casinoSign-mesh"><bind_material><technique_common>'
-        '<instance_material symbol="%s" target="#%s"/><instance_material symbol="%s" target="#%s"/>'
-        "</technique_common></bind_material></instance_geometry>"
-        "</node></node></node></visual_scene></library_visual_scenes>"
-        '<scene><instance_visual_scene url="#Scene"/></scene></COLLADA>\n'
-        % (
-            effect(FACE, (1, 1, 1)),
-            effect(FRAME, (0.08, 0.07, 0.1)),
-            FACE,
-            FACE,
-            FACE,
-            FRAME,
-            FRAME,
-            FRAME,
-            source("positions", positions, "XYZ"),
-            source("normals", normals, "XYZ"),
-            source("uvs", texture_points, "ST"),
-            triangles(FACE),
-            triangles(FRAME),
-            FACE,
-            FACE,
-            FRAME,
-            FRAME,
-        )
-    )
-    return dae
+    return game_models.model("casinoSign", "casinoSign2", box_faces(), [(FACE, (1, 1, 1)), (FRAME, (0.08, 0.07, 0.1))])
 
 
 # == The materials ==========================================================
 
 
 def make_materials(picture):
+    face_stage = {
+        "baseColorMap": picture,
+        "emissiveMap": picture,
+        "emissiveFactor": [1, 1, 1],
+        "roughnessFactor": 0.6,
+        "metallicFactor": 0,
+        "useAnisotropic": True,
+    }
+    frame_stage = {"baseColorFactor": [0.08, 0.07, 0.1, 1], "roughnessFactor": 0.4, "metallicFactor": 0.8}
     materials = {
-        FACE: {
-            "name": FACE,
-            "mapTo": FACE,
-            "class": "Material",
-            "persistentId": "6f0f2a3e-5b7d-4c1e-9a43-2c8e1d7b5f01",
-            "version": 1.5,
-            "Stages": [
-                {
-                    "baseColorMap": picture,
-                    "emissiveMap": picture,
-                    "emissiveFactor": [1, 1, 1],
-                    "roughnessFactor": 0.6,
-                    "metallicFactor": 0,
-                    "useAnisotropic": True,
-                },
-                {},
-                {},
-                {},
-            ],
-        },
-        FRAME: {
-            "name": FRAME,
-            "mapTo": FRAME,
-            "class": "Material",
-            "persistentId": "b3c9e0d4-1f2a-4e8b-8d6c-7a5e4f3b2c02",
-            "version": 1.5,
-            "Stages": [
-                {"baseColorFactor": [0.08, 0.07, 0.1, 1], "roughnessFactor": 0.4, "metallicFactor": 0.8},
-                {},
-                {},
-                {},
-            ],
-        },
+        FACE: game_models.material(FACE, "6f0f2a3e-5b7d-4c1e-9a43-2c8e1d7b5f01", face_stage),
+        FRAME: game_models.material(FRAME, "b3c9e0d4-1f2a-4e8b-8d6c-7a5e4f3b2c02", frame_stage),
     }
     return json.dumps(materials, indent=2) + "\n"
 
 
-def write(name, data):
-    with open(os.path.join(OUTPUT_FOLDER, name), "wb" if isinstance(data, bytes) else "w") as file:
-        file.write(data)
-
-
 if __name__ == "__main__":
-    os.makedirs(OUTPUT_FOLDER, exist_ok=True)
     picture = make_picture()
     model = make_model()
-    stem = "casino_sign_" + hashlib.sha256(picture + model.encode()).hexdigest()[:8]
-    for old in glob.glob(os.path.join(OUTPUT_FOLDER, "casino_sign*")):
-        os.remove(old)
-    write(stem + ".png", picture)
-    write(stem + ".dae", model)
-    write("main.materials.json", make_materials(GAME_FOLDER + "/" + stem + ".png"))
+    stem = game_models.new_files(OUTPUT_FOLDER, "casino_sign", [picture, model.encode()])
+    game_models.write(OUTPUT_FOLDER, stem + ".png", picture)
+    game_models.write(OUTPUT_FOLDER, stem + ".dae", model)
+    game_models.write(OUTPUT_FOLDER, "main.materials.json", make_materials(GAME_FOLDER + "/" + stem + ".png"))
     sign = {"shape": GAME_FOLDER + "/" + stem + ".dae"}
     sign.update(make_layout())
-    write("casino_sign.json", json.dumps(sign) + "\n")
+    game_models.write(OUTPUT_FOLDER, "casino_sign.json", json.dumps(sign) + "\n")
     print("written to " + os.path.relpath(OUTPUT_FOLDER, ROOT) + " (" + stem + ")")

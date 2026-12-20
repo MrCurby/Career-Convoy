@@ -44,7 +44,7 @@ careerConvoyMenuApp.directive('careerConvoyMenu', [function () {
 	};
 }]);
 
-careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', function ($scope, $element) {
+careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce', function ($scope, $element, $sce) {
 	// the day/night lengths − and + step through (minutes; the server allows 1..600)
 	var LENGTHS = [1, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90, 105, 120, 150, 180, 210, 240,
 		300, 360, 420, 480, 540, 600];
@@ -166,10 +166,206 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 			JSON.stringify(String(dialog.kind || "")) + ', ' + JSON.stringify(String(button.action || "")) + ') end');
 	};
 
+	// A casino game (guihook "CareerConvoyGame" from casinoGames.lua: {game, state, guideSeen, volume},
+	// or nothing to close it): its own page (ui/careerConvoy/casino/<game>/index.html) in a frame over
+	// the screen, in the dialog host. The page and this window talk by postMessage: the game's state
+	// goes in ({type: 'state', state, guideSeen, volume}); the player's clicks come out ({type: 'bet',
+	// chips, spot (roulette)}, {type: 'action', action, value (a number: the jukebox, poker), text (poker:
+	// a name, a password; sent percent-encoded, so it is safe in Lua)}, {type: 'close'}) and go on to
+	// careerConvoy_<game>,
+	// {type: 'guideSeen'} and {type: 'volume', volume} to careerConvoy_casinoGames; {type: 'ready'}:
+	// the page loaded; {type: 'typing', typing}: a text field has the keyboard (setCEFTyping, as the
+	// game's own text fields do; off again when the page closes).
+	$scope.game = null;
+	$scope.gameUrl = null;
+	var gameState = null;
+	var guideSeen = false;
+	var gameVolume = 'loud';
+	var gameTyping = false;
+	function setGameTyping(typing) {
+		if (gameTyping === typing) return;
+		gameTyping = typing;
+		bngApi.engineLua('setCEFTyping(' + typing + ')');
+	}
+	function gameFrame() {
+		return (dialogHost || $element[0]).querySelector('.convoy-menu-game');
+	}
+	function postToGame() {
+		var frame = gameFrame();
+		if (frame && frame.contentWindow && gameState) frame.contentWindow.postMessage({type: 'state', state: gameState, guideSeen: guideSeen, volume: gameVolume}, '*');
+	}
+	onHook('CareerConvoyGame', function (event, data) {
+		$scope.$evalAsync(function () {
+			if (!data || !/^[a-z]+$/.test(String(data.game))) {
+				$scope.game = null;
+				gameState = null;
+				setGameTyping(false);
+				return;
+			}
+			if ($scope.game !== data.game) {
+				$scope.game = data.game;
+				$scope.gameUrl = $sce.trustAsResourceUrl('/ui/careerConvoy/casino/' + data.game + '/index.html');
+			}
+			gameState = data.state || null;
+			guideSeen = data.guideSeen === true;
+			gameVolume = data.volume || 'loud';
+			setTimeout(postToGame, 0);
+		});
+	});
+	function onGameMessage(event) {
+		var frame = gameFrame();
+		var message = event.data || {};
+		if (!frame || event.source !== frame.contentWindow || !$scope.game) return;
+		var call = null;
+		if (message.type === 'ready') postToGame();
+		else if (message.type === 'bet') call = 'uiBet(' + Number(message.chips) + (/^[a-z0-9-]+$/.test(String(message.spot)) ? ', ' + JSON.stringify(message.spot) : '') + ')';
+		else if (message.type === 'action' && /^[a-zA-Z]+$/.test(String(message.action))) {
+			var value = isFinite(message.value) && message.value !== null ? String(Number(message.value)) : 'nil';
+			var text = typeof message.text === 'string' ? ', "' + encodeURIComponent(message.text.slice(0, 400)) + '"' : '';
+			call = 'uiAction(' + JSON.stringify(message.action) + ', ' + value + text + ')';
+		}
+		else if (message.type === 'close') call = 'uiClose()';
+		if (call) bngApi.engineLua('if careerConvoy_' + $scope.game + ' then careerConvoy_' + $scope.game + '.' + call + ' end');
+		if (message.type === 'typing') setGameTyping(message.typing === true);
+		if (message.type === 'guideSeen') bngApi.engineLua('if careerConvoy_casinoGames then careerConvoy_casinoGames.uiGuideSeen(' + JSON.stringify($scope.game) + ') end');
+		if (message.type === 'volume' && /^(loud|quiet|off)$/.test(String(message.volume))) {
+			gameVolume = message.volume;
+			bngApi.engineLua('if careerConvoy_casinoGames then careerConvoy_casinoGames.uiVolume(' + JSON.stringify(message.volume) + ') end');
+		}
+	}
+	window.addEventListener('message', onGameMessage);
+	$scope.$on('$destroy', function () {
+		window.removeEventListener('message', onGameMessage);
+		setGameTyping(false);
+	});
+
+	// The casino's jukebox (jukebox.lua): its music plays here, so it goes on with the jukebox
+	// closed. Guihook "CareerConvoyMusic" {src, position (s into the song), title} is the song that
+	// plays now (nothing: none); it starts at `position` and only jumps there again when it is more
+	// than MUSIC_DRIFT s off. "CareerConvoyMusicVolume" {volume (0 to 1), muffled}: how loud, and
+	// muffled (outside, through the walls) only the low notes come through (MUFFLED_FREQUENCY).
+	// The game's browser can't stream a music file to an <audio> element (its local:// pages
+	// can't), so the whole file is loaded like any other file and decoded with Web Audio; only the
+	// song that plays is kept.
+	var MUSIC_DRIFT = 1.5;
+	var MUFFLED_FREQUENCY = 600; // Hz
+	// Hz the songs are decoded at: their own rate; at the sound card's (up to 192,000) a song of
+	// 5 minutes would take half a gigabyte
+	var MUSIC_RATE = 44100;
+	var music = null; // {context, filter, gain}, made with the first song
+	var musicVolume = {volume: 0, muffled: false};
+	var song = null; // {src, buffer, source (what plays it now), startedAt (the context's time at its start)}
+	var loadingSong = null; // the src that is being loaded
+	function musicOutput() {
+		if (music) return music;
+		var context = new (window.AudioContext || window.webkitAudioContext)({sampleRate: MUSIC_RATE});
+		var filter = context.createBiquadFilter();
+		filter.type = 'lowpass';
+		var gain = context.createGain();
+		filter.connect(gain);
+		gain.connect(context.destination);
+		music = {context: context, filter: filter, gain: gain};
+		applyMusicVolume();
+		return music;
+	}
+	function applyMusicVolume() {
+		if (!music) return;
+		var now = music.context.currentTime;
+		music.gain.gain.setTargetAtTime(musicVolume.volume, now, 0.15);
+		music.filter.frequency.setTargetAtTime(musicVolume.muffled ? MUFFLED_FREQUENCY : 20000, now, 0.15);
+	}
+	function stopSong() {
+		if (!song || !song.source) return;
+		song.source.stop();
+		song.source.disconnect();
+		song.source = null;
+	}
+	// The song (loaded) from `position` s on.
+	function startSong(position) {
+		var output = musicOutput();
+		stopSong();
+		if (output.context.state === 'suspended') output.context.resume();
+		if (position >= song.buffer.duration) return;
+		var source = output.context.createBufferSource();
+		source.buffer = song.buffer;
+		source.connect(output.filter);
+		source.start(0, position);
+		song.source = source;
+		song.startedAt = output.context.currentTime - position;
+	}
+	function loadSong(file, position) {
+		var asked = performance.now();
+		loadingSong = file;
+		var request = new XMLHttpRequest();
+		request.open('GET', file);
+		request.responseType = 'arraybuffer';
+		function failed(why) {
+			console.warn('Career-Convoy jukebox: ' + file + ' ' + why);
+			if (loadingSong === file) loadingSong = null;
+		}
+		request.onload = function () {
+			if (loadingSong !== file) return;
+			if (!request.response || !request.response.byteLength) return failed('came empty');
+			musicOutput().context.decodeAudioData(request.response, function (buffer) {
+				if (loadingSong !== file) return;
+				loadingSong = null;
+				stopSong();
+				song = {src: file, buffer: buffer, source: null, startedAt: 0};
+				startSong(position + (performance.now() - asked) / 1000);
+			}, function () { failed("can't be decoded"); });
+		};
+		request.onerror = function () { failed("can't be loaded"); };
+		request.send();
+	}
+	onHook('CareerConvoyMusic', function (event, data) {
+		if (!data || typeof data.src !== 'string' || !/^\/ui\/careerConvoy\/casino\/jukebox\/music\/[^\/]+$/.test(data.src)) {
+			loadingSong = null;
+			stopSong();
+			song = null;
+			return;
+		}
+		var position = Math.max(0, Number(data.position) || 0);
+		if (song && song.src === data.src) {
+			var playing = music.context.currentTime - song.startedAt;
+			if (!song.source || Math.abs(playing - position) > MUSIC_DRIFT) startSong(position);
+			else if (music.context.state === 'suspended') music.context.resume();
+		} else if (loadingSong !== data.src) {
+			stopSong();
+			song = null;
+			loadSong(data.src, position);
+		}
+	});
+	onHook('CareerConvoyMusicVolume', function (event, data) {
+		musicVolume = {volume: Math.max(0, Math.min(1, Number(data && data.volume) || 0)), muffled: !!(data && data.muffled)};
+		applyMusicVolume();
+	});
+	$scope.$on('$destroy', function () {
+		stopSong();
+		song = null;
+		loadingSong = null;
+		if (music) music.context.close();
+		music = null;
+	});
+
 	// license shop (licenses.lua): "Buy" next to a license; the dialog stays open and Lua updates it
 	$scope.buy = function (item) {
 		bngApi.engineLua('if careerConvoy_licenses then careerConvoy_licenses.uiBuy(' +
 			JSON.stringify(String(item.buy)) + ') end');
+	};
+
+	// the casino's cashier (chips.lua): pick an amount, then buy or cash out; Lua updates the dialog
+	$scope.cashierAmounts = [10, 100, 1000, 10000, 100000];
+	$scope.cashier = {amount: 100};
+	$scope.canBuy = function () {
+		var cashier = $scope.dialog && $scope.dialog.cashier;
+		if (!cashier || cashier.buying) return false;
+		return cashier.cash === null || cashier.cash === undefined || cashier.cash >= $scope.cashier.amount * cashier.price;
+	};
+	$scope.cashierBuy = function () {
+		bngApi.engineLua('if careerConvoy_chips then careerConvoy_chips.uiBuy(' + Number($scope.cashier.amount) + ') end');
+	};
+	$scope.cashierCashOut = function (amount) {
+		bngApi.engineLua('if careerConvoy_chips then careerConvoy_chips.uiCashOut(' + Number(amount) + ') end');
 	};
 
 	// cash bag (cashJobs.lua): a bundle (at the vault: a bag, with its amount) is grabbed with the
@@ -466,4 +662,7 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', functi
 	bngApi.engineLua('if careerConvoy_menu then careerConvoy_menu.uiRequest() end');
 	// fetch an open dialog (e.g. if it arrived while the main menu had hidden the apps)
 	bngApi.engineLua('if careerConvoy_welcome then careerConvoy_welcome.uiRequestDialog() end');
+	// and an open casino game
+	bngApi.engineLua('if careerConvoy_casinoGames then careerConvoy_casinoGames.uiRequest() end');
+	bngApi.engineLua('if careerConvoy_jukebox then careerConvoy_jukebox.uiRequest() end');
 }]);

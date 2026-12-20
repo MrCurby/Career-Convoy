@@ -167,12 +167,31 @@
 				</div>
 			</div>
 			<div class="convoy-menu-dialog-text convoy-menu-dialog-muted" ng-if="dialog.bag" ng-bind="dialog.bag.hint"></div>
+			<!-- the casino's cashier (chips.lua): your chips, an amount to pick, buy or cash out -->
+			<div class="convoy-menu-cashier" ng-if="dialog.cashier">
+				<div class="convoy-menu-cashier-chips"><b ng-bind="dialog.cashier.chips | number"></b> chips</div>
+				<div class="convoy-menu-dialog-text convoy-menu-dialog-muted" ng-bind="'1 chip = $' + dialog.cashier.price"></div>
+				<span class="convoy-menu-seg">
+					<button class="convoy-menu-btn convoy-menu-dialog-btn" ng-repeat="amount in cashierAmounts" ng-class="{'convoy-menu-on': cashier.amount === amount}"
+						ng-click="cashier.amount = amount" ng-bind="amount | number"></button>
+				</span>
+				<div class="convoy-menu-dialog-buttons convoy-menu-cashier-actions">
+					<button class="convoy-menu-btn convoy-menu-dialog-btn" ng-disabled="!canBuy()" ng-click="cashierBuy()"
+						ng-bind="dialog.cashier.buying ? 'Buying…' : 'Buy · $' + (cashier.amount * dialog.cashier.price | number)"></button>
+					<button class="convoy-menu-btn convoy-menu-dialog-btn" ng-disabled="cashier.amount > dialog.cashier.chips" ng-click="cashierCashOut(cashier.amount)">Cash out</button>
+					<button class="convoy-menu-btn convoy-menu-dialog-btn" ng-disabled="!dialog.cashier.chips" ng-click="cashierCashOut(dialog.cashier.chips)">Cash out all</button>
+				</div>
+			</div>
 			<div class="convoy-menu-dialog-text convoy-menu-dialog-muted" ng-if="dialog.outro" ng-bind="dialog.outro"></div>
 			<div class="convoy-menu-dialog-buttons">
 				<button class="convoy-menu-btn convoy-menu-dialog-btn" ng-repeat="button in dialog.buttons" ng-class="{'convoy-menu-on': button.primary}"
 					ng-click="dialogButton(button)" ng-bind="button.label"></button>
 			</div>
 		</div>
+	</div>
+	<!-- a casino game (casinoGames.lua): its own page from ui/careerConvoy/casino/<game>/ in a frame -->
+	<div class="convoy-menu-game-overlay" ng-if="game">
+		<iframe class="convoy-menu-game" ng-src="{{ gameUrl }}"></iframe>
 	</div></div>
 
 	<!-- Tab at the right edge: collapses/expands. When collapsed, only the tab is visible. -->
