@@ -35,7 +35,7 @@
 	function paidButton(label, action, value, title) {
 		var affordable = jukebox.chips >= jukebox.price;
 		return '<button class="button" data-action="' + action + '" data-value="' + value + '" title="' + title + '"' +
-			(affordable ? '' : ' disabled') + '>' + label + ' <span class="price">' + jukebox.price + '</span></button>';
+			(affordable ? '' : ' disabled') + '>' + label + ' <span class="price">' + jukebox.price + '<span class="balance-chip"></span></span></button>';
 	}
 
 	function showNow() {
