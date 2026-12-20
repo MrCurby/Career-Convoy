@@ -20,11 +20,11 @@
 		</div>
 		<!-- your loan: what is paid back as a bar -->
 		<div class="convoy-phone-card convoy-phone-bank-loan" ng-if="bank.loan.loan">
-			<div class="convoy-phone-bank-line">
+			<div class="convoy-phone-name-value">
 				<b>Loan</b>
 				<span class="convoy-phone-dim-text" ng-bind="money(bank.loan.loan.left) + ' left'"></span>
 			</div>
-			<span class="convoy-phone-bank-bar"><i ng-style="{'width': (loanPaidShare() * 100) + '%'}"></i></span>
+			<span class="convoy-phone-bar"><i ng-style="{'width': (loanPaidShare() * 100) + '%'}"></i></span>
 			<span class="convoy-phone-hint" ng-bind="'Next ' + money(-nextRate()) + ' in ' + minutesText(bank.loan.loan.nextIn)"></span>
 		</div>
 
@@ -80,8 +80,8 @@
 		<div class="convoy-phone-card convoy-phone-bank-loan" ng-if="bank.loan.loan">
 			<span class="convoy-phone-dim-text">Left to pay</span>
 			<b class="convoy-phone-bank-big" ng-bind="money(bank.loan.loan.left)"></b>
-			<span class="convoy-phone-bank-bar"><i ng-style="{'width': (loanPaidShare() * 100) + '%'}"></i></span>
-			<div class="convoy-phone-bank-line">
+			<span class="convoy-phone-bar"><i ng-style="{'width': (loanPaidShare() * 100) + '%'}"></i></span>
+			<div class="convoy-phone-name-value">
 				<span ng-bind="money(bank.loan.loan.rate) + ' every hour'"></span>
 				<span class="convoy-phone-dim-text" ng-bind="'Next in ' + minutesText(bank.loan.loan.nextIn)"></span>
 			</div>
@@ -114,7 +114,7 @@
 		<div class="convoy-phone-hint" ng-if="newLoanShown() && loanLocked()">Pay one back to unlock more.</div>
 		<convoy-phone-segment-select ng-if="newLoanShown()" label="Hours" options="loanHourOptions" selected="bankLoan.hours"
 			on-select="bankLoan.hours = id"></convoy-phone-segment-select>
-		<div class="convoy-phone-bank-line" ng-if="newLoanShown()">
+		<div class="convoy-phone-name-value" ng-if="newLoanShown()">
 			<span>Every hour</span>
 			<b ng-bind="money(newLoanRate())"></b>
 		</div>

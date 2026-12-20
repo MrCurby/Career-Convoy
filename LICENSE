@@ -1,0 +1,66 @@
+Career-Convoy License
+
+Copyright (c) 2026 MrCurby, Florian (K0o0y) and the Career-Convoy contributors.
+All rights reserved, except as allowed below.
+
+"The mod" means Career-Convoy: the code, files, images and documentation in
+this repository and in its releases. "We" means the Career-Convoy team.
+
+1. Using the mod
+
+   You may download the mod, install it and run it on any BeamMP server.
+   Hosting the release package on a BeamMP server, so that BeamMP sends it to
+   the players who join, is allowed.
+
+2. Changing the mod for yourself
+
+   You may change the mod and run your changed version on your own servers.
+   BeamMP sending it to the players who join those servers does not count as
+   publishing it. You may send your changes to us, for example as a pull
+   request.
+
+3. Publishing changed versions
+
+   You may not publish, upload or share a changed version of the mod, or a mod
+   that contains substantial parts of it, without our written permission. Ask
+   us on Discord (https://discord.gg/29393BNWBt) or in a GitHub issue.
+
+   We are happy to allow reworks and add-ons with real work in them. We decline
+   reuploads with small changes or a new name.
+
+   If we allow it, you must:
+   - credit Career-Convoy with a link to https://github.com/MrCurby/Career-Convoy,
+   - not use the name "Career-Convoy" or its logo for your version,
+   - state clearly that your version is changed and not made by us, and
+   - keep this license with any parts of the mod you use, unless we agree to
+     something else.
+
+4. Sharing the original
+
+   You may share links to this repository and its releases. You may not upload
+   the unchanged mod anywhere else (other mod sites, other repositories)
+   without our permission. Forking this repository on GitHub to contribute is
+   allowed.
+
+5. No selling
+
+   You may not sell the mod or a changed version of it, or put it behind a
+   paywall.
+
+6. Contributions
+
+   By sending us a contribution (a pull request, code, images or text), you
+   confirm that you have the right to do so. You give us a permanent,
+   worldwide, free license to use, change, publish and relicense your
+   contribution as part of the mod.
+
+7. Permissions
+
+   Permissions we give in writing, including on Discord, can go beyond this
+   license. We can withdraw a permission if its conditions are broken.
+
+8. No warranty
+
+   The mod is provided "as is", without any warranty. To the extent permitted
+   by law, the authors are not liable for any damage, data loss or other harm
+   caused by using it.

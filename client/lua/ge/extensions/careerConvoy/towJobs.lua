@@ -20,7 +20,7 @@
 --                tail lights), each by its chance, at least one; a crash always has a broken engine
 --     a crash    from tier 2 on, some jobs are crashes (the tier's crash chance) instead of a
 --                breakdown: the car is wrecked (see "Crashes" below)
---     its kind    car, suv, pickup, van, bus or truck (KINDS, from the game's "Body Style", else its
+--     its kind    car, suv, pickup, van, bus or truck (util.vehicleKind, from the game's "Body Style", else its
 --                 "Type"): the icon of the job in the Jobs app (iconOf)
 --     job.data = {vehicle = {model, config}, kind, flatTire, heavy, crash = {kind, speed}, faults, direction};
 --     job.title = the vehicle's body style (model, else config), else its name
@@ -136,16 +136,8 @@ local FALLBACK_MODELS = { "fullsize", "midsize", "covet", "pessima" }
 local HEAVY_MODELS =
 	{ { model = "pickup", kind = "pickup" }, { model = "van", kind = "van" }, { model = "roamer", kind = "suv" } }
 local CAR_TRIES = 8 -- draws from the delivery filter for a vehicle that isn't a truck
--- the kinds of vehicle (each an icon in the Jobs app), by the words in the game's "Body Style" (else
--- its "Type") that make it one, the first that fits; none fits: a car. truck: counts as a truck
--- for the tier's truck share
-local KINDS = {
-	{ kind = "bus", words = { "bus" }, truck = true },
-	{ kind = "van", words = { "van" }, truck = true },
-	{ kind = "pickup", words = { "pickup" }, truck = true },
-	{ kind = "suv", words = { "suv", "crossover" } },
-	{ kind = "truck", words = { "truck" }, truck = true },
-}
+-- the kinds of vehicle (util.vehicleKind) that count as a truck for the tier's truck share
+local TRUCK_KINDS = { bus = true, van = true, pickup = true, truck = true }
 
 towJobs.id = "tow"
 towJobs.name = "Towing"
@@ -160,27 +152,9 @@ local current = nil -- the towing job that is yours (jobs.lua's job state), for 
 
 --== Making up a job =============================================================
 
--- The game's info of a model: {model = {Name, Brand, Type, ["Body Style"], ...}, configs = {...}},
--- or nil.
-local function modelInfo(model)
-	if not (core_vehicles and type(core_vehicles.getModel) == "function") then
-		return nil
-	end
-	local ok, data = pcall(core_vehicles.getModel, model)
-	return ok and type(data) == "table" and type(data.model) == "table" and data or nil
-end
-
-local function modelName(model)
-	local modelData = modelInfo(model)
-	if modelData and modelData.model.Name then
-		return (modelData.model.Brand and (modelData.model.Brand .. " ") or "") .. modelData.model.Name
-	end
-	return (model:gsub("^%l", string.upper))
-end
-
 -- The body style of a vehicle ("Sedan", "Pickup", ...): its model's, else its config's; or nil.
 local function bodyStyle(vehicle)
-	local modelData = modelInfo(vehicle.model)
+	local modelData = util.modelInfo(vehicle.model)
 	if not modelData then
 		return nil
 	end
@@ -188,42 +162,6 @@ local function bodyStyle(vehicle)
 	return type(modelData.model["Body Style"]) == "string" and modelData.model["Body Style"]
 		or (type(configInfo) == "table" and type(configInfo["Body Style"]) == "string" and configInfo["Body Style"])
 		or nil
-end
-
-local function kindOf(kind)
-	for _, kindEntry in ipairs(KINDS) do
-		if kindEntry.kind == kind then
-			return kindEntry
-		end
-	end
-	return nil
-end
-
---- The kind of a vehicle ("car", "pickup", ... see KINDS): from its config's info, else its model's;
---- its body style first, else its type.
-function towJobs.vehicleKind(model, vehicleInfo)
-	local function has(candidate)
-		return type(candidate) == "table"
-			and (type(candidate["Body Style"]) == "string" or type(candidate.Type) == "string")
-	end
-	if not has(vehicleInfo) then
-		local modelData = modelInfo(model)
-		vehicleInfo = modelData and modelData.model
-	end
-	if not has(vehicleInfo) then
-		return "car"
-	end
-	for _, field in ipairs({ "Body Style", "Type" }) do
-		local text = tostring(vehicleInfo[field] or ""):lower()
-		for _, kindEntry in ipairs(KINDS) do
-			for _, word in ipairs(kindEntry.words) do
-				if text:find(word, 1, true) then
-					return kindEntry.kind
-				end
-			end
-		end
-	end
-	return "car"
 end
 
 -- One old vehicle from the career's delivery filter: {model, config, name, kind}, or nil.
@@ -251,7 +189,7 @@ local function fromFilter()
 		model = vehicleInfo.model_key,
 		config = vehicleInfo.key,
 		name = name,
-		kind = towJobs.vehicleKind(vehicleInfo.model_key, vehicleInfo),
+		kind = util.vehicleKind(vehicleInfo.model_key, vehicleInfo),
 	}
 end
 
@@ -260,7 +198,12 @@ end
 local function pickVehicle(tierSettings)
 	if math.random() < (tierSettings.heavy or 0) then
 		local heavyModel = HEAVY_MODELS[math.random(#HEAVY_MODELS)]
-		return { model = heavyModel.model, name = modelName(heavyModel.model), kind = heavyModel.kind, heavy = true }
+		return {
+			model = heavyModel.model,
+			name = util.modelName(heavyModel.model),
+			kind = heavyModel.kind,
+			heavy = true,
+		}
 	end
 	local truckOk = math.random() < (tierSettings.trucks or 0)
 	for _ = 1, CAR_TRIES do
@@ -268,13 +211,12 @@ local function pickVehicle(tierSettings)
 		if not vehicle then
 			break
 		end
-		local kind = kindOf(vehicle.kind)
-		if truckOk or not (kind and kind.truck) then
+		if truckOk or not TRUCK_KINDS[vehicle.kind] then
 			return vehicle
 		end
 	end
 	local model = FALLBACK_MODELS[math.random(#FALLBACK_MODELS)]
-	return { model = model, name = modelName(model), kind = towJobs.vehicleKind(model) }
+	return { model = model, name = util.modelName(model), kind = util.vehicleKind(model) }
 end
 
 local function crashOf(kind)
@@ -378,7 +320,7 @@ end
 --- a job without one (then the job type's icon).
 function towJobs.iconOf(job)
 	local kind = type(job.data) == "table" and job.data.kind
-	return (kind == "car" or kindOf(kind)) and kind or nil
+	return util.isVehicleKind(kind) and kind or nil
 end
 
 --- The labels of a towing job in the Jobs app.

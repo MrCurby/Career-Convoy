@@ -8,60 +8,60 @@
 
 | Command | What it does |
 |---|---|
-| `/pay <name> <amount>` | Send money to another player (the same as "Send" in the Bank app). They accept it on their phone. Part of the name is enough, and names may contain spaces. |
-| `/players` | Who is on the server, and who is still loading |
+| `/pay <name> <amount>` | Send money to a player (like "Send" in the Bank app). They accept on their phone. Part of the name is enough, spaces are fine. |
+| `/players` | Who's on the server, who's still loading |
 | `/convoyhelp` or `/help` | Short help |
 
 ## Console commands (server)
 
-Type these into the server console, or send them with `./server.sh cmd "..."`.
+Type them into the server console, or send them with `./server.sh cmd "..."`.
 
 | Command | What it does |
 |---|---|
-| `convoy help` | List of all commands |
-| `convoy get` | Show all settings |
-| `convoy set <setting> <value>` | Change a setting, for example `convoy set client.roadTraffic 4`. It is saved and sent to all players immediately. |
-| `convoy time` | Show the current time |
+| `convoy help` | All commands |
+| `convoy get` | All settings |
+| `convoy set <setting> <value>` | Change a setting, e.g. `convoy set client.roadTraffic 4`. Saved and sent to everyone right away. |
+| `convoy time` | Current time |
 | `convoy time 18:30` | Set the time for everyone |
 | `convoy time stop` / `convoy time start` | Pause / resume the clock |
-| `convoy time real` | Real time: the time follows the real clock (time zone: `server.realtimeZone`). `convoy time 18:30`, `stop` or `start` end it. |
-| `convoy fuel` | Show the current fuel discounts per station |
-| `convoy fuel reset` | Reset all stations to the normal price |
-| `convoy jobs` | Show the jobs and who took them |
+| `convoy time real` | Follow the real clock (time zone: `server.realtimeZone`). `convoy time 18:30`, `stop` or `start` end it. |
+| `convoy fuel` | Fuel discounts per station |
+| `convoy fuel reset` | All stations back to normal price |
+| `convoy jobs` | Jobs and who took them |
 | `convoy jobs reset` | Drop all jobs (new ones follow) |
-| `convoy levels` | Show every player's job levels |
-| `convoy levels reset <name>` | Set a player's job levels back to level 1 (a player on the server, or a profile name) |
+| `convoy levels` | Everyone's job levels |
+| `convoy levels reset <name>` | A player's job levels back to 1 (player on the server, or a profile name) |
 | `convoy players` | Players and their career status |
 | `convoy reload` | Reload `config.json` from disk |
 
 ## Settings (`config.json`)
 
-The file is `Resources/Server/CareerConvoy/config/config.json`. It is created on the first start. Change settings with `convoy set` while the server runs, or edit the file and use `convoy reload`.
+The file is `Resources/Server/CareerConvoy/config/config.json`, created on first start. Change settings with `convoy set` while the server runs, or edit the file and run `convoy reload`.
 
-`server.*` settings are used by the server, and `client.*` settings are sent to every player. Many of them can also be changed by players in the [Career-Convoy menu](features.md#the-career-convoy-menu), unless you lock it.
+`server.*` settings are for the server, `client.*` settings go to every player. Many can also be changed by players in the [Career-Convoy menu](features.md#the-career-convoy-menu), unless you lock it.
 
 ### Save games
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `client.saveSuffix` | `""` | Appended to the profile name, for example `_myserver` for a separate save per server |
-| `server.kickOnFailedStart` | `false` | Kick a player whose career fails to start |
+| `client.saveSuffix` | `""` | Added to the profile name, e.g. `_myserver` for a separate save per server |
+| `server.kickOnFailedStart` | `false` | Kick a player whose career won't start |
 
 ### Traffic
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `server.roadTrafficTotal` | `20` | Driving traffic on the whole server, shared between all players (0 = no limit) |
+| `server.roadTrafficTotal` | `20` | Driving traffic on the whole server, shared by everyone (0 = no limit) |
 | `server.parkedTrafficTotal` | `24` | Parked cars on the whole server |
-| `client.roadTraffic` | `6` | Driving traffic per player (max 50). With the parked cars and the reserve it must fit 10 cars below `MaxCars`, otherwise everyone gets less |
+| `client.roadTraffic` | `6` | Driving traffic per player (max 50). With parked cars and reserve it must stay 10 below `MaxCars`, else everyone gets less |
 | `client.parkedTraffic` | `8` | Parked cars per player |
-| `client.trafficReserve` | `4` | Extra hidden cars per player, so the menu can raise the amount live |
-| `client.trafficSimpleVehicles` | `true` | Traffic as simplified vehicles (`simple_traffic`) for all players |
-| `client.trafficAllowMods` | `false` | Mod vehicles in the traffic. Off, because other players without the mod don't see such a car and drive through it |
-| `client.trafficAggression` | `0.2` | Traffic AI aggression, from 0.05 (careful) to 1 (aggressive). 0 = game default. Lower means more distance and earlier braking. Police are not affected. |
-| `client.trafficGrip` | `0.85` | How much tire grip the traffic AI thinks it has (0.5–0.95, game default 0.95). Lower means it brakes earlier and more gently at intersections and traffic lights, and takes corners more slowly. 0 = game default. Police are not affected. |
-| `client.trafficReactionGap` | `1.0` | Safety gap in seconds that the traffic AI keeps to a vehicle on its path (0.3–3, game default 0.3). Larger means it starts braking earlier behind slow or standing vehicles, without driving slower. 0 = game default. |
-| `client.trafficSightRange` | `5` | How far ahead the traffic AI checks its path for vehicles: (speed in m/s + 10) × this factor, in meters (3–8, game default 3). With 5 it sees about 190 m ahead at 100 km/h instead of 114 m. 0 = game default. |
+| `client.trafficReserve` | `4` | Hidden extra cars per player, so the menu can raise traffic live |
+| `client.trafficSimpleVehicles` | `true` | Traffic as simplified cars (`simple_traffic`) |
+| `client.trafficAllowMods` | `false` | Mod cars in traffic. Off, since players without the mod would drive through them |
+| `client.trafficAggression` | `0.2` | AI aggression, 0.05 (careful) to 1 (aggressive). Lower = more distance, earlier braking. 0 = game default. Not for police. |
+| `client.trafficGrip` | `0.85` | How much grip the AI thinks it has (0.5–0.95, game: 0.95). Lower = earlier, softer braking at crossings and lights, slower corners. 0 = game default. Not for police. |
+| `client.trafficReactionGap` | `1.0` | Gap in seconds the AI keeps to a car in its way (0.3–3, game: 0.3). Bigger = brakes earlier behind slow cars, without driving slower. 0 = game default. |
+| `client.trafficSightRange` | `5` | How far ahead the AI looks: (speed in m/s + 10) × this, in m (3–8, game: 3). With 5 it sees about 190 m ahead at 100 km/h instead of 114 m. 0 = game default. |
 | `server.trafficSignalSync` | `true` | Same traffic light cycle for everyone |
 
 ### Time of day
@@ -69,26 +69,26 @@ The file is `Resources/Server/CareerConvoy/config/config.json`. It is created on
 | Setting | Default | Meaning |
 |---|---|---|
 | `server.startHour` | `10` | Time after a server start (hour, `10.5` = 10:30) |
-| `server.dayMinutes` | `50` | Real minutes for the day, from `dayStartHour` to `nightStartHour` |
-| `server.nightMinutes` | `5` | Real minutes for the night. If either length is 0, time stands still. |
-| `server.dayStartHour` / `server.nightStartHour` | `6` / `20` | When day and night begin |
+| `server.dayMinutes` | `50` | Real minutes from `dayStartHour` to `nightStartHour` |
+| `server.nightMinutes` | `5` | Real minutes for the night. Either one 0 = time stands still. |
+| `server.dayStartHour` / `server.nightStartHour` | `6` / `20` | When day and night start |
 | `server.timePaused` | `false` | Clock paused. Set by Pause/Run in the menu or `convoy time stop/start`. |
-| `server.realtimeSync` | `false` | Real time: the time of day is the server's local time, at real speed. Start time, day/night length and pause don't apply then. Set by "Real time" in the menu or `convoy time real`. |
-| `server.realtimeZone` | `""` | Time zone for real time, with summer/winter time: e.g. `Europe/Berlin`, `Europe/London`, `America/New_York`, `Australia/Sydney`, or `UTC+2` (no summer time). Empty = the server's own local time – right only if the server's system has the right time zone (many servers run on UTC). An unknown name falls back to the server's local time (see the server log). |
-| `client.syncTimeOfDay` | `true` | Same time of day for everyone (re-synced every 30 s) |
+| `server.realtimeSync` | `false` | Real time: the server's local time at real speed. Start time, day/night length and pause don't apply. Set by "Real time" in the menu or `convoy time real`. |
+| `server.realtimeZone` | `""` | Time zone for real time, with summer/winter time: e.g. `Europe/Berlin`, `Europe/London`, `America/New_York`, `Australia/Sydney`, or `UTC+2` (no summer time). Empty = the server's own time, only right if its system has the right zone (many run on UTC). Unknown names fall back to that (see the server log). |
+| `client.syncTimeOfDay` | `true` | Same time for everyone (re-synced every 30 s) |
 | `client.lockEnvironment` | `true` | Time, weather, slow motion and traffic in the pause menu are display-only |
 
 ### Players, menu and permissions
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `server.allowPlayerSettings` | `true` | Everybody may change traffic and options in the menu, for everyone |
-| `server.allowPlayerTimeControl` | `true` | Everybody may change the time and the day/night length, for everyone (`false` = console only) |
-| `server.allowTeleport` | `false` | **Go** in the Players tab: teleport your vehicle to another player |
-| `client.showPlayerStatus` | `true` | Status after other players' names: `[Mission]`, `[On foot]`, `[Loading]` |
-| `client.showWelcome` | `true` | Welcome dialog on join (everyone can still pick "Don't show again") |
-| `client.addApps` | `true` | Add the Career-Convoy menu, the phone tab and the speed limit sign to the career UI once, on the first join |
-| `client.cleanupMileageApps` | `true` | For players who used the Mileage mod before: remove its apps that are left in their UI layouts (red "Unknown app" boxes) and bring back the BeamMP player list |
+| `server.allowPlayerSettings` | `true` | Everyone may change traffic and options in the menu, for everyone |
+| `server.allowPlayerTimeControl` | `true` | Everyone may change the time and day/night length (`false` = console only) |
+| `server.allowTeleport` | `false` | **Go** in the Players tab: teleport to another player |
+| `client.showPlayerStatus` | `true` | Status after names: `[Mission]`, `[On foot]`, `[Loading]` |
+| `client.showWelcome` | `true` | Welcome dialog on join (anyone can still pick "Don't show again") |
+| `client.addApps` | `true` | Add the menu, phone tab and speed limit sign to the career UI once, on first join |
+| `client.cleanupMileageApps` | `true` | Remove leftover Mileage apps (red "Unknown app" boxes) from players' UI and bring back the BeamMP player list |
 
 ### Vehicles and collisions
 
@@ -96,37 +96,46 @@ The file is `Resources/Server/CareerConvoy/config/config.json`. It is created on
 |---|---|---|
 | `client.remoteVehicleGhost` | `false` | Other players' cars without collision (AI traffic always collides) |
 | `client.remoteUnicycleGhost` | `true` | Players on foot without collision |
-| `client.simplifyRemoteVehicles` | `false` | Build other players' cars as simplified models locally (for weak PCs) |
-| `client.computerAccessRange` | `6` | Use garage computers from this distance in meters (max 30, 0 = right in front, like in single player) |
+| `client.simplifyRemoteVehicles` | `false` | Show other players' cars as simplified models (for weak PCs) |
+| `client.computerAccessRange` | `6` | Use garage computers from this far, in m (max 30, 0 = right in front, like single player) |
 
 ### Fuel economy
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `server.fuelEconomy` | `true` | Shared fuel prices, and deliveries lower the price |
+| `server.fuelEconomy` | `true` | Shared fuel prices, deliveries make fuel cheaper |
 | `server.fuelLitersPerStep` / `server.fuelDiscountPerStep` | `1000` / `5` | 5 % cheaper per 1,000 liters delivered |
-| `server.fuelMaxDiscount` | `30` | Maximum discount in % |
-| `server.fuelRecoveryPercent` / `server.fuelRecoveryMinutes` | `1` / `5` | The discount drops by 1 percentage point every 5 minutes |
+| `server.fuelMaxDiscount` | `30` | Max discount in % |
+| `server.fuelRecoveryPercent` / `server.fuelRecoveryMinutes` | `1` / `5` | Discount fades by 1 percentage point every 5 minutes |
 
 ### Jobs
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `server.jobs` | `true` | Jobs (towing, taxi and cash transport jobs) and the Jobs app on the phone |
-| `server.jobsOpen` | `3` | Open jobs per kind of job and level group: for beginners and for the highest level each player on the server has reached. New ones are made up as needed |
-| `server.jobTimeoutMinutes` | `30` | A taken job is open again after this many minutes |
-| `server.jobPayMax` | `5000` | Highest pay of one job, in $ |
-| `client.jobPay` | `1` | Factor on the pay of every job (towing: $150 + $120 per km, 25 % more with a flat tire; taxi: $60 + $80 per km, 50 % more for a VIP, 15 % more for every passenger after the first; cash transport: $1,500–5,000 by level); `2` = double |
+| `server.jobs` | `true` | Towing, taxi and cash transport jobs, and the Jobs app |
+| `server.jobsOpen` | `3` | Open jobs per kind and level group: for beginners and for each player's highest level. New ones come as needed |
+| `server.jobTimeoutMinutes` | `30` | A taken job opens up again after this many minutes |
+| `server.jobPayMax` | `5000` | Max pay for one job, in $ |
+| `client.jobPay` | `1` | Pay factor for all jobs (towing: $150 + $120 per km, 25 % more with a flat tire; taxi: $60 + $80 per km, 50 % more for a VIP, 15 % more per extra passenger; cash transport: $1,500–5,000 by level). `2` = double |
+
+### Garage app
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `server.garageSpacesPrice` | `10000` | Price of a player's first 5 extra garage spaces, in $ |
+| `server.garageSpacesPriceRise` | `10000` | Each next 5 cost this much more, in $ … |
+| `server.garageSpacesPriceMax` | `50000` | … up to this; every 5 after that cost the same |
+| `client.carCallPrice` / `client.carCallPricePerKm` | `100` / `3` | "Call" brings a car for $100 plus $3 per km |
 
 ### Money
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `server.allowPayments` | `true` | Allow sending money: "Send" in the Bank app and `/pay` |
-| `server.paymentMax` | `1000000` | Maximum amount per transfer |
-| `server.paymentCooldownSeconds` | `5` | Waiting time between two transfers of the same player |
-| `server.loans` | `true` | Loans in the Bank app ($5,000, $10,000, $25,000, $50,000; paying one back opens the next), paid back by the hour of play. `false` = no new loans; loans already taken are still paid back |
-| `server.loanFeePercent` | `15` | What a loan costs: paid back on top, in % of the loan |
+| `server.allowPayments` | `true` | Sending money: "Send" in the Bank app and `/pay` |
+| `server.paymentMax` | `1000000` | Max per transfer |
+| `server.paymentCooldownSeconds` | `5` | Wait between two transfers of the same player |
+| `server.loans` | `true` | Loans in the Bank app ($5,000, $10,000, $25,000, $50,000; paying one back unlocks the next), paid back per hour of play. `false` = no new loans; running ones still get paid back |
+| `server.loanFeePercent` | `15` | What a loan costs on top, in % |
 
 ### Game restrictions
 
@@ -134,18 +143,18 @@ The file is `Resources/Server/CareerConvoy/config/config.json`. It is created on
 |---|---|---|
 | `client.allowConsole` | `false` | Allow the in-game Lua console |
 | `client.allowWorldEditor` | `false` | Allow the world editor |
-| `client.phone` | `true` | The phone (key F4, tab at the right screen edge) with the Jobs, Tow, Straps, Fuel and Bank apps |
-| `client.allowRopes` | `true` | Ropes with physics on the phone: the Tow app (rope and winch, move your own vehicles slowly) and the Straps app (strap a car down on a truck or trailer). Before 0.22.0: `allowGrab` |
-| `client.winchSpeed` | `1` | How fast the winch hauls in at most, in m/s (0.2–5). Before 0.22.0: `grabSpeed` |
-| `client.winchStrength` | `150` | Highest pull strength a player may pick in the Tow app, in % of the vehicle's weight (10–150). Below 100 you can lift one end and drag or push the vehicle, but not float it. Before 0.22.0: `grabStrength` |
-| `client.allowTowToRoad` | `true` | "Tow to the road" in the Tow app: puts a vehicle the rope can't free (the one you look at, or the one on the rope) on the last road it drove on, free of charge (the career's own recovery menu charges $75). The damage stays. |
-| `client.allowNodeGrabber` | `true` | Node grabber (grab and pull vehicles with the mouse) also in a vehicle and in the free camera. The normal career only allows it while walking. The vehicle certification test still blocks it. `false` = the career's own rule. |
+| `client.phone` | `true` | The phone (F4, tab at the right screen edge) and its apps |
+| `client.allowRopes` | `true` | The Tow app (rope and winch) and the Straps app. Before 0.22.0: `allowGrab` |
+| `client.winchSpeed` | `1` | Max winch speed in m/s (0.2–5). Before 0.22.0: `grabSpeed` |
+| `client.winchStrength` | `150` | Max pull strength in the Tow app, in % of the vehicle's weight (10–150). Below 100 you can lift one end and drag it, but not lift it all. Before 0.22.0: `grabStrength` |
+| `client.allowTowToRoad` | `true` | "To the road" in the Tow app: puts a stuck vehicle back on the last road it drove on, free (the career's own recovery charges $75). Damage stays. |
+| `client.allowNodeGrabber` | `true` | Grab vehicles with the mouse also from a vehicle and the free camera (the career only allows it on foot). The certification test still blocks it. `false` = the career's rule. |
 
 ### How settings survive updates
 
-New versions sometimes change a default. On startup the server compares your `config.json` with the defaults of the version that wrote it:
+New versions sometimes change a default. On start the server checks your `config.json` against the defaults of the version that wrote it:
 
-- If a value is still the **old default**, it moves to the **new default**.
-- If you **changed** a value, it stays as it is.
-- **Nothing is thrown away.** A setting the new version no longer uses, or a value of the wrong type, moves to `_retired` in `config.json`. If the setting was renamed, or comes back later, it gets that value again.
-- The console lists every value that was changed or retired.
+- Still the **old default**? It moves to the **new default**.
+- **Changed** by you? It stays.
+- **Nothing gets lost.** Settings no longer used, or with the wrong type, move to `_retired` in `config.json`. If one was renamed or comes back, it gets its value back.
+- The console lists everything that changed or was retired.

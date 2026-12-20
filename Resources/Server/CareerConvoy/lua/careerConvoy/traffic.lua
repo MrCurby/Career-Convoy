@@ -37,7 +37,7 @@ local refusedNoted = {} -- player id -> time of the last note
 local carLimitNote = nil -- the last log line about the car limit
 
 -- BeamMP's car limit per player (MaxCars), or nil if this server can't tell.
-local function maxCars()
+function traffic.carLimit()
 	if type(MP.Get) ~= "function" or type(MP.Settings) ~= "table" or MP.Settings.MaxCars == nil then
 		return nil
 	end
@@ -51,7 +51,7 @@ end
 -- Driving, parked and reserve traffic of one player, fitted under the car limit. The fourth
 -- value is true if the visible traffic had to shrink.
 local function fitToCarLimit(road, parked, reserve)
-	local limit = maxCars()
+	local limit = traffic.carLimit()
 	if not limit then
 		return road, parked, reserve, false
 	end
@@ -103,7 +103,7 @@ end
 
 -- One log line whenever the car limit starts or stops making the traffic smaller than set.
 function traffic.checkCarLimit()
-	local limit = maxCars()
+	local limit = traffic.carLimit()
 	local road = util.clampInt(config.client.roadTraffic, 0, 50)
 	local parked = util.clampInt(config.client.parkedTraffic, 0, 50)
 	local reserve = util.clampInt(config.client.trafficReserve, 0, 50)
@@ -175,7 +175,7 @@ function traffic.events.postVehicleSpawn(confirmed, player_id, vehicle_id, data)
 			count = count + 1
 		end
 	end
-	local limit = maxCars()
+	local limit = traffic.carLimit()
 	local atLimit = limit ~= nil and count >= limit
 	util.log(
 		string.format(

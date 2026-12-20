@@ -52,7 +52,8 @@
 --                  are missing, the server asks one player for a job of a type and tier
 --                  (convoy_jobGenerate {type, tier}); this client asks that job type and sends the job
 --                  (convoy_jobOffer). The helpers below find places for it (randomRoadside,
---                  inTown, farFromVehicles, pickDestination, roadLength)
+--                  inTown, farFromVehicles, pickDestination, roadLength); roadsideNear also puts a
+--                  car you call from the Garage app (garage.lua) at the roadside
 --   levels         every player has a level per job type; the server keeps it and decides (the
 --                  server's levels.lua): which tiers you can take, your pay, the XP. The Jobs app has a
 --                  section per job type with your level in it and its jobs by level, the ones you
@@ -165,12 +166,7 @@ end
 
 --- client.jobPay: the server's factor on every pay (0..10, default 1).
 function jobs.payFactor()
-	local config = util.config()
-	local factor = config and tonumber(config.jobPay)
-	if not factor or factor < 0 then
-		return 1
-	end
-	return math.min(factor, 10)
+	return util.numberSetting("jobPay", 1, 0, 10)
 end
 
 function jobs.roundTo(value, step)
@@ -378,6 +374,35 @@ function jobs.randomRoadside(town)
 		return nil, "no normal roads"
 	end
 	return roadside(network, names[math.random(#names)])
+end
+
+--- The nearest place beside a normal road between `minimum` and `maximum` m from `from` (in a
+--- straight line), like randomRoadside: {position, direction (along the road)}, or nil. `isFree`
+--- (optional): a place it refuses (another car stands there) is skipped. At most `tries` road
+--- nodes are looked at (each casts rays), nearest first.
+function jobs.roadsideNear(from, minimum, maximum, isFree, tries)
+	local network = mapRoads()
+	if not network then
+		return nil
+	end
+	local candidates = {}
+	for _, name in ipairs(network.names) do
+		local position = util.plainVector(network.nodes[name].pos)
+		local distance = position and distance2D(position, from)
+		if distance and distance >= minimum and distance <= maximum then
+			table.insert(candidates, { name = name, distance = distance })
+		end
+	end
+	table.sort(candidates, function(first, second)
+		return first.distance < second.distance
+	end)
+	for index = 1, math.min(#candidates, tries or #candidates) do
+		local place = roadside(network, candidates[index].name)
+		if place and (not isFree or isFree(place)) then
+			return place
+		end
+	end
+	return nil
 end
 
 --- The points on normal roads (road nodes, wide enough, drivable) between `minimum` and `maximum` m
@@ -1301,27 +1326,15 @@ function jobs.onSaveCurrentProfile(currentSavePath)
 		return
 	end
 	savePath = currentSavePath
-	local saveSystem = rawget(_G, "career_saveSystem")
-	local write = saveSystem and type(saveSystem.jsonWriteFileSafe) == "function" and saveSystem.jsonWriteFileSafe
-		or rawget(_G, "jsonWriteFile")
-	if type(write) ~= "function" then
-		return
-	end
-	local ok, errorMessage = pcall(write, currentSavePath .. LEVELS_FILE, { version = 1, levels = levels }, true)
-	if not ok then
-		util.log("W", "jobs", "could not save the job levels: " .. tostring(errorMessage))
-	end
+	util.writeSaveFile(currentSavePath, LEVELS_FILE, { version = 1, levels = levels }, "jobs")
 end
 
 function jobs.onCareerActive(on)
 	if on and util.isMP() then
 		-- the copy in the save, until the server's list arrives
-		local path = savePath
-		if path and not next(levels) and type(jsonReadFile) == "function" then
-			local ok, saved = pcall(jsonReadFile, path .. LEVELS_FILE)
-			if ok and type(saved) == "table" and type(saved.levels) == "table" then
-				levels = saved.levels
-			end
+		local saved = not next(levels) and util.readSaveFile(savePath, LEVELS_FILE)
+		if saved and type(saved.levels) == "table" then
+			levels = saved.levels
 		end
 		jobs.registerApp()
 		util.send("convoy_jobsRequest", { types = typeOrder })

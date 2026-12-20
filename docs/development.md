@@ -7,7 +7,7 @@
 - [Known limitations](#known-limitations)
 - [Project status](#project-status)
 
-**Language: English only.** Everything in this repository is English: code comments, strings, logs, UI texts, test descriptions, tool output and docs. `tests/language_check.py` runs as part of `tools/test.sh` and fails on German text, so no release is built until it is fixed.
+**English only.** Everything in the repository is English: comments, strings, logs, UI texts, tests, tool output, docs. `tests/language_check.py` (part of `tools/test.sh`) fails on German text, and then no release gets built.
 
 ## Repository layout
 
@@ -22,8 +22,8 @@ client/                          client mod (packed into Resources/Client/Career
   scripts/careerConvoy/            mod entry point (loads the extensions)
   ui/modules/apps/                 the three UI apps: CareerConvoy-Menu (the menu with the steering
                                    wheel), CareerConvoy-Phone (phone with the Jobs, Tow, Straps,
-                                   Fuel, Bank and Settings apps) and CareerConvoy-SpeedLimit (the
-                                   speed limit sign)
+                                   Fuel, Bank, Garage and Settings apps) and CareerConvoy-SpeedLimit
+                                   (the speed limit sign)
   ui/careerConvoy/icons.svg        every icon of the UI apps, in one file (see "Icons" below)
   ui/careerConvoy/wallpapers/      the phone's wallpapers (Settings app), one SVG each
   ui/careerConvoy/casino/          the casino games, an HTML page each (blackjack/, slots/,
@@ -48,7 +48,7 @@ stylua.toml                      Lua formatting (StyLua)
 
 ## Building and testing
 
-You need `luajit`, `lua5.3`, `python3` and `zip`. On Fedora: `sudo dnf install luajit lua5.3 python3 zip`. On Debian/Ubuntu: `sudo apt install luajit lua5.3 python3 zip`.
+You need `luajit`, `lua5.3`, `python3` and `zip` (Fedora: `sudo dnf install luajit lua5.3 python3 zip`, Debian/Ubuntu: `sudo apt install luajit lua5.3 python3 zip`).
 
 ```bash
 tools/test.sh      # syntax check, all tests, the English-only language check and the naming check
@@ -62,44 +62,69 @@ tools/release_notes.sh   # notes of the next release: the pull requests since th
 tools/discord_release.sh # post a release to the Discord releases channel (release workflow)
 ```
 
-The tests rebuild the BeamNG and BeamMP APIs as mocks. `tests/client_test.lua` plays through the career start (with the save profile per account) and money from `/pay` and loans; `tests/server_test.lua` covers payments, loans, settings from the console and the menu, saves per account, fuel prices, licenses, jobs and job levels, and saving the server's files; `tests/config_update_test.lua` checks that server settings survive an update.
+The tests mock the BeamNG and BeamMP APIs. `tests/client_test.lua` covers the career start (save profile per account) and money from `/pay` and loans. `tests/server_test.lua` covers payments, loans, settings from console and menu, saves per account, fuel prices, licenses, jobs, job levels and the server's files. `tests/config_update_test.lua` checks that server settings survive an update.
 
 ### What gets tests
 
-Mocks only check our own idea of the game, so features are checked **in the game**. Tests only
+Mocks only check our own idea of the game, so features get checked **in the game**. Tests only
 guard what breaks silently: money, saved data, server settings and their migration, and messages
 the server must check. No tests for UI, texts, drawing or features still being tried out. A test
-that fails after an intended change is changed or deleted.
+that fails after an intended change gets changed or deleted.
 
 ### Lua formatting
 
-All Lua code is formatted with [StyLua](https://github.com/JohnnyMorganz/StyLua) as set in `stylua.toml` (tabs, lines up to 120 characters, double quotes). In VS Code, install the recommended "StyLua" extension: `.vscode/settings.json` makes it format a Lua file on save. Without VS Code: `stylua .` formats everything.
+All Lua is formatted with [StyLua](https://github.com/JohnnyMorganz/StyLua) per `stylua.toml` (tabs, 120 characters, double quotes). In VS Code, install the recommended "StyLua" extension and it formats on save (`.vscode/settings.json`). Otherwise: `stylua .`.
 
-Neither `tools/test.sh` nor the pull request check tests the formatting.
+Neither `tools/test.sh` nor the pull request check looks at formatting.
 
-StyLua puts only one space before a comment at the end of a line, so comments are not lined up in columns. To keep a hand-made layout (a table laid out as a grid, for example), put `-- stylua: ignore start` and `-- stylua: ignore end` around it.
+StyLua puts one space before an end-of-line comment, so comments don't line up in columns. To keep a hand-made layout (a grid-like table, say), wrap it in `-- stylua: ignore start` and `-- stylua: ignore end`.
 
 ## Branches: a branch per change, then main
 
-- **Every change gets its own branch** (from `main`), named `<type>/<topic>`: `feat/`, `fix/`, `refactor/`, `docs/`, `ci/` or `chore/`, e.g. `fix/rope-after-reset` (see `CLAUDE.md`). Every push to a branch other than `main` runs `.github/workflows/dev-build.yml`: all tests, then `tools/package.sh --dev`, which stamps the version `<last release>-dev.<commit>` into the package (the code itself always says `"dev"`). The zip replaces the branch's GitHub pre-release `build-<branch>`. A test server installs the newest dev build with `./server.sh update --dev`, or one branch's with `./server.sh update --dev=<branch>` (see [Test server](server-setup.md#test-server-dev-builds)).
-- **`main`** collects the changes for the next release. Once a change works in the game, open a pull request into `main`. `.github/workflows/tests.yml` checks it: all tests, and `tools/version_check.sh` – the version in the code stays `"dev"`.
-- When a branch is deleted (after its pull request was merged), the workflow removes its dev build. Turn on "Automatically delete head branches" in the repository settings, so this happens by itself.
-- Nothing is pushed to `main` directly; a ruleset for `main` (require a pull request and the checks "tests" and "version", block force pushes) makes sure of it.
+- **Every change gets its own branch** from `main`, named `<type>/<topic>`: `feat/`, `fix/`, `refactor/`, `docs/`, `ci/` or `chore/`, e.g. `fix/rope-after-reset` (see `CLAUDE.md`). Each push runs `.github/workflows/dev-build.yml`: all tests, then `tools/package.sh --dev`, which stamps `<last release>-dev.<commit>` into the package (the code always says `"dev"`). The zip replaces the branch's pre-release `build-<branch>`. See [Test server](#test-server-dev-builds).
+- **`main`** collects changes for the next release. Once a change works in the game, open a pull request into `main`. `.github/workflows/tests.yml` checks it: all tests, plus `tools/version_check.sh` (the version in the code stays `"dev"`).
+- Deleting a branch (after its pull request is merged) removes its dev build. Turn on "Automatically delete head branches" in the repository settings so this happens by itself.
+- Nothing goes to `main` directly: a ruleset (pull request and checks "tests" and "version" required, no force pushes) makes sure of it.
+
+### Test server (dev builds)
+
+Every push to a branch other than `main` builds a **dev build**: the same package with a version like `0.34.0-dev.ab12cd3` (last release, then the commit). Each branch has its own pre-release `build-<branch>`, replaced on every push and removed with the branch. Normal servers never get it: `./server.sh update` only installs real releases.
+
+On a test server, the newest dev build (of whichever branch was pushed last):
+
+```bash
+./server.sh update --dev
+```
+
+Or the newest of one branch:
+
+```bash
+./server.sh update --dev=my-branch
+```
+
+To always get dev builds on that server, add this to its `server.conf` (`BRANCH` is optional and sticks to one branch):
+
+```bash
+CHANNEL="dev"
+BRANCH=""
+```
+
+`./server.sh update --release` goes back to the newest release, also with `CHANNEL="dev"`. `./server.sh check` shows the newest dev build too, and with `CHANNEL="dev"` the update hint after `start` names it. The game and `./server.sh status` show the dev version, so you always know which build runs. Setting up the server itself: [Server setup](server-setup.md).
 
 ## Releasing a new version
 
-Step by step, for everyone: **[Making a release](releasing.md)**. In short: on GitHub, **Actions → Release → Run workflow**, pick patch, minor or major, run. How it works inside:
+Step by step: **[Making a release](releasing.md)**. In short: GitHub → **Actions → Release → Run workflow**, pick patch, minor or major, run. Inside:
 
-- **Version:** the code says `VERSION = "dev"` (the client's `util.lua`, the server's `main.lua`); the releases are the tags `v<x.y.z>`. `tools/version.sh` gives the next version after the last tag (or checks an exact one), and `tools/package.sh <version>` stamps it into the package only. Client and server versions in a package always match; players with a mismatching cached mod see a dialog.
-- **The run** (`.github/workflows/release.yml`): stops with a note if `client/`, `Resources/` and `tools/server.sh` are unchanged since the last tag; otherwise runs all tests, builds `CareerConvoy-<version>.zip` and creates release `v<version>` on the commit of `main`. If a test fails, nothing is released.
-- **Notes:** title and text of every pull request merged into `main` since the last release (`tools/release_notes.sh`). Write every pull request text for players and server owners: `.github/pull_request_template.md` gives the sections (short bullet points), and its hints (HTML comments) are left out.
-- **Discord:** the same notes are posted to the releases channel (`tools/discord_release.sh`), through the webhook in the repository secret `DISCORD_RELEASE_WEBHOOK` (Settings → Secrets and variables → Actions; the webhook comes from Edit Channel → Integrations → Webhooks). Without the secret, nothing is posted.
-- **Review first:** the release is created as a draft and not posted. Publishing it by hand fires the `release: published` event; the workflow's job `discord` then posts the release's text. A release the workflow publishes itself fires no event (events of the workflow's own token start no workflows), so nothing is posted twice.
-- `tests/config_update_test.lua` compares with the last release tag (`v*`); the `build-*` tags of dev builds don't count.
+- **Version:** the code says `VERSION = "dev"` (client `util.lua`, server `main.lua`); releases are the tags `v<x.y.z>`. `tools/version.sh` gives the next version after the last tag (or checks an exact one), and `tools/package.sh <version>` stamps it into the package only. Client and server in a package always match; players with a mismatching cached mod see a dialog.
+- **The run** (`.github/workflows/release.yml`): stops with a note if `client/`, `Resources/` and `tools/server.sh` haven't changed since the last tag. Otherwise it runs all tests, builds `CareerConvoy-<version>.zip` and creates release `v<version>` on `main`. A failed test means no release.
+- **Notes:** title and text of every pull request merged into `main` since the last release (`tools/release_notes.sh`). So write pull request texts for players and server owners: `.github/pull_request_template.md` has the sections (short bullet points); its hints (HTML comments) are left out.
+- **Discord:** the same notes go to the releases channel (`tools/discord_release.sh`) through the webhook in the repository secret `DISCORD_RELEASE_WEBHOOK` (Settings → Secrets and variables → Actions; the webhook comes from Edit Channel → Integrations → Webhooks). No secret, no post.
+- **Review first:** the release is a draft and isn't posted. Publishing it by hand fires `release: published`, and the workflow's `discord` job posts its text. A release the workflow publishes itself fires no event (the workflow's own token starts no workflows), so nothing is posted twice.
+- `tests/config_update_test.lua` compares with the last release tag (`v*`); the dev builds' `build-*` tags don't count.
 
-**Changing a default:** just change it in `DEFAULTS` in the server's `config.lua`. Existing servers pick up the new default automatically, unless someone changed that value (see [How settings survive updates](configuration.md#how-settings-survive-updates)).
+**Changing a default:** just change it in `DEFAULTS` in the server's `config.lua`. Servers pick up the new default by themselves, unless someone changed that value (see [How settings survive updates](configuration.md#how-settings-survive-updates)).
 
-**Renaming or removing a setting:** add it to `RENAMED` (new name → old name) or `REMOVED` in the server's `config.lua`. Servers keep the old value under `_retired` either way, and a rename takes it from there. `tests/config_update_test.lua` compares `DEFAULTS` with the last release (git tag) and fails if a setting is gone without an entry or changed its type, so this can't be forgotten.
+**Renaming or removing a setting:** add it to `RENAMED` (new name → old name) or `REMOVED` in the server's `config.lua`. Servers keep the old value under `_retired` either way, and a rename picks it up from there. `tests/config_update_test.lua` compares `DEFAULTS` with the last release tag and fails if a setting vanished without an entry or changed its type, so this can't be forgotten.
 
 ## How it works
 
@@ -125,16 +150,18 @@ the client file points there.
 | Money transfers | `money.lua` | `money.lua` | Phone: Bank, call | `convoy_paySend`, `convoy_payFunds`, `convoy_payFundsResult`, `convoy_payOffer`, `convoy_payAnswer`, `convoy_payOfferEnd`, `convoy_payDebit`, `convoy_payDebitResult`, `convoy_payCredit`, `convoy_payCreditAck` |
 | Loans | `loans.lua` | `loans.lua` | Phone: Bank | `convoy_loanRequest`, `convoy_loanTake`, `convoy_loanPayOff`, `convoy_loan`, `convoy_loanBook`, `convoy_loanBooked` |
 | Jobs | `jobs.lua`, `towJobs.lua`, `taxiJobs.lua`, `cashJobs.lua` | `jobs.lua`, `levels.lua`, `payouts.lua` | Phone: Jobs | `convoy_jobsRequest`, `convoy_jobs`, `convoy_jobGenerate`, `convoy_jobOffer`, `convoy_jobTake`, `convoy_jobGiveUp`, `convoy_jobDone`, `convoy_jobPaid`, `convoy_jobPaidAck` |
+| Purchases (licenses, garage spaces) | `money.lua` | `purchases.lua` | – | `convoy_purchaseCharge`, `convoy_purchaseChargeResult` |
+| Licenses | `licenses.lua`, `garage.lua` (Dealer and Import License) | `licenses.lua` | Menu: license shop, Phone: Garage | `convoy_licensesRequest`, `convoy_licenses`, `convoy_licenseBuy` |
+| Garage spaces | `garage.lua` | `garage.lua` | Phone: Garage | `convoy_garageRequest`, `convoy_garageSpacesBuy`, `convoy_garage` |
 | Casino chips | `chips.lua`, `casinoRoom.lua` | `chips.lua` | Menu: cashier | `convoy_chipsRequest`, `convoy_chipsBuy`, `convoy_chipsCashOut`, `convoy_chips`, `convoy_chipBook`, `convoy_chipBooked` |
 | Blackjack | `blackjack.lua`, `casinoGames.lua`, `casinoRoom.lua` | `blackjack.lua`, `cards.lua`, `chips.lua` | Menu: game page | `convoy_blackjackOpen`, `convoy_blackjackBet`, `convoy_blackjackAction`, `convoy_blackjackClose`, `convoy_blackjack` |
 | Slots | `slots.lua`, `casinoGames.lua`, `casinoRoom.lua` | `slots.lua`, `chips.lua` | Menu: game page | `convoy_slotsOpen`, `convoy_slotsSpin`, `convoy_slots` |
 | Roulette | `roulette.lua`, `casinoGames.lua`, `casinoRoom.lua` | `roulette.lua`, `chips.lua` | Menu: game page | `convoy_rouletteOpen`, `convoy_rouletteBet`, `convoy_rouletteAction`, `convoy_rouletteClose`, `convoy_roulette` |
 | Poker | `poker.lua`, `casinoGames.lua`, `casinoRoom.lua` | `poker.lua`, `cards.lua`, `chips.lua` | Menu: game page | `convoy_pokerOpen`, `convoy_pokerCreate`, `convoy_pokerJoin`, `convoy_pokerSit`, `convoy_pokerStandUp`, `convoy_pokerStart`, `convoy_pokerAction`, `convoy_pokerBack`, `convoy_pokerLeave`, `convoy_pokerClose`, `convoy_poker` |
 | Jukebox | `jukebox.lua`, `casinoGames.lua`, `casinoRoom.lua` | `jukebox.lua`, `jukeboxSongs.lua`, `chips.lua` | Menu: game page, music | `convoy_jukeboxRequest`, `convoy_jukeboxQueue`, `convoy_jukeboxMoveUp`, `convoy_jukebox` |
-| Licenses | `licenses.lua` | `licenses.lua` | Menu: license shop | `convoy_licensesRequest`, `convoy_licenses`, `convoy_licenseBuy`, `convoy_licenseCharge`, `convoy_licenseChargeResult` |
 | Dialogs | `welcome.lua` | `util.lua` (`util.dialog`) | Menu: dialog | `convoy_dialog` |
 
-Only on the client: `protect`, `garage`, `sendRate`, `nodeGrabber`, `rope`, `ropeRemote`, `tow`,
+Only on the client: `protect`, `garageComputers`, `sendRate`, `nodeGrabber`, `rope`, `ropeRemote`, `tow`,
 `straps`, `phone`, `bank`, `speedLimit`, `buildingSigns`, `signLights`, `casinoRoom`, `cleanup` (see `modScript.lua`).
 Only on the server, the shared core: `util`, `config`, `profiles`, `commands`.
 
@@ -173,62 +200,69 @@ Helpers every extension uses are in `util.lua` (logging, messages to the server,
 
 ### What the mod fixes, and where
 
-One line per problem. Each file starts with a comment that explains the details.
+One line per problem. The details are in the comment at the top of each file.
 
 | Problem with the career in multiplayer | Solution | File |
 |---|---|---|
-| Starting the career **deletes all other players' cars** | During `activateCareer`, `removeAll` and the "safe list" skip remote vehicles | `protect.lua` |
-| One broken career module blocks all others (for example insurance) | Every `onCareerActive` handler runs inside `xpcall` during the start | `protect.lua` |
-| The career has to start automatically on join | The server sends settings; the client starts the profile in *Open World* mode | `join.lua` |
-| Joining hangs forever in a loading screen | Hanging loading screens are released after 60 s and the result is reported to the server | `join.lua` |
-| BeamNG 0.40 sometimes lands in the main menu after joining | After the career start the mod switches back to the driving screen once | `welcome.lua` |
-| The career hides and shows cars (garage, dealer, hidden traffic reserve), but others don't see it | Every client reports its own cars' visibility every second (also cars hidden before BeamMP gave them a server id); the server sends the changes to everyone | `vehicles.lua` |
-| Your name tag above every one of your traffic cars | Traffic and parked cars are marked and their name tags hidden | `vehicles.lua` |
+| Starting the career **deletes all other players' cars** | `activateCareer`, `removeAll` and the "safe list" skip remote cars | `protect.lua` |
+| One broken career module (e.g. insurance) blocks all others | Each `onCareerActive` handler runs in `xpcall` during the start | `protect.lua` |
+| The career should start by itself on join | The server sends settings, the client starts the profile in *Open World* | `join.lua` |
+| Joining hangs in a loading screen | Released after 60 s, result reported to the server | `join.lua` |
+| BeamNG 0.40 sometimes lands in the main menu after joining | Switches back to the driving screen once | `welcome.lua` |
+| Cars the career hides or shows (garage, dealer, traffic reserve) look different for others | Each client reports its cars' visibility every second, the server passes changes on | `vehicles.lua` |
+| Your name tag above all your traffic | Traffic is marked and its name tags hidden | `vehicles.lua` |
 | Your police or traffic "takes over" other players | Remote cars get `ignoreTraffic` | `vehicles.lua` |
-| Your traffic and parked cars appear on top of other players, or vanish right next to them | Other players' own vehicles (not their traffic) get the game's `trafficClearRadius` (40 m): traffic spawn points, traffic respawns and parking spots keep that distance | `vehicles.lua` |
-| Other players' vehicles blow up after someone pauses ("Instability detected") and wreck cars next to them | On a pause BeamMP sets the game speed to 0, and `positionVE` divides by it. The guard keeps the last real speed and skips `positionVE` while paused | `careerConvoySyncGuard.lua` |
-| BeamMP's sync pushes invalid values (NaN, infinite) into other players' vehicles; they blow up and wreck the cars next to them | Nothing of BeamMP checks the numbers. `velocityVE`'s corrections and `positionGE.setPositionRotationVelocity` (setting a car in place) drop a call with a value that is not a finite number, or for a car that is already broken | `careerConvoySyncGuard.lua`, `instability.lua` |
-| Other players' parked cars and traffic blow up ("Instability detected") and wreck the cars next to them | BeamMP sends every own car's position up to 50 times a second and holds each copy to it with forces while the last packet is younger than 0.1 s, also a parked car standing still. `positionGE.sendVehiclePosRot` drops positions of your parked cars standing still (once a second), of traffic far from every other player (twice a second) and of hidden cars (none); in between BeamMP leaves the copy to the game's physics. Like Mileage's send rate | `sendRate.lua`, `vehicles.lua` (`trafficKind`) |
-| A physics glitch goes unnoticed: which cars blew up, and whose | BeamMP cleans up after a glitch itself (`onInstabilityDetected`: physics reset, which puts your car back where it was spawned, in the career the garage). Career-Convoy leaves that as it is and shows one toast per glitch that hits one of your cars, naming the other players whose cars blew up in the same moment; the log lists every vehicle with what happened just before (speed, last spawn, reset or placement by BeamMP, coupled, nearest other player and whether it was hidden, game speed). Glitches of your own vehicles also go to the server log (`convoy_glitch`), and so does every reset of a car that is not traffic (`onVehicleReset`, with its position) | `instability.lua`, server |
-| A trailer or dolly follows the truck but hangs uncoupled on other PCs | BeamMP sends a coupling only once. Every client reports its own couplings (`convoy_couplings`), and the others retry missing ones with BeamMP's `couplerVE.toggleCouplerState` until they hold | `couplings.lua`, server |
-| **Duplicate cars** when tuning, changing parts or painting | BeamMP rebuilds the wrong car, so `getPlayerVehicle(0)` points at the right one for that call | `garage.lua` |
-| Other players on foot are invisible | A visible BeamMP unicycle variant | `garage.lua` |
-| You have to stand exactly in front of a garage computer | Enlarged computer zones on West Coast USA (generated from the original level file), plus a range boost while playing on other maps | `levels/…`, `tools/zones/`, `garage.lua` |
-| Traffic costs a lot of performance on every PC | Traffic spawns as simplified vehicles, and BeamMP sends that model to everyone | `join.lua`, `traffic.lua` |
-| A mission start deletes all your traffic and parked cars and spawns them again at its end. BeamMP builds other players' new cars only once you slow down (its spawn queue), so while you drive their new traffic is missing on your PC, and on its owner's PC you crash into it | On a server the cars are hidden for the mission instead (`gameplay_traffic.freezeState` / `unfreezeState` with `despawnVehicles` / `respawnVehicles` off) and shown again at its end; the visibility sync hides them for everyone | `traffic.lua`, `vehicles.lua` |
-| A mod car in someone's traffic is missing for players without the mod | The server turns off mod cars in the traffic (`trafficAllowMods`) | `join.lua`, server |
-| More parked cars than set (all of the pool, reserve too) after the career start | The game builds the parked cars' pool only once they have spawned and then ignores the amount set before; `onParkingVehiclesActivated` sets it again | `traffic.lua` |
-| Too much traffic with many players | The server splits a total limit across all players | `traffic.lua`, server |
-| BeamMP refuses cars over its limit (`MaxCars`, per player) and deletes them at once: traffic goes missing, a car out of the garage vanishes. All of a player's traffic counts, the hidden reserve too | The server reads the limit (`MP.Get(MP.Settings.MaxCars)`) and fits every share 10 cars below it: both kinds of traffic shrink alike, the reserve gets what is left (the client takes it from the share). The log says when traffic is reduced and which `MaxCars` would fit; a refused car (`postVehicleSpawn`) is logged and the player is told | server, `traffic.lua` |
-| Traffic AI drives too close and rams players | Lower aggression and grip estimate, larger safety gap and sight range (set inside `ai.lua` through upvalues, no game files edited). Police excluded | `traffic.lua`, `careerConvoyVehicle.lua` |
-| Everybody has a different time of day | The server runs the clock, and the pause-menu environment controls are locked | `environment.lua`, server |
+| Traffic spawns on top of other players or vanishes next to them | Other players' own cars get `trafficClearRadius` (40 m) | `vehicles.lua` |
+| Other players' cars blow up when someone pauses | On a pause BeamMP sets game speed to 0 and `positionVE` divides by it: the guard keeps the last real speed and skips it | `careerConvoySyncGuard.lua` |
+| BeamMP's sync pushes NaN or infinite values into cars, they blow up | Calls with non-finite values, or for an already broken car, are dropped | `careerConvoySyncGuard.lua`, `instability.lua` |
+| Parked cars and traffic blow up on other PCs | BeamMP holds copies in place with forces up to 50 times a second. Standing parked cars send once a second, far traffic twice, hidden cars never (like Mileage's send rate) | `sendRate.lua`, `vehicles.lua` |
+| Nobody sees which cars blew up, and whose | One toast per glitch naming the other players hit at the same moment; the log lists what happened just before; own glitches and resets go to the server log (`convoy_glitch`) | `instability.lua`, server |
+| A trailer hangs uncoupled on other PCs | Each client reports its couplings, the others retry missing ones until they hold | `couplings.lua`, server |
+| **Duplicate cars** when tuning, changing parts or painting | `getPlayerVehicle(0)` points at the right car for BeamMP's rebuild | `garageComputers.lua` |
+| Players on foot are invisible | A visible BeamMP unicycle variant | `garageComputers.lua` |
+| You have to stand right at a garage computer | Bigger zones on West Coast USA (generated), a range boost on other maps | `levels/…`, `tools/zones/`, `garageComputers.lua` |
+| Traffic costs a lot of performance | Simplified traffic cars, for everyone | `join.lua`, `traffic.lua` |
+| A mission respawns all traffic, and BeamMP builds new cars late, so others crash into missing traffic | On a server traffic is hidden for the mission instead (`freezeState` / `unfreezeState` without despawn) | `traffic.lua`, `vehicles.lua` |
+| Mod cars in traffic are missing for players without the mod | The server turns them off (`trafficAllowMods`) | `join.lua`, server |
+| Too many parked cars after the career start | `onParkingVehiclesActivated` sets the amount again | `traffic.lua` |
+| Too much traffic with many players | One total limit, split across players | `traffic.lua`, server |
+| BeamMP deletes cars over `MaxCars` (traffic and reserve count) | The server fits every share 10 below it and logs what would fit; refused cars are logged and the player told | server, `traffic.lua` |
+| Traffic AI drives too close and rams players | Lower aggression and grip estimate, bigger gap and sight range, set in `ai.lua` through upvalues. Not for police | `traffic.lua`, `careerConvoyVehicle.lua` |
+| Everyone has a different time | The server runs the clock, pause-menu controls are locked | `environment.lua`, server |
 | Different traffic light cycles | The server syncs the signal timer | `traffic.lua`, server |
-| Finding friends on the map | Players tab: navigate, watch, optional teleport, status on name tags | `players.lua` |
-| Fuel prices differ per player, and deliveries have no effect on the world | Shared base prices, deliveries lower prices for everyone | `fuel.lua`, server |
-| Settings can only be changed in the console | The Career-Convoy menu syncs every change to all players | `ui/…/CareerConvoy-Menu`, `menu.lua`, `environment.lua` (time) |
-| New players don't know the features | Welcome dialog with "Don't show again" | `welcome.lua` |
-| Keys bound while the mod was called SharedCareer: the game reports "Couldn't find action sharedCareerMenu" on every start | Once per PC the old actions in `settings/inputmaps/*.diff` get the new names; a binding that is only the default key is dropped | `cleanup.lua` |
-| Leaving a server: BeamMP removes the mod and reloads Lua, and the game tries to load every Career-Convoy extension again (about 30 error lines) | The extensions are kept out of the game's list for a Lua reload (`extensions.disableSerialization`); BeamMP runs `modScript.lua` again on every join | `modScript.lua` |
-| The game logs "Dealership has no doors" for every facility without doors, again with every new job | The middle of a facility's doors is worked out by the mod, without the game's error line | `util.lua` (`facilityDoor`) |
-| Red "Unknown app" boxes after switching from Mileage | Mileage apps are removed from the players' layouts, with a backup first | `cleanup.lua` |
-| The career blocks the node grabber in a vehicle and in the free camera | After every input filter change (hook `onActionFilterUpdated`) only the career's group `careerNodeGrabberActions` is lifted; other blocks (certification test) stay | `nodeGrabber.lua` |
-| Grabbing another vehicle from inside one ends in a "Fatal Lua Error" (`getPlayerVehicleID`): the game switches to the free camera and passes no player on to `core_camera.resetCamera` | `resetCamera` gets player 0 when none is given | `nodeGrabber.lua` |
-| The career's node grabber is too weak to move heavy vehicles (engine limit) | Own ropes with physics. The vehicle Lua pulls the nodes around the grip at the physics rate (`onPhysicsStep`, `applyForceVector`): a stiff, pull-only rope with a winch motor that stalls at the pull limit and a rope that snaps on a hard jolt. A vehicle holds several ropes at once, each under the rope id the GE side gave it. `rope.lua` keeps them all, talks to the vehicles and draws them; the Tow app (`tow.lua`) and the Straps app (`straps.lua`) use it. A rope's loose end (the Tow app's anchor, a strap added by hand) is moved with one remote: `ropeRemote.lua` (moving it, where it would hook on) and the phone's `shared/remote.html` | `rope.lua`, `ropeRemote.lua`, `tow.lua`, `careerConvoyRope.lua` |
-| Towing on the rope: the anchor on another vehicle | Nothing hooks on by itself. Your vehicles near the anchor name their tow hitches and the point where it would hook on (`anchorNear` → `onAnchorNear`: a hitch within 0.7 m, else the nearest sturdy node within 0.5 m); the Tow app shows it as a ring and offers "Hook on" (`anchorHook` → `onAnchorNode`). Then the anchor moves with that vehicle, at the speed of its node (from its movement, so turning counts), and the rope's pull goes back to it (`onRopePull` → `anchorPull`) | `rope.lua`, `tow.lua`, `careerConvoyRope.lua` |
-| A car on a trailer slides off | Straps: ropes of kind STRAP from the car to the vehicle below, pulled tight by 1.2 cm when hooked on and softer than a winch line. "Tighten" hauls them in like a very weak winch (winch 1 at 0.1 m/s, stalling at 25 % of the car's weight); a strap never pays out. A strap pulls only once it is hooked on; by hand, its end is moved with the remote (`ropeRemote.lua`). A strap's pull reaches the trailer a few frames late (through the GE side), which rocked it, with four straps more and more: for straps `rope.lua` smooths that pull and the anchor's speed, so only the steady load gets through. "Strap down" asks the car for four sturdy, low corners (`strapCorners`) and your vehicles near it for the nearest sturdy node below each (`hookBelow`). The Tow app's "Strap down" (`straps.strapOnto`) asks only the vehicle the tow rope is hooked on | `straps.lua`, `rope.lua`, `careerConvoyRope.lua` |
-| A rope must never pull a vehicle that was reset or teleported back to its old anchor, or drag a torn-off part | The vehicle drops the rope on a reset, a jump or a torn-off tie node (`onRopeLost`); the GE side also releases it after a reset and when the vehicle stops reporting | `careerConvoyRope.lua`, `rope.lua` |
-| The rope end stuttered (the vehicle reports its grip only 10 times per second) | The GE side draws the rope end from the tie node's position every frame | `rope.lua` |
-| A vehicle wrapped around a lamp post can't be pulled free, and the career's "Tow to road" costs $75 | "To the road" in the Tow app uses the game's own `spawn.teleportToLastRoad`, free, while the vehicle stands still and isn't chased by the police | `tow.lua` |
-| One place for Career-Convoy apps | The phone with an app registry (`phone.registerApp`); the UI app is only a tab at the screen edge | `phone.lua`, `ui/…/CareerConvoy-Phone` |
-| Sending money to other players | "Send" in the Bank app or `/pay`: the receiver accepts on the phone, then a two-step transfer that books each step exactly once, also after a crash, reconnect or server restart (`config/transfers.json`; the clients keep the ids they booked in the career save) | `money.lua`, server |
-| Jobs for everyone | The server keeps one job list and asks a client to make up each job. What all jobs share (taking, giving up, the route, the Jobs app, levels, a pay that arrives exactly once, also after a crash or reconnect: `config/payouts.json`, `convoy_jobPaid` / `convoy_jobPaidAck`) is in `jobs.lua`; each kind of job is a job type, see [Job types](#job-types) | `jobs.lua`, server, `ui/…/CareerConvoy-Phone` |
-| Job licenses that a client can't make up | The server keeps the licenses, their prices and who owns which (`config/licenses.json`, per profile). The License Office is a career marker on the map; buying one asks the buyer's client to debit the price (`convoy_licenseCharge` / `convoy_licenseChargeResult`), and `convoy_jobTake` refuses jobs of a type whose license you don't own | `licenses.lua`, server |
-| Job levels per player, but one job list for everyone | The server keeps every player's XP per job type (`config/progress.json`) and decides: which tiers you can take, your pay, the XP. It keeps tier 1 and every online player's highest tier stocked. See [Job levels](#job-levels) | server, `jobs.lua` |
-| Towing jobs (a job type) | A roadside spot (only a side with nothing in the way and ground at the road's height, so never inside a tunnel wall), an old car and a repair shop; the taker spawns the broken-down car (`jobBreakDown`), new damage lowers the pay. A crash: the car is spawned in the air, tilted (nose, tail, side, corner or roof first), and falls at the crash's speed, so the game's physics wrecks it (spawned with `safeSpawn = false`: the game's safe spawn would turn it onto its wheels and put it on the ground); it breaks down once it lies still. Faults use the game's own damage: engines `disable()`, gearboxes `onBreak()`, a friction clutch's `damageLockTorqueCoef`, the engine thermals' `applyDeformGroupDamageRadiator` / `applyDeformGroupDamageOilpan` (leaks), glass and lights through their deform groups | `towJobs.lua`, `careerConvoyTowJobs.lua` |
-| The speed limit of the road you drive on | `speedLimit.limitAt(pos)`: the nearest road (`map.findClosestRoad`) and its link's `speedLimit` (m/s), nil off the road. The UI app CareerConvoy-SpeedLimit shows it as a sign, rounded to 5, in km/h or mph (Lua sends both; the unit is the game's `uiUnitLength` unless the player picks one in the phone's Settings); taxi jobs use the same limit for speeding. When it shows is the player's choice in the phone's Settings (off by default, taxi rides, always; localStorage and a window event), and it hides while the menu is open | `speedLimit.lua`, `ui/…/CareerConvoy-SpeedLimit` |
-| Calls on the phone | `phone.ring(def)`: the phone comes out with the call (Accept / Decline) for 15 s; `onAnswer(accepted, missed)`, `hangUp(id)`; "Accept" opens the app and page the call names. Taxi jobs ring for the nearest ride while you are on duty (`taxiJobs.lua`, "Calls"), with pauses after a call and off duty after two missed calls | `phone.lua`, `taxiJobs.lua`, `ui/…/CareerConvoy-Phone` |
-| Taxi jobs (a job type) | 1..5 passengers at a roadside spot (`job.data.passengers`, at random by the tier's chances: a higher tier makes a group more likely; 15 % more pay for every one after the first) and as the place to go a street for 75 % of the rides (another roadside spot as far away as the tier says, named after a facility within 400 m: "Near …", else "Street in town" / "Country road") or else a facility of the map. The pickup is in town for 60 % of the rides, the place for 75 %, each on its own, on a map with a town (`jobs.hasTown`, `jobs.inTown`: road junctions dense, 30 % of the most anywhere on the map in a 600 m square; `jobs.randomRoadside(town)`). The ride's length comes first: a place as far away as the tier says beats the street/facility and town choice; a spot with none at that distance: another spot. Each passenger is the game's figure (`TSStatic` of `vehicles/simple_traffic/traffic_character.dae`, side by side, facing the road: `job.data.face`), only on your PC; no vehicle is spawned. Stopping next to them in a vehicle (not the unicycle) with a seat for each (`gameplay_seatOccupants.getSeats`: not the driver's, not taken) makes it the taxi: the figures go and dummies sit down (`setDummyOccupant`, 89 kg each), spread evenly over the rear seats (`spreadSeats`), the front passenger seat only when the rear is full; seated again if the game takes one out; out at the place. A vehicle without occupant seats can't be counted: anyone gets in, unseen. Calls only ring for rides the vehicle has seats for (can't be counted: rides for one); the Jobs app lists every ride. A smooth ride: a jolt is the taxi's speed on the ground (not its direction: turning is fine) or up/down changing faster than 9 m/s², measured over 0.5 s so bumps and curbs don't count (hard braking, a crash, a hard landing); speeding is more than 10 % over the road's speed limit (`map.findClosestRoad`, the link's `speedLimit`): after 2 s the passengers complain (free), after 7 s it costs, then both again every 10 s; jolts, speeding, new damage (`map.objects[id].damage`) and a reset lower the pay and the passenger's stars; 4 or 5 stars earn a tip (`convoy_jobDone {tip}`, paid with the payout) | `taxiJobs.lua` |
-| Cash transport jobs (a job type) | 2..6 stops by tier (`job.data.stops`): the map's fixed places (`PLACES`: casino, jewelry store) and its gas stations and dealerships, at least 100 m apart, each next one the nearest; then the map's vault (`PLACES`, West Coast USA only). The van: the vehicle you sit in when you take the run (on foot: the next one of yours you get into), a toast says to keep it. At a stop: the van parked within 25 m of a 2 m field, you on foot in the field (`util.walkingPosition`; walking in shows one toast: press F or park closer), the key F (`MPKeybindsGE`, `careerConvoyCashBag`) opens the cash bag: a dialog of the menu window (`welcome.open(dialog, onButton)`, `welcome.close(kind)`; `dialog.bag`) where every bundle is dragged with the mouse onto the bag (`cashJobs.uiBagDragged`, $1,000, $20,000 a stop, one bag per stop: `activeJob.bags`); at the vault every bag is dragged into the vault (`dialog.bag.amounts`). Robbers: from $40,000 on board a roll every 20 s (10..30 %, at most 2 attacks): 1..2 Gavril Roamers spawned 150..300 m away on a road (`jobs.roadPointsBetween`), out of the van's sight if a ray finds such a point, the game's AI in mode `chase` with the van as target; standing still (below 1 km/h) 10 s within 5 m of one costs $10,000 (out of the bag loaded last); 300 m away for 20 s or at the vault: they flee (`ai.setMode("flee")`) and are deleted once out of your sight. The run fails at once (handed over) when all the cash is robbed or the van is gone with cash on board; the van gone before any cash: `jobs.giveUp(activeJob, message)`, free. The pay: `convoy_jobDone {share, fine, xpShare}` – a fine of 10 % of the robbed cash (at most $5,000, the server's `fineMax`), all robbed: share 0 and a fine of $5,000, the XP by the share delivered | `cashJobs.lua`, `welcome.lua`, `ui/…/CareerConvoy-Menu` |
+| Finding friends | Players tab: navigate, watch, teleport, name tag status | `players.lua` |
+| Different fuel prices, deliveries change nothing | Shared base prices, deliveries make fuel cheaper for all | `fuel.lua`, server |
+| Settings only in the console | The menu syncs every change to everyone | `ui/…/CareerConvoy-Menu`, `menu.lua`, `environment.lua` |
+| New players don't know the features | Welcome dialog | `welcome.lua` |
+| Old SharedCareer key bindings: "Couldn't find action sharedCareerMenu" | Renamed once per PC in `settings/inputmaps/*.diff` | `cleanup.lua` |
+| Leaving a server: about 30 error lines from extensions reloading | `extensions.disableSerialization` keeps them out of the reload | `modScript.lua` |
+| "Dealership has no doors" in the log, again with every job | The mod finds a facility's door itself | `util.lua` (`facilityDoor`) |
+| Red "Unknown app" boxes after Mileage | Its apps are removed, after a backup | `cleanup.lua` |
+| No node grabber in a vehicle or free camera | Only the career's `careerNodeGrabberActions` block is lifted (`onActionFilterUpdated`) | `nodeGrabber.lua` |
+| Grabbing from inside a vehicle: "Fatal Lua Error" (`getPlayerVehicleID`) | `resetCamera` gets player 0 when none is given | `nodeGrabber.lua` |
+| The node grabber is too weak for heavy cars | Own ropes with physics: the vehicle Lua pulls at the physics rate (`onPhysicsStep`), stiff, pull-only, with a winch that stalls at its limit. `rope.lua` keeps and draws them, `ropeRemote.lua` moves a loose end | `rope.lua`, `ropeRemote.lua`, `tow.lua`, `careerConvoyRope.lua` |
+| Towing: the anchor on another vehicle | Nearby vehicles name a hitch or sturdy point (`anchorNear`), the app offers "Hook on"; the anchor then moves with that vehicle | `rope.lua`, `tow.lua`, `careerConvoyRope.lua` |
+| A car on a trailer slides off | Straps: soft ropes from the car to the vehicle below, "Tighten" works like a weak winch, the trailer pull is smoothed so it doesn't rock | `straps.lua`, `rope.lua`, `careerConvoyRope.lua` |
+| A rope must never yank a reset car back or drag a torn-off part | The rope drops on a reset, a jump or a torn-off tie node (`onRopeLost`) | `careerConvoyRope.lua`, `rope.lua` |
+| The rope end stuttered (grip reported 10 times a second) | It's drawn from the tie node every frame | `rope.lua` |
+| A car around a lamp post can't be pulled free; the career's tow costs $75 | "To the road" uses `spawn.teleportToLastRoad`, free | `tow.lua` |
+| One place for Career-Convoy apps | The phone with an app registry (`phone.registerApp`) | `phone.lua`, `ui/…/CareerConvoy-Phone` |
+| Sending money | Accepted on the phone, then a two-step transfer booked exactly once, also after a crash or restart (`config/transfers.json`), see [Money transfer](#money-transfer) | `money.lua`, server |
+| Jobs for everyone | One job list on the server, a client makes up each job; shared parts and a payout booked once (`config/payouts.json`) in `jobs.lua`, see [Job types](#job-types) | `jobs.lua`, server, `ui/…/CareerConvoy-Phone` |
+| Licenses a client can't fake | The server keeps them (`config/licenses.json`); a license can need another first (`requires`); jobs need theirs | `licenses.lua`, server |
+| Buying from the server must cost exactly once | Open purchases in `config/purchases.json`, resent every 10 s until the client books it once (`money.book`); garage spaces are saved in the same booking (`money.sells`) | `purchases.lua`, `money.lua` |
+| The career allows only 20 cars (a local the sandbox can't change) | The save keeps the bought spaces; `getNumberOfFreeSlots` and `hasFreeSlot` are replaced to add them. The garage screen still shows 20 | `garage.lua`, server |
+| Calling a car to you | Price and wait by distance, then `spawn.safeTeleport` to a free roadside spot, damage kept; a stored car is spawned like Retrieve does it. Paid on arrival, once (`money.book`) | `garage.lua`, `jobs.lua` |
+| "Store" without losing damage | Damage is read into the save first, then the car is put away like the career does | `garage.lua` |
+| Repair from the phone at garage prices | The repair screen's choices rebuilt (`getRepairData`), the game repairs (`insurance.startRepair`). Not the car you drive (doesn't come back in BeamNG.drive 0.40) | `garage.lua` |
+| Taxis, rollbacks, the cash truck and imports can't be bought | The Import License adds a `remotePurchaseOnly` dealer with a $2,500 fee to the map's facilities; it leaves without the license or off a server | `garage.lua` |
+| Few cars at the dealers (one a minute, kept 10 minutes) | The Dealer License multiplies `vehicleGenerationMultiplier` | `garage.lua` |
+| Job levels per player, one shared list | The server keeps XP per job type (`config/progress.json`) and decides tiers, pay and XP, see [Job levels](#job-levels) | server, `jobs.lua` |
+| Towing jobs | A clear roadside spot, an old car, a shop; crashes fall from the air so the physics wrecks them; faults use the game's own damage (engine, gearbox, clutch, leaks, glass, lights) | `towJobs.lua`, `careerConvoyTowJobs.lua` |
+| The road's speed limit | `speedLimit.limitAt(pos)` from `map.findClosestRoad`; shown as a sign in km/h or mph, used by taxi jobs | `speedLimit.lua`, `ui/…/CareerConvoy-SpeedLimit` |
+| Calls on the phone | `phone.ring(def)` for 15 s with Accept / Decline; taxi rides call while on duty | `phone.lua`, `taxiJobs.lua`, `ui/…/CareerConvoy-Phone` |
+| Taxi jobs | 1–5 passengers, mostly to a street, often in town; figures only on your PC, dummies on the seats (`setDummyOccupant`); jolts, speeding, damage and resets cost pay and stars, 4–5 stars earn a tip | `taxiJobs.lua` |
+| Cash transport jobs | 2–6 stops, then the vault (West Coast USA); drag bundles into the bag (a menu dialog, key F); robbers chase with the game's AI and take $10,000 while you stand still; fines for robbed cash | `cashJobs.lua`, `welcome.lua`, `ui/…/CareerConvoy-Menu` |
 
 ### Job types
 
@@ -236,7 +270,7 @@ The Jobs app knows nothing about towing or taxis: `jobs.lua` is the core, and ea
 
 1. **A file** `client/lua/ge/extensions/careerConvoy/<name>Jobs.lua`, loaded in `modScript.lua` after `jobs`. In `onExtensionLoaded` it calls `jobs.registerType(<name>Jobs)`.
 2. **What it brings** (the list is at the top of `jobs.lua`): `id`, `name` (its section in the Jobs app, and "<name> job" in the money history), `icon`, `steps`, optionally `branch` (the career branch whose XP it also gives), `deduction` and `bonus` (the one short hint in the pay's toast, which shows the total: `bonus` with the tip's amount when there is one, default "Tip"; else `deduction` when pay was held back, default "Damage"), and the functions `generate(tier)`, `tags`, `start`, `step`, `status`, `stop`, optionally `iconOf`, `draw`, `vehicleReset` and `isOnDuty` / `setOnDuty` (an "On duty" switch on its page; taxi: calls). Don't use the game's hook names (`onUpdate`, `onVehicleResetted`, …) for them: the game calls those on every extension.
-3. **Making one up:** `jobs.lua` has the helpers both job types use: `randomRoadside()` (a place beside a normal road, never inside a tunnel wall), `farFromVehicles(pos, m)`, `facilityPlaces(kinds)` (the map's garages, gas stations, …), `pickDestination(places, from, minimum, maximum)`, `roadLength(from, to)` and `roadPointsBetween(from, minimum, maximum)` (points on normal roads at that distance); for the markers in `draw`: `drawMarker(pos, color)` and `drawDropOff(pos, radius, name, waitLeft, title)`.
+3. **Making one up:** `jobs.lua` has the helpers both job types use: `randomRoadside()` (a place beside a normal road, never inside a tunnel wall), `farFromVehicles(pos, m)`, `facilityPlaces(kinds)` (the map's garages, gas stations, …), `pickDestination(places, from, minimum, maximum)`, `roadLength(from, to)` and `roadPointsBetween(from, minimum, maximum)` (points on normal roads at that distance), `roadsideNear(from, minimum, maximum, isFree)` (the nearest roadside place that is free); for the markers in `draw`: `drawMarker(pos, color)` and `drawDropOff(pos, radius, name, waitLeft, title)`.
 4. **Its own fields** go into `job.data` (at most 2 KB as JSON). The server checks only what every job has (`type`, `title`, `position`, `destination`, `length`, `pay`) and passes `data` on.
 5. **When the job is done**, `step` calls `jobs.handOver(activeJob, share, tip, fine, xpShare)` (or `jobs.giveUp(activeJob, message)` when the job can't go on: no pay, open again for everyone): how much of the pay was earned (0..1, less after damage, for example), optionally a tip on top (a share of the pay, at most 25 %; taxi: by the passenger's stars), a fine ($ the job costs on top, at most the job type's `fineMax` on the server, 0 unless its rules set one; cash transport: cash lost to robbers) and the share of the XP (default: the share). The server turns it into the player's pay and XP (from the XP share, not the tip) and pays it once; with a fine the pay can be below 0, and the client then debits it. While the job runs, `status` may give `share` (the pay as it is now) and `stars` (a rating, 1..5): the Jobs app shows them live.
 6. **Tiers:** `generate(tier)` makes a job of tier 1 (easy) to 4 (hard). A harder tier should be harder to do and pay more (`pay` is the pay at level 1). Levels, unlocking, the level bonus and the XP come from the core and the server. Every job type levels on its own, by the same rules unless it needs others (see [Job levels](#job-levels)).
@@ -411,6 +445,8 @@ Every icon of the UI apps is in **one file**, `client/ui/careerConvoy/icons.svg`
   | Tow | `#e8730c` |
   | Straps | `#c9971c` |
   | Fuel | `#2a9d55` |
+  | Bank | `#7a4fd0` |
+  | Garage | `#b23a48` |
   | Apps | `#1597a8` |
   | Settings | `#6e7581` |
 
@@ -430,20 +466,20 @@ The mod ships a modified copy of a West Coast USA level file (`career_garage/gar
 
 ## Known limitations
 
-- The game interfaces the mod hooks into (`career_career`, `core_vehicles`, BeamMP's `MPVehicleGE`, …) come from BeamNG 0.39/0.40. If BeamNG changes them, the mod needs an update. Errors show up in `beamng.log` under `careerConvoy.*`.
-- BeamMP itself only syncs parts that break off, so how a crashed car is bent can look different on each PC. Per-part paint, races and drag strips are not part of Career-Convoy.
-- Coupling sync (`couplings.lua`) uses BeamMP's own coupling and leaves couplings that involve one of your own vehicles to your physics.
+- The game interfaces the mod hooks into (`career_career`, `core_vehicles`, BeamMP's `MPVehicleGE`, …) are from BeamNG 0.39/0.40. If BeamNG changes them, the mod needs an update. Errors show up in `beamng.log` under `careerConvoy.*`.
+- BeamMP only syncs parts that break off, so a crashed car can look bent differently on each PC. Per-part paint, races and drag strips aren't part of Career-Convoy.
+- Coupling sync (`couplings.lua`) uses BeamMP's own coupling and leaves couplings with one of your own vehicles to your physics.
 - Missions run per player. Others don't see your mission props and cones.
-- Money lives in the local save. Someone who edits their save can cheat. The server only checks transfers and loans.
+- Money lives in the local save, so editing the save is cheating the server can't stop. It only checks transfers and loans.
 
 ## Project status
 
-At its core, Career-Convoy brings the **normal BeamNG career** to multiplayer: everything the career can do should work stably on a server. On top of that come extras for playing together (see [Features](../README.md#features)), each of which the server can switch off.
+At heart, Career-Convoy brings the **normal BeamNG career** to multiplayer: everything the career can do should run stable on a server. On top come extras for playing together (see [Features](../README.md#features)), each one switchable by the server.
 
 Tested with BeamNG.drive 0.40.5, BeamMP 4.23.1 and BeamMP-Server 3.9.3 (Linux).
 
 **Stability goals**
 
-- Every game function the mod touches is checked on start. If one is missing after a BeamNG update, the log names it and the rest keeps running.
+- Every game function the mod touches is checked on start. One missing after a BeamNG update? The log names it, the rest keeps running.
 - Clean re-join after a lost connection.
 - <img src="icons/status-done.svg" width="16" height="16" alt="tested"> Save safety: one profile per account, the same account never twice at once.

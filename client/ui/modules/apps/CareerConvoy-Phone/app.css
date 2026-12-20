@@ -3,7 +3,7 @@
    phone is built from the tokens and building blocks at the top of this file (colors, text sizes,
    corners, spaces and icon sizes as variables; cards, pills, buttons, rows, lists); the parts of the
    shell and of each app follow in the order of their files: phone.html, apps/jobs, tow, straps, fuel, bank,
-   settings, apps, shared/remote. */
+   garage, settings, apps, shared/remote. */
 
 /*== Tab ==*/
 .convoy-phone-root .convoy-phone-tab {
@@ -138,7 +138,7 @@
 /* buttons start from nothing (before everything that sets their look) */
 .convoy-phone-btn, .convoy-phone-back, .convoy-phone-app, .convoy-phone-jobstrip, .convoy-phone-row, .convoy-phone-seg button,
 .convoy-phone-jobtype, .convoy-phone-duty, .convoy-phone-option, .convoy-phone-homebar, .convoy-phone-level-toggle, .convoy-phone-switch-button,
-.convoy-phone-setting-switch {
+.convoy-phone-setting-switch, .convoy-phone-garage-car-head {
 	margin: 0; border: none; background: none; color: inherit; font-family: inherit; font-size: inherit;
 	text-align: inherit; cursor: pointer;
 }
@@ -290,6 +290,24 @@ button.convoy-phone-row:hover { background: var(--convoy-phone-accent-soft); }
 .convoy-phone-row-name { flex: 1; min-width: 0; }
 .convoy-phone-row-go { width: var(--convoy-phone-icon-s); height: var(--convoy-phone-icon-s); margin-right: var(--convoy-phone-space-2); opacity: 0.5; }
 button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
+
+/* a line with a name at the start and a value at the end */
+.convoy-phone-name-value { display: flex; align-items: baseline; justify-content: space-between; gap: var(--convoy-phone-space-2); }
+/* a share as a bar (a loan paid back, the garage spaces taken): <span class="convoy-phone-bar"><i style="width: …%"></i></span> */
+.convoy-phone-bar { display: block; height: 6px; margin: 2px 0; border-radius: 3px; overflow: hidden; background: var(--convoy-phone-control); }
+.convoy-phone-bar i { display: block; height: 100%; border-radius: 3px; background: var(--convoy-phone-ok); }
+/* a share as a ring that fills (your level, a car on its way): <span class="convoy-phone-ring"
+   style="background: ringFill(share)"><span>…</span></span>; its size: --convoy-phone-ring-size */
+.convoy-phone-ring {
+	--convoy-phone-ring-size: 38px;
+	flex: none; width: var(--convoy-phone-ring-size); height: var(--convoy-phone-ring-size); border-radius: 50%;
+	display: flex; align-items: center; justify-content: center;
+}
+.convoy-phone-ring > span {
+	width: calc(var(--convoy-phone-ring-size) - 8px); height: calc(var(--convoy-phone-ring-size) - 8px); border-radius: 50%;
+	display: flex; align-items: center; justify-content: center;
+	font-size: var(--convoy-phone-fs-l); font-weight: 700; background: var(--convoy-phone-bg);
+}
 
 /* a load as a colored dot: grey slack, green, amber, red near breaking */
 .convoy-phone-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
@@ -530,12 +548,7 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-myjob-what { min-width: 0; }
 .convoy-phone-myjob-buttons { display: grid; grid-template-columns: 1fr auto; gap: var(--convoy-phone-space-2); margin-top: 10px; }
 
-/* the jobs of a job type: your level in it (a ring that fills up to the next level), the jobs by level */
-.convoy-phone-level-ring { flex: none; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-.convoy-phone-level-ring span {
-	width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-	font-size: var(--convoy-phone-fs-l); font-weight: 700; background: var(--convoy-phone-bg);
-}
+/* the jobs of a job type: your level in it (a ring that fills up to the next level, .convoy-phone-ring), the jobs by level */
 /* a level you can't take yet, folded into one row (in the look of a level's title); a click opens it */
 .convoy-phone-level-toggle {
 	display: flex; align-items: center; gap: var(--convoy-phone-space-1); width: 100%; min-height: 32px; padding: 0 var(--convoy-phone-space-3) 0 10px;
@@ -639,12 +652,8 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-bank-balance b, .convoy-phone-bank-big { font-size: 26px; font-weight: 300; font-variant-numeric: tabular-nums; }
 .convoy-phone-bank-plus { color: var(--convoy-phone-ok-text); }
 .convoy-phone-bank-minus { color: var(--convoy-phone-danger-text); }
-/* a line with a name at the start and a value at the end */
-.convoy-phone-bank-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--convoy-phone-space-2); }
 /* the loan: the part paid back as a bar */
 .convoy-phone-bank-loan { gap: var(--convoy-phone-space-1); }
-.convoy-phone-bank-bar { display: block; height: 6px; margin: 2px 0; border-radius: 3px; overflow: hidden; background: var(--convoy-phone-control); }
-.convoy-phone-bank-bar i { display: block; height: 100%; border-radius: 3px; background: var(--convoy-phone-ok); }
 /* the history: a title per day, a line per change of money */
 .convoy-phone-bank-day { display: flex; flex-direction: column; gap: var(--convoy-phone-space-1); }
 .convoy-phone-bank-day-name { font-size: var(--convoy-phone-fs-xs); font-weight: 700; color: var(--convoy-phone-text-dim); }
@@ -666,6 +675,37 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-bank-amount::placeholder { color: var(--convoy-phone-text-dim); }
 .convoy-phone-bank-add { flex: 1; }
 
+/*== Garage app (apps/garage.html) ==*/
+/* your spaces: how many in all and how many are free, a bar of the taken ones (amber when all are taken) */
+.convoy-phone-garage-spaces { display: flex; flex-direction: column; gap: 2px; }
+.convoy-phone-garage-full .convoy-phone-bar i { background: var(--convoy-phone-warn); }
+/* a license that needs another one first: what to buy, in amber */
+.convoy-phone-item-text .convoy-phone-garage-needs { color: var(--convoy-phone-warn); font-weight: 700; }
+/* a car: a row to tap (its photo, its name over up to two lines, where it is below, a chevron); open,
+   its buttons (Find, Call, Store, Repair) below; on its way to you a ring that fills instead of its icon */
+.convoy-phone-garage-car { display: flex; flex-direction: column; gap: var(--convoy-phone-space-2); padding: 0; }
+.convoy-phone-garage-car-head {
+	display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: var(--convoy-phone-space-3) 10px;
+	border-radius: inherit; color: inherit; text-align: left;
+}
+.convoy-phone-garage-car-head:hover { background-color: var(--convoy-phone-white-soft); }
+.convoy-phone-garage-car-head .convoy-phone-item-text b {
+	white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2;
+}
+/* the car's photo, over the icon of its kind (the icon shows when there is no photo) */
+.convoy-phone-garage-picture { position: relative; flex: none; width: 56px; height: 36px; overflow: hidden; }
+.convoy-phone-garage-picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.convoy-phone-garage-tag { color: var(--convoy-phone-warn-text); font-weight: 700; }
+.convoy-phone-garage-chevron { flex: none; width: var(--convoy-phone-icon-s); height: var(--convoy-phone-icon-s); opacity: 0.6; }
+.convoy-phone-garage-car .convoy-phone-ring { --convoy-phone-ring-size: 32px; flex: none; margin: 0 12px; }
+.convoy-phone-garage-car .convoy-phone-ring .convoy-phone-icon { width: var(--convoy-phone-icon-s); height: var(--convoy-phone-icon-s); }
+/* the open car's buttons, below it across the whole card, side by side as wide as they fit */
+.convoy-phone-garage-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--convoy-phone-space-2); padding: 0 10px var(--convoy-phone-space-3); }
+.convoy-phone-garage-actions .convoy-phone-btn { flex: 1 1 auto; min-height: 30px; }
+/* the repair: insurance or private, a row per speed with its price, Back */
+.convoy-phone-garage-repair { display: flex; flex-direction: column; gap: var(--convoy-phone-space-2); padding: 0 10px var(--convoy-phone-space-3); }
+.convoy-phone-garage-repair-choice { justify-content: space-between; }
+.convoy-phone-garage-back { align-self: flex-start; }
 
 /*== Settings app (apps/settings.html): a section per topic, in it a card with a row per setting ==*/
 .convoy-phone-settings { gap: var(--convoy-phone-space-4); }

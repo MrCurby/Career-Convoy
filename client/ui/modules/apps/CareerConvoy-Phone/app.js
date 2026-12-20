@@ -3,7 +3,8 @@
 // Career-Convoy extensions registered (lua/ge/extensions/careerConvoy/phone.lua). Built-in app
 // screens: Jobs (jobs.lua with its job types: towJobs.lua, taxiJobs.lua), Tow (rope and winch, tow.lua), Straps (ratchet straps,
 // straps.lua), Fuel (gas station prices, fuel.lua), Bank (balance, money history, sending money and
-// loans: bank.lua, loans.lua), Apps (install and remove apps, kept by phone.lua)
+// loans: bank.lua, loans.lua), Garage (your cars, spaces, the Dealer and Import Licenses: garage.lua), Apps (install and
+// remove apps, kept by phone.lua)
 // and Settings (wallpaper, app icons, the speed limit sign and whether the welcome dialog shows at
 // start, kept on this PC).
 // The home screen has, below the clock, how long until day or night (with a bar for the part
@@ -11,7 +12,8 @@
 //
 // Data: guihook "CareerConvoyPhone" {enabled, apps} from phone.lua, "CareerConvoyState" (time,
 // players, connection, fuel prices) from menu.lua every second, "CareerConvoyTow" from tow.lua,
-// "CareerConvoyStraps" from straps.lua and "CareerConvoyBank" from bank.lua while their app is open,
+// "CareerConvoyStraps" from straps.lua, "CareerConvoyBank" from bank.lua and "CareerConvoyGarage" from
+// garage.lua while their app is open,
 // "CareerConvoyJobs" (jobs and your job) from jobs.lua, "CareerConvoyPhoneToggle" from the key, "CareerConvoyPhoneAway" (a game menu
 // is open: the phone goes away, the key does not take it out there), "CareerConvoyPhoneCall" (a
 // call rings, phone.lua ring: the phone comes out and shows it until it is answered).
@@ -299,10 +301,10 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		else if (appId() === 'bank') $scope.bankPage = null;
 		else $scope.jobsType = null;
 	};
-	// Jobs, Tow, Straps, Fuel and Bank need the server. Instead of their screen the phone shows
+	// Jobs, Tow, Straps, Fuel, Bank and Garage need the server. Instead of their screen the phone shows
 	// "Loading…" until it knows whether it is connected and the app's first data has come, and "No connection"
 	// without the server (phone.html): 'loading', 'offline', or null when the app's screen shows.
-	var SERVER_APPS = {jobs: true, tow: true, straps: true, fuel: true, bank: true};
+	var SERVER_APPS = {jobs: true, tow: true, straps: true, fuel: true, bank: true, garage: true};
 	var stateArrived = false; // the first "CareerConvoyState" came: the phone knows whether it is connected
 	var dataArrived = {}; // by app id: its first data came
 	$scope.appStatus = function () {
@@ -313,7 +315,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		return dataArrived[id] ? null : 'loading';
 	};
 	// the screen of the open app, if it is a built-in one with its own (apps/<id>.html); else null
-	var APP_SCREENS = ['jobs', 'tow', 'straps', 'fuel', 'bank', 'apps', 'settings'];
+	var APP_SCREENS = ['jobs', 'tow', 'straps', 'fuel', 'bank', 'garage', 'apps', 'settings'];
 	$scope.appScreen = function () {
 		var id = $scope.currentApp && $scope.currentApp.id;
 		return APP_SCREENS.indexOf(id) >= 0 ? '/ui/modules/apps/CareerConvoy-Phone/apps/' + id + '.html' : null;
@@ -457,6 +459,11 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		});
 	};
 	$scope.formatPrice = function (fuelPrice) { return "$" + Number(fuelPrice.price).toFixed(2) + "/" + fuelPrice.unit; };
+	// a share (0..1) as a ring's background (.convoy-phone-ring): your level on the way to the next, a car on its way
+	$scope.ringFill = function (share) {
+		var deg = Math.round(360 * Math.max(0, Math.min(1, Number(share) || 0)));
+		return 'conic-gradient(var(--convoy-phone-info) ' + deg + 'deg, var(--convoy-phone-control) ' + deg + 'deg)';
+	};
 	$scope.formatDistance = function (meters) { return meters < 1000 ? Math.round(meters) + " m" : (meters / 1000).toFixed(1) + " km"; };
 	function fuelLua(command) { bngApi.engineLua('if careerConvoy_fuel then careerConvoy_fuel.' + command + ' end'); }
 	$scope.navigate = function (id) { fuelLua('uiNavigate(' + JSON.stringify(String(id)) + ')'); };
@@ -656,11 +663,6 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		if (level.toGo === undefined || level.toGo === null) return 'Level ' + level.level + ' · top level';
 		return 'Level ' + level.level + ' · ' + level.toGo + ' XP to level ' + (level.level + 1);
 	};
-	// your level as a ring: the part that is filled shows the way to the next level
-	$scope.levelRing = function (level) {
-		var deg = Math.round(360 * Math.max(0, Math.min(1, Number(level && level.share) || 0)));
-		return 'conic-gradient(var(--convoy-phone-info) ' + deg + 'deg, var(--convoy-phone-control) ' + deg + 'deg)';
-	};
 	// the levels you can't take yet are folded into one row each; a click opens one (by job type and level)
 	var lockedLevelsOpen = {};
 	$scope.lockedLevelOpen = function (type, minLevel) { return lockedLevelsOpen[type + ':' + minLevel] === true; };
@@ -847,6 +849,109 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 			$scope.bankDays = bankDaysOf(history);
 			if (!$scope.bank.canSend && $scope.bankPage === 'send') $scope.bankPage = null;
 			dataArrived.bank = true;
+		});
+	});
+
+	//== Garage app (lua/ge/extensions/careerConvoy/garage.lua) ==
+	$scope.garage = {cars: [], calling: false, sending: false, spaces: null, market: [], balance: null};
+	function garageLua(command) { bngApi.engineLua('if careerConvoy_garage then careerConvoy_garage.' + command + ' end'); }
+	// the tab: your cars or the shop (spaces, licenses); kept for the next time
+	var GARAGE_TAB_KEY = "careerConvoyGarageTab";
+	$scope.garageTabs = [{id: 'cars', name: 'Cars'}, {id: 'shop', name: 'Shop'}];
+	$scope.garageTab = 'cars';
+	try { $scope.garageTab = window.localStorage.getItem(GARAGE_TAB_KEY) === 'shop' ? 'shop' : 'cars'; } catch (error) {}
+	$scope.setGarageTab = function (tabId) {
+		$scope.garageTab = tabId;
+		try { window.localStorage.setItem(GARAGE_TAB_KEY, tabId); } catch (error) {}
+	};
+	// the share of your spaces that is taken, for the bar
+	$scope.spacesShare = function () {
+		var spaces = $scope.garage.spaces;
+		return spaces && spaces.total > 0 ? Math.max(0, Math.min(1, spaces.used / spaces.total)) : 0;
+	};
+	// how many spaces are taken: "3 cars · 22 free" (no free space: "Full")
+	$scope.spacesUsage = function () {
+		var spaces = $scope.garage.spaces;
+		if (!spaces) return '';
+		var free = Math.max(0, spaces.total - spaces.used);
+		return spaces.used + (spaces.used === 1 ? ' car · ' : ' cars · ') + (free > 0 ? free + ' free' : 'Full');
+	};
+	// how many spaces you have once the next ones are bought (also if the game doesn't count the bought ones yet)
+	$scope.spacesAfterBuying = function () {
+		var spaces = $scope.garage.spaces;
+		if (!spaces || !spaces.next) return 0;
+		var now = typeof spaces.own === 'number' ? spaces.own + (spaces.bought || 0) : spaces.total;
+		return now + spaces.next.spaces;
+	};
+	// whether your money is too little for this price (unknown money: not too little, the server checks)
+	$scope.garageTooExpensive = function (price) {
+		var balance = $scope.garage.balance;
+		return typeof price === 'number' && typeof balance === 'number' && balance < price;
+	};
+	$scope.buyLicense = function (license) {
+		if (!license.needs && !$scope.garageTooExpensive(license.price)) garageLua('uiBuyLicense(' + JSON.stringify(String(license.id)) + ')');
+	};
+	$scope.buySpaces = function () {
+		var nextSpaces = $scope.garage.spaces && $scope.garage.spaces.next;
+		if (nextSpaces && !$scope.garageTooExpensive(nextSpaces.price)) garageLua('uiBuySpaces(' + Number(nextSpaces.step) + ')');
+	};
+	// where a car is, below its name: "Coming · 2 min" (called), "Storing…", "To the shop…", "You drive it", "Parked · 1.2 km", "On its way · 2 min",
+	// "At the shop · 2 min", "Stored"
+	$scope.carPlace = function (car) {
+		if (car.calling) return car.calling.left > 0 ? 'Coming · ' + $scope.minutesText(car.calling.left) : 'Arriving…';
+		if (car.sending === 'garage') return 'Storing…';
+		if (car.sending === 'shop') return 'To the shop…';
+		if (car.state === 'driving') return 'You drive it';
+		if (car.state === 'out') return typeof car.distance === 'number' ? 'Parked · ' + $scope.formatDistance(car.distance) : 'Parked';
+		if (car.state === 'delivery') return 'On its way · ' + $scope.minutesText(car.seconds);
+		if (car.state === 'repair') return 'At the shop · ' + $scope.minutesText(car.seconds);
+		return 'Stored';
+	};
+	$scope.findCar = function (car) { garageLua('uiFind(' + Number(car.id) + ')'); };
+	$scope.stopFindCar = function () { garageLua('uiStopFind()'); };
+	$scope.callCar = function (car) { garageLua('uiCall(' + Number(car.id) + ')'); };
+	$scope.cancelCall = function () { garageLua('uiCancelCall()'); };
+	$scope.storeCar = function (car) { garageLua('uiStore(' + Number(car.id) + ')'); };
+	// one car is open at a time (tap it): its buttons show; the repair opens in its place
+	$scope.openCarId = null;
+	$scope.repairingCar = null;
+	$scope.carOpen = function (car) { return $scope.openCarId === car.id; };
+	$scope.toggleCar = function (car) {
+		$scope.openCarId = $scope.carOpen(car) ? null : car.id;
+		$scope.repairingCar = null;
+	};
+	$scope.carHasActions = function (car) {
+		return car.state === 'out' || !!car.calling || (car.state === 'driving' && car.damaged) || (!!car.callPrice && !car.damaged && !$scope.garage.calling && !$scope.garage.sending)
+			|| (!$scope.garage.sending && (car.canStore || !!car.repairs));
+	};
+	// the repair: by insurance (if the car is insured) or private, each with its speeds (garage.lua)
+	$scope.repairKinds = [{id: 'insurance', name: 'Insurance'}, {id: 'private', name: 'Private'}];
+	$scope.repairKind = {id: 'insurance'};
+	$scope.hasInsuredRepair = function (car) { return (car.repairs || []).some(function (choice) { return choice.insured; }); };
+	$scope.setRepairKind = function (kindId) { $scope.repairKind.id = kindId; };
+	$scope.openRepair = function (car) {
+		$scope.repairingCar = car.id;
+		$scope.repairKind.id = $scope.hasInsuredRepair(car) ? 'insurance' : 'private';
+	};
+	$scope.closeRepair = function () { $scope.repairingCar = null; };
+	$scope.repairsShown = function (car) {
+		var insured = $scope.repairKind.id === 'insurance' && $scope.hasInsuredRepair(car);
+		return (car.repairs || []).filter(function (choice) { return choice.insured === insured; });
+	};
+	$scope.repairCar = function (car, choice) {
+		if (!choice.canPay) return;
+		garageLua('uiRepair(' + Number(car.id) + ', ' + JSON.stringify(String(choice.id)) + ')');
+		$scope.repairingCar = null;
+	};
+	// how far a car on its way is: 0 when you called it, 1 when it is there
+	$scope.callShare = function (car) { return car.calling && car.calling.wait > 0 ? 1 - car.calling.left / car.calling.wait : 1; };
+	onHook('CareerConvoyGarage', function (event, data) {
+		$scope.$evalAsync(function () {
+			if (!data) return;
+			// an empty Lua table arrives as {}
+			$scope.garage = {cars: Array.isArray(data.cars) ? data.cars : [], calling: data.calling === true, sending: data.sending === true, spaces: data.spaces || null,
+				market: Array.isArray(data.market) ? data.market : [], balance: typeof data.balance === 'number' ? data.balance : null};
+			dataArrived.garage = true;
 		});
 	});
 

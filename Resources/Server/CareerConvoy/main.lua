@@ -25,9 +25,11 @@
 --   environment  the time of day (day and night at different speeds, or real time)
 --   fuel         shared fuel prices: deliveries make fuel cheaper for everyone
 --   money        money transfers between players, booked exactly once
+--   purchases    what players buy from the server (licenses, garage spaces), paid exactly once
 --   loans        loans from the bank, paid back by the hour of play, booked exactly once
 --   levels       every player's job levels, which unlock harder and better-paid jobs
---   licenses     job licenses for sale, and who owns which
+--   licenses     licenses for sale (jobs, the dealer) and who owns which
+--   garage       garage spaces for sale (how many you bought is in your career save)
 --   chips        casino chips: how many each player has, buying and cashing out
 --   blackjack    the casino's blackjack table: the server deals and checks every move
 --   slots        the casino's slot machines: the server spins and pays
@@ -56,7 +58,8 @@
 --   payouts.json     pay of finished jobs the player's client hasn't confirmed yet
 --   transfers.json   money transfers between players that aren't finished yet
 --   progress.json    job levels: XP per profile and job type
---   licenses.json    who owns which job license, per profile
+--   purchases.json   purchases (licenses, garage spaces) the buyer's client hasn't paid yet
+--   licenses.json    who owns which license, per profile
 --   loans.json       loans per profile: what is left, the steps that are open, open bookings
 --   chips.json       casino chips per profile, chips in a game round, open bookings
 --
@@ -80,9 +83,11 @@ local MODULES = {
 	"environment",
 	"fuel",
 	"money",
+	"purchases",
 	"loans",
 	"levels",
 	"licenses",
+	"garage",
 	"chips",
 	"blackjack",
 	"slots",

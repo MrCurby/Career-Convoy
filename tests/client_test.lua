@@ -396,6 +396,41 @@ handlers.convoy_loanBook(json.encode({ id = "l2", amount = -7000, label = "Loan 
 check(money() == 5000 and lastSent("convoy_loanBooked").ok == true, "after a restart: no second rate")
 handlers.convoy_loanBook(json.encode({ id = "l4", amount = -100, label = "Loan paid off", payOff = true }))
 check(money() == 4900 and lastSent("convoy_loanBooked").ok == true, "paying off with enough money")
+
+--== 4. Purchases ===============================================================
+-- (sent by the server's purchases.lua: a license or garage spaces, each paid exactly once)
+handlers.convoy_purchaseCharge(json.encode({ id = "p1", name = "Dealer License", price = 25000 }))
+check(money() == 4900 and lastSent("convoy_purchaseChargeResult").ok == false, "a purchase needs the money")
+handlers.convoy_purchaseCharge(json.encode({ id = "p2", name = "5 garage spaces", price = 1000 }))
+handlers.convoy_purchaseCharge(json.encode({ id = "p2", name = "5 garage spaces", price = 1000 }))
+check(money() == 3900 and lastSent("convoy_purchaseChargeResult").ok == true, "a purchase is paid once")
+handlers.convoy_purchaseCharge(json.encode({ id = "p3", name = "x", price = -500 }))
+check(money() == 3900 and lastSent("convoy_purchaseChargeResult").ok == false, "a negative price is refused")
+startWithSave(3900)
+handlers.convoy_purchaseCharge(json.encode({ id = "p2", name = "5 garage spaces", price = 1000 }))
+check(money() == 3900 and lastSent("convoy_purchaseChargeResult").ok == true, "after a restart: not paid again")
+
+-- garage spaces: kept in the career save, the step added in the booking that pays for it
+local function garageSteps()
+	local saved = saveFiles[SAVE .. "/career/careerConvoyGarage.json"]
+	return saved and json.decode(saved).steps
+end
+local function chargeStep(id, step, price)
+	handlers.convoy_purchaseCharge(
+		json.encode({ id = id, name = "Garage spaces", price = price or 1000, kind = "garage", item = step })
+	)
+	return lastSent("convoy_purchaseChargeResult").ok
+end
+check(lastSent("convoy_garageRequest").steps == 0, "garage: no steps in a new save")
+check(not chargeStep("g1", 2) and money() == 3900, "garage: only the next step can be bought")
+check(not chargeStep("g2", 1, 5000) and money() == 3900, "garage: a step needs the money")
+check(chargeStep("g3", 1) and chargeStep("g3", 1) and money() == 2900, "garage: a step is paid once")
+check(garageSteps() == 1, "garage: the step is saved with the money")
+check(not chargeStep("g4", 1) and money() == 2900, "garage: a step can't be bought twice")
+startWithSave(2900)
+check(lastSent("convoy_garageRequest").steps == 1, "garage: after a restart the step is in the save")
+check(chargeStep("g3", 1) and money() == 2900 and garageSteps() == 1, "garage: after a restart not added again")
+check(chargeStep("g5", 2) and money() == 1900 and garageSteps() == 2, "garage: the next step after a restart")
 _G.jsonWriteFile, _G.jsonReadFile = nil, nil
 
 print(string.format("Client: %d ok, %d failed", passed, failures))

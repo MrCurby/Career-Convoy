@@ -1,6 +1,6 @@
 # In-game guide
 
-Everything players see and use in the game. All texts in the game are in English.
+Everything you see and use in the game. All game texts are in English.
 
 - [Joining](#joining)
 - [The Career-Convoy menu](#the-career-convoy-menu)
@@ -20,45 +20,46 @@ Everything players see and use in the game. All texts in the game are in English
 - [Speed limit sign](#speed-limit-sign)
 - [Phone](#phone)
 - [Bank app: money, sending money, loans](#bank-app-money-sending-money-loans)
+- [Garage app: your cars, more spaces, more cars at dealers](#garage-app-your-cars-more-spaces-more-cars-at-dealers)
 
 ## Joining
 
-When you join, the map loads and your career **starts on its own**. It opens your own save, or creates one in *Open World* mode on your first visit. Other players' cars are protected while your career loads. Without Career-Convoy the game would delete them.
+Join, and your career **starts by itself**: your own save, or a new *Open World* save on your first visit. Your friends' cars stay safe while it loads (without the mod, the game would delete them).
 
-Important messages appear as a notification or a dialog in the game, not only in the chat. This includes career loaded, career start failed, version mismatch and money transfers. If the career doesn't load within 60 seconds, the loading screen is released and the server is told what happened, so you never get stuck in a loading screen.
+Important stuff (career loaded, start failed, wrong version, money sent to you) pops up as a message or dialog, not just in the chat. If the career isn't up after 60 seconds, the loading screen lets you go anyway and the server gets told. No getting stuck.
 
 ## The Career-Convoy menu
 
 ![Career-Convoy menu: Time, Traffic, Options and Players tabs](images/menu.png)
 
-One window for everything you can change in the game. **Every change applies to all players at once**, and everybody sees a short notification about who changed what. If several players have the menu open, all of them see the new values immediately.
+One window for everything you can change. **A change counts for everyone**, and everyone sees a short note on who changed what.
 
-- The menu is added to your career UI automatically on your first join, at the right edge below the BeamMP player list.
-- The **steering-wheel tab** at the right screen edge opens and closes it. **F7** does the same.
-- To use another key, open *Options → Controls → BeamMP*, entry "Career-Convoy: show/hide menu".
-- The window remembers whether it is open and which tab you used last.
-- If you removed it, you can add it again: UI app menu → *Add app* → category **BeamMP** → **Career-Convoy Menu**.
+- It shows up by itself on your first join, on the right below the BeamMP player list.
+- Open and close it with the **steering-wheel tab** at the right screen edge, or **F7**.
+- Other key: *Options → Controls → BeamMP*, "Career-Convoy: show/hide menu".
+- It remembers whether it was open and your last tab.
+- Removed it by accident? UI app menu → *Add app* → **BeamMP** → **Career-Convoy Menu**.
 
 ### Time tab
 
-- The current time, day or night, and how long until the switch
+- The time, day or night, and how long until it switches
 - **−1 h / +1 h**, or jump to **Morning** (7:00), **Noon** (12:00), **Evening** (19:00) or **Night** (23:00)
-- Length of the day and the night: − and + go through round values (1, 5, 10, 15 … 60 min, then bigger steps up to 10 h); changes are sent once you stop clicking
-- **Clock**: one choice of three, for everyone
-  - **Run**: the clock runs at the day and night length above
-  - **Pause**: the clock stops at the current time; *Run* lets it go on from there
-  - **Real time**: the time follows the real clock, with summer and winter time (time zone: `server.realtimeZone`, otherwise the server's local time). The other time buttons are hidden then. *Run* or *Pause* go on from the real time.
+- How long day and night last: − and + step through round values (1, 5, 10, 15 … 60 min, then bigger steps up to 10 h). It's sent once you stop clicking.
+- **Clock**, the same for everyone:
+  - **Run**: ticks at the day and night length above
+  - **Pause**: stops at the current time; *Run* goes on from there
+  - **Real time**: follows the real clock, summer and winter time included (time zone: `server.realtimeZone`, else the server's own). The other time buttons hide. *Run* or *Pause* carry on from the real time.
 
 ### Traffic tab
 
-- A small table: **driving** and **parked** cars **per player** and the **server max** (∞ = no limit), changed live
+- **Driving** and **parked** cars **per player**, and the **server max** (∞ = no limit). Changes apply live.
 - **AI style**: *Careful*, *Normal* or *Fast*
-- Below: how many cars you get right now (the server max is shared between all players). "rejoin for more" shows when you would get more than the cars loaded at your join.
+- Below: how many cars you get right now (the server max is shared by everyone). "rejoin for more" means you'd get more than you loaded at join.
 
 ### Options tab
 
-- **Collision with other players' cars**, on or off. AI traffic and parked cars **always** collide, no matter who spawned them.
-- **Collision with players on foot**. Off by default, so nobody runs over a friend by accident.
+- **Collision with other players' cars**, on or off. AI traffic and parked cars **always** collide.
+- **Collision with players on foot**. Off by default, so nobody runs over a friend.
 - **Synced traffic lights**, on or off
 - **Player status on name tags**, on or off
 
@@ -68,251 +69,258 @@ See [Finding other players](#finding-other-players).
 
 ### Who may change settings
 
-By default everybody may. A server admin can lock settings with `convoy set server.allowPlayerSettings false` (traffic and options) or `convoy set server.allowPlayerTimeControl false` (time). The menu then only shows the values. To keep the server calm, each player can change a setting at most every half second, and the time at most once a second. Fast clicks are combined into one change.
+Everyone, unless the server says no: `convoy set server.allowPlayerSettings false` locks traffic and options, `convoy set server.allowPlayerTimeControl false` the time. The menu then only shows the values. To keep the server calm, fast clicks are bundled: one change every half second per player, the time once a second.
 
 ## Welcome dialog
 
 ![Welcome dialog](images/welcome.png)
 
-A few seconds after your career has loaded, a card in the middle of the screen lists the most important features.
+A few seconds after your career loads, a card shows the main features.
 
-- **Got it** closes it. It comes back on your next join.
-- **Don't show again** hides it on this PC. The choice is stored in `settings/careerConvoy/state.json` in your BeamNG user folder.
-- The phone's **Settings** app shows the same choice as the switch **Show at start**: turn it back on there, or off.
-- Click the **steering-wheel logo** in the menu to see it again at any time.
-- Server admins can switch it off for everyone with `convoy set client.showWelcome false`.
+- **Got it** closes it. It's back next time you join.
+- **Don't show again** hides it on this PC (saved in `settings/careerConvoy/state.json` in your BeamNG user folder).
+- The phone's **Settings** app has the same choice as **Show at start**.
+- Click the **steering-wheel logo** in the menu to see it again.
+- Server admins turn it off for everyone with `convoy set client.showWelcome false`.
 
-Messages from the server, such as the guest notice, a version mismatch or a failed career start, use the same card.
+Server messages (guest notice, wrong version, failed career start) use the same card.
 
 ## Finding other players
 
-The **Players** tab lists everyone on the server with what they are doing right now:
+The **Players** tab lists everyone and what they're up to:
 
 | Button | What it does |
 |---|---|
-| **Navigate** | Shows a route on the road to that player. It follows them when they drive on. **Stop** ends it, and so does a new route (a towing job, a gas station). |
-| **Watch** | Moves your camera to that player. **Back to my car** brings you back. Your traffic stays around your own car while you watch. |
-| **Go** | Teleports your current vehicle to that player. This is only available if the server allows it (`convoy set server.allowTeleport true`), because in a career it skips driving and fuel costs. |
+| **Navigate** | A route to that player that follows them as they drive. **Stop** ends it, and so does a new route (a job, a gas station). |
+| **Watch** | Your camera jumps to them. **Back to my car** brings you back. Your traffic stays around your own car. |
+| **Go** | Teleports your vehicle to them. Only if the server allows it (`convoy set server.allowTeleport true`), since it skips driving and fuel. |
 
-**Name tags** show what others are doing: `[Mission]`, `[On foot]` or `[Loading]`. You can switch this off in the Options tab.
+**Name tags** show `[Mission]`, `[On foot]` or `[Loading]`. Turn it off in the Options tab.
 
-**Riding along** is built into BeamMP: get into another player's car to become the passenger, and press `C` for the passenger camera.
+**Riding along** comes with BeamMP: get into a friend's car as passenger, `C` for the passenger camera.
 
 ## Shared fuel prices
 
-A small shared economy that makes delivery jobs matter for everyone:
+A small shared economy, so fuel deliveries matter for everyone:
 
-- **Everybody pays the same price at a station.** Normally the game rolls a random price per player when the map loads. Career-Convoy uses the map's base price without the random part.
-- **Deliver gasoline or diesel to a station** with a tanker delivery job, and **that fuel gets cheaper at that station for everyone**: by default 5 % per 1,000 liters, up to 30 %.
-- **The discount slowly wears off**, by default 1 percentage point every 5 minutes. A station only stays cheap if people keep delivering.
-- The **price signs at the road** show the current price.
-- Everybody gets a notification, for example *"Ben delivered 2000 l of diesel to Apex – diesel there is now 10% cheaper"*.
-- Discounts are saved on the server and survive a restart.
-- Your insurance fuel discount still applies on top.
+- **Same price for everyone at a station.** Normally each player rolls their own random price. Career-Convoy uses the map's base price.
+- **Deliver gasoline or diesel to a station** (tanker delivery job) and **it gets cheaper there for everyone**: 5 % per 1,000 liters, up to 30 % (defaults).
+- **The discount fades**, 1 percentage point every 5 minutes. A station only stays cheap if people keep delivering.
+- The **price signs** by the road show the current price.
+- Everyone gets a note like *"Ben delivered 2000 l of diesel to Apex – diesel there is now 10% cheaper"*.
+- Discounts survive a server restart.
+- Your insurance fuel discount still comes on top.
 
 ### Fuel app on the phone
 
 <img src="images/phone-fuel.png" width="240" alt="Fuel app on the phone">
 
-Open the phone (**F4**) and tap **Fuel**:
+Phone (**F4**) → **Fuel**:
 
-- All stations of the map with their prices, in the map's unit. On West Coast USA that is per gallon, like the signs. The price of the fuel you sort by is large (gasoline for **Nearest**), the other one small with its name (*Diesel $1.31/L*).
-- **Sort** by gasoline or diesel price, cheapest first and highlighted in green, or by distance (**Nearest**).
-- A green *−10 %* means that fuel is currently cheaper there because of deliveries.
-- Distance to you, and **Go** to set a route to the station. **Stop** ends it. The station's position is the middle of its pumps. The route is the game's own navigation on the map's road network.
-- The prices are exactly what you pay at the pump, before your insurance discount.
+- Every station with its prices, in the map's unit (per gallon on West Coast USA, like the signs). The fuel you sort by is big (gasoline for **Nearest**), the other small (*Diesel $1.31/L*).
+- **Sort** by gasoline, diesel (cheapest first, in green) or **Nearest**.
+- A green *−10 %* means deliveries made it cheaper there.
+- Distance, and **Go** for a route to the pumps. **Stop** ends it.
+- Prices are what you pay at the pump, before your insurance discount.
 
 ## Traffic
 
-- Traffic spawns as **simplified vehicles** (`simple_traffic`). They look a bit plainer, but cost much less to sync between all players.
-- The **AI drives more carefully** than in single player. These settings do that, and police are not affected by any of them:
-  - lower *aggression* (`client.trafficAggression`): more distance to the car ahead, earlier braking behind it
-  - a lower *grip estimate* (`client.trafficGrip`): the AI thinks its tires grip less, so it brakes earlier and more gently at intersections and traffic lights and takes corners more slowly
-  - a larger *safety gap* (`client.trafficReactionGap`) and a longer *sight range* (`client.trafficSightRange`): the AI notices a slow or standing vehicle on its path earlier and starts braking sooner, which helps when you maneuver a truck on the road. Traffic doesn't drive any slower.
-- The server has a **total limit** for driving and parked traffic and splits it across all players, so more players don't mean more lag.
-- Other players' cars are never treated as your traffic, so your police won't chase them and your traffic won't take them over.
-- Your traffic doesn't show your name tag.
+- Traffic uses **simplified cars** (`simple_traffic`). A bit plainer, but much lighter to sync.
+- **The AI drives more carefully** than in single player (police not included):
+  - less *aggression* (`client.trafficAggression`): more distance, earlier braking
+  - a lower *grip estimate* (`client.trafficGrip`): brakes earlier and softer at crossings and lights, slower in corners
+  - a bigger *safety gap* (`client.trafficReactionGap`) and *sight range* (`client.trafficSightRange`): spots slow or standing cars earlier, handy while you maneuver a truck. It doesn't drive slower.
+- The server has a **total limit** for traffic and splits it across all players. More players, no more lag.
+- Other players' cars are never your traffic: your police won't chase them.
+- Your traffic doesn't carry your name tag.
 
-**Changing the amount live:** when you join, you spawn your traffic plus a small hidden **reserve** (default 4 cars). The menu shows or hides cars from that pool, the same way the game does for missions.
+**Changing the amount live:** on join you load your traffic plus a small hidden **reserve** (4 cars by default). The menu shows or hides cars from that pool.
 
-- **Lowering** the amount always works immediately.
-- **Raising** it works immediately up to the cars loaded at your join. Anything above that applies on your next join ("rejoin for more" in the menu).
+- **Less** works right away.
+- **More** works right away up to what you loaded at join. Beyond that: next join ("rejoin for more").
 
-Spawning new cars in the middle of the game would make BeamMP build them on every PC at once, which causes stutter. That is why the mod uses a reserve instead.
+Why? Spawning cars mid-game makes every PC build them at once, and that stutters.
 
 ## Everyone sees the same cars
 
-In BeamMP every car belongs to one player: only that player's PC really drives it, and everyone else sees a copy. Career-Convoy keeps those copies true to the original:
+In BeamMP each car belongs to one player: their PC drives it, everyone else sees a copy. Career-Convoy keeps the copies true:
 
-- **Hidden and shown cars:** the game keeps swapping traffic cars in and out, and the career hides cars in the garage. Every player reports what is hidden every second, so nobody bumps into a car only they can see.
-- **Spawning:** your traffic and parked cars keep about 40 m away from other players, so they don't appear on top of them or vanish right next to them.
-- **Trailers and dollies** stay coupled for everyone, also for players who join later.
-- **Pausing:** opening a menu, the big map or a garage computer pauses your game. Other players' cars no longer blow up because of that.
-- **Physics glitches:** a car can suddenly blow up ("Instability detected"), often with a loud bang. Career-Convoy blocks broken sync data from other players that causes this. If one of your cars blows up anyway, BeamMP puts it back (in the career: in the garage), and a short message says so and names the other players whose cars blew up at the same moment. The server log notes each glitch with what happened just before, to help find the cause.
-- **Calmer sync of parked cars and traffic:** your parked cars send their position only once a second while they stand still, and traffic far from other players twice a second. Other players' games then let them simply stand instead of pushing them into place all the time, which made cars blow up.
+- **Hidden and shown cars** (traffic swapping, cars hidden in the garage) match for everyone, so nobody hits a car only they can see.
+- **Spawning:** your traffic keeps about 40 m away from other players, so it doesn't pop up on top of them or vanish next to them.
+- **Trailers and dollies** stay coupled for everyone, even for late joiners.
+- **Pausing:** a menu, the big map or a garage computer pauses your game. Other players' cars don't blow up anymore because of it.
+- **Exploding cars** ("Instability detected", often with a bang): broken sync data that causes it is blocked. If one of your cars blows up anyway, BeamMP puts it back (in the career: in the garage), and a message names other players whose cars blew up at the same moment. The server log notes each one, to help find the cause.
+- **Calmer sync:** standing parked cars send their position once a second, far-away traffic twice. Other games then let them stand instead of pushing them into place, which used to make them blow up.
 
 ## Time of day
 
-The server runs one clock for everybody. By default a day lasts **50 real minutes** (6:00–20:00) and a night **5 minutes** (20:00–6:00). Every client re-syncs every 30 seconds. With **Real time** on, the game shows the real time instead (in the time zone the server sets). Time, weather, slow motion and traffic in the pause menu are display-only, so nobody changes the world for themselves by accident.
+One clock for everyone. By default a day is **50 real minutes** (6:00–20:00), a night **5 minutes** (20:00–6:00), re-synced every 30 seconds. With **Real time** on, it's the real clock (in the server's time zone). Time, weather, slow motion and traffic in the pause menu are display-only, so nobody changes the world just for themselves.
 
 ## Garage
 
-- **Use garage computers from a distance.** On West Coast USA the computer zones are enlarged to about 14 × 12 m, roughly the whole room, instead of about 2 × 1.4 m right in front of the screen. On other maps the computers get a smaller boost while you play (`client.computerAccessRange`, default 6 m).
-- **No duplicate cars** when you change parts, tune or paint at the garage computer.
-- Cars that the career hides or shows (garage, dealership) are hidden and shown for everyone else too.
-- Players on foot appear as a visible character for others.
+- **Garage computers from across the room.** On West Coast USA the zone is about 14 × 12 m instead of 2 × 1.4 m right at the screen. Other maps get a smaller boost (`client.computerAccessRange`, 6 m).
+- **No duplicate cars** when you change parts, tune or paint.
+- Cars the career hides or shows (garage, dealer) are hidden or shown for everyone.
+- Players on foot show up as a character for others.
 
 ## Node grabber
 
-The normal career only lets you use the node grabber (grab and pull vehicles with the mouse) while walking. On a Career-Convoy server you can also use it in a vehicle and in the free camera, for example to put a flipped car back on its wheels or to help a friend out of a ditch. The vehicle certification test still blocks it, so test results stay fair.
+The career normally lets you grab and pull vehicles with the mouse only on foot. Here it also works from a vehicle and the free camera, e.g. to flip a car back onto its wheels or help a friend out of a ditch. The vehicle certification test still blocks it, so results stay fair.
 
-Server admins can switch back to the career's rule with `convoy set client.allowNodeGrabber false`. It applies immediately.
+Admins switch back with `convoy set client.allowNodeGrabber false`, right away.
 
-**The pull is weaker than in freeroam.** BeamNG limits the grab force in the career inside the game engine; the single-player career is just as weak. A mod can't change that, so in the career the node grabber is good for nudging and turning cars, but not for throwing them around. For heavier work, use Career-Convoy's rope and winch in the Tow app, see below.
+**It's weak.** The game caps the grab force in the career (single player too), and no mod can change that. Good for nudging, not for throwing. For heavy stuff use the rope and winch.
 
 ## Moving your vehicles by hand (rope and winch)
 
-The game's node grabber is too weak in the career to move a heavy car, so Career-Convoy has a rope with a winch. It's made for vehicles that can't drive anymore: drag one out of a ditch, pull it onto a tow truck, or tow it behind another car. Everything runs in the **Tow** app on the phone, like a remote control.
+A rope with a winch for vehicles that can't drive anymore: drag one out of a ditch, pull it onto a tow truck or tow it behind another car. It all runs in the **Tow** app on the phone, like a remote.
 
 ### Using the Tow app
 
 <img src="images/phone-tow-attach.png" width="200" alt="Tow app: attach a rope"> <img src="images/phone-tow.png" width="200" alt="Tow app: remote control and winch">
 
-1. **Attach the rope:** open the phone (**F4**) → **Tow**, then tap **Attach rope** – it goes where you look, a blue ball shows the spot – or one of **your vehicles** below it.
-2. **Place the anchor:** hold the arrows to move it, **Up** / **Down** to raise or lower it, **Fine** for slow, exact moves. The vehicle stays put while the rope just gets longer.
-3. **Pull:** **Haul in** winds the rope and pulls the vehicle to the anchor. **Pay out** gives rope, for example to lower a lifted end. **Stop** locks the rope at its length, like a tow rope.
+1. **Attach:** phone (**F4**) → **Tow** → **Attach rope**. It goes where you look (a blue ball shows the spot), or pick one of **your vehicles** below.
+2. **Place the anchor:** hold the arrows to move it, **Up** / **Down** for height, **Fine** for slow moves. The vehicle stays put, the rope just gets longer.
+3. **Pull:** **Haul in** winds it up and pulls the vehicle to the anchor. **Pay out** gives slack, e.g. to lower a lifted end. **Stop** locks the length, like a tow rope.
 
-With a rope on, everything is on one screen: at the top the rope itself – your vehicle, the rope with its length and state, the anchor – then the **Winch** panel and the **Anchor** panel with the remote. The rope there sags while it is slack, turns orange and red under a high load, and marks run along it while the winch turns.
+With a rope on, it's all on one screen: the rope with its length and state up top, then **Winch** and **Anchor** with the remote. The rope sags when slack, goes orange and red under load, and marks run along it while the winch turns.
 
-**Towing with another vehicle:** the anchor can go onto any of your vehicles, at any point. Move it close to one: a **ring** shows where it would hook on, with a dashed line from the anchor. It is **green** on a tow hitch and **white** elsewhere. Tow hitches within a few meters show as faint green rings, so you can find them. Then tap **Hook on**; nothing hooks on by itself. The anchor now moves with that vehicle: drive off to tow, or stand still and haul in like a tow truck. **Unhook** leaves the anchor where it is, and you can move it again. Drive off gently, because a hard jolt can snap the rope.
+**Towing with another vehicle:** move the anchor close to any of your vehicles. A **ring** shows where it would hook on: **green** on a tow hitch, **white** elsewhere. Nearby tow hitches show as faint green rings. Tap **Hook on** (nothing hooks on by itself). Now the anchor moves with that vehicle: drive off to tow, or stand still and haul in like a tow truck. **Unhook** leaves the anchor where it is. Start gently, a hard jolt snaps the rope.
 
-**Loading it onto a tow truck:** hook the anchor onto the truck, haul the car up onto it and tap **Stop**. Once the rope is short (3 m or less), a **Strap down** button appears below the anchor. It straps the car down onto that truck, the same as in the Straps app, without aiming. Afterwards the Straps app offers **Remove rope**, so you can take the rope off there.
+**Onto a tow truck:** hook onto the truck, haul the car up, tap **Stop**. Once the rope is 3 m or shorter, **Strap down** appears and straps the car to that truck. Afterwards the Straps app offers **Remove rope**.
 
-The ring picks a tow hitch within 0.7 m first, otherwise the nearest sturdy point within 0.5 m. Light parts like mirrors, glass or thin panels are passed over if a sturdy point is in reach, because the rope would only tear them off.
+The ring prefers a tow hitch, then a sturdy point. Mirrors, glass and thin panels are skipped, they'd just tear off.
 
-**Pull strength:** pick 30, 60, 100 or 150 % of the vehicle's weight in the app (60 % at first). If the vehicle doesn't follow, it's stuck or the parking brake is on: pick more.
+**Pull strength:** 30, 60, 100 or 150 % of the vehicle's weight (60 % to start). Vehicle doesn't move? It's stuck or the parking brake is on: pick more.
 
-**Flip upright:** shows only while the vehicle lies on its roof or side. It turns it onto its wheels where it is, free of charge, damage included.
+**Flip upright:** only while it lies on its roof or side. Turns it onto its wheels right there, free, damage stays.
 
-**To the road:** for a vehicle the rope can't free, for example one wrapped around a lamp post. It puts the vehicle back on the last road it drove on, free of charge, damage included. The vehicle must stand still, and it doesn't work during a police chase.
+**To the road:** for a vehicle the rope can't free (wrapped around a lamp post, say). Puts it back on the last road it drove on, free, damage stays. It must stand still, and not during a police chase.
 
 <img src="images/rope-towing.jpg" width="320" alt="A truck tows a car on the rope"> <img src="images/rope-hitch.jpg" width="320" alt="The anchor hooked onto a truck's tow hitch, the winch locked"> <img src="images/rope-winch-gauge.jpg" width="240" alt="The winch gauge above the anchor while the winch lifts a car">
 
 ### What you see
 
-- **The rope** sags when it's slack and turns **yellow, orange** and finally **red** as it gets close to snapping. Then slow down.
-- **The ring above the anchor** shows how hard the winch works, from green to **blinking red** when it's at its limit: too heavy, stuck, or trying to lift too much.
-- **Light marks on the rope** move as fast as it is wound in. If they stand still while you haul in, the vehicle is stuck.
+- **The rope** sags when slack and goes **yellow, orange**, then **red** near snapping. Ease off.
+- **The ring above the anchor** shows how hard the winch works, up to **blinking red** at its limit: too heavy, stuck or lifting too much.
+- **Marks on the rope** move as fast as it winds in. Standing still while you haul? The vehicle's stuck.
 
 ### Good to know
 
-- The rope behaves like a real one: it is stiff, only pulls and never pushes, and snaps only on a hard jolt. The winch alone never breaks it.
-- The rope comes off by itself when the vehicle is reset or recovered, when the part it's tied to tears off, or when it snaps.
-- It works on your own vehicles and your own traffic only. Other players' cars are driven by their PCs. You can't rope the vehicle you are sitting in, but you can hook the anchor onto it to tow.
-- Server admins can switch it off (`client.allowRopes`, together with the Straps app), set the winch speed (`client.winchSpeed`) and the highest pull strength (`client.winchStrength`). "To the road" can be switched off on its own (`client.allowTowToRoad`).
+- It acts like a real rope: stiff, only pulls, snaps only on a hard jolt. The winch alone never breaks it.
+- It comes off when the vehicle is reset or recovered, the part it's tied to tears off, or it snaps.
+- Your own vehicles and your own traffic only (other players' cars run on their PCs). You can't rope the vehicle you sit in, but you can hook the anchor onto it.
+- Admins can turn it off (`client.allowRopes`, together with straps), set winch speed (`client.winchSpeed`) and max strength (`client.winchStrength`). "To the road" has its own switch (`client.allowTowToRoad`).
 
 ## Strapping a car down (straps)
 
-A car on a flatbed or a trailer slides off in the first curve. The **Straps** app on the phone holds it down with ratchet straps, like real tie-down straps: each one runs from the car to the truck or trailer below it and is pulled tight when it goes on.
+A car on a flatbed slides off in the first curve. The **Straps** app holds it down with ratchet straps, each from the car to the truck or trailer below, pulled tight as it goes on.
 
-- **Strap down:** look at the car and tap it. Four straps go on at once, one at each corner of the car, down to the nearest sturdy point of your vehicle below. If a corner has nothing in reach, it is left out ("3 of 4 strapped").
-- **Add strap:** one strap by hand. *1.* Look at the car (a blue ball shows where the strap goes) and tap **Here**. *2.* Move the strap's end to the truck or trailer with the same remote as the Tow app's anchor: hold the arrows to move it, **Up** / **Down**, the middle button puts it where you look, **Fine** moves it slowly. It stays within 3 m of the car. A ring shows where it would hook on, with a dashed line to it; tap **Hook on**. **Cancel** takes it off again.
-- **Tighten:** pulls all straps tight, like a very weak winch. Each strap is hauled in slowly until it holds firmly, then it locks again. Use it when a strap hangs loose.
-- **The list** shows every strap with a dot for its load: green is fine, yellow is high, red is close to snapping, grey is slack. Remove one with its button, or all with **Remove all**.
-- **Remove rope:** if the tow rope from the Tow app is still on a strapped car, this button takes it off.
-- **Coming from the Tow app:** a car you hauled onto a truck can be strapped down right there, see [Loading it onto a tow truck](#using-the-tow-app).
+- **Strap down:** look at the car and tap. Four straps, one per corner, to the nearest sturdy point below. A corner with nothing in reach is skipped ("3 of 4 strapped").
+- **Add strap:** one by hand. Look at the car (blue ball) and tap **Here**. Then move the strap's end to the truck with the same remote as the Tow anchor (the middle button puts it where you look). It stays within 3 m of the car. A ring shows where it hooks on; tap **Hook on**. **Cancel** takes it off.
+- **Tighten:** pulls all straps tight, like a very weak winch. Use it when one hangs loose.
+- **The list** shows each strap with a dot: green fine, yellow high, red near snapping, grey slack. Remove one, or **Remove all**.
+- **Remove rope:** takes off a tow rope still on a strapped car.
+- From the Tow app you can strap a hauled car right there, see [Onto a tow truck](#using-the-tow-app).
 
-In the world, straps are a **wide yellow band** with a **ratchet** (a dark block with a yellow lever) at the lower end. Like the rope, they turn orange and red under a high load.
+Straps are a **wide yellow band** with a **ratchet** (dark block, yellow lever) at the bottom. Like the rope, they go orange and red under load.
 
 Good to know:
 
-- Drive gently with a load. A strap only snaps on a hard jolt, but a crash can tear it.
-- A strap comes off when the car or the truck is reset or removed, when the part it holds tears off, or when it snaps.
-- Your own vehicles only, like the rope. You can have the rope and straps at the same time, for example to winch a car onto a flatbed and then strap it down.
-- Server admins switch straps on and off together with the rope (`client.allowRopes`).
+- Drive gently with a load. A strap snaps only on a hard jolt, but a crash can tear it.
+- It comes off when the car or truck is reset or removed, the part it holds tears off, or it snaps.
+- Your own vehicles only. Rope and straps work together, e.g. winch a car up, then strap it.
+- Admins switch straps with the rope (`client.allowRopes`).
 
 ## Towing jobs
 
 <img src="images/phone-jobs.png" width="240" alt="Jobs app: your job and the open jobs">
 
-Cars break down at the roadside, and somebody has to tow them to a repair shop. There is **one list for everyone** on the server: whoever takes a job first gets it.
+Cars break down by the road and need a tow to a repair shop. **One list for everyone**: first come, first served.
 
-**License needed:** towing jobs need the **Towing License** ($5,000). Buy it at the **License Office** (a marker on the map). Without it, the Jobs app shows the jobs grey, with a bar on top: **Route** there leads you to the office. The **Taxi License** ($5,000) is for [taxi jobs](#taxi-jobs), the **Cash Transport License** ($20,000) for [cash transport jobs](#cash-transport-jobs).
+**License needed:** the **Towing License** ($5,000) from the **License Office** (marker on the map). Without it the jobs are grey, and **Route** at the top takes you to the office. The **Taxi License** ($5,000) is for [taxi jobs](#taxi-jobs), the **Cash Transport License** ($20,000) for [cash transport](#cash-transport-jobs).
 
-1. **Find a job:** phone (**F4**) → **Jobs** → **Towing**. The Jobs app opens on a card per kind of job; **‹ Jobs** at the top left leads back. Every job shows the vehicle (its icon tells the kind: car, SUV, pickup, van, bus or truck), what's wrong (engine failure, broken clutch or gearbox, broken radiator, oil leak, broken windshield or taillights, sometimes a flat tire), how far you have to drive to it, the repair shop, the length of the tow (both by road), your pay and the XP you get under it. The jobs are sorted by the level they need, see [Levels](#levels).
-2. **Take it:** the route leads you to the breakdown. A marker floats above the car when you are close. It's yours now: the others see the job as taken.
-3. **Pick it up:** the car stands beside the road with the hazard lights on. From level 3 on, some jobs are **crashes**: the car is wrecked, sometimes on its roof (**Flip upright** in the Tow app puts it back on its wheels). A crashed car or one with an engine failure won't start (resetting it doesn't help). With a broken clutch or gearbox the engine runs, but the car doesn't drive. A broken radiator leaks its coolant and steams, so you see it from afar (once you are there, the engine slowly cools down), an oil leak leaves the engine dry: the car still drives, but not for long before the engine breaks. It's in neutral with the parking brake on, so it doesn't roll away. Get in and release it to roll it, or tow it as it is: on a flatbed, on a trailer, or with the rope and winch from the Tow app (pick more strength if it doesn't follow). Close to it, the route switches to the repair shop.
-4. **Deliver it:** at the shop a glowing ring shows the drop-off zone. Leave the car standing in it for 3 seconds, with nobody inside. The pay goes to your account and the car is taken away. If you crash or lose the connection right then, the pay arrives on your next join.
+1. **Find a job:** phone (**F4**) → **Jobs** → **Towing** (**‹ Jobs** leads back). Each job shows the vehicle (car, SUV, pickup, van, bus or truck), what's broken, how far to drive there, the shop, the tow length, your pay and the XP. Sorted by level, see [Levels](#levels).
+2. **Take it:** a route leads you there, a marker floats over the car up close. Others now see it as taken.
+3. **Pick it up:** the car stands by the road with hazards on, in neutral with the parking brake on. What's wrong:
+   - **Engine failure** or a **crash** (from level 3, sometimes on its roof; **Flip upright** helps): won't start, resetting doesn't help.
+   - **Broken clutch or gearbox:** engine runs, car won't drive.
+   - **Broken radiator:** leaks and steams, you see it from afar.
+   - **Oil leak:** still drives, but not for long.
+   - Also broken windshield or taillights, sometimes a flat tire.
 
-- **Pay:** $150 plus $120 per km of the tow, 25 % more with a flat tire, more for harder jobs and for your level (see below). The server can change it (`client.jobPay`).
-- **Damage costs:** new damage on the way costs part of the pay, up to half of it. Dragging the car along on the rope is allowed, but it usually costs more than loading it.
-- **Your job on the phone:** the Jobs app shows your job with its steps (*Pick up → Tow → Paid*), the distance and **Route** to set the route again. The Tow and Straps apps show it in a small strip at the top.
-- **Give up** in the Jobs app (tap it, then **Sure?** within 3 seconds) removes the car; the job is open again for everyone. If you leave the server or don't finish within 30 minutes, it is open again too.
-- New jobs come in by themselves. There are always some for everyone on the server: 3 open jobs for beginners and 3 at the highest level each player has reached. They appear only on normal roads and never right next to a player.
+   Release the brake and roll it, or tow it as it is: flatbed, trailer or rope (more strength if it won't follow). Close by, the route switches to the shop.
+4. **Deliver it:** a glowing ring marks the drop-off. Leave the car in it for 3 seconds, nobody inside. You get paid and the car's gone. Crash or disconnect right then? The pay comes on your next join.
+
+- **Pay:** $150 plus $120 per km, 25 % more with a flat tire, more for harder jobs and your level. The server can change it (`client.jobPay`).
+- **Damage:** new damage on the way costs up to half the pay. Dragging it on the rope is allowed, but usually costs more than loading it.
+- **On the phone:** the Jobs app shows your steps (*Pick up → Tow → Paid*), the distance and **Route**. Tow and Straps show it in a strip at the top.
+- **Give up** (tap, then **Sure?** within 3 seconds) removes the car and frees the job. Leaving the server or 30 minutes without finishing frees it too.
+- New jobs keep coming: 3 for beginners and 3 at each player's highest level. Only on normal roads, never right next to a player.
 
 ### Levels
 
-Every job you finish gives you **XP**, and with enough XP you reach the next **level** (up to level 10). Every kind of job has its own level. In the Jobs app, a ring above the jobs shows your level and fills up on the way to the next one.
+Every job gives **XP**, and enough XP gets you the next **level** (up to 10). Each kind of job has its own level. A ring above the jobs fills up toward the next one.
 
-- **Harder jobs:** jobs come in four kinds, each from a level on. The Jobs app groups them by that level, yours at the top. The ones you can't take yet are at the bottom, one row per level with a lock (*Level 6 · 1 job*); tap it to see its jobs.
+- **Harder jobs** unlock at certain levels. Yours are on top; locked ones are at the bottom, one row per level (*Level 6 · 1 job*), tap to peek.
 
   | From level | Jobs |
   |---|---|
   | 1 | cars only, short tows, rarely a flat tire |
-  | 3 | sometimes a pickup or van, longer tows, more flat tires, sometimes a crash (pays 30 % more) |
-  | 5 | often heavy vehicles, long tows, often a crash (pays 70 % more) |
-  | 8 | mostly heavy vehicles, the longest tows, often a flat tire, mostly bad crashes (pays 120 % more) |
+  | 3 | sometimes a pickup or van, longer tows, more flat tires, sometimes a crash (30 % more pay) |
+  | 5 | often heavy vehicles, long tows, often a crash (70 % more pay) |
+  | 8 | mostly heavy vehicles, the longest tows, often a flat tire, mostly bad crashes (120 % more pay) |
 
-- **More pay:** every level above 1 adds 5 % to your pay. Everyone sees their own pay on a job.
-- **XP:** a harder job gives more XP (40, 70, 110, 160). Damage costs XP as it costs pay. A job two or more kinds below your best gives only half the XP, so the easy ones are left for beginners.
+- **More pay:** +5 % per level above 1. Everyone sees their own pay.
+- **XP:** harder jobs give more (40, 70, 110, 160). Damage costs XP like it costs pay. Jobs two or more kinds below your best give half, so easy ones are left for beginners.
 - The game's own career XP grows too (BeamXP and the Commercial branch).
 - Your level is kept by the server, per server. A new save keeps it; the server owner can reset it (`convoy levels reset <name>`).
 
 ## Taxi jobs
 
-People wait at the roadside for a ride to a place on the map (a garage, a dealership, a gas station) or, most of them, to a street: *Near Belasco Auto*, *Street in town*, *Country road*. Most rides start or end in town, and most go to a place in town; some go from town out into the country, some the other way, some never touch the town. As with towing jobs, there is **one list for everyone**.
+People wait by the road for a ride to a place (garage, dealer, gas station) or, mostly, a street: *Near Belasco Auto*, *Street in town*, *Country road*. Most rides start or end in town. **One list for everyone**, like towing.
 
-**License needed:** taxi jobs need the **Taxi License** ($5,000) from the **License Office**.
+**License needed:** the **Taxi License** ($5,000) from the **License Office**.
 
-1. **Find a ride:** phone (**F4**) → **Jobs** → **Taxi**. Every ride shows where the passengers want to go, how many they are (a ride for a group shows e.g. *3 people*), how far you have to drive to them, the length of the ride (both by road), your pay and the XP.
-2. **Pick them up:** the route leads you to the passengers, figures beside the road with a yellow marker above. Drive there in any vehicle (not on foot) with a seat for each of them and stop next to them for 2 seconds: they get in and sit on the back seats, spread out evenly (the front passenger seat only when the back is full). That vehicle is your taxi now. Too few seats: they don't get in. (Older or modded vehicles without seats for passengers can't be counted: they carry them unseen.)
-3. **Drive them:** the route leads to the place. A glowing ring there shows the drop-off zone. Stop in it for 2 seconds, sitting in your taxi. The pay goes to your account; the message shows the total with one short hint: *Smooth ride bonus* with the tip (e.g. *+$12*), or *Rough ride* when the ride cost pay and earned no tip.
+1. **Find a ride:** phone (**F4**) → **Jobs** → **Taxi**. Each ride shows where to, how many people (*3 people*), how far to them, the ride length, your pay and the XP.
+2. **Pick them up:** drive to the figures with the yellow marker, in any vehicle with a seat for each. Stop next to them for 2 seconds and they hop in the back (front seat only when the back is full). That's your taxi now. Not enough seats, no ride. (Old or modded vehicles without passenger seats carry them unseen.)
+3. **Drive them:** a glowing ring marks the drop-off. Stop in it for 2 seconds, sitting in your taxi. You get paid, with *Smooth ride bonus* and the tip (*+$12*), or *Rough ride* if it cost pay and got no tip.
 
-- **Pay:** $60 plus $80 per km of the ride, more for longer rides and for your level. A group pays 15 % more for every passenger after the first (5 passengers: 60 % more). The server can change it (`client.jobPay`). A ride pays less than a tow of the same length: it is quicker and easier, and a smooth one earns a tip.
-- **Drive smoothly:** every jolt (hard braking, a crash, a hard landing) costs 5 % of the pay; *Drive smoother!* tells you.
-- **Keep to the speed limit:** more than 10 % over the road's speed limit for 2 seconds and your passengers complain (*Slow down, please!*), still free. Still too fast 5 seconds later costs 5 % of the pay (*Too fast! Less pay.*). Staying too fast, they complain again and it costs again every 10 seconds. The [speed limit sign](#speed-limit-sign) shows the limit if you turned it on. Roads without a speed limit in the game don't count.
-- New damage to your taxi costs too, and resetting it (**R**) during the ride costs half. All together it never costs more than half.
-- **Stars:** the passenger rates the ride with 1 to 5 stars. Every jolt, speeding and damage costs stars. In the Jobs app your ride shows the stars and the pay as it is now (the full pay struck through once it drops).
-- **Tip:** 5 stars earn a tip of 15 % on top of the pay, 4 stars 5 %. Below that, no tip.
-- **VIPs** pay 50 % more and tip more (25 % for 5 stars, 10 % for 4), but jolts and speeding cost twice as much.
-- **Calls (On duty):** on the taxi page of the Jobs app, switch **On duty** on. While you drive, the nearest ride within 2 km that your vehicle has enough seats for then calls you (a vehicle whose seats can't be counted: rides for one only): the phone comes out with how many they are and where they want to go (e.g. *3 people to Belasco Auto*), **Accept** and **Decline**. It rings 15 seconds. You only get calls while you are on duty, sit in a vehicle of your own (not on foot, not in another player's car), have the Taxi License and no job. So it doesn't nag: after a call you didn't take the next one waits 45 seconds (and that ride doesn't call again), after a ride 20 seconds, and after two missed calls in a row you are off duty. Every join starts off duty.
-- If you get out, the route leads back to your taxi. If the taxi disappears, the passenger waits at the pickup again.
-- Giving up, the 30 minutes and new jobs work as for towing jobs.
-- **Levels:** taxi jobs have their own level, by the same rules as towing (see [Levels](#levels)), but every level above 1 adds only 3 % to the pay (towing: 5 %):
+- **Pay:** $60 plus $80 per km, more for longer rides and your level. Groups pay 15 % more per extra passenger (5 people: 60 % more). The server can change it (`client.jobPay`). Less than a tow of the same length, but quicker, and smooth rides get tips.
+- **Drive smoothly:** every jolt (hard braking, crash, hard landing) costs 5 % (*Drive smoother!*).
+- **Mind the speed limit:** over 10 % too fast for 2 seconds and they complain (*Slow down, please!*), still free. Still too fast 5 seconds later costs 5 % (*Too fast! Less pay.*), then again every 10 seconds. The [speed limit sign](#speed-limit-sign) helps. Roads without a limit don't count.
+- New damage costs too, a reset (**R**) half the pay. All in all, never more than half.
+- **Stars:** 1 to 5. Jolts, speeding and damage cost stars. The Jobs app shows your stars and current pay (full pay struck through once it drops).
+- **Tip:** 15 % for 5 stars, 5 % for 4. Below that, nothing.
+- **VIPs** pay 50 % more and tip more (25 % / 10 %), but jolts and speeding cost double.
+- **On duty:** switch it on in the taxi page and rides call you: the nearest one within 2 km that fits your seats (vehicles without countable seats: one person only). The phone pops up with who and where (*3 people to Belasco Auto*), **Accept** or **Decline**, ringing for 15 seconds. Only while you sit in your own vehicle, have the license and no job. After a skipped call the next waits 45 seconds (that ride won't call again), after a ride 20 seconds, and two missed calls in a row put you off duty. Every join starts off duty.
+- Get out and the route leads back to your taxi. Taxi gone? The passenger waits at the pickup again.
+- Giving up, the 30 minutes and new jobs work like towing.
+- **Levels:** same rules as [towing](#levels), but only +3 % pay per level:
 
   | From level | Rides |
   |---|---|
-  | 1 | short rides (about 0.6–2 km), sometimes two passengers |
-  | 3 | longer rides, sometimes a VIP (pays 15 % more), up to 3 passengers |
-  | 5 | long rides, often a VIP (pays 30 % more), up to 5 passengers |
-  | 8 | the longest rides, every second passenger a VIP (pays 50 % more), groups more often |
+  | 1 | short rides (about 0.6–2 km), sometimes two people |
+  | 3 | longer rides, sometimes a VIP (15 % more pay), up to 3 people |
+  | 5 | long rides, often a VIP (30 % more pay), up to 5 people |
+  | 8 | the longest rides, every second one a VIP (50 % more pay), groups more often |
 
-  Even at the highest level many rides are for one or two passengers.
+  Even at the top, most rides are for one or two.
 
 ## Cash transport jobs
 
-Pick up cash at several stops (the casino, the jewelry store, gas stations, dealerships) and bring it to the **vault**. Robbers may try to take it on the way. As with the other jobs, there is **one list for everyone**. Only on West Coast USA (the only map with a vault).
+Pick up cash at several stops (casino, jewelry store, gas stations, dealers) and bring it to the **vault**. Robbers might try to grab it. **One list for everyone.** West Coast USA only (the only map with a vault).
 
-**License needed:** cash transport jobs need the **Cash Transport License** ($20,000) from the **License Office**.
+**License needed:** the **Cash Transport License** ($20,000) from the **License Office**.
 
-1. **Find a run:** phone (**F4**) → **Jobs** → **Cash transport**. Every run shows how many stops it has, your pay and the XP. **The vehicle you sit in when you take the run is your van** (on foot: the next one of yours you get into). Keep it and don't store it in the garage: other vehicles don't count.
-2. **Load the cash:** the route leads you to each stop in turn; a green marker and a ring on the ground show the spot. Park your van within 25 m of the ring, get out and walk into it: a message says *Press F to open the bag.* Press **F** (can be changed under Options → Controls → BeamMP). The cash bag opens: drag every bundle into the bag ($1,000 each, $20,000 per stop). **Later** closes the bag; what is in it stays.
-3. **To the vault:** after the last stop the route leads to the vault. Park, walk into the ring, press **F** and drag your bags into the vault, one for every stop.
+1. **Find a run:** phone (**F4**) → **Jobs** → **Cash transport**. Each run shows its stops, pay and XP. **The vehicle you sit in when you take it is your van** (on foot: the next one of yours you get into). Keep it, don't store it.
+2. **Load the cash:** the route leads stop by stop; a green marker and a ring show the spot. Park within 25 m, walk into the ring and press **F** (changeable under Options → Controls → BeamMP). Drag every bundle into the bag ($1,000 each, $20,000 per stop). **Later** closes the bag, what's in stays in.
+3. **To the vault:** park, walk into the ring, press **F**, drag your bags in, one per stop.
 
-- **Robbers:** with $40,000 or more on board, robbers may come (at most twice a run): one or two SUVs chasing your van. If your van stands still for 10 seconds with a robber next to it (5 m), they take $10,000 out of the bag you loaded last, and again every 10 seconds. Keep moving! They give up once you are more than 300 m away from them for 20 seconds, or when you reach the vault. If they take all the cash, the run fails at once.
-- **Pay:** set by the run's level (no bonus per level). Cash lost to robbers costs 10 % of the lost amount, at most $5,000. Losing **all** of it costs $5,000 and pays nothing: you pay for it. If your van is gone (deleted or stored) with cash on board, that cash is lost and the run ends at once; before the first bundle the run is just given up, free. The message shows the total, e.g. *Job done: +$1,200 · Robbed*.
-- **XP:** about 100 for a run, less by the share of the cash that was robbed, none if all of it was.
-- **Levels:** cash transport has three levels of its own:
+- **Robbers:** with $40,000 or more on board, one or two SUVs may chase you (at most twice a run). Stand still for 10 seconds with one next to you (5 m) and they grab $10,000 from your last bag, again every 10 seconds. Keep moving! They give up when you're 300 m away for 20 seconds, or at the vault. Take it all and the run fails.
+- **Pay:** by the run's level. Robbed cash costs 10 % of it, at most $5,000. Lose **all** of it: no pay and $5,000 off your account. Van gone with cash on board: that cash is lost and the run ends. Before the first bundle it's just given up, free. The message sums it up, e.g. *Job done: +$1,200 · Robbed*.
+- **XP:** about 100 per run, less for robbed cash, none if all of it's gone.
+- **Levels:** three of its own:
 
   | Level | From | Runs | Pay |
   |---|---|---|---|
@@ -320,66 +328,80 @@ Pick up cash at several stops (the casino, the jewelry store, gas stations, deal
   | 2 | 1,000 XP | 3–4 stops | $2,000–3,000 |
   | 3 | 5,000 XP | 4–6 stops | $3,000–5,000 |
 
-- Giving up, the 30 minutes and new jobs work as for towing jobs.
+- Giving up, the 30 minutes and new jobs work like towing.
 
 ## Speed limit sign
 
-A road sign at the bottom right shows the speed limit of the road you drive on: a round sign with a red ring in km/h, a US *SPEED LIMIT* sign in mph. The unit is the game's (its setting for units: metric or imperial), or the one you pick in the phone's **Settings** app (**Unit**: BeamNG, km/h or mph). It pulses red while you drive more than 10 % too fast, the point where taxi passengers start to complain.
+A road sign at the bottom right shows the road's speed limit: round with a red ring in km/h, a US *SPEED LIMIT* sign in mph. The unit follows the game (metric or imperial), or what you pick in the phone's **Settings** (**Unit**: BeamNG, km/h or mph). It pulses red when you're over 10 % too fast, where taxi passengers start to complain.
 
-- It is **off** by default. Turn it on in the phone's **Settings** app: **Taxi rides** (only while you drive a taxi ride) or **Always**.
-- It shows only while you drive a vehicle on a road that has a speed limit in the game; on foot, off the road or on a road without one it is hidden.
-- It hides while the Career-Convoy menu is open, so it never covers the menu.
-- It is a UI app of its own (*Career-Convoy Speed Limit*), added to your career layout once. Move or remove it in the game's UI editor like any other app; once removed, it isn't added again.
+- **Off** by default. Turn it on in **Settings**: **Taxi rides** or **Always**.
+- Shows only while you drive on a road with a limit.
+- Hides while the Career-Convoy menu is open.
+- It's its own UI app (*Career-Convoy Speed Limit*), added once. Move or remove it in the UI editor; removed, it stays gone.
 
 ## Phone
 
 <img src="images/phone.png" width="240" alt="The Career-Convoy phone">
 
-Press **F4** or click the phone tab at the right screen edge (directly below the Career-Convoy menu's tab) to take out your phone. It shows the server's time, how many players are on the server and whether you're connected. Below the clock it says how long until night (or day), with a bar for how much of the day or night is over.
+**F4**, or the phone tab at the right screen edge (below the menu tab). It shows the server time, how many players are on and whether you're connected, plus how long until night (or day) with a bar.
 
-The phone goes away when you open a game menu (pause menu, map, garage, ...); there, **F4** only puts it away.
+Open a game menu (pause, map, garage …) and the phone goes away; there **F4** only puts it away.
 
 Apps:
 
-- **Jobs:** towing, taxi and cash transport jobs, see [Towing jobs](#towing-jobs), [Taxi jobs](#taxi-jobs) and [Cash transport jobs](#cash-transport-jobs).
-- **Tow:** rope and winch as a remote control, see [Moving your vehicles by hand](#moving-your-vehicles-by-hand-rope-and-winch).
-- **Straps:** strap a car down on a truck or trailer, see [Strapping a car down](#strapping-a-car-down-straps).
-- **Fuel:** gas station prices, see [Fuel app on the phone](#fuel-app-on-the-phone).
-- **Bank:** your money, what it was spent on, sending money and loans, see [Bank app](#bank-app-money-sending-money-loans).
-- **Apps:** remove the apps you don't use from the home screen, or install them again. Removing Jobs puts you off duty. The choice is kept on your PC.
-- **Settings:** pick a wallpaper, the look of the app icons (BeamNG orange, each app in its own color, dark or glass) when the [speed limit sign](#speed-limit-sign) shows and in which unit, and whether the [welcome dialog](#welcome-dialog) shows at start. The choice is kept on your PC.
+- **Jobs:** [towing](#towing-jobs), [taxi](#taxi-jobs) and [cash transport](#cash-transport-jobs).
+- **Tow:** [rope and winch](#moving-your-vehicles-by-hand-rope-and-winch) as a remote.
+- **Straps:** [strap a car down](#strapping-a-car-down-straps).
+- **Fuel:** [gas prices](#fuel-app-on-the-phone).
+- **Bank:** your money, sending money, loans, see [Bank app](#bank-app-money-sending-money-loans).
+- **Garage:** your cars, call, store or repair them, more spaces and licenses, see [Garage app](#garage-app-your-cars-more-spaces-more-cars-at-dealers).
+- **Apps:** remove apps you don't use, or put them back. Removing Jobs puts you off duty.
+- **Settings:** wallpaper, icon look (BeamNG orange, colorful, dark or glass), the [speed limit sign](#speed-limit-sign) and its unit, and the [welcome dialog](#welcome-dialog).
 
 <img src="images/phone-settings.png" width="240" alt="Settings app: wallpaper and app icons">
 
-- The bar at the bottom goes back to the home screen from an app, or puts the phone away.
-- Opening the phone collapses the Career-Convoy menu, and the other way round.
-- The key is rebindable under *Options → Controls → BeamMP*, entry "Career-Convoy: phone".
-- Server admins can switch it off with `convoy set client.phone false`.
+- The bar at the bottom goes home, or puts the phone away.
+- Opening the phone folds up the menu, and the other way round.
+- Other key: *Options → Controls → BeamMP*, "Career-Convoy: phone".
+- Admins turn it off with `convoy set client.phone false`.
 
 ## Bank app: money, sending money, loans
 
-The **Bank** app on the phone shows your money and, below it, the latest changes of money by day: jobs, payments, fuel, repairs, cars, loans. It is the career's own money history from your save, so it also shows what you spent before.
+The **Bank** app shows your money and what it went on, by day: jobs, payments, fuel, repairs, cars, loans. It's the career's own history from your save, so older stuff shows too.
 
 ### Sending money
 
-In the Bank app tap **Send**, pick a player, type the amount (or add $100, $1,000 or $10,000 with the buttons) and tap **Send**. The same works in the chat:
+Tap **Send**, pick a player, type the amount (or tap +$100, +$1,000, +$10,000) and **Send**. Or in the chat:
 
 ```
 /pay <name> <amount>
 ```
 
-In the chat part of the name is enough, and names may contain spaces. The receiver's phone rings for 30 seconds: *Accept* takes the money, *Decline* or no answer cancels it. A payment only works while both of you are on the server, the phone is on and no game menu is open. If you don't have enough money, the phone doesn't ring.
+Part of the name is enough, spaces are fine. Their phone rings for 30 seconds: *Accept* takes it, *Decline* or no answer cancels. You both need to be on the server, phone on, no game menu open. Not enough money? It doesn't ring.
 
-After *Accept* the money is taken from your save and added to the receiver's. If someone loses the connection right then, nothing is lost: the payment is finished or you get the money back once the server knows what happened, at the latest when that player is back. Limits are set by the server (`server.paymentMax`, `server.paymentCooldownSeconds`).
+After *Accept* the money moves from your save to theirs. Someone drops right then? Nothing gets lost: it goes through or comes back once that player is back. Limits: `server.paymentMax`, `server.paymentCooldownSeconds`.
 
 ### Loans
 
-Tap **Loan** in the Bank app, pick an amount and in how many hours you pay it back (5, 10 or 20), then **Take loan**. The money is there at once.
+Tap **Loan**, pick an amount and how many hours to pay it back (5, 10 or 20), then **Take loan**. The money's there at once.
 
-- **Amounts:** $5,000, $10,000, $25,000 and $50,000. At first only $5,000; paying a loan back opens the next amount. One loan at a time.
-- **Cost:** you pay back 15 % more (the server sets it: `server.loanFeePercent`). $10,000 borrowed is $11,500 to pay back.
-- **Rates:** one rate per hour you play on the server; time offline doesn't count. The rate is always taken, even if your money goes below $0. The app shows what is left and when the next rate comes.
-- **Pay off:** pay the rest at once with **Pay off**, if you have the money.
-- Server admins can switch new loans off with `convoy set server.loans false`; loans already taken are still paid back.
+- **Amounts:** $5,000, $10,000, $25,000, $50,000. Start with $5,000; paying one back unlocks the next. One loan at a time.
+- **Cost:** 15 % on top (`server.loanFeePercent`). Borrow $10,000, pay back $11,500.
+- **Rates:** one per hour you play on the server, offline time doesn't count. It's always taken, even below $0. The app shows what's left and when the next rate is due.
+- **Pay off** the rest at once, if you have it.
+- Admins can stop new loans with `convoy set server.loans false`; running loans still get paid back.
 
-Other chat commands: `/players` (who is here, who is still loading) and `/convoyhelp` or `/help` (help).
+More chat commands: `/players` (who's here, who's loading) and `/convoyhelp` or `/help`.
+
+## Garage app: your cars, more spaces, more cars at dealers
+
+Two tabs: **Cars** (tap one for Find, Call, Store, Repair) and **Shop** (spaces and licenses).
+
+- **Garage spaces:** how many cars you may own, how many you have, how many are free and how many you bought (*20 + 5 bought*). The career has room for 20; the bar goes amber when full. *Bought spaces not active.* means the game isn't counting your bought ones right now (your save still has them). Dealers count all your spaces; the garage computer's list still says 20.
+- **More spaces:** 5 at a time, as often as you like. The first 5 cost $10,000, each next 5 cost $10,000 more, up to $50,000, then $50,000 each (server owners can change that). Saved in your career like money and cars, paid exactly once. In single player you're back to 20 (your cars stay).
+- **Dealer License** ($25,000): every dealer and private seller offers **twice the cars**. Buy it here or at the **License Office**. The server keeps it, paid exactly once. The extra cars trickle in over the next minutes, like the game's own market does.
+- **Import License** ($75,000, needs the Dealer License): adds the **Import Dealer** to the market, with vehicles no dealer on the map has: **taxis**, **rollback tow trucks**, **work vehicles** (armored cash truck, box trucks, a work van) and **cars and trucks from Europe and Japan**. Bought from afar, delivered to your garage, $2,500 import fee each. Buy it here or at the License Office.
+- **Your cars:** the one you drive first, then the nearest, with a photo (or an icon). Each says where it is: *You drive it*, *Parked* with distance, *On its way* after buying, *At the shop*, or *Stored*. *Needs repair* marks damage, *Loaned* a borrowed car. **Find** sets a route to a parked car.
+- **Call** brings a parked or stored car to you: $100 plus $3 per km (server owners can change both; stored cars come from the garage nearest to you), 30 seconds plus 10 per km, at most 3 minutes. The button shows the price. A ring fills while it's on its way, then it waits by the road near you with a route to it. You pay when it arrives; **Cancel** is free. One at a time. Not while it needs repair, during a police chase, mission, test drive or job, or when you already have as many cars out as the server allows. Damage stays.
+- **Store** sends a parked car back to the garage, free, damage and all. Not the car you drive or a loaned one, and not during a police chase, mission, test drive or job.
+- **Repair** sends a damaged parked or stored car to the shop, same choices and prices as the garage computer: **Insurance** (the deductible, in your policy's repair time or right away for more; counts as a claim) or **Private** (the damage plus $50 for 10 minutes, $150 for 5, $350 for 2, $500 at once). Then it waits in the garage. Not the car you drive (get out first) or a loaned one, and not during a police chase, mission, test drive or job.

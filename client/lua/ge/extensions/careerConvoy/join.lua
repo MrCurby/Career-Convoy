@@ -236,9 +236,9 @@ local function updateStart()
 	if util.careerActive() and #open == 0 then
 		starting = nil
 		report(true)
-		local garage = util.extension("careerConvoy_garage")
-		if garage then
-			garage.ensurePatches()
+		local garageComputers = util.extension("careerConvoy_garageComputers")
+		if garageComputers then
+			garageComputers.ensurePatches()
 		end
 		return
 	end
