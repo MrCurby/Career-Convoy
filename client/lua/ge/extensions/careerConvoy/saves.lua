@@ -26,8 +26,8 @@ local function infoOf(savePath)
 end
 
 -- Whether the player can go on with this save on the server's map.
-local function isPlayable(system, savePath, info)
-	if not info.version or info.version < system.getBackwardsCompVersion() then
+local function isPlayable(system, savePath, saveInfo)
+	if not saveInfo.version or saveInfo.version < system.getBackwardsCompVersion() then
 		return false
 	end
 	local general = util.readSaveFile(savePath, "/career/general.json") or {}
@@ -42,15 +42,15 @@ function saves.list()
 	local list = {}
 	for _, folder in ipairs(system.getAllProfiles()) do
 		local savePath = system.getNewestSave(system.getSaveRootDirectory() .. folder)
-		local info = infoOf(savePath)
-		if info and isPlayable(system, savePath, info) then
+		local saveInfo = infoOf(savePath)
+		if saveInfo and isPlayable(system, savePath, saveInfo) then
 			local attributes = util.readSaveFile(savePath, "/career/playerAttributes.json") or {}
 			table.insert(list, {
 				folder = folder,
-				name = info.displayName or folder,
+				name = saveInfo.displayName or folder,
 				money = math.floor(type(attributes.money) == "table" and tonumber(attributes.money.value) or 0),
 				cars = #FS:findFiles(savePath .. "/career/vehicles/", "*.json", 0, false, false),
-				date = tostring(info.date or ""),
+				date = tostring(saveInfo.date or ""),
 			})
 		end
 	end
@@ -65,8 +65,8 @@ local function isTaken(name, exceptFolder)
 	local system = saveSystem()
 	for _, folder in ipairs(system.getAllProfiles()) do
 		if folder ~= exceptFolder then
-			local info = infoOf(system.getNewestSave(system.getSaveRootDirectory() .. folder))
-			if folder:lower() == name:lower() or (info and tostring(info.displayName or ""):lower() == name:lower()) then
+			local saveInfo = infoOf(system.getNewestSave(system.getSaveRootDirectory() .. folder))
+			if folder:lower() == name:lower() or (saveInfo and tostring(saveInfo.displayName or ""):lower() == name:lower()) then
 				return true
 			end
 		end
@@ -107,10 +107,10 @@ function saves.rename(folder, name)
 	local system = saveSystem()
 	local renamed = false
 	for _, savePath in ipairs(FS:directoryList(system.getSaveRootDirectory() .. folder, false, true)) do
-		local info = infoOf(savePath)
-		if info then
-			info.displayName = name
-			renamed = system.jsonWriteFileSafe(savePath .. "/info.json", info, true) or renamed
+		local saveInfo = infoOf(savePath)
+		if saveInfo then
+			saveInfo.displayName = name
+			renamed = system.jsonWriteFileSafe(savePath .. "/info.json", saveInfo, true) or renamed
 		end
 	end
 	return renamed
@@ -126,8 +126,8 @@ function saves.current()
 	if not folder then
 		return nil
 	end
-	local info = infoOf(savePath or "")
-	return { folder = folder, name = info and info.displayName or folder, id = info and info.creationDate }
+	local saveInfo = infoOf(savePath or "")
+	return { folder = folder, name = saveInfo and saveInfo.displayName or folder, id = saveInfo and saveInfo.creationDate }
 end
 
 function saves.onExtensionLoaded()
