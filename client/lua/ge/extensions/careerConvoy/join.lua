@@ -2,7 +2,8 @@
 --
 -- Flow:
 --   1. map loaded (onWorldReadyState 2)       -> convoy_hello to the server
---   2. server sends the settings (convoy_config)  -> start the career:
+--   2. server sends the settings (convoy_config)  -> the player confirms the save (saveChoice.lua),
+--      then start the career:
 --        profile = profileBase from the server (fixed per BeamMP account, see the server's
 --        profiles.json) + client.saveSuffix. Without a profileBase: the BeamMP name.
 --        Start mode "freshStart" (open world, no single-player tutorial in a shared
@@ -34,6 +35,7 @@ local config = nil
 local helloSent = false
 local started = false
 local waiting = nil -- {since}: settings received, career_career not loaded yet
+local choosing = false -- the save dialog is open
 local starting = nil -- {since}: start in progress
 local reported = false
 local readyOk = false -- career start reported as successful (loading screens gone)
@@ -187,7 +189,7 @@ local function callStart(profile)
 end
 
 local function beginStart()
-	waiting = nil
+	choosing = false
 	-- The server assigns the profile name per BeamMP account (stays the same when renamed).
 	-- Without one (the server doesn't know the player yet): the BeamMP name.
 	local base = type(config.profileBase) == "string" and config.profileBase ~= "" and config.profileBase
@@ -219,10 +221,20 @@ local function beginStart()
 	end
 end
 
+-- The save dialog first; without it the career starts right away.
+local function chooseSave()
+	waiting = nil
+	choosing = true
+	local saveChoice = util.extension("careerConvoy_saveChoice")
+	if not saveChoice or not saveChoice.ask(beginStart) then
+		beginStart()
+	end
+end
+
 local function updateStart()
 	if waiting then
 		if career_career and type(career_career.createOrLoadCareerAndStart) == "function" then
-			beginStart()
+			chooseSave()
 		elseif os.clockhp() - waiting.since > CAREER_WAIT_TIMEOUT then
 			waiting = nil
 			report(false, "career module not available")
@@ -265,14 +277,14 @@ local function receiveConfig(data)
 	config = decoded
 	applyInputBlocks()
 	applyGameSettings()
-	if started or waiting then
+	if started or waiting or choosing then
 		return
 	end
 	if decoded.serverVersion and decoded.serverVersion ~= util.VERSION then
 		util.log("W", "join", "server version " .. tostring(decoded.serverVersion) .. ", client " .. util.VERSION)
 	end
 	if career_career and type(career_career.createOrLoadCareerAndStart) == "function" then
-		beginStart()
+		chooseSave()
 	else
 		waiting = { since = os.clockhp() }
 	end
@@ -347,7 +359,7 @@ function join.onBeamMPServerLeave()
 	clearInputBlocks()
 	restoreGameSettings()
 	config, helloSent, started, waiting, starting, reported, currentProfile = nil, false, false, nil, nil, false, nil
-	readyOk = false
+	readyOk, choosing = false, false
 end
 
 function join.onExtensionLoaded()
