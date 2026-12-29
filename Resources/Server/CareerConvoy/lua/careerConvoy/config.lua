@@ -81,8 +81,11 @@ local DEFAULTS = {
 		garageSpacesPriceMax = 50000,
 	},
 	client = {
-		-- Appended to the profile name, e.g. "_myserver", so that every server gets its own
-		-- save. Empty = the same save on every Career-Convoy server.
+		-- On join, players choose which of their saves they play. Off = always their default save
+		-- (named after their account). Guests always play their default save.
+		chooseSave = true,
+		-- Appended to the name of the default save, e.g. "_myserver", so that every server gets its
+		-- own. Empty = the same default save on every Career-Convoy server.
 		saveSuffix = "",
 		-- Traffic that EVERY player spawns (driving / parked, 0–50 each). BeamMP shows it to
 		-- everyone; the server limits roadTrafficTotal / parkedTrafficTotal apply on top, and

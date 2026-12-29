@@ -97,7 +97,8 @@
 
 /* dialog in the middle of the screen */
 /* The host sits directly in <body>, without a size; only the card takes clicks, the backdrop
-   doesn't – so a dialog can never block the game or the tab. */
+   doesn't – so a dialog can never block the game or the tab (only choosing the save and the casino
+   games cover the screen). */
 .convoy-menu.convoy-menu-dialog-host { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 100000; pointer-events: none; }
 .convoy-menu .convoy-menu-overlay {
 	position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 100000; pointer-events: none;
@@ -120,6 +121,62 @@
 .convoy-menu .convoy-menu-owned { color: #5fd38a; }
 .convoy-menu .convoy-menu-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .convoy-menu .convoy-menu-dialog-btn { height: auto; font-size: 13px; padding: 6px 14px; line-height: 1.2; }
+
+/* choosing the save on join: over the whole screen, a card per save */
+.convoy-menu .convoy-menu-saves {
+	position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 100000; pointer-events: auto; box-sizing: border-box;
+	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 5vh 5vw;
+	background: linear-gradient(#12141a, #1f232d); /* dark: the banner is white and orange */
+	font-size: 15px; line-height: 1.4; color: #e8e8e8;
+}
+.convoy-menu .convoy-menu-saves svg { width: 20px; height: 20px; display: block; flex: none; }
+.convoy-menu .convoy-menu-saves-banner { flex: none; max-width: 100%; max-height: 26vh; margin-bottom: 12px; }
+.convoy-menu .convoy-menu-saves button { font: inherit; color: inherit; border: none; cursor: pointer; }
+.convoy-menu .convoy-menu-saves-title { font-size: 28px; font-weight: 700; color: #fff; text-align: center; margin-bottom: 18px; }
+.convoy-menu .convoy-menu-saves-cards {
+	display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; width: 100%; max-width: 1300px; min-height: 0;
+	overflow-y: auto; padding: 14px 34px 44px; margin: -14px 0 -14px; box-sizing: border-box; /* room for the glow */
+}
+.convoy-menu .convoy-menu-saves-cards::-webkit-scrollbar { width: 8px; }
+.convoy-menu .convoy-menu-saves-cards::-webkit-scrollbar-track { background: none; }
+.convoy-menu .convoy-menu-saves-cards::-webkit-scrollbar-thumb { border-radius: 4px; background: rgba(255, 255, 255, 0.25); }
+.convoy-menu .convoy-menu-save {
+	width: 290px; height: 170px; box-sizing: border-box; padding: 18px 20px; cursor: pointer;
+	display: flex; flex-direction: column; justify-content: space-between;
+	border: 2px solid rgba(255, 255, 255, 0.1); border-radius: 14px; background: rgba(255, 255, 255, 0.06);
+	transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+.convoy-menu .convoy-menu-save:hover { border-color: rgba(255, 255, 255, 0.35); transform: translateY(-3px); }
+.convoy-menu .convoy-menu-save.convoy-menu-on {
+	border-color: var(--accent); background: linear-gradient(160deg, rgba(255, 102, 0, 0.34), rgba(255, 102, 0, 0.1));
+	box-shadow: 0 10px 34px rgba(255, 102, 0, 0.22);
+}
+.convoy-menu .convoy-menu-save-head, .convoy-menu .convoy-menu-save-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.convoy-menu .convoy-menu-save-title { font-size: 20px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.convoy-menu .convoy-menu-save-rename { padding: 7px; border-radius: 8px; background: rgba(255, 255, 255, 0.1); }
+.convoy-menu .convoy-menu-save-rename:hover { background: rgba(255, 255, 255, 0.28); }
+.convoy-menu .convoy-menu-save-rename svg { width: 16px; height: 16px; }
+.convoy-menu .convoy-menu-save-money { font-size: 28px; font-weight: 700; color: #f2c14e; font-variant-numeric: tabular-nums; }
+.convoy-menu .convoy-menu-save-foot { color: rgba(255, 255, 255, 0.72); font-variant-numeric: tabular-nums; }
+.convoy-menu .convoy-menu-save-cars { display: flex; align-items: center; gap: 8px; }
+.convoy-menu .convoy-menu-save-new {
+	align-items: center; justify-content: center; gap: 10px; border-style: dashed; background: none; font-size: 17px; font-weight: 700;
+}
+.convoy-menu .convoy-menu-save-new svg { width: 36px; height: 36px; color: var(--accent); }
+.convoy-menu .convoy-menu-saves .convoy-menu-saves-play, .convoy-menu .convoy-menu-saves .convoy-menu-saves-back {
+	flex: none; min-width: 170px; padding: 13px 30px; border-radius: 12px; font-size: 19px; font-weight: 700; color: #fff;
+}
+.convoy-menu .convoy-menu-saves .convoy-menu-saves-play { background: var(--accent); }
+.convoy-menu .convoy-menu-saves .convoy-menu-saves-back { background: rgba(255, 255, 255, 0.12); }
+.convoy-menu .convoy-menu-saves-play:hover, .convoy-menu .convoy-menu-saves-back:hover { filter: brightness(1.15); }
+.convoy-menu .convoy-menu-saves-form { width: 460px; max-width: 90vw; }
+.convoy-menu .convoy-menu-save-name {
+	width: 100%; box-sizing: border-box; padding: 15px 18px; font: inherit; font-size: 22px; color: #fff; outline: none;
+	border: 2px solid rgba(255, 255, 255, 0.18); border-radius: 12px; background: rgba(255, 255, 255, 0.08); user-select: text;
+}
+.convoy-menu .convoy-menu-save-name:focus { border-color: var(--accent); }
+.convoy-menu .convoy-menu-save-problem { min-height: 21px; margin: 10px 2px 14px; color: #ff8a80; }
+.convoy-menu .convoy-menu-saves-buttons { display: flex; justify-content: center; gap: 14px; }
 
 /* a casino game: its page in a frame over the screen */
 .convoy-menu .convoy-menu-game-overlay {

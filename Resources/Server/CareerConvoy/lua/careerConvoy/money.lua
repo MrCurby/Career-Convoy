@@ -196,6 +196,21 @@ local function pay(player_id, targetQuery, amountText)
 	util.send(player_id, "convoy_payFunds", { id = id, amount = amount })
 end
 
+--- What is kept for the save `from` belongs to the save `to` from now on (see profiles.lua).
+function money.moveSave(from, to)
+	local moved = false
+	for _, transfer in pairs(transfers) do
+		for _, side in ipairs({ "fromProfile", "toProfile" }) do
+			if transfer[side] == from then
+				transfer[side], moved = to, true
+			end
+		end
+	end
+	if moved then
+		save()
+	end
+end
+
 --== Called by main.lua ========================================================
 
 -- After a restart nobody knows what was booked meanwhile: every open debit and credit is asked.

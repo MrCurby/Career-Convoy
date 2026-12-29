@@ -107,6 +107,19 @@ function payouts.lines()
 	return lines
 end
 
+--- What is kept for the save `from` belongs to the save `to` from now on (see profiles.lua).
+function payouts.moveSave(from, to)
+	local moved = false
+	for _, payout in pairs(payoutsById) do
+		if payout.profile == from then
+			payout.profile, moved = to, true
+		end
+	end
+	if moved then
+		save()
+	end
+end
+
 --== Called by main.lua ========================================================
 
 function payouts.load()

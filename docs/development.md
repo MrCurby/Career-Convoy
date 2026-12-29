@@ -62,7 +62,7 @@ tools/release_notes.sh   # notes of the next release: the pull requests since th
 tools/discord_release.sh # post a release to the Discord releases channel (release workflow)
 ```
 
-The tests mock the BeamNG and BeamMP APIs. `tests/client_test.lua` covers the career start (save profile per account) and money from `/pay` and loans. `tests/server_test.lua` covers payments, loans, settings from console and menu, saves per account, fuel prices, licenses, jobs, job levels and the server's files. `tests/config_update_test.lua` checks that server settings survive an update.
+The tests mock the BeamNG and BeamMP APIs. `tests/client_test.lua` covers the career start (choosing the save, its ID) and money from `/pay` and loans. `tests/server_test.lua` covers payments, loans, settings from console and menu, saves per account, fuel prices, licenses, jobs, job levels and the server's files. `tests/config_update_test.lua` checks that server settings survive an update.
 
 ### What gets tests
 
@@ -138,7 +138,8 @@ the client file points there.
 
 | Feature | Client | Server | UI | Messages |
 |---|---|---|---|---|
-| Joining, career start | `join.lua` | `join.lua` | – | `convoy_hello`, `convoy_config`, `convoy_careerResult` |
+| Joining, career start | `join.lua` | `join.lua` | – | `convoy_hello`, `convoy_config`, `convoy_careerResult`, `convoy_saveSwitched` |
+| Choosing the save | `saveChoice.lua`, `saves.lua` | `profiles.lua` | Menu: dialog | `convoy_careerResult` |
 | Settings | `menu.lua` | `settings.lua` (`config.lua`) | Menu: Traffic, Options | `convoy_configUpdate`, `convoy_setSetting` |
 | Players | `players.lua` | `players.lua` | Menu: Players | `convoy_status`, `convoy_players` |
 | Traffic, traffic lights | `traffic.lua` | `traffic.lua` | Menu: Traffic | `convoy_traffic`, `convoy_signals` |
@@ -206,7 +207,9 @@ One line per problem. The details are in the comment at the top of each file.
 |---|---|---|
 | Starting the career **deletes all other players' cars** | `activateCareer`, `removeAll` and the "safe list" skip remote cars | `protect.lua` |
 | One broken career module (e.g. insurance) blocks all others | Each `onCareerActive` handler runs in `xpcall` during the start | `protect.lua` |
-| The career should start by itself on join | The server sends settings, the client starts the profile in *Open World* | `join.lua` |
+| The career should start on join | The server sends settings, the player chooses a save, the client starts it (a new one in *Open World*) | `join.lua`, `saveChoice.lua` |
+| The dialog for the save must show before the career runs | BeamMP's own layout has no Career-Convoy menu, so the career layout is switched on early | `saveChoice.lua` |
+| A renamed save must keep its chips, levels and loans | The game renames the folder, so the server knows a save by its creation time (`creationDate` in `info.json`) | `saves.lua`, `profiles.lua` |
 | Joining hangs in a loading screen | Released after 60 s, result reported to the server | `join.lua` |
 | BeamNG 0.40 sometimes lands in the main menu after joining | Switches back to the driving screen once | `welcome.lua` |
 | Cars the career hides or shows (garage, dealer, traffic reserve) look different for others | Each client reports its cars' visibility every second, the server passes changes on | `vehicles.lua` |
@@ -302,8 +305,10 @@ Every job type levels on its own: towing level 8 doesn't help in a new job type,
 Client                                    Server
   map loaded ── convoy_hello ──────────────────▶
              ◀── convoy_config + convoy_vehicleStates ── (settings, traffic share)
+  player chooses a save (saveChoice.lua)
   start career (protected)
-  ── convoy_careerResult {ok} ─────────────────▶
+  a new save is saved once, so it has its ID
+  ── convoy_careerResult {ok, saveId} ─────────▶ data of username + save ID
   own cars: visible, traffic ── convoy_vehicleReport (every second) ─▶ to all other players
 ```
 
@@ -484,4 +489,4 @@ Tested with BeamNG.drive 0.40.5, BeamMP 4.23.1 and BeamMP-Server 3.9.3 (Linux).
 
 - Every game function the mod touches is checked on start. One missing after a BeamNG update? The log names it, the rest keeps running.
 - Clean re-join after a lost connection.
-- <img src="icons/status-done.svg" width="16" height="16" alt="tested"> Save safety: one profile per account, the same account never twice at once.
+- <img src="icons/status-done.svg" width="16" height="16" alt="tested"> Save safety: one username per account, server data per save, the same account never twice at once.

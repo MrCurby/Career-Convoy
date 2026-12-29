@@ -28,16 +28,6 @@ local function games()
 	return util.extension("careerConvoy_casinoGames")
 end
 
--- A text from the page, sent percent-encoded (app.js): "a%20b" -> "a b".
-local function decodedText(text)
-	if type(text) ~= "string" then
-		return ""
-	end
-	return (text:gsub("%%(%x%x)", function(code)
-		return string.char(tonumber(code, 16))
-	end))
-end
-
 --- Step up to the table: the page opens and asks the server for the lobbies.
 function poker.open()
 	util.send("convoy_pokerOpen", {})
@@ -49,7 +39,7 @@ end
 --- (`value`: the bet to raise to), allIn.
 function poker.uiAction(action, value, text)
 	if action == "create" then
-		local settings = util.decode(decodedText(text))
+		local settings = util.decode(util.decodedText(text))
 		if type(settings) == "table" then
 			util.send("convoy_pokerCreate", {
 				name = settings.name,
@@ -61,7 +51,7 @@ function poker.uiAction(action, value, text)
 			})
 		end
 	elseif action == "join" and tonumber(value) then
-		util.send("convoy_pokerJoin", { lobby = tonumber(value), password = decodedText(text) })
+		util.send("convoy_pokerJoin", { lobby = tonumber(value), password = util.decodedText(text) })
 	elseif MESSAGES[action] then
 		util.send(MESSAGES[action], {})
 	elseif MOVES[action] then

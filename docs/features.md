@@ -25,7 +25,7 @@ Everything you see and use in the game. All game texts are in English.
 
 ## Joining
 
-Join, and your career **starts by itself**: your own save, or a new *Open World* save on your first visit. Your friends' cars stay safe while it loads (without the mod, the game would delete them).
+Join and **choose your save**: any of your career saves on this map, or **New save** (*Open World*). The pencil renames one. The save you played last on this server is already picked. To change it later, join again. Guests always play the save of their guest name, and server owners can turn the choice off (`client.chooseSave`). Your friends' cars stay safe while it loads (without the mod, the game would delete them).
 
 Important stuff (career loaded, start failed, wrong version, money sent to you) pops up as a message or dialog, not just in the chat. If the career isn't up after 60 seconds, the loading screen lets you go anyway and the server gets told. No getting stuck.
 
@@ -275,7 +275,7 @@ Every job gives **XP**, and enough XP gets you the next **level** (up to 10). Ea
 - **More pay:** +5 % per level above 1. Everyone sees their own pay.
 - **XP:** harder jobs give more (40, 70, 110, 160). Damage costs XP like it costs pay. Jobs two or more kinds below your best give half, so easy ones are left for beginners.
 - The game's own career XP grows too (BeamXP and the Commercial branch).
-- Your level is kept by the server, per server. A new save keeps it; the server owner can reset it (`convoy levels reset <name>`).
+- Your level is kept by the server, per server and per save. A new save starts at level 1; the server owner can reset it (`convoy levels reset <name>`).
 
 ## Taxi jobs
 

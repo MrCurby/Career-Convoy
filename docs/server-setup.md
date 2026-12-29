@@ -155,14 +155,16 @@ Start the server. Players get the matching client mod on their next join.
 
 ## Save games
 
-Every player has their **own career save on their own PC**. The server picks the profile name:
+Every player has their **own career saves on their own PC** and chooses one on join (`client.chooseSave`, on by default). Each player also has a default save, named after their username on the server:
 
 - **With a BeamMP account:** remembered on first join (`config/profiles.json`). Renaming the account keeps the save.
 - **As a guest:** tied to the guest name. Guests see a notice when they join.
 - **The same account twice at once** is refused, so two games never write into one save.
-- `client.saveSuffix` is added to the name, e.g. `_myserver` for a separate save per server.
+- `client.saveSuffix` is added to the name of the default save, e.g. `_myserver` for a separate one per server. Other saves don't get it.
 
-Saves are in the player's BeamNG user folder under `settings/cloud/saves/<profile>`.
+What the server keeps (job levels, licenses, loans, chips, open payments) belongs to **one save of one player**: `<username>:<time the save was created>`. Renaming a save changes nothing. Data from before players could choose moves to the default save the next time it starts; back up `config/` before you update if you may want to go back.
+
+Saves are in the player's BeamNG user folder under `settings/cloud/saves/<save>`.
 
 ## Switching from Mileage
 

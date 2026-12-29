@@ -95,6 +95,13 @@ function licenses.send(player_id, note)
 	util.send(player_id, "convoy_licenses", { list = list, message = note })
 end
 
+--- What is kept for the save `from` belongs to the save `to` from now on (see profiles.lua).
+function licenses.moveSave(from, to)
+	if util.moveKey(owned, from, to) then
+		save()
+	end
+end
+
 --== Called by main.lua ========================================================
 
 function licenses.load()

@@ -13,7 +13,7 @@ local util = require("careerConvoy.util")
 local players = {}
 
 -- player_id -> {name, joined (has received settings), careerActive, startFailed,
---               account (BeamMP ID or nil), guest, profile, status, jobTypes, lastPaymentAt,
+--               account (BeamMP ID or nil), guest, username, profile (once the career runs), status, jobTypes, lastPaymentAt,
 --               lastTimeControl, lastSetting}
 local byId = {}
 players.byId = byId

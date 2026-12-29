@@ -44,7 +44,7 @@ Without these the career breaks or acts weird on a server.
 
 | | What it does | Can be turned off? |
 |---|---|---|
-| <img src="docs/icons/save.svg" width="20" height="20" alt=""> **Career starts on join, own save** | Your career loads by itself. Each player has their own save, tied to their BeamMP account, so renaming the account keeps it. | No (core of the mod) |
+| <img src="docs/icons/save.svg" width="20" height="20" alt=""> **Career on join, your own saves** | Choose one of your saves or start a new one. The server ties its data to your BeamMP account and the save, so renaming either keeps it. | No (core of the mod) |
 | <img src="docs/icons/shield.svg" width="20" height="20" alt=""> **Safe career start** | Loading your career doesn't delete your friends' cars anymore, and the garage doesn't make duplicate cars. | No |
 | <img src="docs/icons/traffic-light.svg" width="20" height="20" alt=""> **Same world for everyone** | Same time of day, same traffic lights. Cars the career or traffic hides or shows are hidden or shown for everyone, so nobody drives through a car only the other one sees. | Time and traffic lights: yes |
 | <img src="docs/icons/car.svg" width="20" height="20" alt=""> **Cars look the same for everyone** | Trailers stay coupled. Your traffic doesn't spawn on top of others, and their cars don't blow up anymore when someone opens a menu. | No |
@@ -88,7 +88,7 @@ The mod only runs on a Career-Convoy server (BeamMP only loads it there). While 
 
 What stays after you leave:
 
-- **Your save**, a normal career save in your BeamNG user folder, named after your BeamMP account.
+- **Your saves**, normal career saves in your BeamNG user folder.
 - **The Career-Convoy apps in your UI** (you can remove them). Removed Mileage boxes stay removed.
 - **A small file**, `settings/careerConvoy/state.json`, for choices like "Don't show again".
 
@@ -131,10 +131,10 @@ Server owners: settings move to new defaults by themselves on updates, and `./se
 ### For players
 
 1. Join a server with Career-Convoy.
-2. Wait for the career to load. You land in your own save.
+2. Choose a save, or start a new one, and wait for the career to load.
 3. Open the menu with the **steering-wheel tab** at the right edge, or **F7**.
 
-That's it. Your save is in your BeamNG user folder, under a profile named after your BeamMP account.
+That's it. Your saves are in your BeamNG user folder.
 
 ### For server owners
 

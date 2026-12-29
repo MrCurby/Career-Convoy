@@ -12,7 +12,7 @@
 --   util         shared helpers: log, JSON, files, messages to players
 --   config       the settings (DEFAULTS) and how they survive updates
 --   players      who is on the server, the player list (Players tab, name tags)
---   profiles     a fixed save (profile) per BeamMP account
+--   profiles     a fixed username per BeamMP account, and which save each player plays
 --   bookings     money the server has a player's client book, exactly once (loans, chips)
 --   settings     the settings each player gets, and changing them live (console, menu)
 --   join         a player joins, gets the settings and starts the career
@@ -53,7 +53,8 @@
 -- FILES (Resources/Server/CareerConvoy/config/)
 --   config.json      settings (see config.lua) + the defaults the file was written with
 --                    (_defaults; for automatic updates)
---   profiles.json    BeamMP account ID -> profile name
+--   profiles.json    BeamMP account ID -> username
+--                    (a profile in the files below is "<username>:<save ID>", see profiles.lua)
 --   fuelprices.json  station discounts from fuel deliveries (station -> fuel -> %)
 --   payouts.json     pay of finished jobs the player's client hasn't confirmed yet
 --   transfers.json   money transfers between players that aren't finished yet

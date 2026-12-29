@@ -30,7 +30,7 @@ Type them into the server console, or send them with `./server.sh cmd "..."`.
 | `convoy jobs` | Jobs and who took them |
 | `convoy jobs reset` | Drop all jobs (new ones follow) |
 | `convoy levels` | Everyone's job levels |
-| `convoy levels reset <name>` | A player's job levels back to 1 (player on the server, or a profile name) |
+| `convoy levels reset <name>` | A player's job levels back to 1 (player on the server, or a save as `convoy levels` lists it) |
 | `convoy players` | Players and their career status |
 | `convoy reload` | Reload `config.json` from disk |
 
@@ -44,7 +44,8 @@ The file is `Resources/Server/CareerConvoy/config/config.json`, created on first
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `client.saveSuffix` | `""` | Added to the profile name, e.g. `_myserver` for a separate save per server |
+| `client.chooseSave` | `true` | Players choose their save on join. Off: always their default save |
+| `client.saveSuffix` | `""` | Added to the name of the default save, e.g. `_myserver` for a separate one per server |
 | `server.kickOnFailedStart` | `false` | Kick a player whose career won't start |
 
 ### Traffic

@@ -93,6 +93,15 @@ function util.checkedText(value, maxLength)
 	return value:sub(1, maxLength)
 end
 
+--- Moves an entry of a table to another key, unless there is one already. Returns true if it moved.
+function util.moveKey(entries, from, to)
+	if entries[from] == nil or entries[to] ~= nil then
+		return false
+	end
+	entries[to], entries[from] = entries[from], nil
+	return true
+end
+
 -- A number from a client between `low` and `high`, or `default` when it is none.
 function util.checkedNumber(value, low, high, default)
 	local number = tonumber(value)

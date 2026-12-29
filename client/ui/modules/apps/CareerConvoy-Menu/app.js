@@ -52,16 +52,16 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 	// BeamNG may throw an app away without ending it (e.g. it rebuilds the UI a few times while
 	// joining a server): its scope lives on and still gets every guihook, and its dialog host on
 	// <body> stays: a dialog came twice and had to be closed twice. So an app that is no
-	// longer on the page ends itself ($destroy cleans up), at once when a guihook comes (onHook)
-	// and every second.
+	// longer on the page ends itself ($destroy cleans up; looked at every second) and until then
+	// ignores guihooks (onHook). It must not end itself during a guihook: that breaks Angular's
+	// $broadcast, and the apps after it never get the message.
 	function alive() {
 		try {
 			if (document.documentElement.contains($element[0])) return true;
 		} catch (error) { return true; }
-		if (!$scope.$$destroyed) $scope.$destroy();
 		return false;
 	}
-	var aliveTimer = setInterval(alive, 1000);
+	var aliveTimer = setInterval(function () { if (!alive()) $scope.$destroy(); }, 1000);
 	$scope.$on('$destroy', function () { clearInterval(aliveTimer); });
 	function onHook(name, handler) {
 		$scope.$on(name, function (event, data) { if (alive()) handler(event, data); });
@@ -120,6 +120,17 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 		try { window.localStorage.setItem(TAB_KEY, tab); } catch (error) {}
 	};
 
+	// A text field has the keyboard (setCEFTyping, as the game's own text fields do), so typing
+	// doesn't drive the car.
+	var keyboardTaken = false;
+	function setTyping(typing) {
+		if (keyboardTaken === typing) return;
+		keyboardTaken = typing;
+		bngApi.engineLua('setCEFTyping(' + typing + ')');
+	}
+	$scope.setTyping = setTyping;
+	$scope.$on('$destroy', function () { setTyping(false); });
+
 	// Dialog (guihook "CareerConvoyDialog" from welcome.lua): welcome or a message from the server
 	$scope.dialog = null;
 	// Attach the dialog host to <body> (Angular bindings are kept) and remove it again when the
@@ -152,6 +163,7 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 	onHook('CareerConvoyDialog', function (event, data) {
 		$scope.$evalAsync(function () {
 			$scope.dialog = data || null;
+			showSaves();
 			if (!$scope.dialog) return;
 			try {
 				window.dispatchEvent(new CustomEvent("careerConvoyDialogShown", {detail: {from: me, kind: $scope.dialog.kind}}));
@@ -181,12 +193,6 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 	var gameState = null;
 	var guideSeen = false;
 	var gameVolume = 'loud';
-	var gameTyping = false;
-	function setGameTyping(typing) {
-		if (gameTyping === typing) return;
-		gameTyping = typing;
-		bngApi.engineLua('setCEFTyping(' + typing + ')');
-	}
 	function gameFrame() {
 		return (dialogHost || $element[0]).querySelector('.convoy-menu-game');
 	}
@@ -199,7 +205,7 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 			if (!data || !/^[a-z]+$/.test(String(data.game))) {
 				$scope.game = null;
 				gameState = null;
-				setGameTyping(false);
+				setTyping(false);
 				return;
 			}
 			if ($scope.game !== data.game) {
@@ -226,7 +232,7 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 		}
 		else if (message.type === 'close') call = 'uiClose()';
 		if (call) bngApi.engineLua('if careerConvoy_' + $scope.game + ' then careerConvoy_' + $scope.game + '.' + call + ' end');
-		if (message.type === 'typing') setGameTyping(message.typing === true);
+		if (message.type === 'typing') setTyping(message.typing === true);
 		if (message.type === 'guideSeen') bngApi.engineLua('if careerConvoy_casinoGames then careerConvoy_casinoGames.uiGuideSeen(' + JSON.stringify($scope.game) + ') end');
 		if (message.type === 'volume' && /^(loud|quiet|off)$/.test(String(message.volume))) {
 			gameVolume = message.volume;
@@ -236,7 +242,7 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 	window.addEventListener('message', onGameMessage);
 	$scope.$on('$destroy', function () {
 		window.removeEventListener('message', onGameMessage);
-		setGameTyping(false);
+		setTyping(false);
 	});
 
 	// The casino's jukebox (jukebox.lua): its music plays here, so it goes on with the jukebox
@@ -346,6 +352,63 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 		if (music) music.context.close();
 		music = null;
 	});
+
+	// choosing the save on join (saveChoice.lua): the list, or a form with a name (a new save, or
+	// another name for one). Lua sends the dialog again after a rename, or with a message when the
+	// name doesn't work: then the form stays as it is.
+	$scope.saveForm = {mode: 'list', selected: null, folder: null, name: ''};
+	function saveChoice(command) {
+		bngApi.engineLua('if careerConvoy_saveChoice then careerConvoy_saveChoice.' + command + ' end');
+	}
+	function luaText(text) { return '"' + encodeURIComponent(String(text)) + '"'; }
+	function showSaves() {
+		var saves = $scope.dialog && $scope.dialog.saves;
+		if (!saves) {
+			if ($scope.saveForm.mode !== 'list') setTyping(false);
+			$scope.saveForm.mode = 'list';
+			return;
+		}
+		saveChoice('uiShown()');
+		if (saves.message && $scope.saveForm.mode !== 'list') return;
+		setTyping(false);
+		$scope.saveForm.selected = saves.selected;
+		if ($scope.hasSaves()) $scope.saveForm.mode = 'list';
+		else $scope.newSave();
+	}
+	$scope.hasSaves = function () {
+		var saves = $scope.dialog && $scope.dialog.saves;
+		return !!(saves && saves.list && saves.list.length);
+	};
+	function openSaveForm(mode, folder, name) {
+		$scope.dialog.saves.message = null;
+		$scope.saveForm.mode = mode;
+		$scope.saveForm.folder = folder;
+		$scope.saveForm.name = name;
+	}
+	$scope.newSave = function () { openSaveForm('new', null, $scope.dialog.saves.newName); };
+	$scope.renameSave = function (save, event) {
+		event.stopPropagation();
+		openSaveForm('rename', save.folder, save.name);
+	};
+	$scope.closeSaveForm = function () {
+		setTyping(false);
+		$scope.saveForm.mode = 'list';
+	};
+	$scope.confirmSaveForm = function () {
+		var form = $scope.saveForm;
+		if (form.mode === 'new') saveChoice('uiCreate(' + luaText(form.name) + ')');
+		else saveChoice('uiRename(' + luaText(form.folder) + ', ' + luaText(form.name) + ')');
+	};
+	$scope.playSave = function () { saveChoice('uiPlay(' + luaText($scope.saveForm.selected) + ')'); };
+	$scope.saveMoney = function (save) { return '$' + Number(save.money).toLocaleString('en-US'); };
+	$scope.saveCars = function (save) { return save.cars + (save.cars === 1 ? ' car' : ' cars'); };
+	// the day it was last played, DD-MM-YYYY in the player's time zone (the save has it in UTC)
+	$scope.saveDate = function (save) {
+		var date = new Date(save.date);
+		if (isNaN(date)) return '';
+		function twoDigits(number) { return ('0' + number).slice(-2); }
+		return twoDigits(date.getDate()) + '-' + twoDigits(date.getMonth() + 1) + '-' + date.getFullYear();
+	};
 
 	// license shop (licenses.lua): "Buy" next to a license; the dialog stays open and Lua updates it
 	$scope.buy = function (item) {

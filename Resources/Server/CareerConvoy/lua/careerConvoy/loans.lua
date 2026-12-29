@@ -137,6 +137,13 @@ local function chargeRate(player_id, profile, account)
 	loans.send(player_id)
 end
 
+--- What is kept for the save `from` belongs to the save `to` from now on (see profiles.lua).
+function loans.moveSave(from, to)
+	if util.moveKey(accounts, from, to) then
+		save()
+	end
+end
+
 --== Called by main.lua ========================================================
 
 function loans.load()

@@ -27,6 +27,7 @@
 --   players        Players tab (navigate, watch, teleport), status on name tags
 --   fuel           shared fuel prices; fuel deliveries make stations cheaper for everyone
 --   welcome        welcome dialog on join (with "Don't show again")
+--   saves          the career saves on this PC: list, rename, which one is running
 --   saveChoice     choosing the save on join, before the career starts
 --   licenses       the license office: a career marker on the map, its card opens the shop
 --   nodeGrabber    node grabber in the career also in a vehicle / free camera
@@ -100,6 +101,7 @@ loadPersistent("careerConvoy/menu")
 loadPersistent("careerConvoy/players")
 loadPersistent("careerConvoy/fuel")
 loadPersistent("careerConvoy/welcome")
+loadPersistent("careerConvoy/saves")
 loadPersistent("careerConvoy/saveChoice")
 loadPersistent("careerConvoy/licenses")
 loadPersistent("careerConvoy/nodeGrabber")
