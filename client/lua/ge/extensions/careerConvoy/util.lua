@@ -99,6 +99,16 @@ function util.writeSaveFile(savePath, file, data, tag)
 	end
 end
 
+--- A text from a UI page, sent percent-encoded (app.js): "a%20b" -> "a b".
+function util.decodedText(text)
+	if type(text) ~= "string" then
+		return ""
+	end
+	return (text:gsub("%%(%x%x)", function(code)
+		return string.char(tonumber(code, 16))
+	end))
+end
+
 -- true while we are on a BeamMP server.
 function util.isMP()
 	local net = rawget(_G, "MPCoreNetwork")

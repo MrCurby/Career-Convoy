@@ -363,16 +363,16 @@ check(#dropped == 0 and lastChat(5):find("test") ~= nil, "failed start: notice i
 
 --== Save per account ==
 check(
-	lastTo(0, "convoy_config").profileBase == "anna" and lastTo(0, "convoy_config").isGuest == false,
-	"profile from the name on the first join"
+	lastTo(0, "convoy_config").username == "anna" and lastTo(0, "convoy_config").isGuest == false,
+	"username from the name on the first join"
 )
 local profiles = json.decode(assert(io.open(profilesFile)):read("*a"))
-check(profiles["1000"] == "anna", "mapping account -> profile saved")
--- Anna renames their account and comes back: same account -> same profile
+check(profiles["1000"] == "anna", "mapping account -> username saved")
+-- Anna renames their account and comes back: same account -> same username
 connected[0] = false
 onPlayerDisconnect(0)
 join(0, "Anna_Neu", 1000)
-check(lastTo(0, "convoy_config").profileBase == "anna", "renaming keeps the save")
+check(lastTo(0, "convoy_config").username == "anna", "renaming keeps the save")
 check(lastChat(0):find("save anna") ~= nil, "confirmation as a notification")
 -- the same account a second time at once
 connected[7] = true
@@ -388,8 +388,8 @@ onPlayerDisconnect(7)
 guests[8] = true
 join(8, "guest4711", false)
 check(
-	lastTo(8, "convoy_config").isGuest == true and lastTo(8, "convoy_config").profileBase == "guest4711",
-	"guest profile from the guest name"
+	lastTo(8, "convoy_config").isGuest == true and lastTo(8, "convoy_config").username == "guest4711",
+	"guest username from the guest name"
 )
 check(lastDialog(8) and lastDialog(8).title:find("guest"), "guest gets a notice dialog")
 connected[8] = false
@@ -1053,7 +1053,7 @@ do
 		local file = io.open(chipsFile)
 		local text = file:read("*a")
 		file:close()
-		return json.decode(text).profiles.lena
+		return json.decode(text).profiles.lisa
 	end
 	local function machine23()
 		return lastTo(23, "convoy_slots")
@@ -1075,7 +1075,7 @@ do
 	end
 	check(paid / spins > 0.94 and paid / spins < 0.96, "slots: the machine pays back 94 to 96 % (" .. paid / spins .. ")")
 
-	join(23, "Lena")
+	join(23, "Lisa")
 	convoy_chipsBuy(23, json.encode({ chips = 20000 }))
 	convoy_chipBooked(23, json.encode({ id = lastTo(23, "convoy_chipBook").id, ok = true }))
 	convoy_slotsOpen(23, "{}")
@@ -2135,6 +2135,91 @@ do
 			and stored.profiles.ben.tow.stats.done > 20,
 		"progress.json keeps XP, stats and the last 20 jobs"
 	)
+end
+
+--== Choosing a save: what the server keeps belongs to username + save ID ==
+do
+	local FIRST, SECOND = "2026-10-20T11:27:07Z", "2026-11-07T15:30:15Z"
+	local function start(id, name, result, account)
+		connected[id] = true
+		names[id], accounts[id] = name, account or 1000 + id
+		onPlayerJoin(id)
+		convoy_hello(id, json.encode({ version = VERSION }))
+		result.ok = true
+		convoy_careerResult(id, json.encode(result))
+	end
+	local function leaveServer(id)
+		connected[id] = false
+		onPlayerDisconnect(id)
+	end
+	local function stored(path)
+		local file = assert(io.open(path))
+		local text = file:read("*a")
+		file:close()
+		return json.decode(text).profiles
+	end
+	local function buyChips(id, count)
+		convoy_chipsBuy(id, json.encode({ chips = count }))
+		convoy_chipBooked(id, json.encode({ id = lastTo(id, "convoy_chipBook").id, ok = true }))
+	end
+	local function chipsOf(id)
+		convoy_chipsRequest(id, "")
+		return lastTo(id, "convoy_chips").chips
+	end
+
+	-- data from before there were save IDs, with a loan whose money is not booked yet
+	start(40, "Olga", {})
+	buyChips(40, 50)
+	convoy_loanTake(40, json.encode({ step = 1, hours = 5 }))
+	local loanBooking = lastTo(40, "convoy_loanBook").id
+	check(stored(chipsFile).olga.chips == 50, "saves: without a save ID the username is the key")
+	leaveServer(40)
+
+	local loanMessages = countTo(40, "convoy_loanBook")
+	start(40, "Olga", { saveId = SECOND, isDefault = false })
+	convoy_tick()
+	check(
+		chipsOf(40) == 0 and stored(chipsFile).olga.chips == 50 and countTo(40, "convoy_loanBook") == loanMessages,
+		"saves: another save gets nothing of the old data"
+	)
+	buyChips(40, 7)
+	leaveServer(40)
+
+	start(40, "Olga", { saveId = FIRST, isDefault = true })
+	convoy_tick()
+	check(chipsOf(40) == 50 and stored(chipsFile).olga == nil, "saves: the old data moves to the default save")
+	check(
+		stored(loansFile).olga == nil
+			and stored(loansFile)["olga:" .. FIRST].loan ~= nil
+			and countTo(40, "convoy_loanBook") == loanMessages + 1
+			and lastTo(40, "convoy_loanBook").id == loanBooking,
+		"saves: the loan and its open booking move along, with the same ID"
+	)
+	leaveServer(40)
+	start(40, "Olga", { saveId = SECOND, isDefault = true })
+	check(chipsOf(40) == 7 and stored(chipsFile)["olga:" .. FIRST].chips == 50, "saves: each save keeps its own chips")
+
+	-- another save in the running game
+	convoy_careerResult(40, json.encode({ ok = true, saveId = FIRST }))
+	check(dropped[#dropped] == 40 and chipsOf(40) == 7, "saves: a second save in one visit is refused")
+	leaveServer(40)
+
+	-- nobody gets at the data of someone else
+	start(41, "Ol_ga", { saveId = FIRST, isDefault = true })
+	check(lastTo(41, "convoy_config").username == "olga2" and chipsOf(41) == 0, "saves: a taken username gets a number")
+	leaveServer(41)
+	start(41, "Ol_ga", { saveId = "x:olga:" .. FIRST, isDefault = true })
+	check(chipsOf(41) == 0 and stored(chipsFile)["olga:" .. FIRST].chips == 50, "saves: a made-up save ID is ignored")
+	leaveServer(41)
+
+	-- before the career runs there is no save yet: nothing can be bought
+	connected[42] = true
+	names[42], accounts[42] = "Uwe", 1042
+	onPlayerJoin(42)
+	convoy_careerResult(42, json.encode({ ok = true, saveId = FIRST }))
+	convoy_chipsBuy(42, json.encode({ chips = 5 }))
+	check(lastTo(42, "convoy_chipBook") == nil, "saves: no career without convoy_hello")
+	leaveServer(42)
 end
 
 --== Config was saved and is valid JSON ==

@@ -252,6 +252,13 @@ function levels.describe()
 	return "Job levels:\n" .. table.concat(lines, "\n")
 end
 
+--- What is kept for the save `from` belongs to the save `to` from now on (see profiles.lua).
+function levels.moveSave(from, to)
+	if util.moveKey(progress, from, to) then
+		save()
+	end
+end
+
 --== Called by main.lua ========================================================
 
 function levels.load()

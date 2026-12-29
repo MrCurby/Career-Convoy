@@ -89,6 +89,13 @@ function purchases.start(player_id, kind, item, name, price)
 	return true
 end
 
+--- What is kept for the save `from` belongs to the save `to` from now on (see profiles.lua).
+function purchases.moveSave(from, to)
+	if util.moveKey(open, from, to) then
+		save()
+	end
+end
+
 --== Called by main.lua ========================================================
 
 function purchases.load()

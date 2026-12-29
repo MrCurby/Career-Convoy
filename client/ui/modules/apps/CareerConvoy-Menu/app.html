@@ -139,7 +139,7 @@
 	     the menu is collapsed. Text is only inserted as text (no HTML). -->
 	<!-- The host is attached to <body> on start (app.js), so the app frame can't clip or move the
 	     dialog (0.8.2: an invisible dialog blocked the tab). -->
-	<div class="convoy-menu convoy-menu-dialog-host" id="careerConvoyDialogHost"><div class="convoy-menu-overlay" ng-if="dialog">
+	<div class="convoy-menu convoy-menu-dialog-host" id="careerConvoyDialogHost"><div class="convoy-menu-overlay" ng-if="dialog && !dialog.saves">
 		<div class="convoy-menu-dialog" ng-class="{'convoy-menu-dialog-warn': dialog.warning}">
 			<div class="convoy-menu-dialog-title" ng-bind="dialog.title"></div>
 			<div class="convoy-menu-dialog-text" ng-if="dialog.intro" ng-bind="dialog.intro"></div>
@@ -186,6 +186,39 @@
 			<div class="convoy-menu-dialog-buttons">
 				<button class="convoy-menu-btn convoy-menu-dialog-btn" ng-repeat="button in dialog.buttons" ng-class="{'convoy-menu-on': button.primary}"
 					ng-click="dialogButton(button)" ng-bind="button.label"></button>
+			</div>
+		</div>
+	</div>
+	<!-- choosing the save on join (saveChoice.lua), over the whole screen: a card per save, or a form for a name -->
+	<div class="convoy-menu-saves" ng-if="dialog.saves">
+		<img class="convoy-menu-saves-banner" src="/ui/careerConvoy/banner.webp" alt="Career Convoy">
+		<div class="convoy-menu-saves-cards" ng-if="saveForm.mode === 'list'">
+			<div class="convoy-menu-save" ng-repeat="save in dialog.saves.list" ng-class="{'convoy-menu-on': saveForm.selected === save.folder}"
+				ng-click="saveForm.selected = save.folder" ng-dblclick="playSave()">
+				<div class="convoy-menu-save-head">
+					<span class="convoy-menu-save-title" ng-bind="save.name"></span>
+					<button class="convoy-menu-save-rename" title="Rename" ng-click="renameSave(save, $event)" ng-dblclick="$event.stopPropagation()"><svg aria-hidden="true"><use href="#convoy-icon-edit"/></svg></button>
+				</div>
+				<div class="convoy-menu-save-money" ng-bind="saveMoney(save)"></div>
+				<div class="convoy-menu-save-foot">
+					<span class="convoy-menu-save-cars"><svg aria-hidden="true"><use href="#convoy-icon-car"/></svg><span ng-bind="saveCars(save)"></span></span>
+					<span ng-bind="saveDate(save)"></span>
+				</div>
+			</div>
+			<div class="convoy-menu-save convoy-menu-save-new" ng-click="newSave()">
+				<svg aria-hidden="true"><use href="#convoy-icon-plus"/></svg>
+				<span>New save</span>
+			</div>
+		</div>
+		<button class="convoy-menu-saves-play" ng-if="saveForm.mode === 'list'" ng-click="playSave()">Play</button>
+		<div class="convoy-menu-saves-form" ng-if="saveForm.mode !== 'list'">
+			<div class="convoy-menu-saves-title" ng-bind="saveForm.mode === 'new' ? 'New save' : 'Rename save'"></div>
+			<input class="convoy-menu-save-name" type="text" maxlength="32" placeholder="Name" aria-label="Name" ng-model="saveForm.name"
+				ng-focus="setTyping(true)" ng-blur="setTyping(false)" ng-keydown="$event.keyCode === 13 && confirmSaveForm()">
+			<div class="convoy-menu-save-problem" ng-bind="dialog.saves.message"></div>
+			<div class="convoy-menu-saves-buttons">
+				<button class="convoy-menu-saves-back" ng-if="hasSaves()" ng-click="closeSaveForm()">Back</button>
+				<button class="convoy-menu-saves-play" ng-click="confirmSaveForm()" ng-bind="saveForm.mode === 'new' ? 'Create' : 'Rename'"></button>
 			</div>
 		</div>
 	</div>

@@ -134,6 +134,13 @@ local function book(profile, amount, label, count)
 	bookings.send(profile, BOOK, id, booking)
 end
 
+--- What is kept for the save `from` belongs to the save `to` from now on (see profiles.lua).
+function chips.moveSave(from, to)
+	if util.moveKey(accounts, from, to) then
+		save()
+	end
+end
+
 --== Called by main.lua ========================================================
 
 function chips.load()

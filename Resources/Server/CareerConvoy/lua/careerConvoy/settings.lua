@@ -50,7 +50,7 @@ function settings.forPlayer(player_id)
 	playerSettings.serverVersion = util.VERSION
 	local entry = players.byId[player_id]
 	if entry then
-		playerSettings.profileBase = entry.profile
+		playerSettings.username = entry.username
 		playerSettings.isGuest = entry.guest
 	end
 	playerSettings.ui = {

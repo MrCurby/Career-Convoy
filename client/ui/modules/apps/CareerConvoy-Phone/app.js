@@ -196,16 +196,16 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 	// BeamNG may throw an app away without ending it (e.g. it rebuilds the UI a few times while
 	// joining a server): its scope lives on and still gets every guihook, and its phone on <body>
 	// stays: F4 opened two phones, and closing one left the other. So an app that is no
-	// longer on the page ends itself ($destroy cleans up), at once when a guihook comes (onHook)
-	// and every second.
+	// longer on the page ends itself ($destroy cleans up; looked at every second) and until then
+	// ignores guihooks (onHook). It must not end itself during a guihook: that breaks Angular's
+	// $broadcast, and the apps after it never get the message.
 	function alive() {
 		try {
 			if (document.documentElement.contains($element[0])) return true;
 		} catch (error) { return true; }
-		if (!$scope.$$destroyed) $scope.$destroy();
 		return false;
 	}
-	var aliveTimer = setInterval(alive, 1000);
+	var aliveTimer = setInterval(function () { if (!alive()) $scope.$destroy(); }, 1000);
 	$scope.$on('$destroy', function () { clearInterval(aliveTimer); });
 	function onHook(name, handler) {
 		$scope.$on(name, function (event, data) { if (alive()) handler(event, data); });

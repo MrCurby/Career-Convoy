@@ -2,24 +2,29 @@
 --
 -- Flow:
 --   1. map loaded (onWorldReadyState 2)       -> convoy_hello to the server
---   2. server sends the settings (convoy_config)  -> start the career:
---        profile = profileBase from the server (fixed per BeamMP account, see the server's
---        profiles.json) + client.saveSuffix. Without a profileBase: the BeamMP name.
+--   2. server sends the settings (convoy_config)  -> the player chooses a save (saveChoice.lua;
+--      guests, and everyone with client.chooseSave = false, get the default save), then start the
+--      career:
+--        default save = username from the server (fixed per BeamMP account, see the server's
+--        profiles.json) + client.saveSuffix. Without a username: the BeamMP name.
 --        Start mode "freshStart" (open world, no single-player tutorial in a shared
 --        world); protected by careerConvoy_protect (otherwise remote cars get
 --        deleted)
 --      Also: apply game settings from the server (simple vehicles) and lock the console /
 --      world editor; the player's own values are restored when leaving.
 --
---   3. wait until career_career.isActive() and the loading screens are gone
---        -> convoy_careerResult {ok = true}
+--   3. wait until career_career.isActive() and the loading screens are gone, and until the save
+--      has its ID (a new one is saved once for that, see saves.lua)
+--        -> convoy_careerResult {ok = true, saveName, saveId, isDefault}
+--      Loading another save later is not allowed: convoy_saveSwitched, the server drops the player.
 --      If the start hangs, the loading screens are released after JOIN_TIMEOUT and the
 --      error is reported to the server (instead of being stuck in a loading screen forever).
 --
 -- Important: createOrLoadCareerAndStart(name, saveFolder, startingOptions) – the third parameter
 -- is a table. A boolean is silently ignored.
 --
--- Messages: the server's join.lua (convoy_hello, convoy_config, convoy_careerResult) and settings.lua
+-- Messages: the server's join.lua (convoy_hello, convoy_config, convoy_careerResult,
+-- convoy_saveSwitched) and settings.lua
 -- (convoy_configUpdate: convoy set client.* or the menu).
 
 local join = {}
@@ -28,16 +33,20 @@ local util
 
 local JOIN_TIMEOUT = 60
 local CAREER_WAIT_TIMEOUT = 30
+local SAVE_ID_TIMEOUT = 30
+local SAVE_ID_INTERVAL = 0.5 -- s between looking for the ID of a new save
 local CAREER_SCREENS = { "careerActivate", "careerVehicles" }
 
 local config = nil
 local helloSent = false
 local started = false
 local waiting = nil -- {since}: settings received, career_career not loaded yet
+local choosing = false -- the save dialog is open
 local starting = nil -- {since}: start in progress
+local identifying = nil -- {since, lookAt}: the career runs, its save has no ID yet
 local reported = false
 local readyOk = false -- career start reported as successful (loading screens gone)
-local currentProfile = nil
+local currentSave = nil -- the running save, see saves.current
 
 function join.getConfig()
 	return config
@@ -162,6 +171,19 @@ local function releaseCareerScreens()
 	end
 end
 
+-- The name of the account's save. The server gives the username per BeamMP account (it stays the
+-- same when renamed). Without one (the server doesn't know the player yet): the BeamMP name.
+local function username()
+	return type(config.username) == "string" and config.username ~= "" and config.username
+		or (MPConfig and MPConfig.getNickname and MPConfig.getNickname())
+		or "player"
+end
+
+-- The folder of the default save.
+local function defaultFolder()
+	return util.profileName(username(), config.saveSuffix)
+end
+
 local function report(ok, reason)
 	if reported then
 		return
@@ -170,7 +192,13 @@ local function report(ok, reason)
 	readyOk = ok == true
 	util.send(
 		"convoy_careerResult",
-		{ ok = ok, reason = reason and tostring(reason):sub(1, 200) or nil, profile = currentProfile }
+		{
+			ok = ok,
+			reason = reason and tostring(reason):sub(1, 200) or nil,
+			saveName = currentSave and currentSave.name,
+			saveId = currentSave and currentSave.id,
+			isDefault = currentSave ~= nil and currentSave.folder == defaultFolder(),
+		}
 	)
 	if ok then
 		util.log("I", "join", "career running")
@@ -182,20 +210,16 @@ end
 
 --== Starting the career =======================================================
 
-local function callStart(profile)
-	return career_career.createOrLoadCareerAndStart(profile, false, { startMode = "freshStart" })
+-- save: the folder of a save that exists, or the name of a new one
+local function callStart(save)
+	return career_career.createOrLoadCareerAndStart(save, false, { startMode = "freshStart" })
 end
 
-local function beginStart()
-	waiting = nil
-	-- The server assigns the profile name per BeamMP account (stays the same when renamed).
-	-- Without one (the server doesn't know the player yet): the BeamMP name.
-	local base = type(config.profileBase) == "string" and config.profileBase ~= "" and config.profileBase
-		or (MPConfig and MPConfig.getNickname and MPConfig.getNickname())
-		or "player"
-	local profile = util.profileName(base, config.saveSuffix)
-	currentProfile = profile
-	util.log("I", "join", "starting career with profile '" .. profile .. "'")
+-- choice: {folder} of a save that exists (the default one is made if it doesn't) or {name} of a new one
+local function beginStart(choice)
+	choosing = false
+	local save = choice.name or choice.folder
+	util.log("I", "join", "starting career with " .. (choice.name and "new save '" or "save '") .. save .. "'")
 	starting = { since = os.clockhp() }
 	started = true
 
@@ -205,7 +229,7 @@ local function beginStart()
 	end
 
 	local protect = util.extension("careerConvoy_protect")
-	local ok, result = protect.run(callStart, profile)
+	local ok, result = protect.run(callStart, save)
 	if not ok then
 		starting = nil
 		releaseCareerScreens()
@@ -215,18 +239,62 @@ local function beginStart()
 	if result == false then
 		starting = nil
 		releaseCareerScreens()
-		report(false, "profile '" .. profile .. "' could not be loaded")
+		report(false, "save '" .. save .. "' could not be loaded")
 	end
+end
+
+-- The save dialog first; without it the career starts right away with the default save.
+local function chooseSave()
+	waiting = nil
+	choosing = true
+	local saveChoice = util.extension("careerConvoy_saveChoice")
+	local asked = config.chooseSave == true
+		and not config.isGuest
+		and saveChoice
+		and saveChoice.ask(defaultFolder(), username() .. tostring(config.saveSuffix or ""), beginStart)
+	if not asked then
+		beginStart({ folder = defaultFolder() })
+	end
+end
+
+-- The career runs: tell the server which save it is, once the save has its ID.
+local function identifySave()
+	local now = os.clockhp()
+	if now < identifying.lookAt then
+		return
+	end
+	identifying.lookAt = now + SAVE_ID_INTERVAL
+	currentSave = util.extension("careerConvoy_saves").current()
+	if currentSave and currentSave.id then
+		identifying = nil
+		report(true)
+		util.extension("careerConvoy_saveChoice").remember(currentSave.folder)
+	elseif now - identifying.since > SAVE_ID_TIMEOUT then
+		identifying = nil
+		report(false, "the save could not be written")
+	elseif not identifying.saved then
+		identifying.saved = util.saveCareer("join")
+	end
+end
+
+local function careerRuns()
+	starting = nil
+	identifying = { since = os.clockhp(), lookAt = 0 }
+	identifySave()
 end
 
 local function updateStart()
 	if waiting then
 		if career_career and type(career_career.createOrLoadCareerAndStart) == "function" then
-			beginStart()
+			chooseSave()
 		elseif os.clockhp() - waiting.since > CAREER_WAIT_TIMEOUT then
 			waiting = nil
 			report(false, "career module not available")
 		end
+		return
+	end
+	if identifying then
+		identifySave()
 		return
 	end
 	if not starting then
@@ -234,8 +302,7 @@ local function updateStart()
 	end
 	local open = openCareerScreens()
 	if util.careerActive() and #open == 0 then
-		starting = nil
-		report(true)
+		careerRuns()
 		local garageComputers = util.extension("careerConvoy_garageComputers")
 		if garageComputers then
 			garageComputers.ensurePatches()
@@ -247,7 +314,7 @@ local function updateStart()
 		releaseCareerScreens()
 		if util.careerActive() then
 			-- The career runs, only the loading screen hung (often: traffic never reports "ready").
-			report(true)
+			careerRuns()
 		else
 			report(false, "start did not finish within " .. JOIN_TIMEOUT .. " s")
 		end
@@ -265,14 +332,14 @@ local function receiveConfig(data)
 	config = decoded
 	applyInputBlocks()
 	applyGameSettings()
-	if started or waiting then
+	if started or waiting or choosing then
 		return
 	end
 	if decoded.serverVersion and decoded.serverVersion ~= util.VERSION then
 		util.log("W", "join", "server version " .. tostring(decoded.serverVersion) .. ", client " .. util.VERSION)
 	end
 	if career_career and type(career_career.createOrLoadCareerAndStart) == "function" then
-		beginStart()
+		chooseSave()
 	else
 		waiting = { since = os.clockhp() }
 	end
@@ -334,20 +401,31 @@ function join.onWorldReadyState(state)
 end
 
 function join.onUpdate()
-	if waiting or starting then
+	if waiting or starting or identifying then
 		local ok, errorMessage = pcall(updateStart)
 		if not ok then
-			waiting, starting = nil, nil
+			waiting, starting, identifying = nil, nil, nil
 			report(false, errorMessage)
 		end
+	end
+end
+
+-- A career starts: another save than the one the server knows (loaded from the game's menu)?
+function join.onCareerActive(active)
+	if not active or not readyOk or not util.isMP() then
+		return
+	end
+	local save = util.extension("careerConvoy_saves").current()
+	if save and save.folder ~= currentSave.folder then
+		util.send("convoy_saveSwitched", {})
 	end
 end
 
 function join.onBeamMPServerLeave()
 	clearInputBlocks()
 	restoreGameSettings()
-	config, helloSent, started, waiting, starting, reported, currentProfile = nil, false, false, nil, nil, false, nil
-	readyOk = false
+	config, helloSent, started, waiting, starting, reported, currentSave = nil, false, false, nil, nil, false, nil
+	readyOk, choosing, identifying = false, false, nil
 end
 
 function join.onExtensionLoaded()

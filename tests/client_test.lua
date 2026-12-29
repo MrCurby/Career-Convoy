@@ -136,9 +136,56 @@ local function resetWorld()
 	}
 	_G.career_career = nil
 	_G.career_modules_playerAttributes = nil
+	-- the saves on this PC: folder -> info.json, each with one autosave
+	world.saves, world.currentFolder = {}, nil
+	_G.jsonReadFile = function(path)
+		local folder, file = path:match("^saves/([^/]+)/autosave1(/.*)$")
+		local saveInfo = folder and world.saves[folder]
+		if saveInfo and file == "/info.json" then
+			return json.decode(json.encode(saveInfo))
+		end
+		return saveInfo and file == "/career/general.json" and { level = saveInfo.level } or nil
+	end
+	_G.getCurrentLevelIdentifier = function()
+		return "west_coast_usa"
+	end
+	_G.FS = {
+		findFiles = function()
+			return {}
+		end,
+		directoryList = function(_, path)
+			return { path .. "/autosave1" }
+		end,
+	}
 	_G.career_saveSystem = {
 		saveCurrent = function()
 			world.saved = (world.saved or 0) + 1
+			local folder = world.currentFolder
+			world.saves[folder] = world.saves[folder] or { version = 64, creationDate = "2026-12-29T12:00:00Z" }
+		end,
+		getSaveRootDirectory = function()
+			return "saves/"
+		end,
+		getBackwardsCompVersion = function()
+			return 36
+		end,
+		getAllProfiles = function()
+			local folders = {}
+			for folder in pairs(world.saves) do
+				table.insert(folders, folder)
+			end
+			return folders
+		end,
+		getNewestSave = function(path)
+			return world.saves[path:match("^saves/(.+)$")] and path .. "/autosave1" or ""
+		end,
+		getCurrentProfile = function()
+			local folder = world.currentFolder
+			return folder, folder and world.saves[folder] and "saves/" .. folder .. "/autosave1" or ""
+		end,
+		jsonWriteFileSafe = function(path, data)
+			world.saves[path:match("^saves/([^/]+)/")] = data
+			return true
 		end,
 	}
 	_G.worldReadyState = 0
@@ -210,6 +257,7 @@ local function installCareer(money)
 		end,
 		createOrLoadCareerAndStart = function(name, folder, options)
 			world.careerArgs = { name = name, folder = folder, options = options }
+			world.currentFolder = world.saves[name] and name or name:lower():gsub("[^a-z0-9]", "")
 			extensions.hook("onBeforeCareerActivate")
 			core_vehicles.removeAll() -- removeVehicles == true
 			loadingScreens.careerActivate = true
@@ -286,6 +334,7 @@ check(settings.getValue("simplifyRemoteVehicles") == true, "BeamMP setting simpl
 check(settings.getValue("trafficAllowMods") == false, "no mod cars in the traffic")
 update()
 check(world.activeRoad == 4, "server traffic overrides the career setting afterwards")
+update(0.6)
 check(lastSent("convoy_careerResult") and lastSent("convoy_careerResult").ok == true, "success reported to the server")
 update()
 update()
@@ -302,14 +351,90 @@ local configWithProfile = {}
 for key, value in pairs(config) do
 	configWithProfile[key] = value
 end
-configWithProfile.profileBase = "anna"
+configWithProfile.username = "anna"
 handlers.convoy_config(json.encode(configWithProfile))
 check(
 	world.careerArgs.name == "annasrv",
-	"server profile + suffix instead of BeamMP name: " .. tostring(world.careerArgs.name)
+	"username of the server + suffix instead of BeamMP name: " .. tostring(world.careerArgs.name)
 )
 update()
-check(lastSent("convoy_careerResult").profile == "annasrv", "profile name reported to the server")
+update(1)
+check(
+	lastSent("convoy_careerResult").saveName == "annasrv"
+		and lastSent("convoy_careerResult").saveId == "2026-12-29T12:00:00Z"
+		and lastSent("convoy_careerResult").isDefault == true,
+	"a new default save is written once, then its ID is reported"
+)
+
+--== 1c. Choosing the save ======================================================
+local function joinWithSaves()
+	resetWorld()
+	installCareer()
+	_G.jsonWriteFile = function() end
+	core_gamestate.setGameState = function() end
+	world.saves = {
+		anna = { version = 64, creationDate = "2026-10-20T11:27:07Z", displayName = "Anna", date = "2" },
+		truck = { version = 64, creationDate = "2026-11-07T15:30:15Z", displayName = "My truck", date = "1" },
+		old = { version = 12, creationDate = "2020-01-01T00:00:00Z", displayName = "Old" },
+		italy = { version = 64, creationDate = "2026-01-01T00:00:00Z", displayName = "Italy", level = "italy" },
+	}
+	extensions.hook("onWorldReadyState", 2)
+	handlers.convoy_config(json.encode({ username = "anna", saveSuffix = "", chooseSave = true }))
+	update()
+end
+joinWithSaves()
+check(world.careerArgs == nil, "saves: the career waits for the choice")
+check(#careerConvoy_saves.list() == 2, "saves: too old ones and ones on another map are left out")
+careerConvoy_saveChoice.uiPlay("italy")
+check(world.careerArgs == nil, "saves: one that is not in the list can't be started")
+careerConvoy_saveChoice.uiPlay("truck")
+update()
+local result = lastSent("convoy_careerResult")
+check(
+	world.careerArgs.name == "truck" and result.saveId == "2026-11-07T15:30:15Z" and result.isDefault == false,
+	"saves: the chosen save starts and its ID is reported"
+)
+extensions.hook("onCareerActive", true)
+check(lastSent("convoy_saveSwitched") == nil, "saves: the same save again is fine")
+world.currentFolder = "anna"
+extensions.hook("onCareerActive", true)
+check(lastSent("convoy_saveSwitched") ~= nil, "saves: another save in the running game is reported")
+
+joinWithSaves()
+careerConvoy_saveChoice.uiPlay("anna")
+update()
+check(lastSent("convoy_careerResult").isDefault == true, "saves: the default save is reported as such")
+
+joinWithSaves()
+careerConvoy_saveChoice.uiRename("truck", "%20Big%20rig%20")
+check(
+	world.saves.truck.displayName == "Big rig" and world.saves.truck.creationDate == "2026-11-07T15:30:15Z",
+	"saves: a rename keeps the folder and the ID"
+)
+careerConvoy_saveChoice.uiRename("truck", "Anna")
+check(world.saves.truck.displayName == "Big rig", "saves: no two saves with the same name")
+for _, wrong in ipairs({ "", "%20", "..", "a%2Fb", "anna", "ANNA", "Old" }) do
+	careerConvoy_saveChoice.uiCreate(wrong)
+end
+check(world.careerArgs == nil, "saves: a new save never opens or overwrites another one")
+careerConvoy_saveChoice.uiCreate("Rally")
+update()
+update(1)
+check(
+	world.careerArgs.name == "Rally" and lastSent("convoy_careerResult").isDefault == false,
+	"saves: a new save starts under its name"
+)
+
+joinWithSaves()
+world.saves.anna = nil
+careerConvoy_saveChoice.uiCreate("anna")
+update()
+update(1)
+check(
+	world.careerArgs.name == "anna" and lastSent("convoy_careerResult").isDefault == true,
+	"saves: a new default save gets the old data at once"
+)
+_G.jsonWriteFile = nil
 
 --== 2. Money ===================================================================
 -- (sent by the server for /pay: each debit and credit booked exactly once, also after a restart)
@@ -323,6 +448,10 @@ local function startWithSave(money)
 	end
 	_G.jsonReadFile = function(path)
 		return saveFiles[path] and json.decode(saveFiles[path])
+	end
+	career_saveSystem.jsonWriteFileSafe = jsonWriteFile
+	career_saveSystem.getCurrentProfile = function()
+		return "annasrv", SAVE
 	end
 	installCareer(money)
 	-- like the game: saving the career calls onSaveCurrentProfile at once
