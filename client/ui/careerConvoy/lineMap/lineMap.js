@@ -2,8 +2,8 @@
 //
 // Gets {tiles, lines, me, license, busy} from lineMap.lua (described there) and calls 'start' with the
 // pick of a line. Left the map: an SVG in m on the map (the y axis turned around: north is up) with the
-// map's pictures, the lines and, for the chosen line, its stops' names; drag it, zoom with the wheel or
-// the buttons. Right a card per line; the chosen one shows its stops, the button for its other direction
+// map's pictures, the lines, the buses of the other players and, for the chosen line, its stops' names;
+// drag it, zoom with the wheel or the buttons. Right a card per line; the chosen one shows its stops, the button for its other direction
 // and "Start line". Lines above your level and those someone drives are grey. A line with two directions
 // is one card and one line on the map: the direction shown is the last one chosen.
 
@@ -11,7 +11,7 @@
 	var MARGIN = 120; // m around the lines when the map shows them all (or the chosen one)
 	var ZOOM_STEP = 1.25; // one turn of the wheel or press of a button
 	var NARROWEST = 150, WIDEST = 8000; // m the map shows from left to right
-	var STOP_SIZE = 5, ME_SIZE = 8, NAME_SIZE = 13; // pixels
+	var STOP_SIZE = 5, ME_SIZE = 8, BUS_SIZE = 11, NAME_SIZE = 13; // pixels
 	var NAME_GAP = 10; // pixels between a stop and its name
 	var LINE_GAP = 5.5; // pixels between two lines on the same road
 	// where a line is moved to beside the others: a direction few roads run in, so they stay apart
@@ -26,6 +26,9 @@
 	var drawn = ''; // what the map was drawn from last (drawLines)
 
 	function element(id) { return document.getElementById(id); }
+
+	// calls `change` with every element of the page that fits `selector`
+	function each(selector, change) { Array.prototype.forEach.call(document.querySelectorAll(selector), change); }
 
 	function escaped(text) {
 		return String(text).replace(/[&<>"']/g, function (character) { return '&#' + character.charCodeAt(0) + ';'; });
@@ -80,16 +83,18 @@
 		var size = mapSize(), scale = metersPerPixel();
 		var height = size.height * scale;
 		element('drawing').setAttribute('viewBox', [view.x - view.width / 2, view.y - height / 2, view.width, height].join(' '));
-		Array.prototype.forEach.call(document.querySelectorAll('.stop'), function (stop) { stop.setAttribute('r', STOP_SIZE * scale); });
-		Array.prototype.forEach.call(document.querySelectorAll('.line'), function (line) {
+		each('.stop', function (stop) { stop.setAttribute('r', STOP_SIZE * scale); });
+		each('.line', function (line) {
 			var gap = Number(line.dataset.place) * LINE_GAP * scale;
 			line.setAttribute('transform', 'translate(' + gap * GAP_DIRECTION.x + ' ' + gap * GAP_DIRECTION.y + ')');
 		});
-		Array.prototype.forEach.call(document.querySelectorAll('.stop-name'), function (name) {
+		each('.stop-name', function (name) {
 			name.setAttribute('x', Number(name.dataset.x) + NAME_GAP * scale);
 			name.setAttribute('font-size', NAME_SIZE * scale);
 			name.style.strokeWidth = 4 * scale + 'px';
 		});
+		each('.bus circle', function (circle) { circle.setAttribute('r', BUS_SIZE * scale); });
+		each('.bus text', function (number) { number.setAttribute('font-size', NAME_SIZE * scale); });
 		element('me').setAttribute('r', ME_SIZE * scale);
 	}
 
@@ -182,6 +187,18 @@
 		});
 	}
 
+	// the buses of the other players, in both directions of every line
+	function drawBuses() {
+		var buses = element('buses');
+		buses.textContent = '';
+		state.lines.forEach(function (line) {
+			if (!line.bus) return;
+			var group = svgElement('g', {'class': 'bus'}, buses);
+			svgElement('circle', {cx: line.bus.x, cy: -line.bus.y, fill: line.color}, group);
+			svgElement('text', {x: line.bus.x, y: -line.bus.y, dy: '0.35em', fill: inkOn(line.color)}, group).textContent = line.number;
+		});
+	}
+
 	function drawMe() {
 		var me = element('me');
 		me.style.display = state.me ? '' : 'none';
@@ -201,6 +218,11 @@
 		return state.busy ? 'Finish your job first' : '';
 	}
 
+	// a stop with its time in the timetable ("4 min" after the first one)
+	function stopOf(stop) {
+		return '<li>' + escaped(stop.name) + '<span class="stop-due">' + Math.round(stop.due / 60) + ' min</span></li>';
+	}
+
 	function cardOf(line) {
 		var isChosen = line.number === chosen, reason = obstacle(line), color = colorOf(line);
 		var html = '<div class="card' + (isChosen ? ' chosen' : '') + (reason ? ' off' : '') + '" style="--line: ' + escaped(line.color) + '">' +
@@ -213,7 +235,7 @@
 		if (isChosen) {
 			html += '<div class="card-more">' +
 				(line.reverse ? '<button class="button turn" data-turn="' + escaped(line.reverse) + '">⇄ Other direction</button>' : '') +
-				'<ul class="stops">' + line.stops.map(function (stop) { return '<li>' + escaped(stop.name) + '</li>'; }).join('') + '</ul>' +
+				'<ul class="stops">' + line.stops.map(stopOf).join('') + '</ul>' +
 				'<button class="button main start" data-start="' + escaped(line.pick) + '"' + (reason ? ' disabled' : '') + '>' +
 				escaped(reason || 'Start line') + '</button></div>';
 		}
@@ -231,6 +253,7 @@
 	function draw() {
 		drawTiles();
 		drawLines();
+		drawBuses();
 		drawMe();
 		drawList();
 		if (view) applyView();

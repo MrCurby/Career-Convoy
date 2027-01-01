@@ -271,8 +271,8 @@ One line per problem. The details are in the comment at the top of each file.
 | How smooth a ride with passengers is | `rideRating.begin` / `watch` / `penalty` / `starsFor`, for every job type that carries people | `rideRating.lua`, `speedLimit.lua` |
 | People who wait by the road | `figures.place` / `remove`: the game's own figure as a static mesh, only on your PC | `figures.lua` |
 | Cash transport jobs | 2–6 stops, then the vault (West Coast USA); drag bundles into the bag (a menu dialog, key F); robbers chase with the game's AI and take $10,000 while you stand still; fines for robbed cash | `cashJobs.lua`, `welcome.lua`, `ui/…/CareerConvoy-Menu` |
-| Bus jobs | The lines the game's maps bring along (`buslines/*.buslines.json`), their stops from `core_busRouteManager`, the ways between them from the road map (one a frame); a loaner bus; the doors are read with `core_vehicleBridge` (`dooropen`) | `busLines.lua`, `busJobs.lua`, `rideRating.lua` |
-| The line map | A [page over the screen](#pages-over-the-screen): the map's own minimap pictures (`core_levels`, `minimap` in its `info.json`; else the terrain's) and the lines as an SVG in meters on the map; its data is sent again every second while it is open | `lineMap.lua`, `ui/careerConvoy/lineMap/` |
+| Bus jobs | The lines the game's maps bring along (`buslines/*.buslines.json`), their stops from `core_busRouteManager`, the ways between them from the road map (one a frame); a loaner bus; the doors are read with `core_vehicleBridge` (`dooropen`); a timetable from the lengths of the ways (30 km/h and 20 s a stop); the return trip is a call on the phone | `busLines.lua`, `busJobs.lua`, `rideRating.lua`, `figures.lua`, `phone.lua` |
+| The line map | A [page over the screen](#pages-over-the-screen): the map's own minimap pictures (`core_levels`, `minimap` in its `info.json`; else the terrain's) and the lines as an SVG in meters on the map; the other drivers' buses are found by their owner's name in BeamMP's vehicle list; its data is sent again every second while it is open | `lineMap.lua`, `ui/careerConvoy/lineMap/` |
 
 ### Job types
 

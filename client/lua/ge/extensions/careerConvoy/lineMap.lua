@@ -6,9 +6,11 @@
 -- REFRESH_EVERY s:
 --   {tiles = {{file, left, top, width, height}, ...}   the map's pictures, in m on the map (the game's
 --                          own minimap pictures: core_levels; top: the north edge)
---    lines = {{pick, number, destination, color, stops = {{name, x, y}, ...}, points = {x, y, x, y, ...}
+--    lines = {{pick, number, destination, color, stops = {{name, x, y, due (s
+--              after leaving the first stop)}, ...}, points = {x, y, x, y, ...}
 --              (the way by road), length, reverse (see busLines.lua), pay, xp, minLevel, locked,
---              state ("open", "taken", "mine"), takenBy (see jobs.jobsOf)}, ...}
+--              state ("open", "taken", "mine"), takenBy (see jobs.jobsOf), bus = {x, y} (where the
+--              one who took it drives, nil: in no bus yet)}, ...}
 --    me = {x, y}, license (the name of the one you still need), busy (you have a job)}
 -- The page calls start(pick).
 
@@ -57,12 +59,24 @@ local function mapTiles()
 	return tiles
 end
 
+-- Where the bus of the player called `owner` is {x, y}, or nil without one.
+local function busOf(owner)
+	local multiplayerVehicles = util.multiplayerVehicles()
+	for _, entry in pairs(multiplayerVehicles and multiplayerVehicles.getVehicles() or {}) do
+		local vehicle = entry.ownerName == owner and entry.gameVehicleID and be:getObjectByID(entry.gameVehicleID)
+		if vehicle and util.vehicleKind(util.modelOf(vehicle)) == "bus" then
+			return rounded(vehicle:getPosition())
+		end
+	end
+	return nil
+end
+
 -- A line with its job (jobs.jobsOf) as the page takes it.
 local function lineForPage(line, job)
 	local stops, points = {}, {}
-	for _, stop in ipairs(line.stops) do
+	for index, stop in ipairs(line.stops) do
 		local position = rounded(stop.position)
-		table.insert(stops, { name = stop.name, x = position.x, y = position.y })
+		table.insert(stops, { name = stop.name, x = position.x, y = position.y, due = line.timetable[index] })
 	end
 	for _, leg in ipairs(line.legs) do
 		for _, point in ipairs(leg.points) do
@@ -86,6 +100,7 @@ local function lineForPage(line, job)
 		locked = job.locked,
 		state = job.state,
 		takenBy = job.takenBy,
+		bus = job.state == "taken" and busOf(job.takenBy) or nil,
 	}
 end
 

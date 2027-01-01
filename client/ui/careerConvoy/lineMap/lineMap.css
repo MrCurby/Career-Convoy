@@ -24,6 +24,9 @@
 	fill: #fff; stroke: #11151a; stroke-width: 4px; paint-order: stroke; stroke-linejoin: round; font-weight: 600;
 	pointer-events: none;
 }
+.bus { pointer-events: none; }
+.bus circle { stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.bus text { text-anchor: middle; font-weight: 800; }
 .me { fill: #2f9bff; stroke: #fff; stroke-width: 3px; vector-effect: non-scaling-stroke; pointer-events: none; }
 
 /*== The list ==*/
@@ -59,4 +62,5 @@
 	content: ""; position: absolute; left: 0; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%;
 	background: #fff; box-shadow: 0 0 0 2px var(--night);
 }
+.stop-due { float: right; color: rgba(255, 255, 255, 0.55); font-size: 13px; }
 .empty { margin: auto; color: rgba(255, 255, 255, 0.6); }

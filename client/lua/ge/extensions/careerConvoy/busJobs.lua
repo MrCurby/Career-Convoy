@@ -9,21 +9,26 @@
 --                  the line's own bus stands at its start once you are within SPAWN_RANGE m. It is
 --                  a car of yours for BeamMP: everyone sees it, and it counts towards the server's car
 --                  limit (MaxCars). After the job it goes as soon as you got out; after RETURN_AFTER s
---                  you are put out of it
+--                  you are put out of it. Another line picked while you still sit in it: you keep it
 --   the stops      the route leads from stop to stop. In the bay (busLines.isAtStop), standing still
 --                  with the doors open (a bus without doors: standing still): people get off and on,
---                  BOARD_BASE s + BOARD_PER_PERSON s each, at most BOARD_MAX. They are only numbers.
+--                  BOARD_BASE s + BOARD_PER_PERSON s each, at most BOARD_MAX. Those who wait stand at the
+--                  next stop (figures.lua); on board they are only a number.
 --                  Every later stop of the line can be served instead: the ones before are missed.
 --                  So is a stop you drove past (closer than PASS_NEAR m, then farther than PASS_FAR m);
 --                  only the last one can't be missed
+--   the timetable  (busLines.lua) runs from leaving the first stop. A stop served at most LATE s after it
+--                  is due is on time
 --   the end        at the last stop everyone gets off, then it is handed over (jobs.handOver): the share
 --                  of the stops served x what the ride left of the pay (rideRating.lua: jolts, speeding,
---                  damage, a reset with people on board). On top TIPS for 5 or 4 stars and OWN_BUS_TIP
+--                  damage, a reset with people on board). On top TIPS for 5 or 4 stars, PUNCTUAL_TIP x the
+--                  share of stops on time and OWN_BUS_TIP. Then the phone rings with the return trip (the
+--                  line's other direction), if nobody drives it: accepted, it begins at once
 --   the bus gone   (deleted, stored): the job is given up
 
 local busJobs = {}
 
-local util, jobs, rideRating, busLines
+local util, jobs, rideRating, figures, busLines
 
 local PAY_BASE, PAY_PER_KM, PAY_PER_STOP = 100, 80, 40
 local SPAWN_RANGE = 250 -- m from the line's start: the loaner is put there
@@ -36,8 +41,11 @@ local WAITING_MAX = 6 -- people waiting at a stop at most
 local GET_OFF_MAX = 0.5 -- share of the people on board that get off at a stop at most
 local PASS_NEAR, PASS_FAR = 30, 100 -- m
 local TIPS = { [5] = 0.1, [4] = 0.05 } -- by stars, as a share of the pay
+local PUNCTUAL_TIP = 0.1 -- share of the pay for every stop on time
 local OWN_BUS_TIP = 0.05 -- share of the pay
+local LATE = 30 -- s after a stop is due that still count as on time
 local MARKER_COLOR = { 0.3, 0.75, 1 }
+local RETURN_TRIP_CALL = "bus-return-trip" -- the id of the call
 
 busJobs.id = "bus"
 busJobs.name = "Bus"
@@ -125,6 +133,19 @@ local function spawnLoaner(activeJob)
 	activeJob.busPosition = util.plainVector(bus:getPosition())
 end
 
+-- Stop `index` is the next one (after the last: none is left): the people waiting there appear.
+local function headFor(activeJob, index)
+	local stops = activeJob.line.stops
+	local stop = stops[index]
+	figures.remove(activeJob.figures)
+	activeJob.nextStop, activeJob.wasNear, activeJob.figures = index, false, nil
+	activeJob.waiting = index < #stops and math.random(1, WAITING_MAX) or 0
+	if activeJob.waiting > 0 then
+		local place = busLines.waitingPlace(stop)
+		activeJob.figures = figures.place(place.position, place.face, activeJob.waiting)
+	end
+end
+
 -- You sit in the bus: the line begins.
 local function beginLine(activeJob, bus)
 	activeJob.phase = "drive"
@@ -133,6 +154,7 @@ local function beginLine(activeJob, bus)
 	activeJob.rating = rideRating.begin(activeJob.busId)
 	core_vehicleBridge.registerValueChangeNotification(bus, "dooropen")
 	busLines.showOn(bus, activeJob.line)
+	headFor(activeJob, 1)
 	util.toast("info", "First stop: " .. activeJob.line.stops[1].name, 5)
 end
 
@@ -148,15 +170,22 @@ local function stopAt(activeJob, position)
 	return nil
 end
 
--- People begin to get off and on at stop `index`.
+-- How long until the bus is due at the next stop (s, below 0: late).
+local function dueIn(activeJob)
+	return activeJob.line.timetable[activeJob.nextStop] - activeJob.sinceStart
+end
+
+-- People begin to get off and on at stop `index` (a later one than the next: those before are missed).
 local function beginBoarding(activeJob, index)
-	local getOff, getOn = activeJob.aboard, 0
+	if index ~= activeJob.nextStop then
+		headFor(activeJob, index)
+	end
+	local getOff, getOn = activeJob.aboard, activeJob.waiting
 	if index < #activeJob.line.stops then
 		getOff = math.random(0, math.floor(activeJob.aboard * GET_OFF_MAX))
-		getOn = math.random(1, WAITING_MAX)
 	end
 	local seconds = math.min(BOARD_MAX, BOARD_BASE + BOARD_PER_PERSON * (getOff + getOn))
-	activeJob.boarding = { stop = index, getOff = getOff, getOn = getOn, left = seconds }
+	activeJob.boarding = { getOff = getOff, getOn = getOn, left = seconds, onTime = dueIn(activeJob) >= -LATE }
 end
 
 -- The share of the pay earned so far: what the ride left of it, less the stops missed.
@@ -171,15 +200,18 @@ local function finishLine(activeJob)
 		"I",
 		"jobs",
 		string.format(
-			"job %s done: %d of %d stops, %s",
+			"job %s done: %d of %d stops, %d on time, %s",
 			tostring(activeJob.id),
 			activeJob.served,
 			#activeJob.line.stops,
+			activeJob.onTime,
 			rideRating.describe(activeJob.rating)
 		)
 	)
-	local tip = (TIPS[rideRating.starsFor(penalty)] or 0) + (activeJob.loaner and 0 or OWN_BUS_TIP)
-	jobs.handOver(activeJob, payShare(activeJob, penalty), tip)
+	local smooth = TIPS[rideRating.starsFor(penalty)] or 0
+	local punctual = PUNCTUAL_TIP * activeJob.onTime / #activeJob.line.stops
+	local ownBus = activeJob.loaner and 0 or OWN_BUS_TIP
+	jobs.handOver(activeJob, payShare(activeJob, penalty), smooth + punctual + ownBus)
 end
 
 -- Everyone is off and on: on to the next stop, or the line is done.
@@ -187,7 +219,9 @@ local function finishBoarding(activeJob)
 	local boarding = activeJob.boarding
 	activeJob.aboard = activeJob.aboard - boarding.getOff + boarding.getOn
 	activeJob.served = activeJob.served + 1
-	activeJob.boarding, activeJob.nextStop, activeJob.wasNear = nil, boarding.stop + 1, false
+	activeJob.onTime = activeJob.onTime + (boarding.onTime and 1 or 0)
+	activeJob.boarding = nil
+	headFor(activeJob, activeJob.nextStop + 1)
 	local nextStop = activeJob.line.stops[activeJob.nextStop]
 	if nextStop then
 		util.toast("success", "Next stop: " .. nextStop.name, 4)
@@ -201,8 +235,39 @@ local function watchPassing(activeJob, position)
 	local distance = jobs.distance2D(position, activeJob.line.stops[activeJob.nextStop].position)
 	activeJob.wasNear = activeJob.wasNear or distance <= PASS_NEAR
 	if activeJob.wasNear and distance > PASS_FAR and activeJob.nextStop < #activeJob.line.stops then
-		activeJob.nextStop, activeJob.wasNear = activeJob.nextStop + 1, false
+		headFor(activeJob, activeJob.nextStop + 1)
 		util.toast("warning", "Stop missed – less pay", 4)
+	end
+end
+
+--== The return trip ===============================================================
+
+-- The phone rings with the line's other direction, if you could drive it now.
+local function offerReturnTrip(line)
+	local phone = util.extension("careerConvoy_phone")
+	for _, job in ipairs(phone and jobs.openJobsOf(busJobs.id) or {}) do
+		if job.pick == line.reverse then
+			phone.ring({
+				id = RETURN_TRIP_CALL,
+				title = "Return trip",
+				text = job.title .. " to " .. job.destination.name,
+				detail = job.data.stops .. " stops · " .. util.dollars(job.pay),
+				icon = busJobs.icon,
+				open = { app = "jobs", page = busJobs.id },
+				onAnswer = function(accepted)
+					if accepted then
+						jobs.uiPick(busJobs.id, job.pick)
+					end
+				end,
+			})
+		end
+	end
+end
+
+local function hangUpReturnTrip()
+	local phone = util.extension("careerConvoy_phone")
+	if phone then
+		phone.hangUp(RETURN_TRIP_CALL)
 	end
 end
 
@@ -211,8 +276,13 @@ end
 function busJobs.start(activeJob)
 	activeJob.line = busLines.byPick(activeJob.job.pick)
 	activeJob.phase, activeJob.nextStop, activeJob.served, activeJob.aboard = "toBus", 1, 0, 0
-	local vehicle = util.ownVehicle()
+	activeJob.sinceStart, activeJob.onTime = 0, 0
+	hangUpReturnTrip()
+	local vehicle, id = util.ownVehicle()
 	if activeJob.line and vehicle and util.vehicleKind(util.modelOf(vehicle)) == "bus" then
+		if returning and returning.id == id then
+			activeJob.loaner, returning = true, nil
+		end
 		beginLine(activeJob, vehicle)
 	end
 end
@@ -247,6 +317,9 @@ function busJobs.step(activeJob, seconds)
 		return
 	end
 	rideRating.watch(activeJob.rating, bus, seconds)
+	if activeJob.nextStop > 1 then
+		activeJob.sinceStart = activeJob.sinceStart + seconds
+	end
 	local position = middleOf(bus)
 	activeJob.busPosition, activeJob.atStop = position, stopAt(activeJob, position)
 	if not activeJob.atStop then
@@ -264,6 +337,16 @@ function busJobs.step(activeJob, seconds)
 	if activeJob.boarding.left <= 0 then
 		finishBoarding(activeJob)
 	end
+end
+
+-- Who is on board and how the bus is doing for the timetable: "12 on board · due in 1:20".
+local function rideText(activeJob)
+	if activeJob.nextStop == 1 then
+		return "Drive gently, be on time."
+	end
+	local left = math.floor(dueIn(activeJob))
+	local time = string.format("%d:%02d", math.floor(math.abs(left) / 60), math.abs(left) % 60)
+	return activeJob.aboard .. " on board · " .. (left >= 0 and "due in " .. time or time .. " late")
 end
 
 -- What to do now, in the bus: text (Jobs app) and short (the job strip).
@@ -305,14 +388,18 @@ function busJobs.status(activeJob)
 		status.target, status.from = stop.position, activeJob.busPosition
 		status.inZone = activeJob.boarding ~= nil
 		status.text, status.short = drivingTexts(activeJob)
-		status.hint = activeJob.atStop and "Doors: key O" or activeJob.aboard .. " on board. Drive gently."
+		status.hint = activeJob.atStop and "Doors: key O" or rideText(activeJob)
 	end
 	return status
 end
 
 function busJobs.stop(activeJob)
+	figures.remove(activeJob.figures)
 	if activeJob.loaner then
 		returning = { id = activeJob.busId, left = RETURN_AFTER }
+	end
+	if activeJob.paidAt then
+		offerReturnTrip(activeJob.line)
 	end
 end
 
@@ -376,6 +463,7 @@ function busJobs.onExtensionLoaded()
 	util = extensions.careerConvoy_util
 	jobs = extensions.careerConvoy_jobs
 	rideRating = extensions.careerConvoy_rideRating
+	figures = extensions.careerConvoy_figures
 	busLines = extensions.careerConvoy_busLines
 	jobs.registerType(busJobs)
 end

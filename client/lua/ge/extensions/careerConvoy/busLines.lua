@@ -9,10 +9,12 @@
 --                    gets told (jobs.refreshApp)
 --   byPick(pick)     the line of a picked job (jobs.lua), or nil
 --   isAtStop(stop, position)  whether the middle of a bus at `position` is in the stop's bay
+--   waitingPlace(stop)        where people wait: {position, face (x, y: towards the road)}
 --   showOn(bus, line)         the line and its stops on the signs of a bus
 -- line = {pick ("line5a": the id of its job), number ("5"), destination (its sign, "Star Diner"),
 --         color ("#3b9c00"), stops = {{name, position, axes}, ...}, legs = {{length (m), points}, ...}
---         (the way by road from each stop to the next one), length (m), tier, vehicle = {model,
+--         (the way by road from each stop to the next one), length (m), timetable = {s after leaving
+--         the first stop the bus is due at each stop, ...}, tier, vehicle = {model,
 --         config} (the bus the game gives it), start = {position, rotation} (where that bus stands),
 --         reverse (the pick of the other direction, or nil), route (the game's own entry)}
 -- The tier (1 easy .. 4 hard, see the server's levels.lua) follows from how long the line is from
@@ -27,6 +29,10 @@ local LEGS_PER_FRAME = 1 -- ways from stop to stop worked out per frame (each se
 local TIER_LENGTHS = { 2000, 2500, 4000 } -- m: a line shorter than this is tier 1, 2, 3; else tier 4
 local BAY_MARGIN = 1 -- m the middle of the bus may be outside the stop's bay
 local BAY_HEIGHT = 8 -- m above or below the bay's middle
+local TIMETABLE_SPEED = 30 / 3.6 -- m/s the timetable drives from stop to stop
+local TIMETABLE_STOP = 20 -- s it stays at each stop
+local KERB_GAP = 1 -- m from the edge of the bay to the people waiting
+local KERB_ABOVE, KERB_BELOW = 2, 3 -- m above and below the bay's middle the ground is looked for there
 local DEFAULT_BUS = { model = "citybus", config = "base" }
 
 local mapOfLines = nil -- the map `lines` are of
@@ -144,14 +150,15 @@ local function tierOf(length)
 	return #TIER_LENGTHS + 1
 end
 
--- Every way is known: the lines get their length and tier.
+-- Every way is known: the lines get their length, timetable and tier.
 local function finish()
 	local shortest = math.huge
 	local byNumber = {} -- the longer direction of each line
 	for _, line in ipairs(lines) do
-		line.length = 0
-		for _, leg in ipairs(line.legs) do
+		line.length, line.timetable = 0, { 0 }
+		for index, leg in ipairs(line.legs) do
 			line.length = line.length + leg.length
+			line.timetable[index + 1] = line.timetable[index] + leg.length / TIMETABLE_SPEED + TIMETABLE_STOP
 		end
 		byNumber[line.number] = math.max(byNumber[line.number] or 0, straightLength(line))
 	end
@@ -199,6 +206,31 @@ function busLines.isAtStop(stop, position)
 		end
 	end
 	return math.abs(position.z - stop.position.z) <= BAY_HEIGHT
+end
+
+-- The middle of the road nearest to `position` (vec3), or nil.
+local function roadMiddle(position)
+	local firstName, secondName = map.findClosestRoad(position)
+	local nodes = map.getMap().nodes
+	local first, second = nodes[firstName], nodes[secondName]
+	if not (first and second) then
+		return nil
+	end
+	local along = math.max(0, math.min(1, position:xnormOnLine(first.pos, second.pos)))
+	return linePointFromXnorm(first.pos, second.pos, along)
+end
+
+--- Beside the bay's middle, on the side away from the middle of the road.
+function busLines.waitingPlace(stop)
+	local position = vec3(stop.position.x, stop.position.y, stop.position.z)
+	local across = stop.axes[1].half < stop.axes[2].half and stop.axes[1] or stop.axes[2]
+	local middle = roadMiddle(position)
+	local towardsRoad = middle and (middle.x - position.x) * across.x + (middle.y - position.y) * across.y or 0
+	local side = towardsRoad > 0 and -1 or 1
+	local out = side * (across.half + KERB_GAP)
+	local place = { x = position.x + across.x * out, y = position.y + across.y * out, z = position.z }
+	place.z = util.groundHeight(place, KERB_ABOVE, KERB_BELOW) or place.z
+	return { position = place, face = { x = -side * across.x, y = -side * across.y } }
 end
 
 function busLines.showOn(bus, line)
