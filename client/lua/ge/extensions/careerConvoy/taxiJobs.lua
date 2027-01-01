@@ -34,18 +34,10 @@
 --        rear is full. A vehicle without such seats (older or mod vehicles) can't be counted: they
 --        get in unseen; the ride is the same. Every SEAT_CHECK s the dummies are seated again if
 --        the game took one out (the taxi rebuilt in the garage)
---     2. the route leads to the place. A smooth ride pays all: every jolt (the taxi's speed on
---        the ground or up/down changes faster than JOLT_ACCEL m/s^2, measured over JOLT_WINDOW s
---        so bumps and curbs don't count; turning doesn't count either: hard braking, a crash, a
---        hard landing; at most one per JOLT_GAP s) costs JOLT_COST of the pay. Speeding (on a road,
---        faster than its speed limit x speedLimit.TOLERANCE): after COMPLAIN_AFTER s the passengers
---        complain ("Slow down, please!", free); still too fast after SPEEDING_FOR s it costs
---        SPEEDING_COST ("Too fast! Less pay."); staying too fast, they complain and it costs again
---        every SPEEDING_AGAIN s. New damage to the taxi up to PENALTY_MAX (DAMAGE_FOR_MAX damage points cost
---        all of it), a reset (R) PENALTY_MAX; all together at most PENALTY_MAX. The speed limit
---        comes from speedLimit.lua (the sign shows it); a road without one has no limit. The taxi
---        gone (deleted): the passenger waits at the pickup again
---        The passenger rates the ride: 1..5 stars by what it has cost so far (STARS), shown live in
+--     2. the route leads to the place. A smooth ride pays all; jolts, speeding, new damage and a reset
+--        (R) cost a share of the pay (rideRating.lua; for a VIP jolts and speeding cost twice as
+--        much). The taxi gone (deleted): the passenger waits at the pickup again
+--        The passenger rates the ride: 1..5 stars by what it has cost so far, shown live in
 --        the Jobs app with the pay as it is now
 --     3. you in the taxi, standing still in the drop-off zone (DROP_RADIUS m around the place's
 --        doors) for DROP_STILL s: the dummies get out, handed over (jobs.handOver), with a tip for
@@ -63,7 +55,7 @@
 
 local taxiJobs = {}
 
-local util, jobs
+local util, jobs, rideRating
 
 local FAR_FROM_VEHICLES = 300 -- m: a new job is never made up closer to any vehicle
 local PLACE_TRIES = 40
@@ -72,21 +64,10 @@ local BOARD_STILL = 2 -- s standing still next to them: they get in
 local DROP_RADIUS = 12 -- m around the middle of the place's doors
 local DROP_STILL = 2 -- s standing still in the drop-off zone
 local STOP_SPEED = 0.5 -- m/s: slower counts as standing still
-local JOLT_ACCEL = 9 -- m/s^2: the taxi's speed changing faster than this is a jolt (about a full stop)
-local JOLT_WINDOW = 0.5 -- s: the change is measured over this long (not every frame: bumps don't count)
-local JOLT_GAP = 2 -- s: at most one jolt in this time (one hard stop counts once)
-local JOLT_COST = 0.05 -- share of the pay a jolt costs (twice that for a VIP)
-local COMPLAIN_AFTER = 2 -- s of speeding before the passengers complain (free)
-local SPEEDING_FOR = 7 -- s of speeding before it costs (5 s after they complained)
-local SPEEDING_AGAIN = 10 -- s more of speeding until they complain and it costs again
-local SPEEDING_COST = 0.05 -- share of the pay speeding costs each time (twice that for a VIP)
-local PENALTY_MAX = 0.5 -- share of the pay a bumpy ride can cost at most
-local DAMAGE_FOR_MAX = 40000 -- damage points (beamstate.damage) that cost PENALTY_MAX
+local VIP_STRICTNESS = 2 -- a VIP: jolts and speeding cost this many times as much
 local PAY_BASE, PAY_PER_KM = 60, 80
 local PAY_VIP = 1.5
 local PAY_PER_PASSENGER = 0.15 -- share of the pay on top for every passenger after the first
--- the stars: the most a ride may have cost (share of the pay) for each rating, the best first
-local STARS = { { 5, 0.01 }, { 4, 0.1 }, { 3, 0.2 }, { 2, 0.35 } } -- else 1 star
 -- the tip by stars, as a share of the pay; a VIP tips more
 local TIPS = { [5] = 0.15, [4] = 0.05 }
 local TIPS_VIP = { [5] = 0.25, [4] = 0.1 }
@@ -295,38 +276,6 @@ local function isVip(activeJob)
 	return type(activeJob.job.data) == "table" and activeJob.job.data.vip == true
 end
 
--- The damage of a vehicle so far (the game's map of objects: beamstate.damage), or nil.
-local function damageOf(id)
-	local ok, damage = pcall(function()
-		return map.objects[id].damage
-	end)
-	return ok and tonumber(damage) or nil
-end
-
--- The share of the pay the ride has cost so far (0..PENALTY_MAX).
-function taxiJobs.penalty(activeJob)
-	if activeJob.rough then
-		return PENALTY_MAX
-	end
-	local share = ((activeJob.jolts or 0) * JOLT_COST + (activeJob.speeding or 0) * SPEEDING_COST)
-		* (isVip(activeJob) and 2 or 1)
-	local damage = damageOf(activeJob.taxiId)
-	if damage and activeJob.damageStart then
-		share = share + math.max(0, damage - activeJob.damageStart) / DAMAGE_FOR_MAX * PENALTY_MAX
-	end
-	return math.min(PENALTY_MAX, share)
-end
-
---- The passenger's rating (1..5 stars) of a ride that has cost this share of the pay.
-function taxiJobs.starsFor(penalty)
-	for _, rating in ipairs(STARS) do
-		if penalty <= rating[2] then
-			return rating[1]
-		end
-	end
-	return 1
-end
-
 --- The tip (a share of the pay) for this many stars.
 function taxiJobs.tipFor(stars, vip)
 	return (vip and TIPS_VIP or TIPS)[stars] or 0
@@ -488,65 +437,13 @@ end
 -- The passenger gets into this vehicle: it is the taxi now.
 local function board(activeJob, id)
 	activeJob.phase, activeJob.stillFor = "toDestination", 0
-	activeJob.taxiId, activeJob.damageStart = id, damageOf(id)
-	activeJob.jolts, activeJob.joltAt, activeJob.lastVel, activeJob.velFor, activeJob.rough =
-		0, -math.huge, nil, 0, false
-	activeJob.speeding, activeJob.speedingFor = 0, 0
+	activeJob.taxiId = id
+	activeJob.rating = rideRating.begin(id, isVip(activeJob) and VIP_STRICTNESS or 1)
 	hideFigures(activeJob)
 	activeJob.seats, activeJob.seatCheck = nil, 0
 	seatPassengers(activeJob)
 	local who = taxiJobs.passengersOf(activeJob.job) > 1 and "Passengers" or "Passenger"
 	util.toast("info", who .. " in: drive to " .. activeJob.job.destination.name, 6)
-end
-
--- Speeding: faster than the road's speed limit x speedLimit.TOLERANCE. The passengers complain
--- after COMPLAIN_AFTER s; after SPEEDING_FOR s it costs. Staying too fast: both again every
--- SPEEDING_AGAIN s (speedingFor goes back by that much, so it passes COMPLAIN_AFTER again).
-local function watchSpeed(activeJob, taxi, seconds)
-	local position = util.plainVector(taxi:getPosition())
-	local roads = util.extension("careerConvoy_speedLimit")
-	local limit = position and roads and roads.limitAt(position)
-	if not limit or util.speedOf(taxi) <= limit * roads.TOLERANCE then
-		activeJob.speedingFor = 0
-		return
-	end
-	local before = activeJob.speedingFor
-	activeJob.speedingFor = before + seconds
-	if before < COMPLAIN_AFTER and activeJob.speedingFor >= COMPLAIN_AFTER and activeJob.speedingFor < SPEEDING_FOR then
-		util.toast("warning", "Slow down, please!", 3)
-	end
-	if activeJob.speedingFor >= SPEEDING_FOR then
-		activeJob.speeding, activeJob.speedingFor = activeJob.speeding + 1, activeJob.speedingFor - SPEEDING_AGAIN
-		util.toast("warning", "Too fast! Less pay.", 3)
-	end
-end
-
--- A jolt: the taxi's speed on the ground (not its direction: a tight turn is fine) or up/down
--- changed faster than JOLT_ACCEL over the last JOLT_WINDOW s.
-local function watchJolts(activeJob, taxi, seconds)
-	local velocity = type(taxi.getVelocity) == "function" and util.plainVector(taxi:getVelocity())
-	if not velocity then
-		return
-	end
-	local last = activeJob.lastVel
-	if not last then
-		activeJob.lastVel, activeJob.velFor = velocity, 0
-		return
-	end
-	activeJob.velFor = (activeJob.velFor or 0) + seconds
-	if activeJob.velFor < JOLT_WINDOW then
-		return
-	end
-	local span = activeJob.velFor
-	activeJob.lastVel, activeJob.velFor = velocity, 0
-	local ground = math.abs(
-		math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y) - math.sqrt(last.x * last.x + last.y * last.y)
-	)
-	local change = math.max(ground, math.abs(velocity.z - last.z))
-	if change / span > JOLT_ACCEL and clock - activeJob.joltAt >= JOLT_GAP then
-		activeJob.jolts, activeJob.joltAt = activeJob.jolts + 1, clock
-		util.toast("warning", "Drive smoother!", 3)
-	end
 end
 
 function taxiJobs.start(activeJob)
@@ -585,8 +482,7 @@ function taxiJobs.step(activeJob, seconds)
 		activeJob.seatCheck = 0
 		seatPassengers(activeJob)
 	end
-	watchJolts(activeJob, taxi, seconds)
-	watchSpeed(activeJob, taxi, seconds)
+	rideRating.watch(activeJob.rating, taxi, seconds)
 	local position = util.plainVector(taxi:getPosition())
 	local inZone = id == activeJob.taxiId
 		and position
@@ -594,22 +490,9 @@ function taxiJobs.step(activeJob, seconds)
 		and util.speedOf(taxi) <= STOP_SPEED
 	activeJob.stillFor = inZone and activeJob.stillFor + seconds or 0
 	if activeJob.stillFor >= DROP_STILL then
-		local penalty = taxiJobs.penalty(activeJob)
-		util.log(
-			"I",
-			"jobs",
-			string.format(
-				"job %s done: %d jolts, %d times speeding, damage %s -> %s, %d %% of the pay, %d stars",
-				tostring(job.id),
-				activeJob.jolts,
-				activeJob.speeding,
-				tostring(activeJob.damageStart),
-				tostring(damageOf(activeJob.taxiId)),
-				math.floor((1 - penalty) * 100 + 0.5),
-				taxiJobs.starsFor(penalty)
-			)
-		)
-		local stars = taxiJobs.starsFor(penalty)
+		util.log("I", "jobs", "job " .. tostring(job.id) .. " done: " .. rideRating.describe(activeJob.rating))
+		local penalty = rideRating.penalty(activeJob.rating)
+		local stars = rideRating.starsFor(penalty)
 		unseatPassengers(activeJob)
 		jobs.handOver(activeJob, 1 - penalty, taxiJobs.tipFor(stars, isVip(activeJob)))
 	end
@@ -621,7 +504,7 @@ function taxiJobs.status(activeJob)
 		local taxi = activeJob.taxiId and be:getObjectByID(activeJob.taxiId)
 		local taxiPos = taxi and util.plainVector(taxi:getPosition()) or nil
 		local _, id = util.ownVehicle()
-		local penalty = taxiJobs.penalty(activeJob)
+		local penalty = rideRating.penalty(activeJob.rating)
 		if taxiPos and id ~= activeJob.taxiId then
 			return {
 				step = 1,
@@ -629,7 +512,7 @@ function taxiJobs.status(activeJob)
 				text = "back to your taxi",
 				short = "Back to your taxi",
 				share = 1 - penalty,
-				stars = taxiJobs.starsFor(penalty),
+				stars = rideRating.starsFor(penalty),
 			}
 		end
 		return {
@@ -638,7 +521,7 @@ function taxiJobs.status(activeJob)
 			from = taxiPos,
 			inZone = inZone,
 			share = 1 - penalty,
-			stars = taxiJobs.starsFor(penalty),
+			stars = rideRating.starsFor(penalty),
 			text = inZone and "In the ring – wait" or ("to " .. activeJob.job.destination.name),
 			short = inZone and "In the ring – wait" or ("Drive to " .. activeJob.job.destination.name),
 			hint = "No bumps, no speeding.",
@@ -669,9 +552,8 @@ end
 
 -- a reset (R) of the taxi during the ride: a rough ride
 function taxiJobs.vehicleReset(activeJob, id)
-	if activeJob.phase == "toDestination" and id == activeJob.taxiId and not activeJob.rough then
-		activeJob.rough = true
-		util.toast("warning", "Rough ride – less pay", 4)
+	if activeJob.phase == "toDestination" and id == activeJob.taxiId then
+		rideRating.markRough(activeJob.rating)
 	end
 end
 
@@ -828,6 +710,7 @@ end
 function taxiJobs.onExtensionLoaded()
 	util = extensions.careerConvoy_util
 	jobs = extensions.careerConvoy_jobs
+	rideRating = extensions.careerConvoy_rideRating
 	jobs.registerType(taxiJobs)
 end
 
