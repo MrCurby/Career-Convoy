@@ -20,8 +20,8 @@
 			<svg><use href="#convoy-icon-doors"/></svg><span>Doors<span ng-if="bar.callsDoors"> · O</span></span>
 		</button>
 		<button type="button" ng-if="known(bar.kneeling)" ng-click="toggleKneel()" aria-pressed="{{ bar.kneeling }}"
-			ng-class="{'convoy-bus-bar-on': bar.kneeling}">
-			<svg><use href="#convoy-icon-kneel"/></svg>Kneel
+			ng-class="{'convoy-bus-bar-on': bar.kneeling, 'convoy-bus-bar-call': bar.callsKneel}">
+			<svg><use href="#convoy-icon-kneel"/></svg><span>Kneel<span ng-if="bar.callsKneel"> · G</span></span>
 		</button>
 		<button type="button" ng-if="bar.hasLines" ng-click="openLines()" ng-class="{'convoy-bus-bar-call': !bar.line && bar.text}">
 			<svg><use href="#convoy-icon-route"/></svg>Lines

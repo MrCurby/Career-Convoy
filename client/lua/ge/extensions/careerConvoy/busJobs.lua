@@ -20,6 +20,8 @@
 --                  others are only a number. Doors closed or the bus rolling: who walks stands still.
 --                  The stop is served once the last one is through the door. Doors opened with the middle
 --                  of the bus at most PERFECT_WITHIN m from the middle of the bay: a perfect stop
+--                  At some stops (KNEEL_CHANCE) the last one to get on needs the bus lowered and waits for
+--                  it (a bus that can't kneel: nobody does)
 --                  Every later stop of the line can be served instead: the ones before are missed.
 --                  So is a stop you drove past (closer than PASS_NEAR m, then farther than PASS_FAR m);
 --                  only the last one can't be missed
@@ -51,6 +53,7 @@ local PERSON_EVERY, BOARD_MAX = 0.8, 10 -- s
 local EXIT_OUT, EXIT_BACK = 3, 4 -- m from the rear door people walk away: out from the bus, back at most
 local WAITING_MAX = 6 -- people waiting at a stop at most
 local GET_OFF_MAX = 0.5 -- share of the people on board that get off at a stop at most
+local KNEEL_CHANCE = 0.3 -- how often someone at a stop needs the bus lowered
 local PASS_NEAR, PASS_FAR = 30, 100 -- m
 local PERFECT_WITHIN = 1.5 -- m
 local TIPS = { [5] = 0.05, [4] = 0.025 } -- by stars, as a share of the pay
@@ -149,6 +152,7 @@ local function headFor(activeJob, index)
 	local isOnTheWay = index < #activeJob.line.stops
 	activeJob.nextStop, activeJob.wasNear = index, false
 	activeJob.waiting = isOnTheWay and math.random(1, WAITING_MAX) or 0
+	activeJob.someoneNeedsKneel = isOnTheWay and math.random() < KNEEL_CHANCE
 	activeJob.gettingOff = activeJob.aboard
 	if isOnTheWay then
 		activeJob.gettingOff = math.random(0, math.floor(activeJob.aboard * GET_OFF_MAX))
@@ -232,6 +236,11 @@ local function getOn(activeJob)
 	setAboard(activeJob, activeJob.aboard + 1)
 end
 
+-- Whether someone at this stop can't get on until you lower the bus.
+local function waitsForKneel(activeJob)
+	return activeJob.boarding ~= nil and activeJob.someoneNeedsKneel and activeJob.kneeling == false
+end
+
 -- The next one gets off at the rear door or, once all are off, walks to the front door to get on.
 local function sendNextPerson(activeJob, bus)
 	local place = busLines.waitingPlace(activeJob.line.stops[activeJob.nextStop])
@@ -250,6 +259,9 @@ local function sendNextPerson(activeJob, bus)
 		return
 	end
 	local boarding = activeJob.boarding
+	if activeJob.waiting - #boarding.gettingOn == 1 and waitsForKneel(activeJob) then
+		return
+	end
 	local person = figures.takeNearest(activeJob.figures or {}, doors.front)
 	if person then
 		figures.walk(person, doors.front)
@@ -419,7 +431,7 @@ function busJobs.step(activeJob, seconds)
 	end
 	local position = buses.middleOf(bus)
 	activeJob.busPosition, activeJob.atStop = position, stopAt(activeJob, position)
-	activeJob.doorsOpen = buses.doorsOpen(bus)
+	activeJob.doorsOpen, activeJob.kneeling = buses.doorsOpen(bus), buses.isKneeling(bus)
 	if not activeJob.atStop then
 		if activeJob.boarding then
 			endBoarding(activeJob)
@@ -478,16 +490,25 @@ local function rideText(activeJob)
 	return activeJob.aboard .. " on board · " .. dueText(activeJob)
 end
 
+-- Whether now is the time to lower the bus, or to raise it again.
+local function callsKneel(activeJob)
+	return waitsForKneel(activeJob) or activeJob.kneeling == true and not activeJob.atStop and not activeJob.doorsOpen
+end
+
 -- What to do now, in the bus: text (Jobs app) and short (the job strip, the bus bar).
 local function drivingTexts(activeJob)
 	if activeJob.atStop and activeJob.doorsOpen == false then
 		return "Stop and open the doors", "Open the doors"
+	elseif waitsForKneel(activeJob) then
+		return "Lower the bus", "Lower the bus"
 	elseif activeJob.boarding then
 		return "Wait for the people", "Wait for the people"
 	elseif activeJob.atStop then
 		return "Stop the bus", "Stop the bus"
 	elseif activeJob.doorsOpen then
 		return "Close the doors", "Close the doors"
+	elseif activeJob.kneeling then
+		return "Raise the bus", "Raise the bus"
 	end
 	local name = activeJob.line.stops[activeJob.nextStop].name
 	return "to " .. name, "Drive to " .. name
@@ -519,7 +540,11 @@ function busJobs.status(activeJob)
 		status.target, status.from = stop.position, activeJob.busPosition
 		status.inZone = activeJob.boarding ~= nil
 		status.text, status.short = drivingTexts(activeJob)
-		status.hint = (activeJob.atStop or activeJob.doorsOpen) and "Doors: key O" or rideText(activeJob)
+		if callsKneel(activeJob) then
+			status.hint = "Kneel: key G"
+		else
+			status.hint = (activeJob.atStop or activeJob.doorsOpen) and "Doors: key O" or rideText(activeJob)
+		end
 	end
 	return status
 end
@@ -659,7 +684,9 @@ local function drivingForBar(activeJob)
 	end
 	local _, text = drivingTexts(activeJob)
 	local detail = dueText(activeJob)
-	if activeJob.boarding then
+	if waitsForKneel(activeJob) then
+		detail = "Someone needs a low step"
+	elseif activeJob.boarding then
 		detail = peopleText(activeJob) .. " · " .. (activeJob.boarding.isPerfect and "Perfect stop!" or detail)
 	elseif activeJob.atStop then
 		detail = spotText(activeJob)
@@ -674,6 +701,7 @@ local function drivingForBar(activeJob)
 		isGood = activeJob.atStop ~= nil and isPerfectSpot(activeJob),
 		isLate = activeJob.nextStop > 1 and not isOnTime(activeJob),
 		callsDoors = activeJob.doorsOpen == (activeJob.atStop == nil),
+		callsKneel = callsKneel(activeJob),
 	}
 end
 
@@ -700,7 +728,7 @@ end
 ---   text, detail   what to do now; how far, and whether you are on time (isLate: you are not);
 ---                  in the bay: how far to its middle (isGood: you stand there)
 ---   key       the key to press now, if there is no button for it
----   callsDoors     now is the time to open or close the doors
+---   callsDoors, callsKneel   now is the time to open or close the doors, to lower or raise the bus
 ---   buttons   {{action (for barAction), label, isMain}, ...}, instead of the ones for the bus
 function busJobs.forBar()
 	local activeJob = jobs.getActive()
