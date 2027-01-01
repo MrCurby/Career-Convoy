@@ -1562,6 +1562,38 @@ do
 	leave(28)
 end
 
+--== People on the seats: only in the sender's own vehicles, kept for players who join later ==
+do
+	join(70, "Ria")
+	join(71, "Sam")
+	local function report(vehicles)
+		convoy_seats(70, json.encode({ vehicles = vehicles }))
+	end
+	report({ ["70-1"] = { "2LW", 5, string.rep("x", 99), "8C" }, ["71-1"] = { "2LW" } })
+	local seen = lastTo(71, "convoy_seats")
+	check(
+		seen and seen.playerId == 70 and #seen.vehicles["70-1"] == 2 and seen.vehicles["70-1"][2] == "8C",
+		"seats: the others get the valid seats taken in the sender's vehicle"
+	)
+	check(seen and seen.vehicles["71-1"] == nil, "seats: nobody sits down in another player's vehicle")
+	check(countTo(70, "convoy_seats") == 0, "seats: not sent back to the sender")
+	local before = countTo(71, "convoy_seats")
+	convoy_seats(70, "[1")
+	convoy_seats(70, json.encode({ vehicles = 3 }))
+	check(countTo(71, "convoy_seats") == before, "seats: an invalid report is dropped")
+	join(72, "Tom")
+	check(lastTo(72, "convoy_seats").vehicles["70-1"][1] == "2LW", "seats: who joins later gets them too")
+	onPlayerDisconnect(70)
+	connected[70] = nil
+	check(next(lastTo(71, "convoy_seats").vehicles) == nil, "seats: the player left: nobody sits there any more")
+	join(73, "Uli")
+	check(countTo(73, "convoy_seats") == 0, "seats: and who joins then gets none")
+	for id = 71, 73 do
+		onPlayerDisconnect(id)
+		connected[id] = nil
+	end
+end
+
 --== Jobs ==
 do
 	local function offer(from, pay, tier)

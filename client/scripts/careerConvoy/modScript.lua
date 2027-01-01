@@ -46,11 +46,12 @@
 --   jobs           jobs: the shared job list and the Jobs app, for every job type (server.jobs)
 --   rideRating     how smooth a ride with passengers is: jolts, speeding, damage, stars
 --   figures        people who stand, wait and walk, for taxi and bus jobs
+--   seats          people on the seats of a vehicle, for taxi and bus jobs; everyone sees them
 --   towJobs        the towing jobs, a job type: broken-down cars towed to a repair shop
 --   taxiJobs       the taxi jobs, a job type: a passenger driven to a place on the map
 --   cashJobs       the cash transport jobs, a job type: cash from several stops to the vault,
 --                  robbers on the way; the cash bag (key F)
---   buses          what a bus can do: doors, kneeling, where people get in
+--   buses          what a bus can do: doors, kneeling, where people get in and sit
 --   busLines       the map's bus lines: stops, ways by road, lengths
 --   busJobs        the bus lines, a job type: one driven from stop to stop, with a loaner bus
 --   lineMap        the map of the bus lines, a page over the screen to pick one
@@ -125,6 +126,7 @@ loadPersistent("careerConvoy/garage")
 loadPersistent("careerConvoy/jobs")
 loadPersistent("careerConvoy/rideRating")
 loadPersistent("careerConvoy/figures")
+loadPersistent("careerConvoy/seats")
 loadPersistent("careerConvoy/towJobs")
 loadPersistent("careerConvoy/taxiJobs")
 loadPersistent("careerConvoy/cashJobs")

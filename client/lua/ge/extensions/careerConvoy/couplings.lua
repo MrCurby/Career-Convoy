@@ -40,12 +40,6 @@ local tries = {}
 local sentKey = nil -- the own list sent last, as one string
 local changed = false -- a coupling of an own vehicle changed: report on the next check
 
-local function gameIdOf(multiplayerVehicles, serverId)
-	local entry = multiplayerVehicles.getVehicles()[serverId]
-	local gameId = entry and entry.gameVehicleID
-	return gameId and gameId ~= -1 and gameId or nil
-end
-
 -- the same coupling seen from either side gets the same key
 local function normalize(firstId, firstNode, secondId, secondNode)
 	if secondId < firstId or (secondId == firstId and secondNode < firstNode) then
@@ -56,7 +50,7 @@ local function normalize(firstId, firstNode, secondId, secondNode)
 end
 
 local function isOwnServerId(multiplayerVehicles, serverId)
-	local gameId = gameIdOf(multiplayerVehicles, serverId)
+	local gameId = util.gameIdOf(multiplayerVehicles, serverId)
 	return gameId ~= nil and multiplayerVehicles.isOwn(gameId)
 end
 
@@ -154,7 +148,7 @@ end
 
 local function vehicles(multiplayerVehicles, pair)
 	local firstGameId, secondGameId =
-		gameIdOf(multiplayerVehicles, pair.firstVehicle), gameIdOf(multiplayerVehicles, pair.secondVehicle)
+		util.gameIdOf(multiplayerVehicles, pair.firstVehicle), util.gameIdOf(multiplayerVehicles, pair.secondVehicle)
 	local firstVehicle, secondVehicle =
 		firstGameId and be:getObjectByID(firstGameId), secondGameId and be:getObjectByID(secondGameId)
 	if

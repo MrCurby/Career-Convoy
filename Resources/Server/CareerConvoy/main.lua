@@ -21,6 +21,7 @@
 --   traffic      the traffic split fairly across all players, BeamMP's car limit, traffic lights
 --   vehicles     which cars are visible, hidden or traffic, for everyone
 --   couplings    trailers stay coupled on every PC
+--   seats        people on the seats of a vehicle (taxi, bus), for everyone to see
 --   instability  physics glitches and resets in the log
 --   environment  the time of day (day and night at different speeds, or real time)
 --   fuel         shared fuel prices: deliveries make fuel cheaper for everyone
@@ -80,6 +81,7 @@ local MODULES = {
 	"traffic",
 	"vehicles",
 	"couplings",
+	"seats",
 	"instability",
 	"environment",
 	"fuel",

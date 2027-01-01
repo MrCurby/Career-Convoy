@@ -1,0 +1,198 @@
+-- Career-Convoy :: seats: people on the seats of a vehicle (taxi passengers, people in a bus)
+--
+-- They are the game's seat occupants (gameplay_seatOccupants: a figure of PERSON_WEIGHT kg that shows
+-- and hides on a seat made for one). A vehicle without such seats (older or mod vehicles) has none to
+-- take: whoever rides in it is not seen.
+--   usableIn(id)        the seats of vehicle `id` passengers can take: two lists of seat ids, the rear and
+--                       the front ones, each in the game's order (by name). Not the driver's, none that
+--                       someone else sits on. nil: the game can't tell
+--   take(id, seatIds)   people sit on these seats of vehicle `id`, and the others put there before are gone
+--                       ({}: all of them). Again with the same seats: who the game took out sits down again
+--   fill(id, count)     `count` people sit in it, on seats picked at random; who sits stays. More than it
+--                       has seats: the rest is not seen
+-- Every player sees them: the game shows them on one PC only, so the seats taken in your vehicles go to
+-- the server (convoy_seats) once they changed, and those of the others are taken here (SHARE_EVERY).
+--
+-- Messages: the server's seats.lua.
+
+local seats = {}
+
+local util
+
+local PERSON_WEIGHT = 89 -- kg (the game's own default for a seat occupant)
+local SHARE_EVERY = 1 -- s
+
+local taken = {} -- vehicle id -> {seat id -> true}: the people put there, also in other players' vehicles
+local reported = {} -- player id -> {server vehicle id -> list of seat ids}: what the other players sent
+local sentKey = "" -- the own seats sent last, as one string
+local sinceShare = 0
+
+--== The seats of a vehicle ======================================================
+
+-- The game's seat occupants (newer game versions), or nil.
+local function seatSystem()
+	local seatOccupants = util.extension("gameplay_seatOccupants")
+	return seatOccupants
+			and type(seatOccupants.getSeats) == "function"
+			and type(seatOccupants.setDummyOccupant) == "function"
+			and seatOccupants
+		or nil
+end
+
+-- The passenger seats of a vehicle (gameplay_seatOccupants.getSeats), {} without any, and the seat system.
+local function passengerSeats(id)
+	local seatOccupants = seatSystem()
+	if not seatOccupants or not id or not be:getObjectByID(id) then
+		return {}
+	end
+	local ok, all = pcall(seatOccupants.getSeats, id)
+	local out = {}
+	for _, seat in ipairs(ok and type(all) == "table" and all or {}) do
+		if type(seat.seatId) == "string" and not seat.isDriver then
+			table.insert(out, seat)
+		end
+	end
+	return out, seatOccupants
+end
+
+-- Whether one of the people put there sits on this seat (an entry of passengerSeats).
+local function isOurs(id, seat)
+	return seat.occupantType == "dummy" and taken[id] ~= nil and taken[id][seat.seatId] == true
+end
+
+function seats.usableIn(id)
+	local all = passengerSeats(id)
+	if #all == 0 then
+		return nil
+	end
+	local rear, front = {}, {}
+	for _, seat in ipairs(all) do
+		if not seat.occupied or isOurs(id, seat) then
+			table.insert(seat.seatId:sub(1, 1) == "F" and front or rear, seat.seatId)
+		end
+	end
+	return rear, front
+end
+
+function seats.take(id, seatIds)
+	local wanted, sitting = {}, {}
+	for _, seatId in ipairs(seatIds) do
+		wanted[seatId] = true
+	end
+	local all, seatOccupants = passengerSeats(id)
+	for _, seat in ipairs(all) do
+		local seatId = seat.seatId
+		if isOurs(id, seat) then
+			if wanted[seatId] then
+				sitting[seatId] = true
+			else
+				pcall(seatOccupants.clearDummyOccupant, id, seatId)
+			end
+		elseif wanted[seatId] and not seat.occupied then
+			local ok, seated = pcall(seatOccupants.setDummyOccupant, id, seatId, PERSON_WEIGHT)
+			sitting[seatId] = ok and seated == true or nil
+		end
+	end
+	taken[id] = next(sitting) and sitting or nil
+end
+
+function seats.fill(id, count)
+	local sitting, free = {}, {}
+	local rear, front = seats.usableIn(id)
+	for _, list in ipairs({ rear or {}, front or {} }) do
+		for _, seatId in ipairs(list) do
+			table.insert(taken[id] and taken[id][seatId] and sitting or free, seatId)
+		end
+	end
+	while #sitting > count do
+		table.remove(sitting, math.random(#sitting))
+	end
+	while #sitting < count and #free > 0 do
+		table.insert(sitting, table.remove(free, math.random(#free)))
+	end
+	seats.take(id, sitting)
+end
+
+--== For every player ============================================================
+
+-- The seats taken in your vehicles go to the server if they changed.
+local function shareOwn(multiplayerVehicles)
+	local own, keys = {}, {}
+	for id, sitting in pairs(taken) do
+		local serverId = util.isOwnVehicle(id) and util.serverIdOf(multiplayerVehicles, id)
+		if serverId then
+			own[serverId] = {}
+			for seatId in pairs(sitting) do
+				table.insert(own[serverId], seatId)
+			end
+			table.sort(own[serverId])
+			table.insert(keys, serverId .. ":" .. table.concat(own[serverId], ","))
+		end
+	end
+	table.sort(keys)
+	local key = table.concat(keys, ";")
+	if key ~= sentKey then
+		sentKey = key
+		util.send("convoy_seats", { vehicles = own })
+	end
+end
+
+-- People sit in the other players' vehicles as reported, also once one spawned late or was rebuilt here.
+local function showOthers(multiplayerVehicles)
+	local shown = {}
+	for _, vehicles in pairs(reported) do
+		for serverId, seatIds in pairs(vehicles) do
+			local id = util.gameIdOf(multiplayerVehicles, serverId)
+			if id and not util.isOwnVehicle(id) then
+				shown[id] = true
+				seats.take(id, seatIds)
+			end
+		end
+	end
+	for id in pairs(taken) do
+		if not shown[id] and not util.isOwnVehicle(id) then
+			seats.take(id, {})
+		end
+	end
+end
+
+local function receiveSeats(data)
+	local message = util.decode(data)
+	if message and message.playerId ~= nil and type(message.vehicles) == "table" then
+		reported[tostring(message.playerId)] = message.vehicles
+	end
+end
+
+--== Hooks =====================================================================
+
+function seats.onUpdate(dtReal)
+	sinceShare = sinceShare + (tonumber(dtReal) or 0)
+	if sinceShare < SHARE_EVERY then
+		return
+	end
+	sinceShare = 0
+	local multiplayerVehicles = util.isMP() and util.multiplayerVehicles()
+	if multiplayerVehicles then
+		shareOwn(multiplayerVehicles)
+		showOthers(multiplayerVehicles)
+	end
+end
+
+function seats.onVehicleDestroyed(id)
+	taken[id] = nil
+end
+
+function seats.onBeamMPServerLeave()
+	taken, reported, sentKey, sinceShare = {}, {}, "", 0
+end
+
+function seats.onExtensionLoaded()
+	util = extensions.careerConvoy_util
+	util.on("convoy_seats", receiveSeats)
+end
+
+seats.onInit = function()
+	setExtensionUnloadMode(seats, "manual")
+end
+
+return seats

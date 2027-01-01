@@ -94,9 +94,8 @@ local function applyState(serverId)
 	if not multiplayerVehicles or not state then
 		return
 	end
-	local entry = multiplayerVehicles.getVehicles()[serverId]
-	local gameId = entry and entry.gameVehicleID
-	if not gameId or gameId == -1 or multiplayerVehicles.isOwn(gameId) then
+	local gameId = util.gameIdOf(multiplayerVehicles, serverId)
+	if not gameId or multiplayerVehicles.isOwn(gameId) then
 		return
 	end
 	local vehicle = be:getObjectByID(gameId)
@@ -107,6 +106,7 @@ local function applyState(serverId)
 	if vehicle:getActive() ~= active then
 		vehicle:setActive(active and 1 or 0)
 	end
+	local entry = multiplayerVehicles.getVehicles()[serverId]
 	entry.hideNametag = (state.active == false) or (state.traffic == true) or PROPS[entry.jbeam] == true
 end
 

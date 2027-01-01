@@ -264,6 +264,13 @@ function util.serverIdOf(multiplayerVehicles, gameId)
 	return nil
 end
 
+--- The game vehicle id of a BeamMP server id, or nil while it isn't spawned here.
+function util.gameIdOf(multiplayerVehicles, serverId)
+	local entry = multiplayerVehicles.getVehicles()[serverId]
+	local gameId = entry and entry.gameVehicleID
+	return gameId and gameId ~= -1 and gameId or nil
+end
+
 --- Whether vehicle `id` is yours: on a BeamMP server not another player's (MPVehicleGE.isOwn: you
 --- may sit in theirs to watch them); off a server, every vehicle.
 function util.isOwnVehicle(id)

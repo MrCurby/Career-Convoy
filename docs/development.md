@@ -147,6 +147,7 @@ the client file points there.
 | Traffic, traffic lights | `traffic.lua` | `traffic.lua` | Menu: Traffic | `convoy_traffic`, `convoy_signals` |
 | Visible and hidden cars | `vehicles.lua` | `vehicles.lua` | – | `convoy_vehicleReport`, `convoy_vehicleStatesRequest`, `convoy_vehicleStates` |
 | Couplings | `couplings.lua` | `couplings.lua` | – | `convoy_couplings` |
+| People on the seats (taxi, bus) | `seats.lua` | `seats.lua` | – | `convoy_seats` |
 | Glitches in the log | `instability.lua` | `instability.lua` | – | `convoy_glitch` |
 | Time of day | `environment.lua` | `environment.lua` | Menu: Time | `convoy_time`, `convoy_timeControl` |
 | Fuel prices | `fuel.lua` | `fuel.lua` | Phone: Fuel | `convoy_fuelDelivered`, `convoy_fuelPrices` |
@@ -268,12 +269,13 @@ One line per problem. The details are in the comment at the top of each file.
 | Towing jobs | A clear roadside spot, an old car, a shop; crashes fall from the air so the physics wrecks them; faults use the game's own damage (engine, gearbox, clutch, leaks, glass, lights) | `towJobs.lua`, `careerConvoyTowJobs.lua` |
 | The road's speed limit | `speedLimit.limitAt(pos)` from `map.findClosestRoad`; shown as a sign in km/h or mph, used by taxi jobs | `speedLimit.lua`, `ui/…/CareerConvoy-SpeedLimit` |
 | Calls on the phone | `phone.ring(def)` for 15 s with Accept / Decline; taxi rides call while on duty | `phone.lua`, `taxiJobs.lua`, `ui/…/CareerConvoy-Phone` |
-| Taxi jobs | 1–5 passengers, mostly to a street, often in town; figures only on your PC, dummies on the seats (`setDummyOccupant`); jolts, speeding, damage and resets cost pay and stars, 4–5 stars earn a tip | `taxiJobs.lua`, `rideRating.lua`, `figures.lua` |
+| Taxi jobs | 1–5 passengers, mostly to a street, often in town; figures only on your PC, people on the seats (`seats.lua`); jolts, speeding, damage and resets cost pay and stars, 4–5 stars earn a tip | `taxiJobs.lua`, `rideRating.lua`, `figures.lua`, `seats.lua` |
 | How smooth a ride with passengers is | `rideRating.begin` / `watch` / `penalty` / `starsFor`, for every job type that carries people | `rideRating.lua`, `speedLimit.lua` |
 | People by the road | `figures.place` / `walk` / `remove`: the game's own figure as a static mesh on the ground, only on your PC; it glides when it walks | `figures.lua` |
+| People on the seats | The game's seat occupants (`setDummyOccupant`) show and hide a figure on a seat made for one, only on the own PC; so each client reports the seats taken in its vehicles when they changed, and the others take the same ones. Colors differ: the game picks them | `seats.lua`, server |
 | A bus's doors | State from `core_vehicleBridge` (`dooropen`, `kneel`), buttons through the game's own `bus` controller; where the doors are comes from the bus's size | `buses.lua` |
 | Cash transport jobs | 2–6 stops, then the vault (West Coast USA); drag bundles into the bag (a menu dialog, key F); robbers chase with the game's AI and take $10,000 while you stand still; fines for robbed cash | `cashJobs.lua`, `welcome.lua`, `ui/…/CareerConvoy-Menu` |
-| Bus jobs | The lines the game's maps bring along (`buslines/*.buslines.json`), their stops from `core_busRouteManager`, the ways between them from the road map (one a frame); a loaner bus; people get off and on only while the doors are open; a timetable from the lengths of the ways (30 km/h and 20 s a stop); the return trip is a call on the phone | `busLines.lua`, `busJobs.lua`, `buses.lua`, `rideRating.lua`, `figures.lua`, `phone.lua` |
+| Bus jobs | The lines the game's maps bring along (`buslines/*.buslines.json`), their stops from `core_busRouteManager`, the ways between them from the road map (one a frame); a loaner bus with places for 12 people (`buses.loanerOptions`: the game's setup plus the part `occupant_generic` on those seats; a bus of your own: the seats it has); people get off and on only while the doors are open; a timetable from the lengths of the ways (30 km/h and 20 s a stop); the return trip is a call on the phone | `busLines.lua`, `busJobs.lua`, `buses.lua`, `rideRating.lua`, `figures.lua`, `seats.lua`, `phone.lua` |
 | The bus bar | Shown in any bus; `busBar.lua` looks every 0.25 s and sends the state only when it changed, `busJobs.lineOnBus` brings the line | `busBar.lua`, `buses.lua`, `ui/…/CareerConvoy-BusBar` |
 | The line map | A [page over the screen](#pages-over-the-screen): the map's own minimap pictures (`core_levels`, `minimap` in its `info.json`; else the terrain's) and the lines as an SVG in meters on the map; the other drivers' buses are found by their owner's name in BeamMP's vehicle list; its data is sent again every second while it is open | `lineMap.lua`, `ui/careerConvoy/lineMap/` |
 

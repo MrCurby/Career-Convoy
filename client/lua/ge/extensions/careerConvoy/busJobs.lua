@@ -14,8 +14,9 @@
 --                  with the doors open (a bus without doors: standing still): first people get off at the
 --                  rear door, then those who wait at the stop get on at the front door, one every
 --                  PERSON_EVERY s (many: all within BOARD_MAX s). They are figures that walk
---                  (figures.lua); on board they are only a number. Doors closed or the bus rolling:
---                  they stand still. The stop is served once the last one is through the door
+--                  (figures.lua); on board they sit (seats.lua), as many as the bus has places for, the
+--                  others are only a number. Doors closed or the bus rolling: who walks stands still.
+--                  The stop is served once the last one is through the door
 --                  Every later stop of the line can be served instead: the ones before are missed.
 --                  So is a stop you drove past (closer than PASS_NEAR m, then farther than PASS_FAR m);
 --                  only the last one can't be missed
@@ -30,7 +31,7 @@
 
 local busJobs = {}
 
-local util, jobs, rideRating, figures, buses, busLines
+local util, jobs, rideRating, figures, seats, buses, busLines
 
 local PAY_BASE, PAY_PER_KM, PAY_PER_STOP = 100, 80, 40
 local SPAWN_RANGE = 250 -- m from the line's start: the loaner is put there
@@ -109,12 +110,9 @@ end
 local function spawnLoaner(activeJob)
 	local line = activeJob.line
 	local start = line.start.position
-	local options = {
-		pos = vec3(start.x, start.y, start.z),
-		rot = line.start.rotation,
-		config = line.vehicle.config,
-		autoEnterVehicle = false,
-	}
+	local options = buses.loanerOptions(line.vehicle.model, line.vehicle.config)
+	options.pos, options.rot = vec3(start.x, start.y, start.z), line.start.rotation
+	options.autoEnterVehicle = false
 	local ok, bus = pcall(core_vehicles.spawnNewVehicle, line.vehicle.model, options)
 	if not ok or not bus then
 		util.log("E", "jobs", "could not spawn the bus: " .. tostring(bus))
@@ -199,8 +197,15 @@ local function endBoarding(activeJob)
 	end
 end
 
+-- `people` are on board now, and sit in the bus.
+local function setAboard(activeJob, people)
+	activeJob.aboard = people
+	seats.fill(activeJob.busId, people)
+end
+
 local function getOn(activeJob)
-	activeJob.waiting, activeJob.aboard = activeJob.waiting - 1, activeJob.aboard + 1
+	activeJob.waiting = activeJob.waiting - 1
+	setAboard(activeJob, activeJob.aboard + 1)
 end
 
 -- The next one gets off at the rear door or, once all are off, walks to the front door to get on.
@@ -208,7 +213,8 @@ local function sendNextPerson(activeJob, bus)
 	local place = busLines.waitingPlace(activeJob.line.stops[activeJob.nextStop])
 	local doors = buses.doorPlaces(bus, place.position)
 	if activeJob.gettingOff > 0 then
-		activeJob.gettingOff, activeJob.aboard = activeJob.gettingOff - 1, activeJob.aboard - 1
+		activeJob.gettingOff = activeJob.gettingOff - 1
+		setAboard(activeJob, activeJob.aboard - 1)
 		local leaving, distanceBack = figures.place(doors.rear, doors.out, 1)[1], math.random() * EXIT_BACK
 		if leaving then
 			figures.walk(leaving, {
@@ -509,6 +515,9 @@ end
 function busJobs.stop(activeJob)
 	endBoarding(activeJob)
 	figures.remove(activeJob.figures)
+	if activeJob.aboard > 0 then
+		setAboard(activeJob, 0)
+	end
 	if activeJob.loaner then
 		returning = { id = activeJob.busId, left = RETURN_AFTER }
 	end
@@ -577,6 +586,7 @@ function busJobs.onExtensionLoaded()
 	jobs = extensions.careerConvoy_jobs
 	rideRating = extensions.careerConvoy_rideRating
 	figures = extensions.careerConvoy_figures
+	seats = extensions.careerConvoy_seats
 	buses = extensions.careerConvoy_buses
 	busLines = extensions.careerConvoy_busLines
 	jobs.registerType(busJobs)

@@ -28,12 +28,11 @@
 --        sees them) for each, side by side at the roadside, facing the road, with a yellow
 --        marker above; stopping in a vehicle of your own (not on foot) within PICKUP_RADIUS m of them for
 --        BOARD_STILL s: they get in, if it has a seat for each (seatsIn; else "Too few seats").
---        That vehicle is the taxi. The figures go; dummies sit in the taxi instead: the game's
---        seat occupants (gameplay_seatOccupants.setDummyOccupant, PASSENGER_WEIGHT kg each),
---        spread evenly over the rear seats (spreadSeats), the front passenger seat only when the
---        rear is full. A vehicle without such seats (older or mod vehicles) can't be counted: they
---        get in unseen; the ride is the same. Every SEAT_CHECK s the dummies are seated again if
---        the game took one out (the taxi rebuilt in the garage)
+--        That vehicle is the taxi. The figures go; dummies sit in the taxi instead (seats.lua: every
+--        player sees them), spread evenly over the rear seats (spreadSeats), the front passenger
+--        seat only when the rear is full. A vehicle without such seats (older or mod vehicles)
+--        can't be counted: they get in unseen; the ride is the same. Every SEAT_CHECK s the dummies
+--        are seated again if the game took one out (the taxi rebuilt in the garage)
 --     2. the route leads to the place. A smooth ride pays all; jolts, speeding, new damage and a reset
 --        (R) cost a share of the pay (rideRating.lua; for a VIP jolts and speeding cost twice as
 --        much). The taxi gone (deleted): the passenger waits at the pickup again
@@ -55,7 +54,7 @@
 
 local taxiJobs = {}
 
-local util, jobs, rideRating, figures
+local util, jobs, rideRating, figures, seats
 
 local FAR_FROM_VEHICLES = 300 -- m: a new job is never made up closer to any vehicle
 local PLACE_TRIES = 40
@@ -72,7 +71,6 @@ local PAY_PER_PASSENGER = 0.15 -- share of the pay on top for every passenger af
 local TIPS = { [5] = 0.15, [4] = 0.05 }
 local TIPS_VIP = { [5] = 0.25, [4] = 0.1 }
 local MARKER_COLOR = { 1, 0.82, 0.1 } -- taxi yellow
-local PASSENGER_WEIGHT = 89 -- kg: a dummy in the taxi (the game's own default for a seat occupant)
 local SEAT_CHECK = 2 -- s between two looks whether the dummies still sit in the taxi
 local MAX_PASSENGERS = 5
 local TOWN_START = 0.6 -- share of rides that start in town
@@ -293,44 +291,10 @@ local function hideFigures(activeJob)
 	activeJob.figures = nil
 end
 
--- The game's seat occupants (newer game versions), or nil.
-local function seatSystem()
-	local seatOccupants = util.extension("gameplay_seatOccupants")
-	return seatOccupants
-			and type(seatOccupants.getSeats) == "function"
-			and type(seatOccupants.setDummyOccupant) == "function"
-			and seatOccupants
-		or nil
-end
-
--- The seats of a vehicle (gameplay_seatOccupants.getSeats), {} without them.
-local function seatsOf(seatOccupants, id)
-	local ok, seats = pcall(seatOccupants.getSeats, id)
-	return ok and type(seats) == "table" and seats or {}
-end
-
--- The seats of a vehicle passengers can take: not the driver's, not taken. The rear ones and the
--- front ones, each in the game's order (by name).
-local function freeSeats(seatOccupants, id)
-	local rear, front = {}, {}
-	for _, seat in ipairs(seatsOf(seatOccupants, id)) do
-		local seatId = seat.seatId
-		if type(seatId) == "string" and not seat.isDriver and not seat.occupied then
-			table.insert(seatId:sub(1, 1) == "F" and front or rear, seatId)
-		end
-	end
-	return rear, front
-end
-
---- How many passengers vehicle `id` has seats for, or nil when the game can't tell (no seat
---- occupants in this game version, or none in this vehicle).
+--- How many passengers vehicle `id` has seats for, or nil when the game can't tell (seats.lua).
 function taxiJobs.seatsIn(id)
-	local seatOccupants = seatSystem()
-	if not seatOccupants or not id or #seatsOf(seatOccupants, id) == 0 then
-		return nil
-	end
-	local rear, front = freeSeats(seatOccupants, id)
-	return #rear + #front
+	local rear, front = seats.usableIn(id)
+	return rear and #rear + #front
 end
 
 --- Where `passengers` passengers sit: spread evenly over the rear seats (two of three: the outer ones; one of
@@ -354,45 +318,18 @@ end
 
 -- The dummies get out of the taxi.
 local function unseatPassengers(activeJob)
-	local seatOccupants = seatSystem()
-	for _, seatId in ipairs(activeJob.seats or {}) do
-		if seatOccupants and activeJob.taxiId then
-			pcall(seatOccupants.clearDummyOccupant, activeJob.taxiId, seatId)
-		end
+	if activeJob.taxiId then
+		seats.take(activeJob.taxiId, {})
 	end
-	activeJob.seats = nil
 end
 
--- The dummies sit in the taxi: nothing to do while all of them are still on their seats; else
--- they all sit down again (spreadSeats). Seats there's no room for: those passengers ride unseen.
+-- The dummies sit in the taxi (spreadSeats); who the game took out sits down again. Seats there's no room
+-- for: those passengers ride unseen.
 local function seatPassengers(activeJob)
-	local seatOccupants = seatSystem()
-	if not seatOccupants or not activeJob.taxiId then
-		return
-	end
-	if activeJob.seats then
-		local dummies = {}
-		for _, seat in ipairs(seatsOf(seatOccupants, activeJob.taxiId)) do
-			if seat.seatId ~= nil then
-				dummies[seat.seatId] = seat.occupantType == "dummy"
-			end
-		end
-		local all = true
-		for _, seatId in ipairs(activeJob.seats) do
-			all = all and dummies[seatId] == true
-		end
-		if all then
-			return
-		end
-	end
-	unseatPassengers(activeJob)
-	activeJob.seats = {}
-	local rear, front = freeSeats(seatOccupants, activeJob.taxiId)
-	for _, seatId in ipairs(taxiJobs.spreadSeats(rear, front, taxiJobs.passengersOf(activeJob.job))) do
-		local ok, seated = pcall(seatOccupants.setDummyOccupant, activeJob.taxiId, seatId, PASSENGER_WEIGHT)
-		if ok and seated == true then
-			table.insert(activeJob.seats, seatId)
-		end
+	local rear, front = seats.usableIn(activeJob.taxiId)
+	if rear then
+		local passengers = taxiJobs.passengersOf(activeJob.job)
+		seats.take(activeJob.taxiId, taxiJobs.spreadSeats(rear, front, passengers))
 	end
 end
 
@@ -402,7 +339,7 @@ local function board(activeJob, id)
 	activeJob.taxiId = id
 	activeJob.rating = rideRating.begin(id, isVip(activeJob) and VIP_STRICTNESS or 1)
 	hideFigures(activeJob)
-	activeJob.seats, activeJob.seatCheck = nil, 0
+	activeJob.seatCheck = 0
 	seatPassengers(activeJob)
 	local who = taxiJobs.passengersOf(activeJob.job) > 1 and "Passengers" or "Passenger"
 	util.toast("info", who .. " in: drive to " .. activeJob.job.destination.name, 6)
@@ -423,8 +360,8 @@ function taxiJobs.step(activeJob, seconds)
 		local near = position
 			and jobs.distance2D(position, job.position) <= PICKUP_RADIUS
 			and util.speedOf(vehicle) <= STOP_SPEED
-		local seats = near and taxiJobs.seatsIn(id)
-		activeJob.tooFewSeats = near and seats and seats < taxiJobs.passengersOf(job) or false
+		local seatCount = near and taxiJobs.seatsIn(id)
+		activeJob.tooFewSeats = near and seatCount and seatCount < taxiJobs.passengersOf(job) or false
 		activeJob.stillFor = near and not activeJob.tooFewSeats and activeJob.stillFor + seconds or 0
 		if activeJob.stillFor >= BOARD_STILL then
 			board(activeJob, id)
@@ -435,7 +372,7 @@ function taxiJobs.step(activeJob, seconds)
 	if not taxi then
 		util.log("W", "jobs", "the taxi of job " .. tostring(job.id) .. " is gone")
 		util.toast("warning", "Taxi gone – pick them up again", 6)
-		activeJob.phase, activeJob.taxiId, activeJob.seats, activeJob.stillFor = "toPassenger", nil, nil, 0
+		activeJob.phase, activeJob.taxiId, activeJob.stillFor = "toPassenger", nil, 0
 		showFigures(activeJob)
 		return
 	end
@@ -563,8 +500,8 @@ local function distanceText(meters)
 end
 
 -- The nearest ride you could take now that hasn't called before, within CALL_RANGE m, with no
--- more passengers than `seats` (nil: the vehicle can't be counted – rides for one only), or nil.
-local function rideToCall(me, seats)
+-- more passengers than `seatCount` (nil: the vehicle can't be counted – rides for one only), or nil.
+local function rideToCall(me, seatCount)
 	local best, bestDistance = nil, CALL_RANGE
 	for _, job in ipairs(jobs.openJobsOf(taxiJobs.id)) do
 		local jobPosition = type(job.position) == "table" and util.plainVector(job.position)
@@ -573,7 +510,7 @@ local function rideToCall(me, seats)
 			distance
 			and distance <= bestDistance
 			and not declined[job.id]
-			and taxiJobs.passengersOf(job) <= (seats or 1)
+			and taxiJobs.passengersOf(job) <= (seatCount or 1)
 		then
 			best, bestDistance = job, distance
 		end
@@ -674,6 +611,7 @@ function taxiJobs.onExtensionLoaded()
 	jobs = extensions.careerConvoy_jobs
 	rideRating = extensions.careerConvoy_rideRating
 	figures = extensions.careerConvoy_figures
+	seats = extensions.careerConvoy_seats
 	jobs.registerType(taxiJobs)
 end
 

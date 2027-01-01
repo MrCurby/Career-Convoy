@@ -1,4 +1,4 @@
--- Career-Convoy :: buses: what a bus can do, for the bus jobs: its doors, kneeling, where people get in
+-- Career-Convoy :: buses: what a bus can do, for the bus jobs: its doors, kneeling, where people get in and sit
 --
 -- The doors and kneeling are the game's own (the "bus" controller of its city bus); their state comes
 -- from the vehicle with core_vehicleBridge.
@@ -11,6 +11,9 @@
 --   doorPlaces(bus, position)  the ground at its doors on the side of `position`: {front, rear} (each
 --                              {x, y, z}) and two ways {x, y} of length 1: out (away from the bus) and back
 --                              (towards its rear end)
+--   loanerOptions(model, config)
+--                              options for core_vehicles.spawnNewVehicle: this bus with places for people on
+--                              its PASSENGER_SEATS (seats.lua; the game's buses come with only a few)
 
 local buses = {}
 
@@ -20,6 +23,10 @@ local WATCHED = { "dooropen", "kneel" } -- the vehicle's electrics values, 0 or 
 local FRONT_DOOR = 1 -- m from the front end to the middle of the front door
 local REAR_DOOR = 1 -- m from the middle of the bus back to the middle of the rear door
 local GROUND_BELOW = 4 -- m below the middle of the bus the ground is looked for
+-- by model: the seats that get a place for a person (row, side, seat; each costs every PC some physics)
+local PASSENGER_SEATS = {
+	citybus = { "1LB", "1RA", "2LW", "2RA", "3RW", "4LA", "4RW", "5LB", "6LW", "7RB", "8RW", "8C" },
+}
 
 function buses.watch(bus)
 	for _, value in ipairs(WATCHED) do
@@ -81,6 +88,26 @@ function buses.doorPlaces(bus, position)
 		rear = doorAt(-REAR_DOOR),
 		out = out,
 		back = { x = -forward.x, y = -forward.y },
+	}
+end
+
+function buses.loanerOptions(model, config)
+	local seatIds = PASSENGER_SEATS[model]
+	local setup = seatIds and jsonReadFile("/vehicles/" .. model .. "/" .. config .. ".pc")
+	if type(setup) ~= "table" or type(setup.parts) ~= "table" then
+		return { config = config }
+	end
+	for _, seatId in ipairs(seatIds) do
+		setup.parts["seat_occupant_" .. seatId] = "occupant_generic"
+	end
+	-- the game finds the paints of a setup only by its name
+	local modelInfo = util.modelInfo(model)
+	local configInfo = modelInfo and type(modelInfo.configs) == "table" and modelInfo.configs[config] or {}
+	return {
+		config = setup,
+		paintName = configInfo.defaultPaintName1,
+		paintName2 = configInfo.defaultPaintName2,
+		paintName3 = configInfo.defaultPaintName3,
 	}
 end
 
