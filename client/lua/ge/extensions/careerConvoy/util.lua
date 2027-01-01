@@ -463,6 +463,14 @@ function util.castRay(from, direction, range)
 	return hit and hit >= 0 and hit < range and hit or nil
 end
 
+--- The height of the ground at `position`, looked for from `above` m over it down to `below` m under it;
+--- nil: none there.
+function util.groundHeight(position, above, below)
+	local top = position.z + above
+	local hit = util.castRay(vec3(position.x, position.y, top), vec3(0, 0, -1), above + below)
+	return hit and top - hit or nil
+end
+
 --== Game texts and map facilities ==============================================
 
 --- A game text key (e.g. a facility name) in the player's language, nil without a text for it.

@@ -71,8 +71,7 @@ end
 
 -- The ground at the door (its height), or the door's own height.
 local function groundAt(door)
-	local hit = util.castRay(vec3(door.x, door.y, door.z + GROUND_RAY), vec3(0, 0, -1), 2 * GROUND_RAY)
-	return hit and door.z + GROUND_RAY - hit or door.z
+	return util.groundHeight(door, GROUND_RAY, GROUND_RAY) or door.z
 end
 
 -- The flat part of the facade seen from direction `out` at `height`: how many rays hit it, how

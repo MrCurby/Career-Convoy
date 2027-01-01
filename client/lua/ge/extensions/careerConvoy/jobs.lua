@@ -334,12 +334,8 @@ local function freeSpot(roadPoint, out, side)
 		return nil
 	end
 	local spot = { x = roadPoint.x + out.x * side, y = roadPoint.y + out.y * side, z = roadPoint.z }
-	local hit = util.castRay(vec3(spot.x, spot.y, roadPoint.z + RAY_HEIGHT), vec3(0, 0, -1), RAY_HEIGHT + GROUND_STEP)
-	if not hit then
-		return nil
-	end
-	spot.z = roadPoint.z + RAY_HEIGHT - hit
-	return spot
+	spot.z = util.groundHeight(spot, RAY_HEIGHT, GROUND_STEP)
+	return spot.z and spot or nil
 end
 
 -- Where on the roadside of this node a car can stand: {position, direction} or nil. The right side of the

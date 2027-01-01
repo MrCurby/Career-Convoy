@@ -24,8 +24,8 @@
 --     job.data = {vip, passengers, face (x, y: the way the passengers look, towards the road)};
 --     job.title = "Passenger" or "VIP"; a group has a tag ("3 people")
 --   doing it
---     1. the route leads to the passengers: the game's figure (PASSENGER_SHAPE, a static mesh only
---        this client sees) for each, side by side at the roadside, facing the road, with a yellow
+--     1. the route leads to the passengers: a figure (figures.lua, only this client
+--        sees them) for each, side by side at the roadside, facing the road, with a yellow
 --        marker above; stopping in a vehicle of your own (not on foot) within PICKUP_RADIUS m of them for
 --        BOARD_STILL s: they get in, if it has a seat for each (seatsIn; else "Too few seats").
 --        That vehicle is the taxi. The figures go; dummies sit in the taxi instead: the game's
@@ -55,7 +55,7 @@
 
 local taxiJobs = {}
 
-local util, jobs, rideRating
+local util, jobs, rideRating, figures
 
 local FAR_FROM_VEHICLES = 300 -- m: a new job is never made up closer to any vehicle
 local PLACE_TRIES = 40
@@ -72,10 +72,8 @@ local PAY_PER_PASSENGER = 0.15 -- share of the pay on top for every passenger af
 local TIPS = { [5] = 0.15, [4] = 0.05 }
 local TIPS_VIP = { [5] = 0.25, [4] = 0.1 }
 local MARKER_COLOR = { 1, 0.82, 0.1 } -- taxi yellow
-local PASSENGER_SHAPE = "/vehicles/simple_traffic/traffic_character.dae" -- the game's figure: body and head
 local PASSENGER_WEIGHT = 89 -- kg: a dummy in the taxi (the game's own default for a seat occupant)
 local SEAT_CHECK = 2 -- s between two looks whether the dummies still sit in the taxi
-local FIGURE_GAP = 0.8 -- m between two passengers waiting side by side
 local MAX_PASSENGERS = 5
 local TOWN_START = 0.6 -- share of rides that start in town
 local TOWN_END = 0.75 -- share of rides that end in town (on its own: 90 % touch the town)
@@ -281,53 +279,17 @@ function taxiJobs.tipFor(stars, vip)
 	return (vip and TIPS_VIP or TIPS)[stars] or 0
 end
 
--- The passengers at the roadside: the game's figure for each, side by side along the road,
--- facing it (job.data.face).
+-- The passengers at the roadside, side by side along the road, facing it (job.data.face).
 local function showFigures(activeJob)
-	if activeJob.figures or type(createObject) ~= "function" then
-		return
-	end
-	local position = util.plainVector(activeJob.job.position)
-	if not position then
-		return
-	end
-	activeJob.figures = {}
-	local face = type(activeJob.job.data) == "table" and util.plainVector(activeJob.job.data.face)
-	local rotation = { x = 0, y = 0, z = 0, w = 1 }
-	if face and type(quatFromDir) == "function" then
-		rotation = quatFromDir(vec3(face.x, face.y, 0), vec3(0, 0, 1))
-	end
-	local along = face and { x = face.y, y = -face.x } or { x = 1, y = 0 }
-	local passengers = taxiJobs.passengersOf(activeJob.job)
-	for index = 1, passengers do
-		local offset = (index - (passengers + 1) / 2) * FIGURE_GAP
-		local ok, errorMessage = pcall(function()
-			local figure = createObject("TSStatic")
-			figure.shapeName = PASSENGER_SHAPE
-			figure:setPosRot(
-				position.x + along.x * offset,
-				position.y + along.y * offset,
-				position.z,
-				rotation.x,
-				rotation.y,
-				rotation.z,
-				rotation.w
-			)
-			figure:registerObject("")
-			table.insert(activeJob.figures, figure)
-		end)
-		if not ok then
-			util.log("W", "jobs", "could not place a passenger: " .. tostring(errorMessage))
-		end
+	if not activeJob.figures then
+		local job = activeJob.job
+		local face = type(job.data) == "table" and job.data.face or nil
+		activeJob.figures = figures.place(job.position, face, taxiJobs.passengersOf(job))
 	end
 end
 
 local function hideFigures(activeJob)
-	for _, figure in ipairs(activeJob.figures or {}) do
-		pcall(function()
-			figure:delete()
-		end)
-	end
+	figures.remove(activeJob.figures)
 	activeJob.figures = nil
 end
 
@@ -711,6 +673,7 @@ function taxiJobs.onExtensionLoaded()
 	util = extensions.careerConvoy_util
 	jobs = extensions.careerConvoy_jobs
 	rideRating = extensions.careerConvoy_rideRating
+	figures = extensions.careerConvoy_figures
 	jobs.registerType(taxiJobs)
 end
 

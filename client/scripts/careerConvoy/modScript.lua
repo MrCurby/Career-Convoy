@@ -45,6 +45,7 @@
 --                  every dealer)
 --   jobs           jobs: the shared job list and the Jobs app, for every job type (server.jobs)
 --   rideRating     how smooth a ride with passengers is: jolts, speeding, damage, stars
+--   figures        people who stand and wait, for taxi and bus jobs
 --   towJobs        the towing jobs, a job type: broken-down cars towed to a repair shop
 --   taxiJobs       the taxi jobs, a job type: a passenger driven to a place on the map
 --   cashJobs       the cash transport jobs, a job type: cash from several stops to the vault,
@@ -120,6 +121,7 @@ loadPersistent("careerConvoy/bank")
 loadPersistent("careerConvoy/garage")
 loadPersistent("careerConvoy/jobs")
 loadPersistent("careerConvoy/rideRating")
+loadPersistent("careerConvoy/figures")
 loadPersistent("careerConvoy/towJobs")
 loadPersistent("careerConvoy/taxiJobs")
 loadPersistent("careerConvoy/cashJobs")

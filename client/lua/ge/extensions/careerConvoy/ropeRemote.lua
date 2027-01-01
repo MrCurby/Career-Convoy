@@ -134,8 +134,8 @@ end
 
 --== Drawing =========================================================================
 
--- The ground's height below a point, or nil: castRayStatic (static geometry and terrain) straight down.
--- The last answer is kept while the point stays where it is.
+-- The ground's height below a point, or nil (util.groundHeight). The last answer is kept while the point
+-- stays where it is.
 local GROUND_RANGE = 60 -- m
 local groundCache = nil -- {x, y, z, ground}
 local function groundBelow(point)
@@ -148,9 +148,7 @@ local function groundBelow(point)
 	then
 		return cached.ground
 	end
-	local from = point.z + 0.05
-	local hit = util.castRay(vec3(point.x, point.y, from), vec3(0, 0, -1), GROUND_RANGE)
-	local ground = hit and from - hit
+	local ground = util.groundHeight(point, 0.05, GROUND_RANGE)
 	groundCache = { x = point.x, y = point.y, z = point.z, ground = ground }
 	return ground
 end
