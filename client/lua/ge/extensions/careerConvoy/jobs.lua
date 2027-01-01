@@ -29,6 +29,8 @@
 --                    job type isn't in the app
 --   iconOf(job)      optional: the icon of this job in the Jobs app (an icon of icons.svg, e.g. "pickup");
 --                    nil: the type's icon
+--   page             optional: a page of its own (pages.lua), opened with a button at the top of the job
+--                    type's page in the Jobs app: {label, icon (of icons.svg), open()}
 --   tags(job)        short labels for the job in the app: {{text, kind}} (kind picks the color)
 --   start(activeJob) the job is yours: activeJob = {id, job}; the type keeps its own state in it
 --   step(activeJob, seconds)  every CHECK_EVERY s until it is handed over; calls
@@ -559,11 +561,22 @@ local function allJobs()
 	return out
 end
 
+--- Every job of a job type: open, taken by someone, yours, also the ones locked by your level.
+function jobs.jobsOf(kind)
+	local out = {}
+	for _, job in ipairs(allJobs()) do
+		if job.type == kind then
+			table.insert(out, job)
+		end
+	end
+	return out
+end
+
 --- The jobs of a job type you could take now: open and not locked by your level.
 function jobs.openJobsOf(kind)
 	local out = {}
-	for _, job in ipairs(allJobs()) do
-		if job.type == kind and job.state == "open" and job.locked ~= true then
+	for _, job in ipairs(jobs.jobsOf(kind)) do
+		if job.state == "open" and job.locked ~= true then
 			table.insert(out, job)
 		end
 	end
@@ -998,6 +1011,7 @@ function jobs.appState()
 				icon = jobType and jobType.icon or "?",
 				level = levelForApp(id),
 				duty = duty,
+				page = jobType and jobType.page and { label = jobType.page.label, icon = jobType.page.icon } or nil,
 				jobs = {},
 			}
 			table.insert(order, id)
@@ -1185,6 +1199,14 @@ function jobs.uiDuty(kind, on)
 	if jobType and jobType.setOnDuty then
 		jobType.setOnDuty(on == true)
 		pushApp()
+	end
+end
+
+--- The button of a job type's own page.
+function jobs.uiOpenPage(kind)
+	local jobType = types[kind]
+	if jobType and jobType.page then
+		jobType.page.open()
 	end
 end
 

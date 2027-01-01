@@ -588,24 +588,15 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 		var active = $scope.jobs.active;
 		return !!active && (active.type || 'tow') === (type || $scope.jobsType);
 	};
-	// the open jobs of a job type (default: the open one)
-	$scope.jobsOpenIn = function (type) {
+	// what Lua sent about a job type (default: the open one): its level, jobs, switch and page; {} without it
+	function jobSection(type) {
 		type = type || $scope.jobsType;
-		var open = 0;
-		for (var index = 0; index < $scope.jobs.sections.length; index++) {
-			var section = $scope.jobs.sections[index];
-			if (section.type === type) open += Number(section.open) || 0;
-		}
-		return open;
-	};
+		return $scope.jobs.sections.filter(function (section) { return section.type === type; })[0] || {};
+	}
+	// the open jobs of a job type (default: the open one)
+	$scope.jobsOpenIn = function (type) { return Number(jobSection(type).open) || 0; };
 	// your level in a job type ({level, share, toGo}), or null
-	$scope.jobTypeLevel = function (type) {
-		for (var index = 0; index < $scope.jobs.sections.length; index++) {
-			var section = $scope.jobs.sections[index];
-			if (section.type === type) return section.level || null;
-		}
-		return null;
-	};
+	$scope.jobTypeLevel = function (type) { return jobSection(type).level || null; };
 	// the line on a job type's card: "Your job", "License needed", "3 open"
 	$scope.jobTypeText = function (jobType) {
 		if ($scope.jobsActiveIn(jobType.id)) return 'Your job';
@@ -619,16 +610,15 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 	$scope.jobLicenseMissing = function (type) { var license = $scope.jobLicense(type); return !!license && !license.owned; };
 	// the "On duty" switch of a job type (default: the open one): true/false, null if it has none
 	$scope.jobDuty = function (type) {
-		type = type || $scope.jobsType;
-		for (var index = 0; index < $scope.jobs.sections.length; index++) {
-			var section = $scope.jobs.sections[index];
-			if (section.type === type) return typeof section.duty === 'boolean' ? section.duty : null;
-		}
-		return null;
+		var duty = jobSection(type).duty;
+		return typeof duty === 'boolean' ? duty : null;
 	};
 	$scope.setDuty = function (on) {
 		$scope.jobsCall('uiDuty(' + JSON.stringify(String($scope.jobsType)) + ', ' + (on ? 'true' : 'false') + ')');
 	};
+	// the open job type's own page over the screen ({label, icon}), or null
+	$scope.jobTypePage = function () { return jobSection().page || null; };
+	$scope.openJobTypePage = function () { $scope.jobsCall('uiOpenPage(' + JSON.stringify(String($scope.jobsType)) + ')'); };
 	$scope.licenseRoute = function () {
 		bngApi.engineLua('if careerConvoy_licenses then careerConvoy_licenses.uiRoute() end');
 	};

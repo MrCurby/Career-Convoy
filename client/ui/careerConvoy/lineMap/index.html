@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!-- Career-Convoy :: the map of the bus lines (an HTML page, see lineMap.js) -->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Bus lines</title>
+	<link rel="stylesheet" href="../page.css">
+	<link rel="stylesheet" href="lineMap.css">
+</head>
+<body>
+	<div class="line-map">
+		<header class="bar">
+			<div class="title">Bus lines</div>
+			<div class="bar-space"></div>
+			<button class="round-button" id="closeButton" title="Close">✕</button>
+		</header>
+		<div class="content">
+			<div class="map" id="map">
+				<svg id="drawing" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+					<g id="tiles"></g>
+					<g id="lines"></g>
+					<g id="names"></g>
+					<circle id="me" class="me"></circle>
+				</svg>
+				<div class="zoom">
+					<button class="round-button" id="zoomIn" title="Closer">+</button>
+					<button class="round-button" id="zoomOut" title="Farther">−</button>
+					<button class="round-button" id="showAll" title="All lines">⤢</button>
+				</div>
+			</div>
+			<div class="list" id="list"></div>
+		</div>
+	</div>
+	<script src="../page.js"></script>
+	<script src="lineMap.js"></script>
+</body>
+</html>

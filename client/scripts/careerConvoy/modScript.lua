@@ -51,6 +51,7 @@
 --                  robbers on the way; the cash bag (key F)
 --   busLines       the map's bus lines: stops, ways by road, lengths
 --   busJobs        the bus lines, a job type: one driven from stop to stop, with a loaner bus
+--   lineMap        the map of the bus lines, a page over the screen to pick one
 --   speedLimit     the speed limit of the road you drive on, as a sign (bottom right)
 --   buildingSigns  signs on buildings and billboards of a map (the casino's on West Coast USA)
 --   signLights     lights on those signs: running, blinking bulbs around the edge
@@ -124,6 +125,7 @@ loadPersistent("careerConvoy/taxiJobs")
 loadPersistent("careerConvoy/cashJobs")
 loadPersistent("careerConvoy/busLines")
 loadPersistent("careerConvoy/busJobs")
+loadPersistent("careerConvoy/lineMap")
 loadPersistent("careerConvoy/speedLimit")
 loadPersistent("careerConvoy/buildingSigns")
 loadPersistent("careerConvoy/signLights")

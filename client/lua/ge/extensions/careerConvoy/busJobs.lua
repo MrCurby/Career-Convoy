@@ -46,6 +46,13 @@ busJobs.branch = "commercial"
 busJobs.deduction = "Missed stops or rough ride"
 busJobs.bonus = "Bonus"
 busJobs.steps = { "Bus", "Drive", "Paid" }
+busJobs.page = {
+	label = "Line map",
+	icon = "route",
+	open = function()
+		util.extension("careerConvoy_lineMap").open()
+	end,
+}
 
 -- the loaner after its job: {id, left (s you may stay in it)}
 local returning = nil

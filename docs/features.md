@@ -338,7 +338,7 @@ Drive the bus lines of the map from the first stop to the last. Every line can b
 
 **License needed:** the **Bus License** ($10,000) from the **License Office**.
 
-1. **Pick a line:** phone (**F4**) → **Jobs** → **Bus**. Each direction of a line shows where it goes, its stops, its length, your pay and the XP.
+1. **Pick a line:** phone (**F4**) → **Jobs** → **Bus** → **Line map**. The map from above shows every line in its color, grey if it needs a higher level or someone drives it. Click a line, on the map or in the list, for its stops, length, pay and XP; **Other direction** turns it around. Drag the map, zoom with the mouse wheel. **Start line** makes it yours. The lines are also listed in the phone, each direction on its own.
 2. **Get your bus:** a loaner waits at the line's start; the route leads there. Sitting in a bus of your own when you pick the line? Then you drive that one.
 3. **Drive from stop to stop:** stop in the blue ring and open the doors (key **O**). People get off and on, the ring counts down. Close the doors, go on to the next stop.
 4. **Last stop:** everyone gets off and you get paid. Leave the loaner; after a minute you're put out of it.

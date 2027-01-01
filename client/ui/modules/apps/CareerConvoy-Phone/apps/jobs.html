@@ -55,6 +55,11 @@
 			<span class="convoy-phone-switch" ng-class="{'convoy-phone-switch-on': jobDuty()}"><i></i></span>
 		</button>
 
+		<!-- the job type's own page over the screen (bus: the line map) -->
+		<button class="convoy-phone-btn convoy-phone-btn-primary convoy-phone-btn-block" ng-if="jobs.enabled && jobTypePage()" ng-click="openJobTypePage()">
+			<convoy-phone-icon name="{{ jobTypePage().icon }}"></convoy-phone-icon><span ng-bind="jobTypePage().label"></span>
+		</button>
+
 		<!-- your job -->
 		<div class="convoy-phone-card convoy-phone-myjob" ng-if="jobsActiveIn()">
 			<div class="convoy-phone-myjob-top">
