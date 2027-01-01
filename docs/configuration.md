@@ -113,11 +113,11 @@ The file is `Resources/Server/CareerConvoy/config/config.json`, created on first
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `server.jobs` | `true` | Towing, taxi and cash transport jobs, and the Jobs app |
+| `server.jobs` | `true` | Towing, taxi, cash transport and bus jobs, and the Jobs app |
 | `server.jobsOpen` | `3` | Open jobs per kind and level group: for beginners and for each player's highest level. New ones come as needed |
 | `server.jobTimeoutMinutes` | `30` | A taken job opens up again after this many minutes (bus lines: at least 60) |
 | `server.jobPayMax` | `5000` | Max pay for one job, in $ |
-| `client.jobPay` | `1` | Pay factor for all jobs (towing: $150 + $120 per km, 25 % more with a flat tire; taxi: $60 + $80 per km, 50 % more for a VIP, 15 % more per extra passenger; cash transport: $1,500–5,000 by level). `2` = double |
+| `client.jobPay` | `1` | Pay factor for all jobs (towing: $150 + $120 per km, 25 % more with a flat tire; taxi: $60 + $80 per km, 50 % more for a VIP, 15 % more per extra passenger; cash transport: $1,500–5,000 by level; bus: $100 + $80 per km + $40 per stop). `2` = double |
 
 ### Garage app
 

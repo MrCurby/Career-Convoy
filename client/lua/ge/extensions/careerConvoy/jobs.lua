@@ -2,7 +2,8 @@
 --
 -- The server keeps one list of jobs for everyone (server.jobs, see the server's jobs.lua). This file is
 -- what all jobs have in common. What a job is about comes from its job type, an extension that
--- registers itself here (registerType): towJobs.lua (towing jobs), taxiJobs.lua (taxi rides). A job type:
+-- registers itself here (registerType): towJobs.lua (towing jobs), taxiJobs.lua (taxi rides), cashJobs.lua
+-- (cash transport), busJobs.lua (bus lines). A job type:
 --   id               short name, sent with every job ("tow")
 --   name             its name in the Jobs app ("Towing") and in the money history ("Towing job: <title>")
 --   icon             the icon of its jobs in the Jobs app (an icon of ui/careerConvoy/icons.svg, e.g. "tow")
@@ -20,7 +21,12 @@
 --                    this map: {title, position, destination, length, pay, data} (destination: see
 --                    jobs.destinationAt)
 --                    (position: where it starts; pay: at level 1; data: the type's own fields, the server passes them
---                    on), or nil and why not
+--                    on), or nil and why not. Not for a job type with choices
+--   choices()        instead of generate: the jobs a player can pick at any time, a list of what
+--                    generate gives, each with its tier and pick (a short id of its own, "line5a"). The
+--                    app lists them like open jobs; picking one (uiPick) makes the job on the server,
+--                    whose jobs.lua must know the type as picked (PICKED). {}: none on this map, and the
+--                    job type isn't in the app
 --   iconOf(job)      optional: the icon of this job in the Jobs app (an icon of icons.svg, e.g. "pickup");
 --                    nil: the type's icon
 --   tags(job)        short labels for the job in the app: {{text, kind}} (kind picks the color)
@@ -112,7 +118,7 @@ local typeOrder = {} -- ids, in the order they registered
 local roads = nil -- the map's road network worked out once (roadsOf): {nodes, neighbours, cells,
 -- needed, names, town, out}
 local list = {} -- jobs from the server (convoy_jobs)
-local levels = {} -- your levels from the server: type -> {level, xp, from, to}
+local levels = {} -- your levels from the server (its levels.levelsFor): type -> {level, xp, from, to, ...}
 local enabled = false
 local active = nil -- your job: {id, job, type, doneSent, doneAt, paidAt, route}
 -- and the type's own fields
@@ -132,10 +138,10 @@ function jobs.distance2D(from, to)
 end
 local distance2D = jobs.distance2D
 
---- The distance from `from` to `to` by road (m): the game's way between the two points
---- (map.getPointToPointPath, which also finds where to join and leave the roads), its length
---- (map.getPathLen) and the bits off the road at both ends. nil without a road map or a way.
-function jobs.driveDistance(from, to)
+--- The game's way by road from `from` to `to` (map.getPointToPointPath, which also finds where to join
+--- and leave the roads): the road points on it ({{x, y, z}, ...}) and its length (m). nil without a
+--- road map or a way.
+function jobs.drivePath(from, to)
 	if
 		not (
 			map
@@ -147,21 +153,28 @@ function jobs.driveDistance(from, to)
 	then
 		return nil
 	end
-	local ok, distance = pcall(function()
-		local path = map.getPointToPointPath(vec3(from.x, from.y, from.z or 0), vec3(to.x, to.y, to.z or 0))
-		if type(path) ~= "table" or #path == 0 then
-			return nil
-		end
-		local nodes = map.getMap().nodes
-		local first, last =
-			nodes[path[1]] and util.plainVector(nodes[path[1]].pos),
-			nodes[path[#path]] and util.plainVector(nodes[path[#path]].pos)
-		if not (first and last) then
-			return nil
-		end
-		return util.distance(from, first) + map.getPathLen(path) + util.distance(last, to)
-	end)
-	return ok and tonumber(distance) or nil
+	local ok, path = pcall(map.getPointToPointPath, vec3(from.x, from.y, from.z or 0), vec3(to.x, to.y, to.z or 0))
+	if not ok or type(path) ~= "table" or #path == 0 then
+		return nil
+	end
+	local nodes, points = map.getMap().nodes, {}
+	for _, name in ipairs(path) do
+		table.insert(points, nodes[name] and util.plainVector(nodes[name].pos) or nil)
+	end
+	if #points < #path then
+		return nil
+	end
+	return points, map.getPathLen(path)
+end
+
+--- The distance from `from` to `to` by road (m): the way between them and the bits off the road at
+--- both ends. nil without a road map or a way.
+function jobs.driveDistance(from, to)
+	local points, length = jobs.drivePath(from, to)
+	if not points then
+		return nil
+	end
+	return util.distance(from, points[1]) + length + util.distance(points[#points], to)
 end
 
 --- client.jobPay: the server's factor on every pay (0..10, default 1).
@@ -517,13 +530,39 @@ function jobs.sendToVehicle(id, command)
 	end
 end
 
---- The jobs of a job type you could take now: open, not locked by your level, as the server sent them.
-function jobs.openJobsOf(kind)
-	local out = {}
+-- Every job for you: the server's list, and the jobs that can be picked (choices) as the server would
+-- list them for your level, except those someone is on.
+local function allJobs()
+	local out, onIt = {}, {}
 	if not enabled then
 		return out
 	end
 	for _, job in ipairs(list) do
+		table.insert(out, job)
+		if job.pick then
+			onIt[job.type .. "|" .. job.pick] = true
+		end
+	end
+	for _, kind in ipairs(typeOrder) do
+		local level = levels[kind]
+		for _, choice in ipairs(level and types[kind].choices and types[kind].choices() or {}) do
+			if not onIt[kind .. "|" .. choice.pick] then
+				local tier = type(level.tiers) == "table" and level.tiers[choice.tier] or {}
+				choice.type, choice.state = kind, "open"
+				choice.minLevel, choice.xp = tier.level or 1, tier.xp
+				choice.locked = level.level < choice.minLevel
+				choice.pay = math.floor(choice.pay * (tonumber(level.payFactor) or 1) + 0.5)
+				table.insert(out, choice)
+			end
+		end
+	end
+	return out
+end
+
+--- The jobs of a job type you could take now: open and not locked by your level.
+function jobs.openJobsOf(kind)
+	local out = {}
+	for _, job in ipairs(allJobs()) do
 		if job.type == kind and job.state == "open" and job.locked ~= true then
 			table.insert(out, job)
 		end
@@ -880,7 +919,8 @@ end
 -- One job of the list, for the app.
 local function jobForApp(job, me)
 	return {
-		id = job.id,
+		id = job.id or job.pick,
+		pick = job.pick,
 		icon = iconOf(job),
 		title = job.title or "?",
 		tags = tagsOf(job),
@@ -892,7 +932,7 @@ local function jobForApp(job, me)
 		takenBy = job.takenBy,
 		locked = job.locked == true,
 		minLevel = math.max(1, math.floor(tonumber(job.minLevel) or 1)),
-		distance = me and job.position and routeFor(job.id, me, job.position) or nil,
+		distance = me and job.position and routeFor(job.id or job.type .. "|" .. job.pick, me, job.position) or nil,
 	}
 end
 
@@ -965,11 +1005,11 @@ function jobs.appState()
 		return byType[id]
 	end
 	for _, id in ipairs(typeOrder) do
-		if levels[id] then
+		if levels[id] and not types[id].choices then
 			section(id)
 		end
 	end
-	for _, job in ipairs(list) do
+	for _, job in ipairs(allJobs()) do
 		if job.state ~= "mine" and type(job.type) == "string" then
 			table.insert(section(job.type).jobs, jobForApp(job, me))
 		end
@@ -1094,6 +1134,20 @@ function jobs.uiTake(id)
 		return
 	end
 	util.send("convoy_jobTake", { id = tonumber(id) })
+end
+
+--- Picks one of a job type's choices: the server makes it a job, yours at once.
+function jobs.uiPick(kind, pick)
+	if active then
+		util.toast("warning", "Finish your job first", 4)
+		return
+	end
+	for _, choice in ipairs(types[kind] and types[kind].choices and types[kind].choices() or {}) do
+		if choice.pick == pick then
+			choice.type = kind
+			util.send("convoy_jobPick", choice)
+		end
+	end
 end
 
 --- Gives the job up: open again for everyone, no pay. The player's Give up, or the job type when

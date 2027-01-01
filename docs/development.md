@@ -150,7 +150,7 @@ the client file points there.
 | Fuel prices | `fuel.lua` | `fuel.lua` | Phone: Fuel | `convoy_fuelDelivered`, `convoy_fuelPrices` |
 | Money transfers | `money.lua` | `money.lua` | Phone: Bank, call | `convoy_paySend`, `convoy_payFunds`, `convoy_payFundsResult`, `convoy_payOffer`, `convoy_payAnswer`, `convoy_payOfferEnd`, `convoy_payDebit`, `convoy_payDebitResult`, `convoy_payCredit`, `convoy_payCreditAck` |
 | Loans | `loans.lua` | `loans.lua` | Phone: Bank | `convoy_loanRequest`, `convoy_loanTake`, `convoy_loanPayOff`, `convoy_loan`, `convoy_loanBook`, `convoy_loanBooked` |
-| Jobs | `jobs.lua`, `towJobs.lua`, `taxiJobs.lua`, `cashJobs.lua`, `rideRating.lua` | `jobs.lua`, `levels.lua`, `payouts.lua` | Phone: Jobs | `convoy_jobsRequest`, `convoy_jobs`, `convoy_jobGenerate`, `convoy_jobOffer`, `convoy_jobTake`, `convoy_jobGiveUp`, `convoy_jobDone`, `convoy_jobPaid`, `convoy_jobPaidAck` |
+| Jobs | `jobs.lua`, `towJobs.lua`, `taxiJobs.lua`, `cashJobs.lua`, `rideRating.lua`, `busJobs.lua`, `busLines.lua` | `jobs.lua`, `levels.lua`, `payouts.lua` | Phone: Jobs | `convoy_jobsRequest`, `convoy_jobs`, `convoy_jobGenerate`, `convoy_jobOffer`, `convoy_jobPick`, `convoy_jobTake`, `convoy_jobGiveUp`, `convoy_jobDone`, `convoy_jobPaid`, `convoy_jobPaidAck` |
 | Purchases (licenses, garage spaces) | `money.lua` | `purchases.lua` | – | `convoy_purchaseCharge`, `convoy_purchaseChargeResult` |
 | Licenses | `licenses.lua`, `garage.lua` (Dealer and Import License) | `licenses.lua` | Menu: license shop, Phone: Garage | `convoy_licensesRequest`, `convoy_licenses`, `convoy_licenseBuy` |
 | Garage spaces | `garage.lua` | `garage.lua` | Phone: Garage | `convoy_garageRequest`, `convoy_garageSpacesBuy`, `convoy_garage` |
@@ -269,6 +269,7 @@ One line per problem. The details are in the comment at the top of each file.
 | Taxi jobs | 1–5 passengers, mostly to a street, often in town; figures only on your PC, dummies on the seats (`setDummyOccupant`); jolts, speeding, damage and resets cost pay and stars, 4–5 stars earn a tip | `taxiJobs.lua`, `rideRating.lua` |
 | How smooth a ride with passengers is | `rideRating.begin` / `watch` / `penalty` / `starsFor`, for every job type that carries people | `rideRating.lua`, `speedLimit.lua` |
 | Cash transport jobs | 2–6 stops, then the vault (West Coast USA); drag bundles into the bag (a menu dialog, key F); robbers chase with the game's AI and take $10,000 while you stand still; fines for robbed cash | `cashJobs.lua`, `welcome.lua`, `ui/…/CareerConvoy-Menu` |
+| Bus jobs | The lines the game's maps bring along (`buslines/*.buslines.json`), their stops from `core_busRouteManager`, the ways between them from the road map (one a frame); a loaner bus; the doors are read with `core_vehicleBridge` (`dooropen`) | `busLines.lua`, `busJobs.lua`, `rideRating.lua` |
 
 ### Job types
 
@@ -284,7 +285,9 @@ The Jobs app knows nothing about towing or taxis: `jobs.lua` is the core, and ea
 8. **Its card** on the Jobs app's start page comes by itself as soon as Lua sends the job type. Its look (the livery colors and band) is `.convoy-phone-jobtype-<id>` in the phone's `app.css`; without one it is blue.
 9. **A license** (optional): an entry with its `jobType` in `FOR_SALE` in the server's `licenses.lua`; the server then refuses its jobs to players without it.
 
-The server needs no other change for a new job type: each client tells it its job types (`convoy_jobsRequest {types}`), the server asks only those clients for jobs of a type, and keeps levels per job type from then on. A client that doesn't know a job's type (an older mod version) lists it but doesn't start it. `server.jobsOpen` counts per job type.
+**Picked jobs:** most jobs are made up by a client and wait in the list. A job type can bring `choices()` instead of `generate` (bus lines): what can be picked at any time. The Jobs app lists the choices like open jobs, with the pay, XP and level worked out from `levelsFor` (`payFactor`, `tiers`); taking one sends `convoy_jobPick`, and only then the server makes the job, after the same checks as for any other (license, level, one job at a time), with nobody else on the same pick. Given up, out of time or left: the job is gone. Such a type is listed in `PICKED` in the server's `jobs.lua`, with the least time it gets.
+
+Otherwise the server needs no change for a new job type: each client tells it its job types (`convoy_jobsRequest {types}`), the server asks only those clients for jobs of a type, and keeps levels per job type from then on. A client that doesn't know a job's type (an older mod version) lists it but doesn't start it. `server.jobsOpen` counts per job type.
 
 ### Job levels
 

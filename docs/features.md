@@ -17,6 +17,7 @@ Everything you see and use in the game. All game texts are in English.
 - [Towing jobs](#towing-jobs)
 - [Taxi jobs](#taxi-jobs)
 - [Cash transport jobs](#cash-transport-jobs)
+- [Bus jobs](#bus-jobs)
 - [Casino](#casino)
 - [Speed limit sign](#speed-limit-sign)
 - [Phone](#phone)
@@ -239,7 +240,7 @@ Good to know:
 
 Cars break down by the road and need a tow to a repair shop. **One list for everyone**: first come, first served.
 
-**License needed:** the **Towing License** ($5,000) from the **License Office** (marker on the map). Without it the jobs are grey, and **Route** at the top takes you to the office. The **Taxi License** ($5,000) is for [taxi jobs](#taxi-jobs), the **Cash Transport License** ($20,000) for [cash transport](#cash-transport-jobs).
+**License needed:** the **Towing License** ($5,000) from the **License Office** (marker on the map). Without it the jobs are grey, and **Route** at the top takes you to the office. The **Taxi License** ($5,000) is for [taxi jobs](#taxi-jobs), the **Cash Transport License** ($20,000) for [cash transport](#cash-transport-jobs), the **Bus License** ($10,000) for [bus jobs](#bus-jobs).
 
 1. **Find a job:** phone (**F4**) → **Jobs** → **Towing** (**‹ Jobs** leads back). Each job shows the vehicle (car, SUV, pickup, van, bus or truck), what's broken, how far to drive there, the shop, the tow length, your pay and the XP. Sorted by level, see [Levels](#levels).
 2. **Take it:** a route leads you there, a marker floats over the car up close. Others now see it as taken.
@@ -331,6 +332,33 @@ Pick up cash at several stops (casino, jewelry store, gas stations, dealers) and
 
 - Giving up, the 30 minutes and new jobs work like towing.
 
+## Bus jobs
+
+Drive the bus lines of the map from the first stop to the last. Every line can be driven at any time, but only by **one player at once**. On maps with bus lines: West Coast USA (six lines), East Coast USA, Italy, Jungle Rock Island and Utah.
+
+**License needed:** the **Bus License** ($10,000) from the **License Office**.
+
+1. **Pick a line:** phone (**F4**) → **Jobs** → **Bus**. Each direction of a line shows where it goes, its stops, its length, your pay and the XP.
+2. **Get your bus:** a loaner waits at the line's start; the route leads there. Sitting in a bus of your own when you pick the line? Then you drive that one.
+3. **Drive from stop to stop:** stop in the blue ring and open the doors (key **O**). People get off and on, the ring counts down. Close the doors, go on to the next stop.
+4. **Last stop:** everyone gets off and you get paid. Leave the loaner; after a minute you're put out of it.
+
+- **Pay:** $100 plus $80 per km plus $40 per stop, and +5 % per level. On West Coast USA about $580 (line 5) to $1,080 (line 1).
+- **Missed stops** cost their share of the pay. Drive past one and the route goes on to the next. The last stop is a must.
+- **Drive gently:** jolts, speeding, damage and a reset (**R**) cost pay and stars like on a [taxi ride](#taxi-jobs), at most half.
+- **Bonus:** 10 % for 5 stars, 5 % for 4, and 5 % more with your own bus.
+- **Levels:** same rules as [towing](#levels). The longer the line, the higher the level. West Coast USA:
+
+  | From level | Lines |
+  |---|---|
+  | 1 | 5 and 6 |
+  | 3 | 3 |
+  | 5 | 4 |
+  | 8 | 1 and 2 |
+
+- Giving up works like towing. You have 60 minutes. Bus gone? The line is over.
+- The loaner counts as one of your vehicles on the server.
+
 ## Casino
 
 A casino on **West Coast USA** to play with friends: cards, roulette, slots and a jukebox.
@@ -373,7 +401,7 @@ Open a game menu (pause, map, garage …) and the phone goes away; there **F4** 
 
 Apps:
 
-- **Jobs:** [towing](#towing-jobs), [taxi](#taxi-jobs) and [cash transport](#cash-transport-jobs).
+- **Jobs:** [towing](#towing-jobs), [taxi](#taxi-jobs), [cash transport](#cash-transport-jobs) and [bus](#bus-jobs).
 - **Tow:** [rope and winch](#moving-your-vehicles-by-hand-rope-and-winch) as a remote.
 - **Straps:** [strap a car down](#strapping-a-car-down-straps).
 - **Fuel:** [gas prices](#fuel-app-on-the-phone).

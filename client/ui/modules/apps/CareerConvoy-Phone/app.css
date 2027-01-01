@@ -481,6 +481,10 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 	--livery: #3c8f5a; --livery-deep: #1f5a37; --ink: var(--convoy-phone-white);
 	--band: repeating-linear-gradient(90deg, #c9a227 0 14px, #1f5a37 14px 18px);
 }
+.convoy-phone-jobtype-bus {
+	--livery: #2f86c9; --livery-deep: #17578f; --ink: var(--convoy-phone-white);
+	--band: linear-gradient(#ffffff 0 3px, #17578f 3px 8px);
+}
 /* the icon, large and faint, cut off by the card's right edge */
 .convoy-phone-jobtype-art {
 	position: absolute; right: -14px; top: 50%; width: 112px; height: 112px; transform: translateY(-50%) rotate(-8deg);

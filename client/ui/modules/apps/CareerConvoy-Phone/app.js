@@ -555,7 +555,7 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 
 	//== Jobs app (lua/ge/extensions/careerConvoy/jobs.lua) ==
 	// What a job shows (icon, tags, steps, the texts of what to do now) comes from its job type
-	// (towJobs.lua, taxiJobs.lua); this window only lays it out.
+	// (towJobs.lua, taxiJobs.lua, cashJobs.lua, busJobs.lua); this window only lays it out.
 	$scope.jobs = {enabled: false, sections: [], open: 0, active: null, licenses: {}};
 	// The app has two pages: its start page, a list with a card per job type, and the page of one
 	// job type (its jobs). jobsType is the open job type, null on the start page; the back button
@@ -634,6 +634,10 @@ careerConvoyPhoneApp.controller('CareerConvoyPhone', ['$scope', '$element', '$ti
 	};
 	$scope.jobsCall = function (command) {
 		bngApi.engineLua('if careerConvoy_jobs then careerConvoy_jobs.' + command + ' end');
+	};
+	// a job from the list; one with a pick (a bus line) is made by taking it
+	$scope.takeJob = function (type, job) {
+		$scope.jobsCall(job.pick ? 'uiPick(' + JSON.stringify(type) + ', ' + JSON.stringify(job.pick) + ')' : 'uiTake(' + job.id + ')');
 	};
 	// "Give up" asks first: the first click turns it into a red "Sure?", only a second one within
 	// GIVE_UP_SECONDS gives your job up; else it turns back

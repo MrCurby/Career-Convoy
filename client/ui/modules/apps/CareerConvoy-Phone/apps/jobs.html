@@ -1,7 +1,8 @@
 <!-- Jobs: jobs for everyone on the server (jobs.lua). Its start page has a card per job type; a card
      opens that job type's page with its jobs. What a job shows (icon, tags, steps, what to do now)
      comes from its job type (towJobs.lua: towing jobs, the icon by the kind of vehicle: car, suv,
-     pickup, van, bus, truck; taxiJobs.lua: taxi rides). -->
+     pickup, van, bus, truck; taxiJobs.lua: taxi rides; cashJobs.lua: cash transport; busJobs.lua:
+     bus lines). -->
 <div class="convoy-phone-appbody">
 	<div class="convoy-phone-card convoy-phone-hint" ng-if="!jobs.enabled">Jobs are off on this server.</div>
 
@@ -162,7 +163,7 @@
 						</div>
 						<button class="convoy-phone-btn convoy-phone-btn-primary convoy-phone-btn-block"
 							ng-if="job.state === 'open' && !job.locked && !jobs.active && !jobLicenseMissing()"
-							ng-click="jobsCall('uiTake(' + job.id + ')')">Take job</button>
+							ng-click="takeJob(section.type, job)">Take job</button>
 						<div class="convoy-phone-job-status" ng-if="job.state === 'taken'"
 							ng-bind="'Taken by ' + (job.takenBy || 'another player')"></div>
 					</li>
