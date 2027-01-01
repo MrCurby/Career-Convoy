@@ -18,7 +18,8 @@
 --                  PERSON_EVERY s (many: all within BOARD_MAX s). They are figures that walk
 --                  (figures.lua); on board they sit (seats.lua), as many as the bus has places for, the
 --                  others are only a number. Doors closed or the bus rolling: who walks stands still.
---                  The stop is served once the last one is through the door
+--                  The stop is served once the last one is through the door. Doors opened with the middle
+--                  of the bus at most PERFECT_WITHIN m from the middle of the bay: a perfect stop
 --                  Every later stop of the line can be served instead: the ones before are missed.
 --                  So is a stop you drove past (closer than PASS_NEAR m, then farther than PASS_FAR m);
 --                  only the last one can't be missed
@@ -27,7 +28,8 @@
 --   the end        at the last stop everyone gets off, then it is handed over (jobs.handOver): the share
 --                  of the stops served x what the ride left of the pay (rideRating.lua: jolts, speeding,
 --                  damage, a reset with people on board). On top TIPS for 5 or 4 stars, PUNCTUAL_TIP x the
---                  share of stops on time and OWN_BUS_TIP. The bus bar shows the result with "Finish" and
+--                  share of stops on time, PERFECT_TIP x the share of perfect stops and OWN_BUS_TIP
+--                  (together at most the server's TIP_MAX). The bus bar shows the result with "Finish" and
 --                  "Drive back" (the line's other direction, if nobody drives it: it begins at once)
 --   the bus gone   (deleted, stored): the job is given up
 -- The player is led by the bus bar (busBar.lua) from picking a line to the result: forBar says what it
@@ -50,8 +52,10 @@ local EXIT_OUT, EXIT_BACK = 3, 4 -- m from the rear door people walk away: out f
 local WAITING_MAX = 6 -- people waiting at a stop at most
 local GET_OFF_MAX = 0.5 -- share of the people on board that get off at a stop at most
 local PASS_NEAR, PASS_FAR = 30, 100 -- m
-local TIPS = { [5] = 0.1, [4] = 0.05 } -- by stars, as a share of the pay
+local PERFECT_WITHIN = 1.5 -- m
+local TIPS = { [5] = 0.05, [4] = 0.025 } -- by stars, as a share of the pay
 local PUNCTUAL_TIP = 0.1 -- share of the pay for every stop on time
+local PERFECT_TIP = 0.05 -- share of the pay for every stop being perfect
 local OWN_BUS_TIP = 0.05 -- share of the pay
 local LATE = 30 -- s after a stop is due that still count as on time
 local MARKER_COLOR = { 0.3, 0.75, 1 }
@@ -188,6 +192,11 @@ local function isOnTime(activeJob)
 	return timeLeft(activeJob) >= 0
 end
 
+-- Whether the bus stands in the middle of the bay.
+local function isPerfectSpot(activeJob)
+	return math.abs(activeJob.aheadToMiddle) <= PERFECT_WITHIN
+end
+
 -- People begin to get off and on at stop `index` (a later one than the next: those before are missed).
 local function beginBoarding(activeJob, index)
 	if index ~= activeJob.nextStop then
@@ -199,6 +208,7 @@ local function beginBoarding(activeJob, index)
 		untilNext = 0, -- s
 		gettingOn = {}, -- the figures on their way to the door
 		onTime = isOnTime(activeJob),
+		isPerfect = isPerfectSpot(activeJob),
 	}
 	util.log("I", "jobs", string.format("stop %d: %d off, %d on", index, activeJob.gettingOff, activeJob.waiting))
 end
@@ -278,24 +288,27 @@ local function finishLine(activeJob)
 		"I",
 		"jobs",
 		string.format(
-			"job %s done: %d of %d stops, %d on time, %s",
+			"job %s done: %d of %d stops, %d on time, %d perfect, %s",
 			tostring(activeJob.id),
 			activeJob.served,
 			#activeJob.line.stops,
 			activeJob.onTime,
+			activeJob.perfect,
 			rideRating.describe(activeJob.rating)
 		)
 	)
 	local smooth = TIPS[rideRating.starsFor(penalty)] or 0
 	local punctual = PUNCTUAL_TIP * activeJob.onTime / #activeJob.line.stops
+	local perfect = PERFECT_TIP * activeJob.perfect / #activeJob.line.stops
 	local ownBus = activeJob.loaner and 0 or OWN_BUS_TIP
-	jobs.handOver(activeJob, payShare(activeJob, penalty), smooth + punctual + ownBus)
+	jobs.handOver(activeJob, payShare(activeJob, penalty), smooth + punctual + perfect + ownBus)
 end
 
 -- Everyone is off and on: on to the next stop, or the line is done.
 local function finishBoarding(activeJob)
 	activeJob.served = activeJob.served + 1
 	activeJob.onTime = activeJob.onTime + (activeJob.boarding.onTime and 1 or 0)
+	activeJob.perfect = activeJob.perfect + (activeJob.boarding.isPerfect and 1 or 0)
 	endBoarding(activeJob)
 	activeJob.atStop = nil
 	headFor(activeJob, activeJob.nextStop + 1)
@@ -319,7 +332,7 @@ end
 function busJobs.start(activeJob)
 	activeJob.line = busLines.byPick(activeJob.job.pick)
 	activeJob.phase, activeJob.nextStop, activeJob.served, activeJob.aboard = "toBus", 1, 0, 0
-	activeJob.sinceStart, activeJob.onTime = 0, 0
+	activeJob.sinceStart, activeJob.onTime, activeJob.perfect = 0, 0, 0
 	local vehicle, id = util.ownVehicle()
 	if activeJob.line and vehicle and util.vehicleKind(util.modelOf(vehicle)) == "bus" then
 		if finished and finished.busId == id then
@@ -415,6 +428,8 @@ function busJobs.step(activeJob, seconds)
 		watchPassing(activeJob, position)
 		return
 	end
+	activeJob.aheadToMiddle =
+		busLines.aheadToMiddle(activeJob.line.stops[activeJob.atStop], position, bus:getDirectionVector())
 	local isStanding = util.speedOf(bus) <= STOP_SPEED
 	local canBoard = isStanding and activeJob.doorsOpen ~= false
 	for _, person in ipairs(activeJob.boarding and activeJob.boarding.gettingOn or {}) do
@@ -514,6 +529,7 @@ function busJobs.paid(activeJob, pay, tip)
 		pay = pay,
 		tip = tip,
 		served = activeJob.served,
+		perfect = activeJob.perfect,
 		stars = rideRating.starsFor(rideRating.penalty(activeJob.rating)),
 	}
 end
@@ -626,6 +642,15 @@ local function wayToBusForBar(activeJob)
 	}
 end
 
+-- How far to the middle of the bay: "3 m forward".
+local function spotText(activeJob)
+	if isPerfectSpot(activeJob) then
+		return "Perfect spot"
+	end
+	local ahead = activeJob.aheadToMiddle
+	return string.format("%d m %s", math.ceil(math.abs(ahead) - PERFECT_WITHIN), ahead > 0 and "forward" or "back")
+end
+
 -- The bar while you drive the line.
 local function drivingForBar(activeJob)
 	local stop = activeJob.line.stops[activeJob.nextStop]
@@ -633,15 +658,20 @@ local function drivingForBar(activeJob)
 		return { text = "Line done", detail = "Checking…" }
 	end
 	local _, text = drivingTexts(activeJob)
-	local where = stop.name
+	local detail = dueText(activeJob)
 	if activeJob.boarding then
-		where = peopleText(activeJob)
-	elseif not (activeJob.atStop or activeJob.doorsOpen) then
-		where = distanceText(activeJob.busPosition, stop.position)
+		detail = peopleText(activeJob) .. " · " .. (activeJob.boarding.isPerfect and "Perfect stop!" or detail)
+	elseif activeJob.atStop then
+		detail = spotText(activeJob)
+	elseif activeJob.doorsOpen then
+		detail = stop.name .. " · " .. detail
+	else
+		detail = distanceText(activeJob.busPosition, stop.position) .. " · " .. detail
 	end
 	return {
 		text = text,
-		detail = where .. " · " .. dueText(activeJob),
+		detail = detail,
+		isGood = activeJob.atStop ~= nil and isPerfectSpot(activeJob),
 		isLate = activeJob.nextStop > 1 and not isOnTime(activeJob),
 		callsDoors = activeJob.doorsOpen == (activeJob.atStop == nil),
 	}
@@ -658,8 +688,8 @@ local function resultForBar(line, result, left)
 		return { text = "Line over", detail = "Leave the bus", buttons = buttons }
 	end
 	return {
-		text = "Line done: " .. util.dollars(result.pay),
-		detail = string.format("%d of %d stops · %d stars", result.served, #line.stops, result.stars)
+		text = string.format("Line done: %s · %d stars", util.dollars(result.pay), result.stars),
+		detail = string.format("%d of %d stops · %d perfect", result.served, #line.stops, result.perfect)
 			.. (result.tip > 0 and " · +" .. util.dollars(result.tip) .. " bonus" or ""),
 		buttons = buttons,
 	}
@@ -667,7 +697,8 @@ end
 
 --- What the bus bar shows (busBar.lua) about your line, or the one just done; nil: nothing.
 ---   line      {number, color, stops (how many), nextStop (its index), aboard (nil: not in the bus)}
----   text, detail   what to do now; how far, and whether you are on time (isLate: you are not)
+---   text, detail   what to do now; how far, and whether you are on time (isLate: you are not);
+---                  in the bay: how far to its middle (isGood: you stand there)
 ---   key       the key to press now, if there is no button for it
 ---   callsDoors     now is the time to open or close the doors
 ---   buttons   {{action (for barAction), label, isMain}, ...}, instead of the ones for the bus

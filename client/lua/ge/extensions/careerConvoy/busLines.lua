@@ -9,6 +9,8 @@
 --                    gets told (jobs.refreshApp)
 --   byPick(pick)     the line of a picked job (jobs.lua), or nil
 --   isAtStop(stop, position)  whether the middle of a bus at `position` is in the stop's bay
+--   aheadToMiddle(stop, position, forward)  how far a bus at `position` that looks towards `forward` has to
+--                    drive until its middle is in the middle of the bay (m along the bay; below 0: back)
 --   waitingPlace(stop)        where people wait: {position, face (x, y: towards the road)}
 --   besideStart(line)         a place beside the bus at the line's start, away from the road: {x, y, z}
 --   showOn(bus, line)         the line and its stops on the signs of a bus
@@ -187,6 +189,15 @@ local function workOut()
 	end
 end
 
+-- The bay's directions: across it and along it (the longer one).
+local function acrossAndAlong(stop)
+	local first, second = stop.axes[1], stop.axes[2]
+	if first.half < second.half then
+		return first, second
+	end
+	return second, first
+end
+
 --== For the bus jobs ==============================================================
 
 function busLines.list()
@@ -211,6 +222,12 @@ function busLines.isAtStop(stop, position)
 	return math.abs(position.z - stop.position.z) <= BAY_HEIGHT
 end
 
+function busLines.aheadToMiddle(stop, position, forward)
+	local _, along = acrossAndAlong(stop)
+	local ahead = (stop.position.x - position.x) * along.x + (stop.position.y - position.y) * along.y
+	return forward.x * along.x + forward.y * along.y < 0 and -ahead or ahead
+end
+
 -- The middle of the road nearest to `position` (vec3), or nil.
 local function roadMiddle(position)
 	local firstName, secondName = map.findClosestRoad(position)
@@ -226,7 +243,7 @@ end
 --- Beside the bay's middle, on the side away from the middle of the road.
 function busLines.waitingPlace(stop)
 	local position = vec3(stop.position.x, stop.position.y, stop.position.z)
-	local across = stop.axes[1].half < stop.axes[2].half and stop.axes[1] or stop.axes[2]
+	local across = acrossAndAlong(stop)
 	local middle = roadMiddle(position)
 	local towardsRoad = middle and (middle.x - position.x) * across.x + (middle.y - position.y) * across.y or 0
 	local side = towardsRoad > 0 and -1 or 1

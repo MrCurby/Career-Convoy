@@ -8,7 +8,7 @@
 -- {} without a bus or a line (no bar), else:
 --   shown      true
 --   text       what to do now ("" while there is nothing to do)
---   line, detail, isLate, key, callsDoors, buttons   your line (busJobs.forBar; nil: none)
+--   line, detail, isLate, isGood, key, callsDoors, buttons   your line (busJobs.forBar; nil: none)
 --   doors      whether they are open (nil: no doors to open, no button)
 --   kneeling   the same for kneeling
 --   hasLines   the button for the line map

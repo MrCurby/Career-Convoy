@@ -6,7 +6,7 @@
 		<div class="convoy-bus-bar-number" ng-if="bar.line" ng-style="{'border-color': bar.line.color}" ng-bind="bar.line.number"></div>
 		<div class="convoy-bus-bar-trip" ng-if="bar.text" ng-class="{'convoy-bus-bar-trip-wide': bar.buttons}">
 			<div class="convoy-bus-bar-text" ng-bind="bar.text"></div>
-			<div class="convoy-bus-bar-detail" ng-if="bar.detail" ng-class="{'convoy-bus-bar-late': bar.isLate}" ng-bind="bar.detail"></div>
+			<div class="convoy-bus-bar-detail" ng-if="bar.detail" ng-class="{'convoy-bus-bar-good': bar.isGood, 'convoy-bus-bar-late': bar.isLate && !bar.isGood}" ng-bind="bar.detail"></div>
 			<div class="convoy-bus-bar-stops" ng-if="bar.line">
 				<span ng-repeat="number in stops" ng-class="{'convoy-bus-bar-done': number < bar.line.nextStop, 'convoy-bus-bar-next': number === bar.line.nextStop}"></span>
 			</div>

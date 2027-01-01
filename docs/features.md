@@ -340,8 +340,8 @@ Drive the bus lines of the map from the first stop to the last. Every line can b
 
 1. **Pick a line:** phone (**F4**) → **Jobs** → **Bus** → **Line map**, or **Lines** while you sit in a bus. The map from above shows every line in its color, grey if it needs a higher level or someone drives it. The other drivers' buses move along on it. Click a line, on the map or in the list, for its stops with the timetable, length, pay and XP; **Other direction** turns it around. Drag the map, zoom with the mouse wheel. **Start line** makes it yours. No license yet? **Get license** sets the route to the License Office. From here on the [bus bar](#bus-bar) tells you what to do; you don't need the phone.
 2. **Get your bus:** a loaner waits at the line's start; the route leads there. No car around? **Go to bus** in the bus bar (or on your job in the phone) takes you there on foot for a few dollars (free under 300 m). Your car stays where it is. Sitting in a bus of your own when you pick the line? Then you drive that one.
-3. **Drive from stop to stop:** people wait at the next stop. Stop in the blue ring and open the doors (key **O**). People get off at the rear door, then those who wait walk to the front door and get on. With the doors closed they stand still. Those on board sit in the bus, for every player to see. Once everyone is through, close the doors and go on to the next stop.
-4. **Last stop:** everyone gets off and you get paid. The bus bar shows your pay, stops, stars and bonus.
+3. **Drive from stop to stop:** people wait at the next stop. Stop in the blue ring (the bus bar says how far to the middle) and open the doors (key **O**). People get off at the rear door, then those who wait walk to the front door and get on. With the doors closed they stand still. Those on board sit in the bus, for every player to see. Once everyone is through, close the doors and go on to the next stop.
+4. **Last stop:** everyone gets off and you get paid. The bus bar shows your pay, stars, stops and bonus.
 5. **Drive back** in the bus bar starts the other direction of the line at once, with the same bus. **Finish** lets you out and the loaner goes; after a minute that happens by itself.
 
 ### Bus bar
@@ -361,7 +361,8 @@ Good to know:
 - **Missed stops** cost their share of the pay. Drive past one and the route goes on to the next. The last stop is a must.
 - **Drive gently:** jolts, speeding, damage and a reset (**R**) cost pay and stars like on a [taxi ride](#taxi-jobs), at most half.
 - **Timetable:** it runs from leaving the first stop; the bus bar and the Jobs app show the time you have left. Up to 30 seconds late is still on time.
-- **Bonus:** 10 % for 5 stars, 5 % for 4, up to 10 % for stops on time, and 5 % with your own bus.
+- **Perfect stop:** open the doors with the bus right in the middle of the bay (*Perfect spot* in the bus bar).
+- **Bonus:** 5 % for 5 stars, 2.5 % for 4, up to 10 % for stops on time, up to 5 % for perfect stops, and 5 % with your own bus.
 - **Levels:** same rules as [towing](#levels). The longer the line, the higher the level. West Coast USA:
 
   | From level | Lines |
