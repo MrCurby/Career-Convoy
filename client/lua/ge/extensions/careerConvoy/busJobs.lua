@@ -144,7 +144,7 @@ local function showWaiting(activeJob)
 	activeJob.figures = nil
 	if activeJob.waiting > 0 then
 		local place = busLines.waitingPlace(activeJob.line.stops[activeJob.nextStop])
-		activeJob.figures = figures.place(place.position, place.face, activeJob.waiting)
+		activeJob.figures = figures.place(place.position, place.face, activeJob.people)
 	end
 end
 
@@ -154,6 +154,7 @@ local function headFor(activeJob, index)
 	activeJob.nextStop, activeJob.wasNear = index, false
 	activeJob.waiting = isOnTheWay and math.random(1, WAITING_MAX) or 0
 	activeJob.someoneNeedsKneel = isOnTheWay and math.random() < KNEEL_CHANCE
+	activeJob.people = figures.pick(activeJob.waiting, activeJob.someoneNeedsKneel and 1 or 0)
 	activeJob.gettingOff = activeJob.aboard
 	if isOnTheWay then
 		activeJob.gettingOff = math.random(0, math.floor(activeJob.aboard * GET_OFF_MAX))
@@ -233,8 +234,11 @@ local function setAboard(activeJob, people)
 	seats.fill(activeJob.busId, people)
 end
 
-local function getOn(activeJob)
+-- One of the people waiting gets on; figure: who it is (nil: not seen).
+local function getOn(activeJob, figure)
 	activeJob.waiting = activeJob.waiting - 1
+	local index = figure and arrayFindValueIndex(activeJob.people, figure.person) or #activeJob.people
+	table.remove(activeJob.people, index)
 	setAboard(activeJob, activeJob.aboard + 1)
 end
 
@@ -250,7 +254,7 @@ local function sendNextPerson(activeJob, bus)
 	if activeJob.gettingOff > 0 then
 		activeJob.gettingOff = activeJob.gettingOff - 1
 		setAboard(activeJob, activeJob.aboard - 1)
-		local leaving, distanceBack = figures.place(doors.rear, doors.out, 1)[1], math.random() * EXIT_BACK
+		local leaving, distanceBack = figures.place(doors.rear, doors.out, figures.pick(1))[1], math.random() * EXIT_BACK
 		if leaving then
 			figures.walk(leaving, {
 				x = doors.rear.x + doors.out.x * EXIT_OUT + doors.back.x * distanceBack,
@@ -278,8 +282,7 @@ local function stepBoarding(activeJob, bus, seconds)
 	local boarding = activeJob.boarding
 	for index = #boarding.gettingOn, 1, -1 do
 		if boarding.gettingOn[index].arrived then
-			table.remove(boarding.gettingOn, index)
-			getOn(activeJob)
+			getOn(activeJob, table.remove(boarding.gettingOn, index))
 		end
 	end
 	boarding.untilNext = boarding.untilNext - seconds

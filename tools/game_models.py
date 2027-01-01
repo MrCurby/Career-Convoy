@@ -1,4 +1,5 @@
-"""Shared parts of the scripts that make game models (tools/signs/, tools/casino/).
+"""Shared parts of the scripts that make game models (tools/signs/, tools/casino/,
+tools/figures/).
 
 A model is a list of faces: (material, normals, corners, texture points), each face a flat
 polygon (usually 3 or 4 corners) counter-clockwise seen from the side it faces; normals is one

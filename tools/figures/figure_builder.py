@@ -19,6 +19,10 @@ PATCH_DEPTH = 0.012  # m the rim of a patch reaches into the clothes under it
 HEAD_SCALE = 1.07
 CHIN = 1.49  # m: the height the head turns and nods around
 SHOULDER = 1.395  # m
+HIP, ANKLE = 0.90, 0.085  # m
+LEG = 0.835  # m from the hip to the ankle, stretched
+REACH = 0.34  # m a foot goes ahead and back when walking (look["reach"])
+HEEL_FIRST, TOES_LAST = -18, 40  # degrees the toes point down as the foot comes down and lifts off
 
 # The head from the chin to the top: a height and the (x, y) of six columns, from the nose over the
 # temple and the ear to the back. The other half is mirrored: ten columns, 0 the nose, 5 the back.
@@ -75,6 +79,8 @@ class Figure:
         self.clothes = None  # the trunk's surface: patches are laid on it
         self.head_turn = Matrix()  # where the head is and looks
         self.hands = {}  # "left" / "right" -> Hand
+        self.drop = 0  # m the body is lower than standing (in the middle of a step)
+        self.leg_faces = 0  # the first faces are the legs: so many
 
     def bend(self, height):
         """y of the back's middle at this height: an old back leans forward."""
@@ -200,10 +206,42 @@ class Hand:
         self.palm = wrist + self.way * 0.055
 
 
-def add_shoe(figure, ankle, side, turned_out):
-    look = figure.look
+class Foot:
+    """Where a foot is: the middle of its ankle, and its turn in degrees (out to the side, and how
+    far the toes point down)."""
+
+    def __init__(self, ankle, turned_out, toes_down=0):
+        self.ankle, self.turned_out, self.toes_down = ankle, turned_out, toes_down
+
+
+def standing_foot(look, side):
+    ahead, out, turned_out = look[("left" if side == 1 else "right") + "_foot"]
+    return Foot(Vector((side * (0.100 * look.get("hips", 1) + out), 0.022 - ahead, ANKLE)), turned_out)
+
+
+def walking_foot(look, side, step):
+    """The foot at this part of a step (0..1, both feet have moved once): on the ground it goes back
+    evenly, as far as the body goes ahead; then it swings forward again."""
+    share, reach = (step + (0 if side == 1 else 0.5)) % 1 * 2, look.get("reach", REACH)
+    if share < 1:
+        ahead, lift = reach * (1 - 2 * share), 0
+        toes_down = HEEL_FIRST * max(0, 1 - share / 0.2) + TOES_LAST * max(0, (share - 0.6) / 0.4)
+    else:
+        swing = share - 1
+        ahead = reach * (2 * swing * swing * (3 - 2 * swing) - 1)
+        lift = 0.2 * reach * math.sin(math.pi * swing)
+        toes_down = TOES_LAST + (HEEL_FIRST - TOES_LAST) * swing
+    # the lowest point of the turned sole, its heel or its toes, is on the ground
+    angle, size = math.radians(toes_down), look.get("feet", 1)
+    lowest = min(behind * size * math.sin(angle) - ANKLE * math.cos(angle) for behind in (0.072, -0.178))
+    return Foot(Vector((side * 0.100 * look.get("hips", 1), 0.022 - ahead, lift - lowest)), 5, toes_down)
+
+
+def add_shoe(figure, foot, side):
+    look, ankle = figure.look, foot.ankle
     color, size, sole = look["shoes"], look.get("feet", 1), 0.024 * look.get("sole_high", 1)
-    place = Matrix.Translation((ankle.x, ankle.y, 0)) @ Matrix.Rotation(math.radians(side * turned_out), 4, "Z")
+    place = Matrix.Translation(ankle) @ Matrix.Rotation(math.radians(side * foot.turned_out), 4, "Z")
+    place = place @ Matrix.Rotation(math.radians(foot.toes_down), 4, "X") @ Matrix.Translation((0, 0, -ANKLE))
     # from the heel to the toes: y, half width, height
     stations = [
         (0.066, 0.027, 0.070),
@@ -247,15 +285,27 @@ def add_leg(figure, hip, knee, ankle, widths, paint):
     )
 
 
-def add_legs(figure):
+def add_legs(figure, step=None):
+    """Both legs with their shoes, standing or at this part of a step (see walking_foot)."""
     look = figure.look
     color, loose, hips = look["trousers"], look.get("legs", 1), look.get("hips", 1)
-    for side, name in ((1, "left"), (-1, "right")):
-        ahead, out, turned_out = look[name + "_foot"]
-        hip = Vector((side * 0.088 * hips, 0.004, 0.90))
-        ankle = Vector((side * (0.100 * hips + out), 0.022 - ahead, 0.085))
-        knee = hip.lerp(ankle, 0.5)
-        knee += Vector((side * look.get("knee_out", 0.006), -0.018 - abs(ahead) * 0.25, 0.01))
+    feet = {side: standing_foot(look, side) if step is None else walking_foot(look, side, step) for side in (1, -1)}
+    if step is not None:
+        # with the feet far apart the body comes down a little
+        lowered = [HIP - foot.ankle.z - math.sqrt(LEG**2 - foot.ankle.y**2) for foot in feet.values()]
+        figure.drop = max(0, *lowered)
+    for side, foot in feet.items():
+        ankle, hip = foot.ankle, Vector((side * 0.088 * hips, 0.004, HIP - figure.drop))
+        if step is None:
+            forward = look.get("knee_out", 0.006), -0.018 - abs(0.022 - ankle.y) * 0.25
+            knee = hip.lerp(ankle, 0.5) + Vector((side * forward[0], forward[1], 0.01))
+        else:
+            way = ankle - hip
+            bent = math.sqrt(max(0.018**2, (LEG**2 - way.length_squared) / 4))
+            if "skirt" in look:
+                bent = min(bent, 0.03)  # the knee stays under it
+            knee = hip.lerp(ankle, 0.5) + Vector((0, way.z, -way.y)).normalized() * bent
+        up = (knee - ankle).normalized()
         if "shorts" in look:
             add_leg(figure, hip, knee, ankle, [0.85, 0.80, 0.80, 0.84, 0.88, 0.72], look["skin"])
             end = hip.lerp(knee, look["shorts"])
@@ -265,22 +315,24 @@ def add_legs(figure):
                 (end, 0.088 * loose, 0.096 * loose),
             ]
             figure.tube(leg, color, end_color=shade(color, 0.6))
-            sock = [(ankle + Vector((0, 0.004, 0.085)), 0.040, 0.046), (ankle, 0.038, 0.044)]
-            figure.tube(sock, "#c9c3b4")
+            figure.tube([(ankle + up * 0.085, 0.040, 0.046), (ankle, 0.038, 0.044)], "#c9c3b4")
         elif "skirt" in look:
             add_leg(figure, hip, knee, ankle, [0.8, 0.78, 0.78, 0.80, 0.86, 0.68], look["tights"])
         else:
             widths = [1, 1 + (loose - 1) * 0.6, loose, loose, loose * 0.98, loose * 1.06]
             add_leg(figure, hip, knee, ankle, widths, lambda band, _: shade(color, 0.88) if band == 2 else color)
-            cuff = [
-                (ankle + Vector((0, 0, 0.016)), 0.051 * loose, 0.056 * loose),
-                (ankle - Vector((0, 0, 0.010)), 0.053 * loose, 0.059 * loose),
-            ]
+            cuff = [(ankle + up * 0.016, 0.051 * loose, 0.056 * loose), (ankle - up * 0.010, 0.053 * loose, 0.059 * loose)]
             figure.tube(cuff, look.get("cuff_color", shade(color, 1.18)))
-        add_shoe(figure, ankle, side, turned_out)
+        add_shoe(figure, foot, side)
+    figure.leg_faces = len(figure.faces)
+
+
+def add_hips(figure):
+    """What covers the hips: the top of the trousers or a skirt."""
+    look, color, hips = figure.look, figure.look["trousers"], figure.look.get("hips", 1)
     if "skirt" in look:
         rings = [
-            trunk_ring(look["skirt"], 0.215 * hips, 0.165, 0.165),
+            trunk_ring(look["skirt"], 0.215 * hips, 0.185, 0.175),
             trunk_ring(look["skirt"] + 0.18, 0.200 * hips, 0.150, 0.155),
             trunk_ring(0.90, 0.172 * hips, 0.115, 0.125),
             trunk_ring(1.04, 0.15 * hips, 0.10, 0.105),
@@ -609,10 +661,11 @@ def add_head(figure):
     add_mouth(figure)
 
 
-def build(look):
-    """The whole person: the body, the head and what look["wear"] adds."""
+def build(look, step=None):
+    """The whole person: the legs (see add_legs), the body, the head and what look["wear"] adds."""
     figure = Figure(look)
-    add_legs(figure)
+    add_legs(figure, step)
+    add_hips(figure)
     add_trunk(figure)
     add_arms(figure)
     add_head(figure)

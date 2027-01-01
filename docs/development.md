@@ -37,10 +37,12 @@ client/                          client mod (packed into Resources/Client/Career
                                    the models of the signs, the billboard posters and the casino room
                                    (art/shapes/careerConvoy/, generated, see tools/signs and
                                    tools/casino)
+  art/shapes/careerConvoy/people/  the models of the people by the road (generated, see
+                                   tools/figures)
 Resources/Server/CareerConvoy/   server plugin: main.lua wires up the modules in lua/careerConvoy/
 tests/                           tests for money, saved data and server settings, the language check
 tools/                           build, test, package, release and server scripts; what generates
-                                 the models (signs/, casino/); figures/: a prototype, see below
+                                 the models (signs/, casino/, figures/) and the zones (zones/)
 docs/                            documentation
 .github/workflows/release.yml    releases: the "Run workflow" button, and the Discord post
 .github/workflows/dev-build.yml  dev builds of every branch but main (pre-releases "build-<branch>")
@@ -272,7 +274,7 @@ One line per problem. The details are in the comment at the top of each file.
 | Calls on the phone | `phone.ring(def)` for 15 s with Accept / Decline; taxi rides call while on duty | `phone.lua`, `taxiJobs.lua`, `ui/…/CareerConvoy-Phone` |
 | Taxi jobs | 1–5 passengers, mostly to a street, often in town; figures only on your PC, people on the seats (`seats.lua`); jolts, speeding, damage and resets cost pay and stars, 4–5 stars earn a tip | `taxiJobs.lua`, `rideRating.lua`, `figures.lua`, `seats.lua` |
 | How smooth a ride with passengers is | `rideRating.begin` / `watch` / `penalty` / `starsFor`, for every job type that carries people | `rideRating.lua`, `speedLimit.lua` |
-| People by the road | `figures.place` / `walk` / `remove`: the game's own figure as a static mesh on the ground, only on your PC; it glides when it walks | `figures.lua` |
+| People by the road | `figures.pick` / `place` / `walk` / `remove`: our own low poly people as static meshes on the ground, only on your PC; a walk shows the legs of eight poses one after the other (see "People by the road" below) | `figures.lua` |
 | People on the seats | The game's seat occupants (`setDummyOccupant`) show and hide a figure on a seat made for one, only on the own PC; so each client reports the seats taken in its vehicles when they changed, and the others take the same ones. They wear muted colors (`CLOTHES_COLORS`), picked on each PC, so they differ between players | `seats.lua`, server |
 | A bus's doors | State from `core_vehicleBridge` (`dooropen`, `kneel`), buttons through the game's own `bus` controller; where the doors are comes from the bus's size | `buses.lua` |
 | Cash transport jobs | 2–6 stops, then the vault (West Coast USA); drag bundles into the bag (a menu dialog, key F); robbers chase with the game's AI and take $10,000 while you stand still; fines for robbed cash | `cashJobs.lua`, `welcome.lua`, `ui/…/CareerConvoy-Menu` |
@@ -498,13 +500,16 @@ The mod ships a modified copy of a West Coast USA level file (`career_garage/gar
 
 `casinoRoom.lua` places a room inside the casino building on West Coast USA when the map is ready (`MIDDLE`, turned by `FACING`, the direction the building's front faces: the room lies across the building behind its entrance, its front wall towards the street) and then has the game build its static collision again (`be:reloadStaticCollision`), because objects placed after loading have none. On foot in the career and without a job, a column of light stands in front of the door (`jobs.drawDropOff`); stand in it for `WAIT` s and you are teleported in (`spawn.safeTeleport`). A ring on the floor at the door inside takes you back out. A pin (the same as the license office's) marks the entrance on the big map and the minimap (a point of interest with only a `bigmapMarker`, no marker on the ground; `util.refreshPois()` makes the game ask for it again). Lights (PointLight) exist only while you are inside. The model, its pictures and its materials come from `python3 tools/casino/make_casino_room.py` (needs Pillow): the shell (floor, walls, ceiling) there, everything inside it (the door, the tables, the slot machines, the cashier, lamps and decor) from `tools/casino/casino_interior.py`. The inside is split in two models: the room with its door collides as it looks (`Visible Mesh`); the furniture (`furniture` in `casino_room.json`) collides only with its collision mesh (`Collision Mesh`, node `Colmesh-1`): plain blocks with straight sides for the tables, the slot machines and the cashier, because a rounded edge that sticks out catches players on foot. Stools and decor have none. The inside uses one picture, an atlas of plain colors and drawn pictures (felts, cards, signs, paintings, the wood grain of the tables' edges), with three materials: furniture, metal and glow. Like the signs, the file names carry a hash of the content. `casino_room.json` names the current model and holds the layout the Lua reads: the room's size, the exit ring, where you arrive, where the jukebox's music and its light come from and where the lights shine from (one in each lamp, with its radius and brightness; the exit sign's and the slot machines' screens' with their own color), in m in the room. The parts both generators share (shapes, pictures, the atlas, the Collada file, a material) are in `tools/game_models.py`.
 
-### Own figures (prototype)
+### People by the road
 
-`tools/figures/` builds low poly people who could stand at the bus stops one day instead of the game's own figure (`figures.lua`). None of it is in the game yet. `figure_cast.py` says who they are and what they wear, `figure_builder.py` how a body, a head and clothes are made; `make_figures.py` puts them into a Blender scene:
+`figures.lua` places the people who wait at the bus stops and for a taxi. They are low poly models in `client/art/shapes/careerConvoy/people/`, each in two parts: a body and the legs. For a walk there are the legs of eight poses of a step; the one shown depends on how far somebody has walked, so the feet don't slide. `people.json` there names the models and says how long everyone's steps are and who is `slow` (the grandparents: they need the bus lowered). The game doesn't load materials from there by itself, so `figures.lua` does. Who sits in a vehicle is still the game's own figure (`seats.lua`).
+
+The models come from `tools/figures/`: `figure_cast.py` says who they are and what they wear, `figure_builder.py` how a body, a head and clothes are made, `make_figures.py` writes the files. Like the signs, the file names carry a hash of the content. It needs Blender 5 (Fedora: `sudo dnf install blender`):
 
 ```bash
-blender --factory-startup --python tools/figures/make_figures.py                   # look at them in Blender
-blender -b --factory-startup --python tools/figures/make_figures.py -- pictures   # make tools/figures/preview_*.jpg again
+blender --factory-startup --python tools/figures/make_figures.py                  # look at them in Blender
+blender -b --factory-startup --python tools/figures/make_figures.py -- game       # write the game's files
+blender -b --factory-startup --python tools/figures/make_figures.py -- pictures   # tools/figures/preview_*.jpg
 ```
 
 ## Known limitations

@@ -282,7 +282,7 @@ local function showFigures(activeJob)
 	if not activeJob.figures then
 		local job = activeJob.job
 		local face = type(job.data) == "table" and job.data.face or nil
-		activeJob.figures = figures.place(job.position, face, taxiJobs.passengersOf(job))
+		activeJob.figures = figures.place(job.position, face, figures.pick(taxiJobs.passengersOf(job)))
 	end
 end
 

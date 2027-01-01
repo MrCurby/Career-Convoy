@@ -2,7 +2,7 @@
 
 CAST lists the looks. A look holds the measures figure_builder.py reads (all in m for somebody
 BASE_HEIGHT tall, or factors where 1 is the usual size) and `wear`, the function that adds hair, hats,
-pockets and bags. Not run on its own: make_figures.py imports it.
+pockets and bags. slow: somebody who walks badly and needs the bus lowered. Not run on its own: make_figures.py imports it.
 """
 import math
 import random
@@ -225,9 +225,9 @@ def wear_grandma(figure):
         return shade(scarf, 0.86) if column % 2 else scarf
 
     add_head_layer(figure, TOP, around_head(1.700, 1.696, 1.560, 1.500, 1.470, 1.440), 0.019, cloth, 5, puff=0.15)
-    figure.block((0, -0.072, 1.492), (0.040, 0.034, 0.028), scarf, figure.head_turn)
-    left = [((0.008, -0.080, 1.490), 0.012, 0.008), ((0.030, -0.105, 1.440), 0.020, 0.008), ((0.036, -0.108, 1.405), 0.006, 0.004)]
-    right = [((-0.008, -0.080, 1.490), 0.012, 0.008), ((-0.026, -0.105, 1.445), 0.018, 0.008), ((-0.034, -0.108, 1.415), 0.006, 0.004)]
+    figure.block((0, -0.034, 1.486), (0.040, 0.034, 0.028), scarf, figure.head_turn)
+    left = [((0.008, -0.042, 1.484), 0.012, 0.008), ((0.030, -0.052, 1.440), 0.020, 0.008), ((0.036, -0.062, 1.405), 0.006, 0.004)]
+    right = [((-0.008, -0.042, 1.484), 0.012, 0.008), ((-0.026, -0.052, 1.445), 0.018, 0.008), ((-0.034, -0.060, 1.415), 0.006, 0.004)]
     figure.tube(left, scarf, 4, figure.head_turn)
     figure.tube(right, shade(scarf, 0.85), 4, figure.head_turn)
 
@@ -565,6 +565,8 @@ CAST = [
         "height": 1.68,
         "stand": -12,
         "wear": wear_grandpa,
+        "slow": True,
+        "reach": 0.24,
         # head
         "lean": 0.30,
         "neck": -0.022,
@@ -611,6 +613,8 @@ CAST = [
         "height": 1.55,
         "stand": 6,
         "wear": wear_grandma,
+        "slow": True,
+        "reach": 0.17,
         # head
         "lean": 0.20,
         "neck": -0.012,

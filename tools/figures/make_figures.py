@@ -1,15 +1,28 @@
-"""Prototype: low poly people to replace the game's own figure (figures.lua) some day.
+"""Makes the people who wait at the bus stops and for a taxi: low poly models for the game.
 
-Nothing of it is in the game yet: the script only builds the people in Blender, to look at them.
 figure_cast.py says who they are, figure_builder.py how a body, a head and clothes are made.
 
 To see and turn them in Blender:
   blender --factory-startup --python tools/figures/make_figures.py
-To make the preview pictures (tools/figures/preview_<view>.jpg) without opening it:
+To write the game's files (without opening Blender):
+  blender -b --factory-startup --python tools/figures/make_figures.py -- game
+To make the preview pictures, tools/figures/preview_<view>.jpg:
   blender -b --factory-startup --python tools/figures/make_figures.py -- pictures
 
-Needs Blender 5. It runs with the Python inside Blender, not with python3.
+The game's files, in client/art/shapes/careerConvoy/people/:
+  people_<id>.png                 one picture with every color, a small square each
+  people_<id>_<name>_body.dae     somebody without the legs
+  people_<id>_<name>_stand.dae    the legs, standing
+  people_<id>_<name>_walk<n>.dae  the legs in a step, WALK_POSES of them shown one after the other
+  main.materials.json             the material; figures.lua loads it
+  people.json                     the models and how each of them walks, read by figures.lua
+
+<id> comes from the content, like the casino sign's (see tools/signs/make_casino_sign.py).
+
+Needs Blender 5 with Pillow in its Python.
 """
+import io
+import json
 import math
 import os
 import random
@@ -19,11 +32,21 @@ import bmesh
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import figure_builder  # noqa: E402  (next to this file)
 import figure_cast  # noqa: E402  (next to this file)
+import game_models  # noqa: E402  (tools/game_models.py)
+
+GAME_FOLDER = "/art/shapes/careerConvoy/people"
+OUTPUT_FOLDER = os.path.join(ROOT, "client", GAME_FOLDER.lstrip("/"))
+MATERIAL = "careerConvoy_people"
+WALK_POSES = 8
+COLOR_STEPS = 48  # shades per channel: colors that look alike share a square
+SQUARE, SQUARES_ACROSS = 4, 64  # pixels; squares in one row of the picture
 
 GAP = 0.92  # m between two people
 LIGHT_RAYS = 28  # rays per face that look for what keeps the light out
@@ -63,21 +86,36 @@ def light_on(face, surface, rays):
     return free / sum(ray.z for ray in rays)
 
 
-def make_object(figure, material):
-    """One mesh per person. Every face has its own color: what it is made of, a little lighter or
-    darker than its neighbors, and dark where little light comes in."""
-    name, height = figure.look["name"], figure.look["height"]
-    mesh, uneven, rays = bmesh.new(), random.Random(name), light_rays()
+def make_mesh(figure):
+    """The figure as a bmesh, and its faces in the figure's order."""
+    mesh = bmesh.new()
     corners = [mesh.verts.new(point) for point in figure.points]
     faces = [mesh.faces.new([corners[index] for index in face]) for face in figure.faces]
     mesh.normal_update()
-    paint, surface = mesh.loops.layers.float_color.new("paint"), BVHTree.FromBMesh(mesh)
+    return mesh, faces
+
+
+def paint_faces(figure, mesh, faces):
+    """The color (red, green, blue, 0..1) of each face: what it is made of, a little lighter or
+    darker than its neighbors, and dark where little light comes in."""
+    uneven, rays, surface = random.Random(figure.look["name"]), light_rays(), BVHTree.FromBMesh(mesh)
+    painted = []
     for face, color in zip(faces, figure.colors):
         light = 0.62 + 0.40 * light_on(face, surface, rays) + uneven.uniform(-0.022, 0.022)
         light *= 0.90 + 0.10 * min(1, face.calc_center_median().z / 0.9)
-        painted = [linear(max(0, min(1, channel * light))) for channel in figure_builder.channels(color)]
+        painted.append([max(0, min(1, channel * light)) for channel in figure_builder.channels(color)])
+    return painted
+
+
+def make_object(figure, material):
+    """One object per person, its colors painted on the faces."""
+    name, height = figure.look["name"], figure.look["height"]
+    mesh, faces = make_mesh(figure)
+    painted = paint_faces(figure, mesh, faces)
+    layer = mesh.loops.layers.float_color.new("paint")
+    for face, color in zip(faces, painted):
         for loop in face.loops:
-            loop[paint] = (*painted, 1)
+            loop[layer] = (*[linear(channel) for channel in color], 1)
     data = bpy.data.meshes.new(name)
     mesh.to_mesh(data)
     mesh.free()
@@ -171,7 +209,92 @@ def make_pictures(people, floor):
         bpy.ops.render.render(write_still=True)
 
 
+# == Game =====================================================================
+
+
+class Palette:
+    """One picture with a square of every color the people are painted in."""
+
+    def __init__(self):
+        self.places = {}  # color -> number of its square
+
+    def number(self, color):
+        """The number of a color's square; they are numbered as they come."""
+        color = tuple(round(channel * COLOR_STEPS) for channel in color)
+        return self.places.setdefault(color, len(self.places))
+
+    def rows(self):
+        """Squares from top to bottom: a power of two, as textures have it."""
+        return 2 ** math.ceil(math.log2(max(1, len(self.places) / SQUARES_ACROSS)))
+
+    def texture_point(self, number):
+        row, column = divmod(number, SQUARES_ACROSS)
+        return ((column + 0.5) / SQUARES_ACROSS, 1 - (row + 0.5) / self.rows())
+
+    def picture(self):
+        image = Image.new("RGB", (SQUARES_ACROSS, self.rows()))
+        for color, number in self.places.items():
+            row, column = divmod(number, SQUARES_ACROSS)
+            image.putpixel((column, row), tuple(round(channel * 255 / COLOR_STEPS) for channel in color))
+        return image.resize((image.width * SQUARE, image.height * SQUARE), Image.Resampling.NEAREST)
+
+
+def model_faces(figure, palette, chosen):
+    """The chosen faces (a slice) as large as the person is: [(normal, corners, number of the color)]."""
+    size = figure.look["height"] / figure_builder.BASE_HEIGHT
+    mesh, faces = make_mesh(figure)
+    painted = paint_faces(figure, mesh, faces)
+    made = []
+    for face, color in list(zip(faces, painted))[chosen]:
+        corners = [list(corner.co * size) for corner in face.verts]
+        made.append((list(face.normal), corners, palette.number(color)))
+    mesh.free()
+    return made
+
+
+def make_game_files():
+    palette, models, people = Palette(), {}, {}
+    for look in figure_cast.CAST:
+        name, size = look["name"], look["height"] / figure_builder.BASE_HEIGHT
+        standing = figure_builder.build(look)
+        models[name + "_body"] = model_faces(standing, palette, slice(standing.leg_faces, None))
+        models[name + "_stand"] = model_faces(standing, palette, slice(standing.leg_faces))
+        walk = []
+        for pose in range(WALK_POSES):
+            figure = figure_builder.build(look, pose / WALK_POSES)
+            models["%s_walk%d" % (name, pose + 1)] = model_faces(figure, palette, slice(figure.leg_faces))
+            walk.append({"drop": round(figure.drop * size, 4)})  # m the body is lower in this pose
+        people[name] = {
+            "slow": look.get("slow", False),
+            "stride": round(4 * look.get("reach", figure_builder.REACH) * size, 3),  # m in which both feet move once
+            "walk": walk,
+        }
+    picture = io.BytesIO()
+    palette.picture().save(picture, "PNG")
+    shapes = {}
+    for name, faces in models.items():
+        textured = [(MATERIAL, normal, corners, [palette.texture_point(number)] * len(corners)) for normal, corners, number in faces]
+        shapes[name] = game_models.model(name, "person2", textured, [(MATERIAL, (0.5, 0.5, 0.5))])
+    stem = game_models.new_files(OUTPUT_FOLDER, "people", [picture.getvalue()] + [shape.encode() for shape in shapes.values()])
+    for name, shape in shapes.items():
+        game_models.write(OUTPUT_FOLDER, "%s_%s.dae" % (stem, name), shape)
+    game_models.write(OUTPUT_FOLDER, stem + ".png", picture.getvalue())
+    for name, person in people.items():
+        start = "%s/%s_%s_" % (GAME_FOLDER, stem, name)
+        person["body"], person["stand"] = start + "body.dae", start + "stand.dae"
+        for index, pose in enumerate(person["walk"]):
+            pose["legs"] = "%swalk%d.dae" % (start, index + 1)
+    stage = {"baseColorMap": "%s/%s.png" % (GAME_FOLDER, stem), "roughnessFactor": 0.9, "metallicFactor": 0}
+    material = game_models.material(MATERIAL, "7e1c5b94-2f3a-4d86-b0c7-91a4e6d3f258", stage)
+    game_models.write(OUTPUT_FOLDER, "main.materials.json", json.dumps({MATERIAL: material}, indent=2) + "\n")
+    game_models.write(OUTPUT_FOLDER, "people.json", json.dumps({"material": MATERIAL, "people": people}, indent=2) + "\n")
+    print(stem + ":", len(shapes), "models,", len(palette.places), "colors")
+
+
 def main():
+    if "game" in sys.argv[1:]:
+        make_game_files()
+        return
     people, floor = make_scene()
     if "pictures" in sys.argv[1:]:
         make_pictures(people, floor)

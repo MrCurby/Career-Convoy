@@ -70,7 +70,7 @@
 -- Also in the mod: levels/west_coast_usa/.../garage_interactions/items.level.json – larger zones
 -- at the garage computers (replaces the map file of the same name),
 -- levels/west_coast_usa/art/shapes/careerConvoy/ – the models of the building signs and the casino
--- room, the vehicle
+-- room, art/shapes/careerConvoy/people/ – the models of the people at bus stops, the vehicle
 -- Lua in lua/vehicle/extensions/auto/, and the UI apps ui/modules/apps/CareerConvoy-Menu/
 -- (Career-Convoy menu), ui/modules/apps/CareerConvoy-Phone/ (the phone, own tab),
 -- ui/modules/apps/CareerConvoy-SpeedLimit/ (the speed limit sign) and

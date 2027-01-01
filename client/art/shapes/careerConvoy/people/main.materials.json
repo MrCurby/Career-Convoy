@@ -1,0 +1,19 @@
+{
+  "careerConvoy_people": {
+    "name": "careerConvoy_people",
+    "mapTo": "careerConvoy_people",
+    "class": "Material",
+    "persistentId": "7e1c5b94-2f3a-4d86-b0c7-91a4e6d3f258",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/art/shapes/careerConvoy/people/people_92f26f1f.png",
+        "roughnessFactor": 0.9,
+        "metallicFactor": 0
+      },
+      {},
+      {},
+      {}
+    ]
+  }
+}
