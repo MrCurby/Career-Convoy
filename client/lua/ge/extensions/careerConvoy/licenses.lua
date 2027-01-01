@@ -10,7 +10,7 @@
 -- has(id): whether you own a license. get(id): its entry from the server. byJobType(): the
 -- licenses jobs need, for the Jobs app (a job type with a license you don't own is greyed out
 -- there; the server refuses its jobs). The Dealer and Import Licenses: see garage.lua.
--- uiRoute(): the route to the license office.
+-- hasOffice(): whether this map has a license office. uiRoute(): the route to it.
 --
 -- Messages: the server's licenses.lua (paid: purchases.lua).
 
@@ -62,10 +62,18 @@ function licenses.byJobType()
 	return out
 end
 
---- From the Jobs app: the route to the license office of this map.
-function licenses.uiRoute()
+local function officeHere()
 	local level = type(getCurrentLevelIdentifier) == "function" and getCurrentLevelIdentifier() or nil
-	local office = level and OFFICES[level]
+	return level and OFFICES[level]
+end
+
+function licenses.hasOffice()
+	return officeHere() ~= nil
+end
+
+--- From the Jobs app and the line map: the route to the license office of this map.
+function licenses.uiRoute()
+	local office = officeHere()
 	if office then
 		util.setRoute("licenses", office)
 	end

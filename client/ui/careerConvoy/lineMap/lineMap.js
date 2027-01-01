@@ -223,6 +223,15 @@
 		return '<li>' + escaped(stop.name) + '<span class="stop-due">' + Math.round(stop.due / 60) + ' min</span></li>';
 	}
 
+	// "Start line", the way to the license you need, or why the line can't be started
+	function mainButton(line, reason) {
+		if (line.state === 'open' && state.license && state.hasOffice) {
+			return '<button class="button main start" data-license="true">Get license</button>';
+		}
+		return '<button class="button main start" data-start="' + escaped(line.pick) + '"' + (reason ? ' disabled' : '') + '>' +
+			escaped(reason || 'Start line') + '</button>';
+	}
+
 	function cardOf(line) {
 		var isChosen = line.number === chosen, reason = obstacle(line), color = colorOf(line);
 		var html = '<div class="card' + (isChosen ? ' chosen' : '') + (reason ? ' off' : '') + '" style="--line: ' + escaped(line.color) + '">' +
@@ -236,8 +245,7 @@
 			html += '<div class="card-more">' +
 				(line.reverse ? '<button class="button turn" data-turn="' + escaped(line.reverse) + '">⇄ Other direction</button>' : '') +
 				'<ul class="stops">' + line.stops.map(stopOf).join('') + '</ul>' +
-				'<button class="button main start" data-start="' + escaped(line.pick) + '"' + (reason ? ' disabled' : '') + '>' +
-				escaped(reason || 'Start line') + '</button></div>';
+				mainButton(line, reason) + '</div>';
 		}
 		return html + '</div>';
 	}
@@ -267,6 +275,7 @@
 			directions[chosen] = button.dataset.turn;
 			draw();
 		}
+		if (button.dataset.license) page.call('license');
 		if (button.dataset.start) page.call('start', button.dataset.start);
 	});
 

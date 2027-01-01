@@ -13,7 +13,7 @@
     "height": "84px"
   },
   "interactive": "no",
-  "description": "Career-Convoy: your bus line, and buttons for the doors, kneeling and the line map.",
+  "description": "Career-Convoy: your bus line step by step, and buttons for the doors, kneeling and the line map.",
   "author": "Career-Convoy",
   "version": "1.0",
   "directive": "careerConvoyBusBar"

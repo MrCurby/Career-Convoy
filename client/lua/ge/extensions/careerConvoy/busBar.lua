@@ -1,15 +1,18 @@
--- Career-Convoy :: busBar: the bar at the bottom of the screen while you sit in a bus
+-- Career-Convoy :: busBar: the bar at the bottom of the screen for bus drivers
+--
+-- It shows from picking a line until its result, wherever you are, and whenever you sit in a bus. It always
+-- says what to do now and calls for at most one button.
 --
 -- It is the UI app ui/modules/apps/CareerConvoy-BusBar/ (cleanup.lua adds it to the career layout
 -- once). Every CHECK_EVERY s this sends it guihook CareerConvoyBusBar, only when something changed;
--- {} without a bus (no bar), else:
+-- {} without a bus or a line (no bar), else:
 --   shown      true
 --   text       what to do now ("" while there is nothing to do)
---   line       the line you drive (busJobs.lineOnBus; nil: none)
+--   line, detail, isLate, key, callsDoors, buttons   your line (busJobs.forBar; nil: none)
 --   doors      whether they are open (nil: no doors to open, no button)
 --   kneeling   the same for kneeling
 --   hasLines   the button for the line map
--- The buttons call uiDoors, uiKneel and uiLines.
+-- The buttons call uiDoors, uiKneel, uiLines and uiAction (busJobs.barAction).
 
 local busBar = {}
 
@@ -20,31 +23,29 @@ local CHECK_EVERY = 0.25 -- s between two looks at the bus
 local sinceCheck = 0
 local shown = nil -- what the bar shows, as JSON
 
--- The bus you sit in and its id, or nil.
+-- The bus you sit in, or nil.
 local function ownBus()
-	local vehicle, id = util.ownVehicle()
+	local vehicle = util.ownVehicle()
 	if vehicle and util.careerActive() and util.vehicleKind(util.modelOf(vehicle)) == "bus" then
-		return vehicle, id
+		return vehicle
 	end
 	return nil
 end
 
 local function stateNow()
-	local bus, id = ownBus()
-	if not bus then
+	local bus = ownBus()
+	local state = busJobs.forBar()
+	if not bus and not state then
 		return {}
 	end
-	buses.watch(bus)
-	local line = busJobs.lineOnBus(id)
 	local hasLines = jobs.serverAllows() and #busLines.list() > 0
-	return {
-		shown = true,
-		text = line and line.text or hasLines and not jobs.getActive() and "Pick a line" or "",
-		line = line,
-		doors = buses.doorsOpen(bus),
-		kneeling = buses.isKneeling(bus),
-		hasLines = hasLines,
-	}
+	state = state or { text = hasLines and not jobs.getActive() and "Pick a line" or "" }
+	state.shown = true
+	if bus and not state.buttons then
+		buses.watch(bus)
+		state.doors, state.kneeling, state.hasLines = buses.doorsOpen(bus), buses.isKneeling(bus), hasLines
+	end
+	return state
 end
 
 local function show(state)
@@ -78,6 +79,11 @@ end
 
 function busBar.uiLines()
 	busJobs.page.open()
+end
+
+--- A button of your line.
+function busBar.uiAction(action)
+	busJobs.barAction(action)
 end
 
 --== Hooks =====================================================================

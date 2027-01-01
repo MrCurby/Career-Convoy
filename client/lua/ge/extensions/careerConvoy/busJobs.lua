@@ -10,8 +10,8 @@
 --                  a car of yours for BeamMP: everyone sees it, and it counts towards the server's car
 --                  limit (MaxCars). After the job it goes as soon as you got out; after RETURN_AFTER s
 --                  you are put out of it. Another line picked while you still sit in it: you keep it
---   the way there  the Jobs app has a shortcut: on foot to the bus at once, with the career's own quick
---                  travel (its price, free nearby), from SHORTCUT_FROM m away
+--   the way there  a shortcut (bus bar, Jobs app): on foot to the bus at once, with the career's own
+--                  quick travel (its price, free nearby), from SHORTCUT_FROM m away
 --   the stops      the route leads from stop to stop. In the bay (busLines.isAtStop), standing still
 --                  with the doors open (a bus without doors: standing still): first people get off at the
 --                  rear door, then those who wait at the stop get on at the front door, one every
@@ -27,9 +27,11 @@
 --   the end        at the last stop everyone gets off, then it is handed over (jobs.handOver): the share
 --                  of the stops served x what the ride left of the pay (rideRating.lua: jolts, speeding,
 --                  damage, a reset with people on board). On top TIPS for 5 or 4 stars, PUNCTUAL_TIP x the
---                  share of stops on time and OWN_BUS_TIP. Then the phone rings with the return trip (the
---                  line's other direction), if nobody drives it: accepted, it begins at once
+--                  share of stops on time and OWN_BUS_TIP. The bus bar shows the result with "Finish" and
+--                  "Drive back" (the line's other direction, if nobody drives it: it begins at once)
 --   the bus gone   (deleted, stored): the job is given up
+-- The player is led by the bus bar (busBar.lua) from picking a line to the result: forBar says what it
+-- shows, barAction is its buttons.
 
 local busJobs = {}
 
@@ -38,7 +40,8 @@ local util, jobs, rideRating, figures, seats, buses, busLines
 local PAY_BASE, PAY_PER_KM, PAY_PER_STOP = 100, 80, 40
 local SPAWN_RANGE = 250 -- m from the line's start: the loaner is put there
 local SHORTCUT_FROM = 50 -- m from the bus: closer you walk
-local RETURN_AFTER = 60 -- s after the job you may stay in the loaner
+local NEAR_BUS = 50 -- m: closer the distance is the straight line, not the way by road
+local RETURN_AFTER = 60 -- s after the job you may stay in the loaner, and the result shows
 local RETURN_CHECK = 1 -- s between two looks whether the loaner can go
 local STOP_SPEED = 0.5 -- m/s: slower counts as standing still
 local STOP_RADIUS = 6 -- m: the ring of light that shows the stop
@@ -52,7 +55,6 @@ local PUNCTUAL_TIP = 0.1 -- share of the pay for every stop on time
 local OWN_BUS_TIP = 0.05 -- share of the pay
 local LATE = 30 -- s after a stop is due that still count as on time
 local MARKER_COLOR = { 0.3, 0.75, 1 }
-local RETURN_TRIP_CALL = "bus-return-trip" -- the id of the call
 
 busJobs.id = "bus"
 busJobs.name = "Bus"
@@ -64,13 +66,15 @@ busJobs.steps = { "Bus", "Drive", "Paid" }
 busJobs.page = {
 	label = "Line map",
 	icon = "route",
+	showsJobs = true,
 	open = function()
 		util.extension("careerConvoy_lineMap").open()
 	end,
 }
 
--- the loaner after its job: {id, left (s you may stay in it)}
-local returning = nil
+-- the job before, while you still sit in its bus: {busId, isLoaner, left (s it stays), line, result (of
+-- activeJob; nil: no pay)}
+local finished = nil
 local sinceReturnCheck = 0
 
 --== The lines as jobs ============================================================
@@ -157,7 +161,6 @@ local function beginLine(activeJob, bus)
 	buses.watch(bus)
 	busLines.showOn(bus, activeJob.line)
 	headFor(activeJob, 1)
-	util.toast("info", "First stop: " .. activeJob.line.stops[1].name, 5)
 end
 
 --== The stops =====================================================================
@@ -172,9 +175,17 @@ local function stopAt(activeJob, position)
 	return nil
 end
 
--- How long until the bus is due at the next stop (s, below 0: late).
-local function dueIn(activeJob)
-	return activeJob.line.timetable[activeJob.nextStop] - activeJob.sinceStart
+-- How long you still are on time for the next stop (s, below 0: late).
+local function timeLeft(activeJob)
+	return activeJob.line.timetable[activeJob.nextStop] - activeJob.sinceStart + LATE
+end
+
+-- Whether you are on time at the next stop: settled once people get off and on.
+local function isOnTime(activeJob)
+	if activeJob.boarding then
+		return activeJob.boarding.onTime
+	end
+	return timeLeft(activeJob) >= 0
 end
 
 -- People begin to get off and on at stop `index` (a later one than the next: those before are missed).
@@ -187,7 +198,7 @@ local function beginBoarding(activeJob, index)
 		every = math.min(PERSON_EVERY, BOARD_MAX / math.max(1, people)), -- s between two people
 		untilNext = 0, -- s
 		gettingOn = {}, -- the figures on their way to the door
-		onTime = dueIn(activeJob) >= -LATE,
+		onTime = isOnTime(activeJob),
 	}
 	util.log("I", "jobs", string.format("stop %d: %d off, %d on", index, activeJob.gettingOff, activeJob.waiting))
 end
@@ -255,15 +266,6 @@ local function stepBoarding(activeJob, bus, seconds)
 	return activeJob.gettingOff == 0 and activeJob.waiting == 0
 end
 
--- Once per line: the bus stands at a stop with its doors closed.
-local function remindOfDoors(activeJob)
-	if not activeJob.reminded then
-		activeJob.reminded = true
-		util.log("I", "jobs", "stop " .. activeJob.atStop .. ": doors closed")
-		util.toast("info", "Open the doors: key O", 5)
-	end
-end
-
 -- The share of the pay earned so far: what the ride left of it, less the stops missed.
 local function payShare(activeJob, penalty)
 	local missed = activeJob.nextStop - 1 - activeJob.served
@@ -297,10 +299,7 @@ local function finishBoarding(activeJob)
 	endBoarding(activeJob)
 	activeJob.atStop = nil
 	headFor(activeJob, activeJob.nextStop + 1)
-	local nextStop = activeJob.line.stops[activeJob.nextStop]
-	if nextStop then
-		util.toast("success", "Next stop: " .. nextStop.name, 4)
-	else
+	if activeJob.nextStop > #activeJob.line.stops then
 		finishLine(activeJob)
 	end
 end
@@ -315,48 +314,16 @@ local function watchPassing(activeJob, position)
 	end
 end
 
---== The return trip ===============================================================
-
--- The phone rings with the line's other direction, if you could drive it now.
-local function offerReturnTrip(line)
-	local phone = util.extension("careerConvoy_phone")
-	for _, job in ipairs(phone and jobs.openJobsOf(busJobs.id) or {}) do
-		if job.pick == line.reverse then
-			phone.ring({
-				id = RETURN_TRIP_CALL,
-				title = "Return trip",
-				text = job.title .. " to " .. job.destination.name,
-				detail = job.data.stops .. " stops · " .. util.dollars(job.pay),
-				icon = busJobs.icon,
-				open = { app = "jobs", page = busJobs.id },
-				onAnswer = function(accepted)
-					if accepted then
-						jobs.uiPick(busJobs.id, job.pick)
-					end
-				end,
-			})
-		end
-	end
-end
-
-local function hangUpReturnTrip()
-	local phone = util.extension("careerConvoy_phone")
-	if phone then
-		phone.hangUp(RETURN_TRIP_CALL)
-	end
-end
-
 --== The job type ==================================================================
 
 function busJobs.start(activeJob)
 	activeJob.line = busLines.byPick(activeJob.job.pick)
 	activeJob.phase, activeJob.nextStop, activeJob.served, activeJob.aboard = "toBus", 1, 0, 0
 	activeJob.sinceStart, activeJob.onTime = 0, 0
-	hangUpReturnTrip()
 	local vehicle, id = util.ownVehicle()
 	if activeJob.line and vehicle and util.vehicleKind(util.modelOf(vehicle)) == "bus" then
-		if returning and returning.id == id then
-			activeJob.loaner, returning = true, nil
+		if finished and finished.busId == id then
+			activeJob.loaner, finished = finished.isLoaner, nil
 		end
 		beginLine(activeJob, vehicle)
 	end
@@ -381,6 +348,11 @@ function busJobs.isOnTheWay(activeJob)
 	return activeJob.phase == "toBus"
 end
 
+-- You get out of whatever you sit in. Returns false while it still drives.
+local function getOut()
+	return util.walkingPosition() ~= nil or gameplay_walk.setWalkingMode(true) == true
+end
+
 --- To your bus at once, from farther away: what the career's quick travel takes for it.
 function busJobs.shortcut(activeJob)
 	local myPosition = util.myPosition()
@@ -403,7 +375,7 @@ function busJobs.takeShortcut(activeJob)
 	end
 	local balance = util.money()
 	local blocked = util.travelBlocked() or (balance and balance < shortcut.price and "Not enough money.")
-	if not blocked and not (util.walkingPosition() or gameplay_walk.setWalkingMode(true)) then
+	if not blocked and not getOut() then
 		blocked = "Stop first."
 	end
 	if blocked then
@@ -448,9 +420,6 @@ function busJobs.step(activeJob, seconds)
 	for _, person in ipairs(activeJob.boarding and activeJob.boarding.gettingOn or {}) do
 		person.waits = not canBoard
 	end
-	if isStanding and not canBoard then
-		remindOfDoors(activeJob)
-	end
 	if not canBoard then
 		return
 	end
@@ -462,14 +431,29 @@ function busJobs.step(activeJob, seconds)
 	end
 end
 
--- When the bus is due at the next stop: "due in 1:20" or "0:40 late".
+-- Whether you are on time, on the way with the time left: "On time · 1:20" or "Late".
 local function dueText(activeJob)
 	if activeJob.nextStop == 1 then
 		return "First stop"
+	elseif not isOnTime(activeJob) then
+		return "Late"
+	elseif activeJob.boarding then
+		return "On time"
 	end
-	local left = math.floor(dueIn(activeJob))
-	local time = string.format("%d:%02d", math.floor(math.abs(left) / 60), math.abs(left) % 60)
-	return left >= 0 and "due in " .. time or time .. " late"
+	local left = math.floor(timeLeft(activeJob))
+	return string.format("On time · %d:%02d", math.floor(left / 60), left % 60)
+end
+
+-- Who still gets off and on: "2 off, 3 on".
+local function peopleText(activeJob)
+	local parts = {}
+	if activeJob.gettingOff > 0 then
+		table.insert(parts, activeJob.gettingOff .. " off")
+	end
+	if activeJob.waiting > 0 then
+		table.insert(parts, activeJob.waiting .. " on")
+	end
+	return table.concat(parts, ", ")
 end
 
 local function rideText(activeJob)
@@ -484,8 +468,7 @@ local function drivingTexts(activeJob)
 	if activeJob.atStop and activeJob.doorsOpen == false then
 		return "Stop and open the doors", "Open the doors"
 	elseif activeJob.boarding then
-		local people = string.format("%d off, %d on – wait", activeJob.gettingOff, activeJob.waiting)
-		return people, people
+		return "Wait for the people", "Wait for the people"
 	elseif activeJob.atStop then
 		return "Stop the bus", "Stop the bus"
 	elseif activeJob.doorsOpen then
@@ -493,32 +476,6 @@ local function drivingTexts(activeJob)
 	end
 	local name = activeJob.line.stops[activeJob.nextStop].name
 	return "to " .. name, "Drive to " .. name
-end
-
---- The line you drive in the bus `id`, as the bus bar takes it (busBar.lua); nil: none.
----   number, color, stops (how many), nextStop (its index), aboard
----   text, detail   what to do now; the next stop and when you are due there (late: you are)
----   callsDoors     now is the time to open or close the doors
-function busJobs.lineOnBus(id)
-	local activeJob = jobs.getActive()
-	local isDriven = activeJob and activeJob.type == busJobs and activeJob.phase == "drive" and activeJob.busId == id
-	local stop = isDriven and activeJob.line.stops[activeJob.nextStop]
-	if not stop then
-		return nil
-	end
-	local _, text = drivingTexts(activeJob)
-	local due = dueText(activeJob)
-	return {
-		number = activeJob.line.number,
-		color = activeJob.line.color,
-		stops = #activeJob.line.stops,
-		nextStop = activeJob.nextStop,
-		aboard = activeJob.aboard,
-		text = text,
-		detail = (activeJob.atStop or activeJob.doorsOpen) and stop.name .. " · " .. due or due,
-		late = activeJob.nextStop > 1 and dueIn(activeJob) < 0,
-		callsDoors = activeJob.doorsOpen == (activeJob.atStop == nil),
-	}
 end
 
 function busJobs.status(activeJob)
@@ -552,17 +509,29 @@ function busJobs.status(activeJob)
 	return status
 end
 
+function busJobs.paid(activeJob, pay, tip)
+	activeJob.result = {
+		pay = pay,
+		tip = tip,
+		served = activeJob.served,
+		stars = rideRating.starsFor(rideRating.penalty(activeJob.rating)),
+	}
+end
+
 function busJobs.stop(activeJob)
 	endBoarding(activeJob)
 	figures.remove(activeJob.figures)
 	if activeJob.aboard > 0 then
 		setAboard(activeJob, 0)
 	end
-	if activeJob.loaner then
-		returning = { id = activeJob.busId, left = RETURN_AFTER }
-	end
-	if activeJob.paidAt then
-		offerReturnTrip(activeJob.line)
+	if activeJob.loaner or activeJob.result then
+		finished = {
+			busId = activeJob.busId,
+			isLoaner = activeJob.loaner == true,
+			left = RETURN_AFTER,
+			line = activeJob.line,
+			result = activeJob.result,
+		}
 	end
 end
 
@@ -584,41 +553,185 @@ function busJobs.draw(activeJob)
 	end
 end
 
---== The loaner goes back ========================================================
+--== After the line ==============================================================
 
--- Once a second after the job: the loaner goes when you are out of it, and you get out in time.
-local function returnLoaner(seconds)
+local function returnTrip(line)
+	for _, job in ipairs(jobs.openJobsOf(busJobs.id)) do
+		if job.pick == line.reverse then
+			return job
+		end
+	end
+	return nil
+end
+
+-- Every RETURN_CHECK s after the job: out of the bus or out of time, the result goes, and a loaner too.
+local function watchFinished(seconds)
+	finished.left = finished.left - seconds
 	local _, id = util.ownVehicle()
-	if id ~= returning.id then
-		removeLoaner(returning.id)
-		returning = nil
-		return
+	if id ~= finished.busId then
+		if finished.isLoaner then
+			removeLoaner(finished.busId)
+		end
+		finished = nil
+	elseif finished.left <= 0 then
+		if finished.isLoaner then
+			getOut() -- refused while the bus still drives: again next time
+		else
+			finished = nil
+		end
 	end
-	if returning.left == RETURN_AFTER then
-		util.toast("info", "Line done – leave the bus", 6)
+end
+
+-- "Finish": you get out and a loaner goes; your own bus you keep.
+local function finish()
+	jobs.closePaid()
+	if finished and finished.isLoaner then
+		if not getOut() then
+			util.toast("warning", "Stop first.")
+		end
+	else
+		finished = nil
 	end
-	returning.left = returning.left - seconds
-	if returning.left <= 0 then
-		gameplay_walk.setWalkingMode(true) -- refused while the bus still drives: again next time
+end
+
+--== The bus bar =================================================================
+
+local function distanceText(position, target)
+	local distance = position and jobs.distance2D(position, target) or 0
+	if distance > NEAR_BUS then
+		distance = math.max(distance, util.routeLength("jobs") or 0)
+	end
+	if distance >= 1000 then
+		return string.format("%.1f km", distance / 1000)
+	end
+	return jobs.roundTo(distance, distance < NEAR_BUS and 1 or 10) .. " m"
+end
+
+-- The bar on the way to your bus, before the line or after you got out.
+local function wayToBusForBar(activeJob)
+	local position, target = util.myPosition(), activeJob.busPosition or activeJob.job.position
+	local isNear = activeJob.busId ~= nil and position ~= nil and jobs.distance2D(position, target) < SHORTCUT_FROM
+	local shortcut = busJobs.shortcut(activeJob)
+	return {
+		text = busJobs.isOnTheWay(activeJob) and (isNear and "Get in the bus" or "Get to your bus") or "Back to your bus",
+		detail = distanceText(position, target),
+		key = isNear and "F" or nil,
+		buttons = shortcut and {
+			{
+				action = "shortcut",
+				label = shortcut.label .. " · " .. (shortcut.price > 0 and util.dollars(shortcut.price) or "Free"),
+				isMain = true,
+			},
+		} or nil,
+	}
+end
+
+-- The bar while you drive the line.
+local function drivingForBar(activeJob)
+	local stop = activeJob.line.stops[activeJob.nextStop]
+	if not stop then
+		return { text = "Line done", detail = "Checking…" }
+	end
+	local _, text = drivingTexts(activeJob)
+	local where = stop.name
+	if activeJob.boarding then
+		where = peopleText(activeJob)
+	elseif not (activeJob.atStop or activeJob.doorsOpen) then
+		where = distanceText(activeJob.busPosition, stop.position)
+	end
+	return {
+		text = text,
+		detail = where .. " · " .. dueText(activeJob),
+		isLate = activeJob.nextStop > 1 and not isOnTime(activeJob),
+		callsDoors = activeJob.doorsOpen == (activeJob.atStop == nil),
+	}
+end
+
+-- The bar after the line: what it brought, and how it goes on.
+local function resultForBar(line, result, left)
+	local buttons = { { action = "finish", label = "Finish" .. (left and " · " .. math.ceil(left) or "") } }
+	local back = result and returnTrip(line)
+	if back then
+		table.insert(buttons, { action = "driveBack", label = "Drive back · " .. util.dollars(back.pay), isMain = true })
+	end
+	if not result then
+		return { text = "Line over", detail = "Leave the bus", buttons = buttons }
+	end
+	return {
+		text = "Line done: " .. util.dollars(result.pay),
+		detail = string.format("%d of %d stops · %d stars", result.served, #line.stops, result.stars)
+			.. (result.tip > 0 and " · +" .. util.dollars(result.tip) .. " bonus" or ""),
+		buttons = buttons,
+	}
+end
+
+--- What the bus bar shows (busBar.lua) about your line, or the one just done; nil: nothing.
+---   line      {number, color, stops (how many), nextStop (its index), aboard (nil: not in the bus)}
+---   text, detail   what to do now; how far, and whether you are on time (isLate: you are not)
+---   key       the key to press now, if there is no button for it
+---   callsDoors     now is the time to open or close the doors
+---   buttons   {{action (for barAction), label, isMain}, ...}, instead of the ones for the bus
+function busJobs.forBar()
+	local activeJob = jobs.getActive()
+	if activeJob and activeJob.type ~= busJobs then
+		return nil
+	end
+	local line, bar = activeJob and activeJob.line, nil
+	local isDriving = false
+	if activeJob and activeJob.result then
+		bar = resultForBar(line, activeJob.result)
+	elseif line then
+		local _, id = util.ownVehicle()
+		isDriving = activeJob.phase == "drive" and id == activeJob.busId
+		bar = isDriving and drivingForBar(activeJob) or wayToBusForBar(activeJob)
+	elseif finished then
+		line = finished.line
+		bar = resultForBar(line, finished.result, finished.left)
+	else
+		return nil
+	end
+	bar.line = {
+		number = line.number,
+		color = line.color,
+		stops = #line.stops,
+		nextStop = activeJob and activeJob.nextStop or #line.stops + 1,
+		aboard = isDriving and activeJob.aboard or nil,
+	}
+	return bar
+end
+
+--- A button of the bus bar.
+function busJobs.barAction(action)
+	local activeJob = jobs.getActive()
+	if action == "shortcut" then
+		jobs.uiShortcut()
+	elseif action == "finish" then
+		finish()
+	elseif action == "driveBack" then
+		local line = activeJob and activeJob.result and activeJob.line or finished and finished.line
+		local back = line and returnTrip(line)
+		if back then
+			jobs.uiPick(busJobs.id, back.pick)
+		end
 	end
 end
 
 --== Hooks =====================================================================
 
 function busJobs.onUpdate(dtReal)
-	if not returning then
+	if not finished then
 		return
 	end
 	sinceReturnCheck = sinceReturnCheck + (tonumber(dtReal) or 0)
 	if sinceReturnCheck >= RETURN_CHECK then
 		local seconds = sinceReturnCheck
 		sinceReturnCheck = 0
-		returnLoaner(seconds)
+		watchFinished(seconds)
 	end
 end
 
 function busJobs.onBeamMPServerLeave()
-	returning = nil
+	finished = nil
 end
 
 function busJobs.onExtensionLoaded()

@@ -30,7 +30,8 @@
 --   iconOf(job)      optional: the icon of this job in the Jobs app (an icon of icons.svg, e.g. "pickup");
 --                    nil: the type's icon
 --   page             optional: a page of its own (pages.lua), opened with a button at the top of the job
---                    type's page in the Jobs app: {label, icon (of icons.svg), open()}
+--                    type's page in the Jobs app: {label, icon (of icons.svg), open(), showsJobs (true: the
+--                    page shows the type's jobs, the app doesn't list them again)}
 --   tags(job)        short labels for the job in the app: {{text, kind}} (kind picks the color)
 --   start(activeJob) the job is yours: activeJob = {id, job}; the type keeps its own state in it
 --   step(activeJob, seconds)  every CHECK_EVERY s until it is handed over; calls
@@ -51,6 +52,7 @@
 --   shortcut(activeJob)  optional: a button on your job in the Jobs app that saves you a way:
 --                    {label, icon (of icons.svg), price ($)}, or nil while there is none; a click calls
 --   takeShortcut(activeJob)
+--   paid(activeJob, pay, tip)  optional: the pay arrived ($ with the tip, $ of it the tip)
 --   stop(activeJob)  the job ends here (paid, given up, taken away, no answer): clean up
 --   draw(activeJob)  optional, every frame: markers in the world
 --   vehicleReset(activeJob, id)  optional: a vehicle was reset (R)
@@ -871,6 +873,9 @@ local function receivePaid(data)
 		active.paidAt = clock
 		active.route = nil
 		navigate(nil)
+		if jobType.paid then
+			jobType.paid(active, pay, tip)
+		end
 	end
 	pushApp()
 end
@@ -986,6 +991,12 @@ local function levelGroups(jobList)
 	return groups
 end
 
+-- Whether the jobs of a type are on its own page: the app doesn't list them.
+local function pageShowsJobs(id)
+	local page = types[id] and types[id].page
+	return page ~= nil and page.showsJobs == true
+end
+
 --- State for the Jobs app: a section per job type (in the order they registered; job types this
 --- client doesn't know last) with your level in it and its jobs in groups by level (levelGroups).
 --- Your own job is not in the list, it has its own card.
@@ -1027,7 +1038,8 @@ function jobs.appState()
 	end
 	for _, job in ipairs(allJobs()) do
 		if job.state ~= "mine" and type(job.type) == "string" then
-			table.insert(section(job.type).jobs, jobForApp(job, me))
+			local typeSection = section(job.type)
+			table.insert(typeSection.jobs, jobForApp(job, not pageShowsJobs(job.type) and me or nil))
 		end
 	end
 	local rank = {}
@@ -1052,6 +1064,9 @@ function jobs.appState()
 			if not group.locked then
 				typeSection.open = typeSection.open + group.open
 			end
+		end
+		if pageShowsJobs(id) then
+			typeSection.groups = {}
 		end
 		open = open + typeSection.open
 		table.insert(sections, typeSection)
@@ -1144,10 +1159,26 @@ function jobs.registerApp()
 	end
 end
 
--- buttons of the Jobs app
-function jobs.uiTake(id)
+--- A job that is paid ends at once, not only after REMOVE_AFTER s.
+function jobs.closePaid()
+	if active and active.paidAt then
+		endActive()
+		pushApp()
+	end
+end
+
+-- Whether a job of yours is in the way of a new one (with a toast).
+local function isBusy()
+	jobs.closePaid()
 	if active then
 		util.toast("warning", "Finish your job first", 4)
+	end
+	return active ~= nil
+end
+
+-- buttons of the Jobs app
+function jobs.uiTake(id)
+	if isBusy() then
 		return
 	end
 	util.send("convoy_jobTake", { id = tonumber(id) })
@@ -1155,8 +1186,7 @@ end
 
 --- Picks one of a job type's choices: the server makes it a job, yours at once.
 function jobs.uiPick(kind, pick)
-	if active then
-		util.toast("warning", "Finish your job first", 4)
+	if isBusy() then
 		return
 	end
 	for _, choice in ipairs(types[kind] and types[kind].choices and types[kind].choices() or {}) do

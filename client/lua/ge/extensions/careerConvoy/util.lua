@@ -461,6 +461,17 @@ function util.setRoute(owner, position)
 	return ok
 end
 
+--- How long the way by road to the end of the route is (m), or nil: `owner` doesn't own the route, or the
+--- game has not worked it out yet.
+function util.routeLength(owner)
+	local markers = rawget(_G, "core_groundMarkers")
+	if routeOwner ~= owner or not markers or type(markers.getPathLength) ~= "function" then
+		return nil
+	end
+	local ok, length = pcall(markers.getPathLength)
+	return ok and tonumber(length) and length > 0 and length < math.huge and length or nil
+end
+
 --- Clears the route, but only if `owner` still owns it (not a route someone else set since).
 function util.clearRoute(owner)
 	if routeOwner ~= owner then

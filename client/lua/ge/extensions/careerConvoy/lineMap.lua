@@ -11,8 +11,9 @@
 --              (the way by road), length, reverse (see busLines.lua), pay, xp, minLevel, locked,
 --              state ("open", "taken", "mine"), takenBy (see jobs.jobsOf), bus = {x, y} (where the
 --              one who took it drives, nil: in no bus yet)}, ...}
---    me = {x, y}, license (the name of the one you still need), busy (you have a job)}
--- The page calls start(pick).
+--    me = {x, y}, license (the name of the one you still need), hasOffice (this map has an office that
+--    sells it), busy (you have a job)}
+-- The page calls start(pick) and license() (the route to the license office).
 
 local lineMap = {}
 
@@ -123,6 +124,7 @@ local function message()
 		lines = lines,
 		me = myPosition and rounded(myPosition),
 		license = license and not license.owned and license.name or nil,
+		hasOffice = licenses ~= nil and licenses.hasOffice(),
 		busy = jobs.getActive() ~= nil,
 	}
 end
@@ -133,6 +135,13 @@ local function startLine(pick)
 	jobs.uiPick(JOB_TYPE, pick)
 end
 
+-- "Get license": the route to the license office.
+local function goToLicenseOffice()
+	pages.close(PATH)
+	util.extension("careerConvoy_licenses").uiRoute()
+	util.toast("info", "Route set: License Office", 5)
+end
+
 function lineMap.open()
 	sinceRefresh = 0
 	pages.open(PATH, {
@@ -140,6 +149,8 @@ function lineMap.open()
 		onCall = function(name, pick)
 			if name == "start" then
 				startLine(pick)
+			elseif name == "license" then
+				goToLicenseOffice()
 			end
 		end,
 		keepControls = true, -- a bus that still rolls would roll on without them
