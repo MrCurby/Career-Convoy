@@ -416,17 +416,24 @@ function busJobs.step(activeJob, seconds)
 	end
 end
 
--- Who is on board and how the bus is doing for the timetable: "12 on board · due in 1:20".
+-- When the bus is due at the next stop: "due in 1:20" or "0:40 late".
+local function dueText(activeJob)
+	if activeJob.nextStop == 1 then
+		return "First stop"
+	end
+	local left = math.floor(dueIn(activeJob))
+	local time = string.format("%d:%02d", math.floor(math.abs(left) / 60), math.abs(left) % 60)
+	return left >= 0 and "due in " .. time or time .. " late"
+end
+
 local function rideText(activeJob)
 	if activeJob.nextStop == 1 then
 		return "Drive gently, be on time."
 	end
-	local left = math.floor(dueIn(activeJob))
-	local time = string.format("%d:%02d", math.floor(math.abs(left) / 60), math.abs(left) % 60)
-	return activeJob.aboard .. " on board · " .. (left >= 0 and "due in " .. time or time .. " late")
+	return activeJob.aboard .. " on board · " .. dueText(activeJob)
 end
 
--- What to do now, in the bus: text (Jobs app) and short (the job strip).
+-- What to do now, in the bus: text (Jobs app) and short (the job strip, the bus bar).
 local function drivingTexts(activeJob)
 	if activeJob.atStop and activeJob.doorsOpen == false then
 		return "Stop and open the doors", "Open the doors"
@@ -440,6 +447,32 @@ local function drivingTexts(activeJob)
 	end
 	local name = activeJob.line.stops[activeJob.nextStop].name
 	return "to " .. name, "Drive to " .. name
+end
+
+--- The line you drive in the bus `id`, as the bus bar takes it (busBar.lua); nil: none.
+---   number, color, stops (how many), nextStop (its index), aboard
+---   text, detail   what to do now; the next stop and when you are due there (late: you are)
+---   callsDoors     now is the time to open or close the doors
+function busJobs.lineOnBus(id)
+	local activeJob = jobs.getActive()
+	local isDriven = activeJob and activeJob.type == busJobs and activeJob.phase == "drive" and activeJob.busId == id
+	local stop = isDriven and activeJob.line.stops[activeJob.nextStop]
+	if not stop then
+		return nil
+	end
+	local _, text = drivingTexts(activeJob)
+	local due = dueText(activeJob)
+	return {
+		number = activeJob.line.number,
+		color = activeJob.line.color,
+		stops = #activeJob.line.stops,
+		nextStop = activeJob.nextStop,
+		aboard = activeJob.aboard,
+		text = text,
+		detail = (activeJob.atStop or activeJob.doorsOpen) and stop.name .. " · " .. due or due,
+		late = activeJob.nextStop > 1 and dueIn(activeJob) < 0,
+		callsDoors = activeJob.doorsOpen == (activeJob.atStop == nil),
+	}
 end
 
 function busJobs.status(activeJob)

@@ -54,6 +54,7 @@
 --   busLines       the map's bus lines: stops, ways by road, lengths
 --   busJobs        the bus lines, a job type: one driven from stop to stop, with a loaner bus
 --   lineMap        the map of the bus lines, a page over the screen to pick one
+--   busBar         the bar at the bottom while you sit in a bus: line, doors, kneeling, line map
 --   speedLimit     the speed limit of the road you drive on, as a sign (bottom right)
 --   buildingSigns  signs on buildings and billboards of a map (the casino's on West Coast USA)
 --   signLights     lights on those signs: running, blinking bulbs around the edge
@@ -70,8 +71,9 @@
 -- levels/west_coast_usa/art/shapes/careerConvoy/ – the models of the building signs and the casino
 -- room, the vehicle
 -- Lua in lua/vehicle/extensions/auto/, and the UI apps ui/modules/apps/CareerConvoy-Menu/
--- (Career-Convoy menu), ui/modules/apps/CareerConvoy-Phone/ (the phone, own tab) and
--- ui/modules/apps/CareerConvoy-SpeedLimit/ (the speed limit sign).
+-- (Career-Convoy menu), ui/modules/apps/CareerConvoy-Phone/ (the phone, own tab),
+-- ui/modules/apps/CareerConvoy-SpeedLimit/ (the speed limit sign) and
+-- ui/modules/apps/CareerConvoy-BusBar/ (the bus bar).
 -- 'manual' keeps the extensions alive across map changes – the career keeps
 -- switching levels and reloading its modules.
 -- Kept out of the game's list for a Lua reload: leaving a server, BeamMP removes this mod and
@@ -130,6 +132,7 @@ loadPersistent("careerConvoy/buses")
 loadPersistent("careerConvoy/busLines")
 loadPersistent("careerConvoy/busJobs")
 loadPersistent("careerConvoy/lineMap")
+loadPersistent("careerConvoy/busBar")
 loadPersistent("careerConvoy/speedLimit")
 loadPersistent("careerConvoy/buildingSigns")
 loadPersistent("careerConvoy/signLights")

@@ -20,10 +20,11 @@ client/                          client mod (packed into Resources/Client/Career
                                    careerConvoySyncGuard (BeamMP's position sync during a pause and
                                    with invalid values)
   scripts/careerConvoy/            mod entry point (loads the extensions)
-  ui/modules/apps/                 the three UI apps: CareerConvoy-Menu (the menu with the steering
+  ui/modules/apps/                 the four UI apps: CareerConvoy-Menu (the menu with the steering
                                    wheel), CareerConvoy-Phone (phone with the Jobs, Tow, Straps,
-                                   Fuel, Bank, Garage and Settings apps) and CareerConvoy-SpeedLimit
-                                   (the speed limit sign)
+                                   Fuel, Bank, Garage and Settings apps), CareerConvoy-SpeedLimit
+                                   (the speed limit sign) and CareerConvoy-BusBar (the bar while you
+                                   sit in a bus)
   ui/careerConvoy/icons.svg        every icon of the UI apps, in one file (see "Icons" below)
   ui/careerConvoy/wallpapers/      the phone's wallpapers (Settings app), one SVG each
   ui/careerConvoy/page.js, .css    what every page over the screen shares (see "Pages over the
@@ -151,7 +152,7 @@ the client file points there.
 | Fuel prices | `fuel.lua` | `fuel.lua` | Phone: Fuel | `convoy_fuelDelivered`, `convoy_fuelPrices` |
 | Money transfers | `money.lua` | `money.lua` | Phone: Bank, call | `convoy_paySend`, `convoy_payFunds`, `convoy_payFundsResult`, `convoy_payOffer`, `convoy_payAnswer`, `convoy_payOfferEnd`, `convoy_payDebit`, `convoy_payDebitResult`, `convoy_payCredit`, `convoy_payCreditAck` |
 | Loans | `loans.lua` | `loans.lua` | Phone: Bank | `convoy_loanRequest`, `convoy_loanTake`, `convoy_loanPayOff`, `convoy_loan`, `convoy_loanBook`, `convoy_loanBooked` |
-| Jobs | `jobs.lua`, `towJobs.lua`, `taxiJobs.lua`, `cashJobs.lua`, `rideRating.lua`, `figures.lua`, `busJobs.lua`, `buses.lua`, `busLines.lua`, `lineMap.lua` | `jobs.lua`, `levels.lua`, `payouts.lua` | Phone: Jobs | `convoy_jobsRequest`, `convoy_jobs`, `convoy_jobGenerate`, `convoy_jobOffer`, `convoy_jobPick`, `convoy_jobTake`, `convoy_jobGiveUp`, `convoy_jobDone`, `convoy_jobPaid`, `convoy_jobPaidAck` |
+| Jobs | `jobs.lua`, `towJobs.lua`, `taxiJobs.lua`, `cashJobs.lua`, `rideRating.lua`, `figures.lua`, `busJobs.lua`, `buses.lua`, `busBar.lua`, `busLines.lua`, `lineMap.lua` | `jobs.lua`, `levels.lua`, `payouts.lua` | Phone: Jobs | `convoy_jobsRequest`, `convoy_jobs`, `convoy_jobGenerate`, `convoy_jobOffer`, `convoy_jobPick`, `convoy_jobTake`, `convoy_jobGiveUp`, `convoy_jobDone`, `convoy_jobPaid`, `convoy_jobPaidAck` |
 | Purchases (licenses, garage spaces) | `money.lua` | `purchases.lua` | – | `convoy_purchaseCharge`, `convoy_purchaseChargeResult` |
 | Licenses | `licenses.lua`, `garage.lua` (Dealer and Import License) | `licenses.lua` | Menu: license shop, Phone: Garage | `convoy_licensesRequest`, `convoy_licenses`, `convoy_licenseBuy` |
 | Garage spaces | `garage.lua` | `garage.lua` | Phone: Garage | `convoy_garageRequest`, `convoy_garageSpacesBuy`, `convoy_garage` |
@@ -273,6 +274,7 @@ One line per problem. The details are in the comment at the top of each file.
 | A bus's doors | State from `core_vehicleBridge` (`dooropen`, `kneel`), buttons through the game's own `bus` controller; where the doors are comes from the bus's size | `buses.lua` |
 | Cash transport jobs | 2–6 stops, then the vault (West Coast USA); drag bundles into the bag (a menu dialog, key F); robbers chase with the game's AI and take $10,000 while you stand still; fines for robbed cash | `cashJobs.lua`, `welcome.lua`, `ui/…/CareerConvoy-Menu` |
 | Bus jobs | The lines the game's maps bring along (`buslines/*.buslines.json`), their stops from `core_busRouteManager`, the ways between them from the road map (one a frame); a loaner bus; people get off and on only while the doors are open; a timetable from the lengths of the ways (30 km/h and 20 s a stop); the return trip is a call on the phone | `busLines.lua`, `busJobs.lua`, `buses.lua`, `rideRating.lua`, `figures.lua`, `phone.lua` |
+| The bus bar | Shown in any bus; `busBar.lua` looks every 0.25 s and sends the state only when it changed, `busJobs.lineOnBus` brings the line | `busBar.lua`, `buses.lua`, `ui/…/CareerConvoy-BusBar` |
 | The line map | A [page over the screen](#pages-over-the-screen): the map's own minimap pictures (`core_levels`, `minimap` in its `info.json`; else the terrain's) and the lines as an SVG in meters on the map; the other drivers' buses are found by their owner's name in BeamMP's vehicle list; its data is sent again every second while it is open | `lineMap.lua`, `ui/careerConvoy/lineMap/` |
 
 ### Job types
@@ -440,7 +442,7 @@ The Bank app (`bank.lua`) shows the career's own money history (`career_modules_
 
 The menu and the phone are AngularJS apps (`ui/modules/apps/…`). Lua pushes state via `guihooks.trigger`, and the apps call back with `bngApi.engineLua`. Two details matter in BeamNG:
 
-- **App frames catch clicks over their whole area**, even where they look transparent. The apps therefore must never overlap. The phone's frame is only its tab, directly below the menu. A player may still move the speed limit sign over the menu: while the menu is open, the sign moves its whole frame off the screen, so it takes no clicks.
+- **App frames catch clicks over their whole area**, even where they look transparent. The apps therefore must never overlap. The phone's frame is only its tab, directly below the menu. A player may still move the speed limit sign over the menu: while the menu is open, the sign moves its whole frame off the screen, so it takes no clicks. An app with `"interactive": "no"` in its `app.json` (the bus bar) has a frame that lets clicks through; only the parts with `pointer-events: auto` take them.
 - Dialogs and the phone are attached to the page body, not to the app frame, so the frame can't clip them. Only the dialog card / the phone take clicks.
 - **Old apps end themselves.** BeamNG may throw an app away without ending it (it rebuilds the UI a few times while joining a server); its scope would live on, get every guihook and keep its phone or dialog on the page body. So every app checks on each guihook (`onHook`) and every second that it is still on the page, and otherwise ends itself.
 - **A dialog only once.** If the menu is on the page more than once (e.g. twice in a player's layout), each copy gets the dialog. The copy that shows it last announces it (window event `careerConvoyDialogShown`); the others close the same kind of dialog without sending a button to Lua.
@@ -460,7 +462,7 @@ While a page is open the player can't walk, jump or drive (the game's `core_inpu
 
 ### Icons
 
-Every icon of the UI apps is in **one file**, `client/ui/careerConvoy/icons.svg`: a `<symbol id="convoy-icon-<name>">` per icon, in a 24×24 box, drawn in `currentColor` (so it takes the color of the text around it). Both apps load it into their page (`ng-include` at the top of their `app.html`; each brings its own copy, so either works alone).
+Every icon of the UI apps is in **one file**, `client/ui/careerConvoy/icons.svg`: a `<symbol id="convoy-icon-<name>">` per icon, in a 24×24 box, drawn in `currentColor` (so it takes the color of the text around it). The menu, the phone and the bus bar load it into their page (`ng-include` at the top of their HTML; each brings its own copy, so each works alone).
 
 - **Use one:** on the phone `<convoy-phone-icon name="car"></convoy-phone-icon>`, by a name from Lua `<convoy-phone-icon name="{{ j.icon }}"></convoy-phone-icon>` (directive `convoyPhoneIcon` in the phone's `app.js`); in the menu `<svg><use href="#convoy-icon-car"/></svg>`. The size comes from the CSS of the place it is in (on the phone `--convoy-phone-icon-l` by default, `.convoy-phone-icon`).
 - **Icon or text:** for a name from Lua the phone uses `<convoy-phone-symbol name="{{ app.icon }}"></convoy-phone-symbol>` (directive `convoyPhoneSymbol`): the icon if `icons.svg` has one of that name, else the name as text, so an app that registered a letter (`icon = "T"`) shows the letter. Whether an icon exists is looked up once per name.

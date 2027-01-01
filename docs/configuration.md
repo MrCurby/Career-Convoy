@@ -88,7 +88,7 @@ The file is `Resources/Server/CareerConvoy/config/config.json`, created on first
 | `server.allowTeleport` | `false` | **Go** in the Players tab: teleport to another player |
 | `client.showPlayerStatus` | `true` | Status after names: `[Mission]`, `[On foot]`, `[Loading]` |
 | `client.showWelcome` | `true` | Welcome dialog on join (anyone can still pick "Don't show again") |
-| `client.addApps` | `true` | Add the menu, phone tab and speed limit sign to the career UI once, on first join |
+| `client.addApps` | `true` | Add the menu, phone tab, speed limit sign and bus bar to the career UI once, on first join |
 | `client.cleanupMileageApps` | `true` | Remove leftover Mileage apps (red "Unknown app" boxes) from players' UI and bring back the BeamMP player list |
 
 ### Vehicles and collisions

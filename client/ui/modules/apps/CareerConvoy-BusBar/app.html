@@ -1,0 +1,29 @@
+<div ng-controller="CareerConvoyBusBar" class="convoy-bus-bar-host">
+	<!-- Nothing may stand before this <div> (replace: true, see app.js). -->
+	<link rel="stylesheet" type="text/css" href="/ui/modules/apps/CareerConvoy-BusBar/app.css">
+	<div ng-include="'/ui/careerConvoy/icons.svg'"></div>
+	<div class="convoy-bus-bar" ng-if="bar.shown">
+		<div class="convoy-bus-bar-number" ng-if="bar.line" ng-style="{'border-color': bar.line.color}" ng-bind="bar.line.number"></div>
+		<div class="convoy-bus-bar-trip" ng-if="bar.text">
+			<div class="convoy-bus-bar-text" ng-bind="bar.text"></div>
+			<div class="convoy-bus-bar-detail" ng-if="bar.line" ng-class="{'convoy-bus-bar-late': bar.line.late}" ng-bind="bar.line.detail"></div>
+			<div class="convoy-bus-bar-stops" ng-if="bar.line">
+				<span ng-repeat="number in stops" ng-class="{'convoy-bus-bar-done': number < bar.line.nextStop, 'convoy-bus-bar-next': number === bar.line.nextStop}"></span>
+			</div>
+		</div>
+		<div class="convoy-bus-bar-aboard" ng-if="bar.line" title="On board">
+			<svg><use href="#convoy-icon-players"/></svg><span ng-bind="bar.line.aboard"></span>
+		</div>
+		<button type="button" ng-if="known(bar.doors)" ng-click="toggleDoors()" aria-pressed="{{ bar.doors }}"
+			ng-class="{'convoy-bus-bar-on': bar.doors, 'convoy-bus-bar-call': bar.line.callsDoors}">
+			<svg><use href="#convoy-icon-doors"/></svg>Doors
+		</button>
+		<button type="button" ng-if="known(bar.kneeling)" ng-click="toggleKneel()" aria-pressed="{{ bar.kneeling }}"
+			ng-class="{'convoy-bus-bar-on': bar.kneeling}">
+			<svg><use href="#convoy-icon-kneel"/></svg>Kneel
+		</button>
+		<button type="button" ng-if="bar.hasLines" ng-click="openLines()" ng-class="{'convoy-bus-bar-call': !bar.line && bar.text}">
+			<svg><use href="#convoy-icon-route"/></svg>Lines
+		</button>
+	</div>
+</div>

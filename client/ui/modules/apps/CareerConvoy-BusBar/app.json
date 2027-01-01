@@ -1,0 +1,20 @@
+{
+  "domElement": "<career-convoy-bus-bar></career-convoy-bus-bar>",
+  "name": "Career-Convoy Bus Bar",
+  "types": [
+    "ui.apps.categories.beammp"
+  ],
+  "css": {
+    "left": "0px",
+    "right": "0px",
+    "margin": "auto",
+    "bottom": "20px",
+    "width": "620px",
+    "height": "84px"
+  },
+  "interactive": "no",
+  "description": "Career-Convoy: your bus line, and buttons for the doors, kneeling and the line map.",
+  "author": "Career-Convoy",
+  "version": "1.0",
+  "directive": "careerConvoyBusBar"
+}

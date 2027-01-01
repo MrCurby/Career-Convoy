@@ -83,7 +83,7 @@ The mod only runs on a Career-Convoy server (BeamMP only loads it there). While 
 
 - **Console and world editor are locked**, and time, weather and traffic in the pause menu are display-only, so the world stays the same for everyone. The server can allow both.
 - **The server sets three game settings** (simple traffic cars, no mod cars in traffic, optionally simple cars for other players). Yours come back when you leave.
-- **Your UI gets the menu, the phone tab and the speed limit sign**, once. Remove them and they stay gone.
+- **Your UI gets the menu, the phone tab, the speed limit sign and the bus bar**, once. Remove them and they stay gone.
 - **Played with the Mileage mod before?** Its leftover apps show up as red "Unknown app" boxes. Career-Convoy removes them, after backing up the layout file.
 - **On West Coast USA the garage computer zones are bigger** (the mod brings a changed map file), a casino sign with running lights hangs on a building, and the billboard south of it shows the way in with blinking arrows.
 

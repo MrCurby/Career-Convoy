@@ -579,7 +579,8 @@ function jobs.openJobsOf(kind)
 	return out
 end
 
-local function serverAllows()
+--- Whether this server has jobs.
+function jobs.serverAllows()
 	local config = util.config()
 	return config ~= nil and type(config.ui) == "table" and config.ui.jobs == true
 end
@@ -1057,7 +1058,7 @@ function jobs.appState()
 	end
 	local licenses = util.extension("careerConvoy_licenses")
 	local state = {
-		enabled = enabled and serverAllows(),
+		enabled = enabled and jobs.serverAllows(),
 		sections = sections,
 		open = open,
 		licenses = licenses and licenses.byJobType() or {},
@@ -1116,7 +1117,7 @@ function jobs.registerApp()
 	if not phone or type(phone.registerApp) ~= "function" then
 		return
 	end
-	if serverAllows() then
+	if jobs.serverAllows() then
 		phone.registerApp({
 			id = "jobs",
 			title = "Jobs",

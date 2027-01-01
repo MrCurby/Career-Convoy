@@ -2,8 +2,8 @@
 --
 -- Three jobs on join (after the career start):
 --   A) remove Mileage leftovers (client.cleanupMileageApps)
---   B) add the apps "Career-Convoy Menu", "Career-Convoy Phone" and "Career-Convoy Speed Limit" to the
---      career layout ONCE each
+--   B) add the apps "Career-Convoy Menu", "Career-Convoy Phone", "Career-Convoy Speed Limit" and
+--      "Career-Convoy Bus Bar" to the career layout ONCE each
 --      (client.addApps). Afterwards the mod remembers that in settings/careerConvoy/state.json;
 --      players who remove an app don't get it forced on them again.
 --
@@ -88,6 +88,22 @@ local APPS = {
 			width = "100px",
 			height = "110px",
 			left = "",
+			top = "",
+		},
+	},
+	{
+		appName = "careerConvoyBusBar",
+		stateKey = "busBarAppAdded",
+		label = "Career-Convoy bus bar",
+		-- bottom center, between the game's map and its speedometer
+		placement = {
+			position = "absolute",
+			left = "0px",
+			right = "0px",
+			margin = "auto",
+			bottom = "20px",
+			width = "620px",
+			height = "84px",
 			top = "",
 		},
 	},
