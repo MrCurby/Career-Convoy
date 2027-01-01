@@ -385,6 +385,33 @@ function util.walkingPosition()
 	return util.plainVector(walker:getPosition())
 end
 
+--- Why neither you nor a car of yours can be brought to another place right now (a short line for the
+--- player), or nil.
+function util.travelBlocked()
+	if not util.isMP() or not util.careerActive() then
+		return "Not now."
+	end
+	local playerDriving = rawget(_G, "career_modules_playerDriving")
+	if playerDriving and type(playerDriving.playerPursuitActive) == "function" then
+		local ok, chased = pcall(playerDriving.playerPursuitActive)
+		if ok and chased then
+			return "Not during a police chase."
+		end
+	end
+	local players = util.extension("careerConvoy_players")
+	if players and players.currentStatus() == "mission" then
+		return "Not during a mission."
+	end
+	local testDrive = rawget(_G, "career_modules_testDrive")
+	if testDrive and type(testDrive.isActive) == "function" then
+		local ok, driving = pcall(testDrive.isActive)
+		if ok and driving then
+			return "Not during a test drive."
+		end
+	end
+	return nil
+end
+
 --- An amount of money for the player: "$12,500", "-$5,000".
 function util.dollars(amount)
 	local digits = tostring(math.floor(math.abs(amount) + 0.5)):reverse():gsub("(%d%d%d)", "%1,"):reverse()

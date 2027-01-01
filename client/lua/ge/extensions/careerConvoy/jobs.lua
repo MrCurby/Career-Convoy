@@ -46,6 +46,11 @@
 --                    is measured from; default: you), hint (optional), inZone (optional),
 --                    share (optional: the share of the pay earned so far, 0..1: the app shows the
 --                    pay as it is now), stars (optional: a rating, 1..5, shown as stars)}
+--   isOnTheWay(activeJob)  optional: you still have to get to where the job begins: until then you can
+--                    call a car (garage.lua). Without it: no car during the job
+--   shortcut(activeJob)  optional: a button on your job in the Jobs app that saves you a way:
+--                    {label, icon (of icons.svg), price ($)}, or nil while there is none; a click calls
+--   takeShortcut(activeJob)
 --   stop(activeJob)  the job ends here (paid, given up, taken away, no answer): clean up
 --   draw(activeJob)  optional, every frame: markers in the world
 --   vehicleReset(activeJob, id)  optional: a vehicle was reset (R)
@@ -1081,6 +1086,7 @@ function jobs.appState()
 			text = status.text,
 			short = status.short,
 			hint = status.hint,
+			shortcut = active.type.shortcut and active.type.shortcut(active) or nil,
 			inZone = status.inZone == true,
 			distance = activeDistance,
 			payNow = tonumber(status.share) and math.floor(job.pay * math.max(0, math.min(1, status.share)) + 0.5)
@@ -1186,6 +1192,14 @@ function jobs.uiNavigate()
 	navigate(target)
 end
 
+--- The shortcut of your job (the job type's shortcut).
+function jobs.uiShortcut()
+	if active and not active.doneSent and active.type.takeShortcut then
+		active.type.takeShortcut(active)
+		pushApp()
+	end
+end
+
 function jobs.uiRequest()
 	pushApp()
 end
@@ -1214,6 +1228,11 @@ end
 
 function jobs.getActive()
 	return active
+end
+
+--- Whether you have a job but still have to get to where it begins.
+function jobs.isOnTheWay()
+	return active ~= nil and active.type.isOnTheWay ~= nil and active.type.isOnTheWay(active)
 end
 
 --== Markers in the world (for the job types' draw) ==============================

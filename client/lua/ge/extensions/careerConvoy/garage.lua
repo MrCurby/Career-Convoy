@@ -412,8 +412,9 @@ local STATE_ORDER = { driving = 1, out = 2, delivery = 3, repair = 4, stored = 5
 -- MaxCars) has room for it. It costs client.carCallPrice $ plus client.carCallPricePerKm $ per km
 -- from where the car is (server settings; a stored one: from the garage nearest to you), checked when you call and paid once it is there
 -- (money.book, once). One call at a time; cancelling is free. Not with a car that needs a repair,
--- nor during a mission, a police chase, a test drive or a job. When there is no free roadside or
--- one of those starts while it is on its way, the car waits; after CALL_GIVE_UP s the call ends.
+-- nor during a mission, a police chase, a test drive or a job that has begun (jobs.isOnTheWay: until
+-- then you may need a car to get there). When there is no free roadside or one of those starts while it
+-- is on its way, the car waits; after CALL_GIVE_UP s the call ends.
 
 local CALL_WAIT = 30 -- s every call takes
 local CALL_WAIT_PER_KM = 10 -- s per km the car comes
@@ -452,34 +453,19 @@ local function callTerms(distance)
 	return price, math.floor(math.min(CALL_WAIT + CALL_WAIT_PER_KM * kilometers, CALL_WAIT_MAX))
 end
 
--- Why no car can be called or stored right now (a short line for the player), or nil.
+-- Why no car can be stored or repaired right now (a short line for the player), or nil.
 local function carsBlockedNow()
-	if not util.isMP() or not util.careerActive() then
-		return "Not now."
-	end
-	local playerDriving = rawget(_G, "career_modules_playerDriving")
-	if playerDriving and type(playerDriving.playerPursuitActive) == "function" then
-		local ok, chased = pcall(playerDriving.playerPursuitActive)
-		if ok and chased then
-			return "Not during a police chase."
-		end
-	end
-	local playersModule = util.extension("careerConvoy_players")
-	if playersModule and playersModule.currentStatus() == "mission" then
-		return "Not during a mission."
-	end
-	local testDrive = rawget(_G, "career_modules_testDrive")
-	if testDrive and type(testDrive.isActive) == "function" then
-		local ok, driving = pcall(testDrive.isActive)
-		if ok and driving then
-			return "Not during a test drive."
-		end
-	end
 	local jobs = jobsModule()
-	if jobs and jobs.getActive() then
-		return "Not during a job."
+	return util.travelBlocked() or (jobs and jobs.getActive() and "Not during a job.") or nil
+end
+
+-- The same for calling one: fine until the job really begins, so you get to it.
+local function callBlockedNow()
+	local jobs = jobsModule()
+	if jobs and jobs.isOnTheWay() then
+		return util.travelBlocked()
 	end
-	return nil
+	return carsBlockedNow()
 end
 
 -- Whether the server's car limit has room for one more car of yours (unknown: yes).
@@ -559,7 +545,7 @@ local function deliver(inventoryModule)
 	if object and be:getPlayerVehicleID(0) == object:getID() then
 		return endCall() -- you got in on your own
 	end
-	local blocked = carsBlockedNow() or (not object and not roomForCar() and "Too many cars out.")
+	local blocked = callBlockedNow() or (not object and not roomForCar() and "Too many cars out.")
 	local myPosition = util.myPosition()
 	local jobs = jobsModule()
 	local place = not blocked
@@ -589,7 +575,8 @@ local function deliver(inventoryModule)
 		moneyModule.book("delivery", calling.booking, -calling.price, "Car delivery: " .. calling.name, false)
 	end
 	util.log("I", "garage", string.format("%s called for %s", calling.name, util.dollars(calling.price)))
-	if util.setRoute("garage", place.position) then
+	-- on a job the route stays the job's; the car stands close by
+	if not (jobs and jobs.getActive()) and util.setRoute("garage", place.position) then
 		findingId = calling.id
 	end
 	calling = nil
@@ -625,9 +612,10 @@ end
 -- time or (for a price) at once; privately, the damage plus PRIVATE_REPAIRS' price for the time.
 -- A repair with time takes the car to the shop, then it waits in the garage. First the game reads
 -- the car's damage into the save (the inventory's updatePartConditions, as before saving): the
--- price is the one of that damage. Not the car you drive or a loaned one, and not when no car can
--- be called either (carsBlockedNow). While the app is open the damage of your cars that are out is
--- read every DAMAGE_EVERY s, so "Needs repair" and the prices are up to date.
+-- price is the one of that damage. Not the car you drive or a loaned one, and not during a
+-- mission, a police chase, a test drive or any job (carsBlockedNow). While the app is open the
+-- damage of your cars that are out is read every DAMAGE_EVERY s, so "Needs repair" and the prices
+-- are up to date.
 
 local SEND_GIVE_UP = 10 -- s to wait for the car's damage before trying again is allowed
 local DAMAGE_EVERY = 10 -- s between reading the damage of your cars that are out, while the app is open
@@ -991,7 +979,7 @@ function garage.uiCall(inventoryId)
 		return
 	end
 	local balance = util.money()
-	local blocked = carsBlockedNow() or carBlocked(car) or (balance and balance < car.callPrice and "Not enough money.")
+	local blocked = callBlockedNow() or carBlocked(car) or (balance and balance < car.callPrice and "Not enough money.")
 	if blocked then
 		util.toast("warning", blocked)
 		return

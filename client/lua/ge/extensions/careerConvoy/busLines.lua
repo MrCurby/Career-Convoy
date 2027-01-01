@@ -10,6 +10,7 @@
 --   byPick(pick)     the line of a picked job (jobs.lua), or nil
 --   isAtStop(stop, position)  whether the middle of a bus at `position` is in the stop's bay
 --   waitingPlace(stop)        where people wait: {position, face (x, y: towards the road)}
+--   besideStart(line)         a place beside the bus at the line's start, away from the road: {x, y, z}
 --   showOn(bus, line)         the line and its stops on the signs of a bus
 -- line = {pick ("line5a": the id of its job), number ("5"), destination (its sign, "Star Diner"),
 --         color ("#3b9c00"), stops = {{name, position, axes}, ...}, legs = {{length (m), points}, ...}
@@ -31,6 +32,7 @@ local BAY_MARGIN = 1 -- m the middle of the bus may be outside the stop's bay
 local BAY_HEIGHT = 8 -- m above or below the ground of the bay
 local TIMETABLE_SPEED = 30 / 3.6 -- m/s the timetable drives from stop to stop
 local TIMETABLE_STOP = 20 -- s it stays at each stop
+local BESIDE_BUS = 4 -- m from the middle of the bus at the line's start to the place beside it
 local KERB_GAP = 1 -- m from the edge of the bay to the people waiting
 local DEFAULT_BUS = { model = "citybus", config = "base" }
 
@@ -231,6 +233,18 @@ function busLines.waitingPlace(stop)
 	local out = side * (across.half + KERB_GAP)
 	local place = { x = position.x + across.x * out, y = position.y + across.y * out, z = position.z }
 	return { position = place, face = { x = -side * across.x, y = -side * across.y } }
+end
+
+function busLines.besideStart(line)
+	local start = line.start.position
+	local middle = roadMiddle(vec3(start.x, start.y, start.z)) or vec3(start.x, start.y + 1, start.z)
+	local offsetX, offsetY = start.x - middle.x, start.y - middle.y
+	local distance = math.max(0.1, math.sqrt(offsetX * offsetX + offsetY * offsetY))
+	return {
+		x = start.x + offsetX / distance * BESIDE_BUS,
+		y = start.y + offsetY / distance * BESIDE_BUS,
+		z = start.z,
+	}
 end
 
 function busLines.showOn(bus, line)

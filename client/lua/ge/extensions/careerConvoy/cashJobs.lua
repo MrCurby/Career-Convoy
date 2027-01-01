@@ -587,6 +587,10 @@ function cashJobs.start(activeJob)
 	util.toast("warning", "Keep this vehicle – don't store it!", 8)
 end
 
+function cashJobs.isOnTheWay(activeJob)
+	return activeJob.loaded == 0
+end
+
 function cashJobs.step(activeJob, seconds)
 	if not activeJob.vanId then
 		local _, ownId = util.ownVehicle()

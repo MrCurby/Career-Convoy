@@ -525,6 +525,10 @@ function towJobs.start(activeJob)
 	util.toast("info", "Route set: drive to the " .. activeJob.job.title, 6)
 end
 
+function towJobs.isOnTheWay(activeJob)
+	return activeJob.phase == "toVehicle"
+end
+
 function towJobs.step(activeJob, seconds)
 	local job = activeJob.job
 	local me = util.myPosition()

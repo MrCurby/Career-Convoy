@@ -93,6 +93,12 @@
 					ng-bind="formatDistance(jobs.active.distance)"></span>
 				<span class="convoy-phone-myjob-what" ng-bind="jobText()"></span>
 			</div>
+			<!-- a way the job type saves you (bus: to your bus), with what it costs -->
+			<button class="convoy-phone-btn convoy-phone-btn-block convoy-phone-myjob-shortcut" ng-if="jobs.active.shortcut && !jobPaid()"
+				ng-click="jobsCall('uiShortcut()')">
+				<convoy-phone-icon name="{{ jobs.active.shortcut.icon }}"></convoy-phone-icon>
+				<span>{{ jobs.active.shortcut.label }} · {{ jobs.active.shortcut.price ? money(jobs.active.shortcut.price) : 'Free' }}</span>
+			</button>
 			<div class="convoy-phone-myjob-buttons" ng-if="!jobPaid()">
 				<button class="convoy-phone-btn convoy-phone-btn-primary" ng-click="jobsCall('uiNavigate()')">
 					<convoy-phone-icon name="route"></convoy-phone-icon>Route

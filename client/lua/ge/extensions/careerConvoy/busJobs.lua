@@ -10,6 +10,8 @@
 --                  a car of yours for BeamMP: everyone sees it, and it counts towards the server's car
 --                  limit (MaxCars). After the job it goes as soon as you got out; after RETURN_AFTER s
 --                  you are put out of it. Another line picked while you still sit in it: you keep it
+--   the way there  the Jobs app has a shortcut: on foot to the bus at once, with the career's own quick
+--                  travel (its price, free nearby), from SHORTCUT_FROM m away
 --   the stops      the route leads from stop to stop. In the bay (busLines.isAtStop), standing still
 --                  with the doors open (a bus without doors: standing still): first people get off at the
 --                  rear door, then those who wait at the stop get on at the front door, one every
@@ -35,6 +37,7 @@ local util, jobs, rideRating, figures, seats, buses, busLines
 
 local PAY_BASE, PAY_PER_KM, PAY_PER_STOP = 100, 80, 40
 local SPAWN_RANGE = 250 -- m from the line's start: the loaner is put there
+local SHORTCUT_FROM = 50 -- m from the bus: closer you walk
 local RETURN_AFTER = 60 -- s after the job you may stay in the loaner
 local RETURN_CHECK = 1 -- s between two looks whether the loaner can go
 local STOP_SPEED = 0.5 -- m/s: slower counts as standing still
@@ -372,6 +375,43 @@ local function stepToBus(activeJob)
 	if id == activeJob.busId then
 		beginLine(activeJob, vehicle)
 	end
+end
+
+function busJobs.isOnTheWay(activeJob)
+	return activeJob.phase == "toBus"
+end
+
+--- To your bus at once, from farther away: what the career's quick travel takes for it.
+function busJobs.shortcut(activeJob)
+	local myPosition = util.myPosition()
+	local quickTravel = rawget(_G, "career_modules_quickTravel")
+	if not (activeJob.line and quickTravel and myPosition) or not busJobs.isOnTheWay(activeJob) then
+		return nil
+	end
+	local place = busLines.besideStart(activeJob.line)
+	if jobs.distance2D(myPosition, place) < SHORTCUT_FROM then
+		return nil
+	end
+	local ok, price = pcall(quickTravel.getPriceForQuickTravel, vec3(place.x, place.y, place.z))
+	return ok and { label = "Go to bus", icon = busJobs.icon, price = math.ceil(price) } or nil
+end
+
+function busJobs.takeShortcut(activeJob)
+	local shortcut = busJobs.shortcut(activeJob)
+	if not shortcut then
+		return
+	end
+	local balance = util.money()
+	local blocked = util.travelBlocked() or (balance and balance < shortcut.price and "Not enough money.")
+	if not blocked and not (util.walkingPosition() or gameplay_walk.setWalkingMode(true)) then
+		blocked = "Stop first."
+	end
+	if blocked then
+		util.toast("warning", blocked)
+		return
+	end
+	local place = busLines.besideStart(activeJob.line)
+	career_modules_quickTravel.quickTravelToPos(vec3(place.x, place.y, place.z), true, "Ride to your bus")
 end
 
 function busJobs.step(activeJob, seconds)

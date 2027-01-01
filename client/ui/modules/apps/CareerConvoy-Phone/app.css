@@ -550,6 +550,7 @@ button.convoy-phone-row:hover .convoy-phone-row-go { opacity: 1; }
 .convoy-phone-myjob-now { display: flex; align-items: baseline; gap: var(--convoy-phone-space-2); min-width: 0; margin-top: 10px; }
 .convoy-phone-myjob-dist { flex: none; font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; }
 .convoy-phone-myjob-what { min-width: 0; }
+.convoy-phone-myjob-shortcut { margin-top: 10px; }
 .convoy-phone-myjob-buttons { display: grid; grid-template-columns: 1fr auto; gap: var(--convoy-phone-space-2); margin-top: 10px; }
 
 /* the jobs of a job type: your level in it (a ring that fills up to the next level, .convoy-phone-ring), the jobs by level */

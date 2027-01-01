@@ -351,6 +351,10 @@ function taxiJobs.start(activeJob)
 	util.toast("info", "Route set: pick up the passenger", 6)
 end
 
+function taxiJobs.isOnTheWay(activeJob)
+	return activeJob.phase == "toPassenger"
+end
+
 function taxiJobs.step(activeJob, seconds)
 	local job = activeJob.job
 	local vehicle, id = util.ownVehicle()
