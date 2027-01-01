@@ -21,9 +21,10 @@ local WALK_SPEED = 2 -- m/s
 
 local walking = {} -- the figures on their way: {mesh, position (vec3), target (vec3), arrived, waits}
 
--- Puts a figure's mesh at its position, looking towards `direction` (vec3 on the level, length 1).
+-- Puts a figure's mesh at its position, looking towards `direction` (vec3 on the level, length 1). Its
+-- face is on the back (-y) of the mesh.
 local function pose(figure, direction)
-	local position, rotation = figure.position, quatFromDir(direction, vec3(0, 0, 1))
+	local position, rotation = figure.position, quatFromDir(-direction, vec3(0, 0, 1))
 	figure.mesh:setPosRot(position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w)
 end
 
