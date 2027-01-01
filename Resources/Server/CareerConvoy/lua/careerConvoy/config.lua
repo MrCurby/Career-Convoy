@@ -68,10 +68,11 @@ local DEFAULTS = {
 		roadTrafficTotal = 20,
 		parkedTrafficTotal = 24,
 		-- Jobs in the Jobs app on the phone: towing jobs (broken-down cars at the roadside, towed to a
-		-- repair shop) and taxi jobs. One list for everyone, every job goes to one player.
+		-- repair shop), taxi rides, cash transport and bus lines. One list for everyone, every job goes
+		-- to one player.
 		jobs = true,
 		jobsOpen = 3, -- open jobs per level group that players on the server have reached
-		jobTimeoutMinutes = 30, -- a taken job is open again after this many minutes
+		jobTimeoutMinutes = 30, -- a taken job is open again after this many minutes (bus lines: at least 60)
 		jobPayMax = 5000, -- the highest pay of one job, in $
 		-- Garage spaces in the Garage app on the phone, 5 at a time: the first 5 cost
 		-- garageSpacesPrice, each next 5 garageSpacesPriceRise more, up to garageSpacesPriceMax;

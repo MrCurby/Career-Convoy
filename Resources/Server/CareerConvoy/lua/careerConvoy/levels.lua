@@ -132,9 +132,14 @@ function levels.fineMax(kind)
 	return rulesOf(kind).fineMax
 end
 
+-- What this level makes of a job's pay (at level 1).
+local function payFactorOf(rules, level)
+	return 1 + rules.bonus * (level - 1)
+end
+
 -- The pay of a job for a player of this level.
 function levels.payAt(job, level)
-	local pay = job.pay * (1 + rulesOf(job.type).bonus * (level - 1))
+	local pay = job.pay * payFactorOf(rulesOf(job.type), level)
 	return math.floor(math.min(tonumber(config.server.jobPayMax) or 5000, pay) + 0.5)
 end
 
@@ -152,17 +157,26 @@ local function save()
 	util.writeJson(FILE, { version = 1, profiles = progress })
 end
 
--- A player's levels for the Jobs app: type -> {level, xp, from, to} (from/to: the XP of this level
--- and the next one; to = nil at the top level). Every known job type, level 1 without progress.
+-- A player's levels for the Jobs app: type -> {level, xp, from, to, payFactor, tiers} (from/to: the XP of
+-- this level and the next one; to = nil at the top level; payFactor: of this level; tiers: {level (needed),
+-- xp (of a job)} per tier – for jobs that aren't in the list yet, e.g. bus lines). Every known job type,
+-- level 1 without progress.
 function levels.levelsFor(player_id)
 	local out = {}
 	for kind in pairs(levels.knownTypes) do
 		local typeProgress, rules = progressOf(profiles.ofPlayer(player_id), kind), rulesOf(kind)
+		local tiers = {}
+		for tier, needed in ipairs(rules.tierLevel) do
+			local xp = levels.xpAt({ type = kind, tier = tier }, typeProgress.level)
+			tiers[tier] = { level = needed, xp = math.floor(xp + 0.5) }
+		end
 		out[kind] = {
 			level = typeProgress.level,
 			xp = typeProgress.xp,
 			from = levelXp(rules, typeProgress.level),
 			to = typeProgress.level < rules.maxLevel and levelXp(rules, typeProgress.level + 1) or nil,
+			payFactor = payFactorOf(rules, typeProgress.level),
+			tiers = tiers,
 		}
 	end
 	return out

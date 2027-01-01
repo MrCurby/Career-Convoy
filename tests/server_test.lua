@@ -2086,6 +2086,92 @@ do
 		cashPaid.pay == -5000 and cashPaid.deduction == 7000 and cashPaid.xp == 0,
 		"everything robbed: no pay, a fine of $5,000 (Ben pays), no XP"
 	)
+	-- bus lines are picked: the job is made for the player who picks it, and gone without them
+	onConsoleInput("convoy jobs reset")
+	convoy_jobsRequest(0, json.encode({ types = { "tow", "bus" } }))
+	local function pickLine(from, pick, tier, fields)
+		local line = {
+			type = "bus",
+			tier = tier or 1,
+			title = "Line 5",
+			position = { x = 1, y = 2, z = 3 },
+			destination = { name = "Harbor", position = { x = 4, y = 5, z = 6 } },
+			length = 2500,
+			pay = 600,
+			pick = pick,
+		}
+		for key, value in pairs(fields or {}) do
+			line[key] = value
+		end
+		convoy_jobPick(from, json.encode(line))
+	end
+	pickLine(1, "line5a")
+	check(
+		#jobsOf(1).jobs == 0 and lastChat(1):find("Needs the Bus License") ~= nil,
+		"without the Bus License: no line for Ben, and he hears why"
+	)
+	giveLicense(0, "bus")
+	giveLicense(1, "bus")
+	pickLine(1, "line1a", 4)
+	check(#jobsOf(1).jobs == 0 and lastChat(1):find("Needs level 8") ~= nil, "a line above Ben's level is refused")
+	pickLine(1, "line5a", 9)
+	pickLine(1, "no spaces")
+	pickLine(1, nil)
+	pickLine(1, "line5a", 1, { position = { x = "a" } })
+	pickLine(1, "line5a", 1, { type = "tow" })
+	convoy_jobOffer(1, json.encode({
+		type = "bus",
+		tier = 1,
+		title = "Line 5",
+		position = { x = 1, y = 2, z = 3 },
+		destination = { position = { x = 4, y = 5, z = 6 } },
+		length = 1,
+		pay = 1,
+	}))
+	check(#jobsOf(1).jobs == 0, "invalid picks, picks of other job types and offers of lines are ignored")
+	pickLine(1, "line5a", 1, { pay = 999999 })
+	local line = jobsOf(1).jobs[1]
+	check(
+		line.state == "mine" and line.pick == "line5a" and line.pay == 5000 and jobsOf(0).jobs[1].takenBy == "Ben",
+		"a picked line is Ben's at once, its pay capped, taken for the others"
+	)
+	pickLine(0, "line5a")
+	check(
+		#jobsOf(0).jobs == 1 and lastChat(0):find("Ben is on it already") ~= nil,
+		"nobody else gets the same line meanwhile"
+	)
+	pickLine(1, "line6a")
+	check(#jobsOf(1).jobs == 1, "a second line at the same time is refused")
+	convoy_jobGiveUp(1, json.encode({ id = line.id }))
+	check(#jobsOf(0).jobs == 0, "given up: the line's job is gone, not open for everyone")
+	pickLine(1, "line5a")
+	fakeTime = fakeTime + 59 * 60
+	convoy_tick()
+	check(#jobsOf(0).jobs == 1, "a line has 60 minutes, whatever server.jobTimeoutMinutes says")
+	fakeTime = fakeTime + 2 * 60
+	convoy_tick()
+	check(#jobsOf(0).jobs == 0, "out of time: gone")
+	pickLine(1, "line5a")
+	line = jobsOf(1).jobs[1]
+	convoy_jobDone(1, json.encode({ id = line.id, share = 0.5, tip = 0.1 }))
+	local busPaid = lastTo(1, "convoy_jobPaid")
+	convoy_jobPaidAck(1, json.encode({ payout = busPaid.payout }))
+	check(
+		busPaid.type == "bus" and busPaid.pay == 360 and busPaid.xp == 20 and #jobsOf(0).jobs == 0,
+		"a line driven: the share and the tip paid, its job gone"
+	)
+	check(
+		jobsOf(1).levels.bus.payFactor == 1 and jobsOf(1).levels.bus.tiers[4].level == 8,
+		"the client gets what it needs to show lines nobody picked yet"
+	)
+	onConsoleInput("convoy jobs reset")
+	local askedFor = {}
+	for _ = 1, 20 do
+		fakeTime = fakeTime + 7
+		convoy_tick()
+		askedFor[(lastTo(0, "convoy_jobGenerate") or {}).type or "none"] = true
+	end
+	check(askedFor.tow and not askedFor.bus, "nobody is asked to make up lines")
 	local file = assert(io.open(payoutsFile))
 	local storedPayouts = json.decode(file:read("*a"))
 	file:close()

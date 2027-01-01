@@ -5,13 +5,16 @@
 -- client has that job type (it tells its job types in convoy_jobsRequest). A job goes to the first
 -- player who takes it, is paid once (payouts.lua) and is open again if that player leaves, gives
 -- up or runs out of time. Who may take which job and for what pay: levels.lua, licenses.lua.
+-- Some job types are picked instead (PICKED, e.g. a bus line): a player picks one (convoy_jobPick), and
+-- only then the job comes into the list, already theirs. Nobody else gets the same pick meanwhile. If
+-- its player leaves, gives up or runs out of time, it is gone. No jobs of these types are made up.
 -- What a job is about is up to its job type on the client (jobs.lua, towJobs.lua, taxiJobs.lua
 -- there); the server only knows what every job has:
 -- job = {id, type ("tow"), tier (1.., see levels.lua), title (e.g. the vehicle),
 --        position = {x, y, z} (where it starts), destination = {name, nameKey (the game's text
 --        key of the name), near ("Near <name>"), position = {x, y, z}}, length (m), pay (at
 --        level 1), data (the type's own fields, passed on as they are, at most DATA_MAX bytes
---        as JSON), takenBy (player id), takenAt}
+--        as JSON), pick (a picked job: what was picked, e.g. "line5a"), takenBy (player id), takenAt}
 -- Enough jobs for everyone: per job type, the open jobs are kept at server.jobsOpen for tier 1 and
 -- for the highest tier each player on the server can take (wantedTiers). A job type and tier that
 -- got no job after it was asked for (no place for it on this map) waits RETRY s, so the others
@@ -21,9 +24,11 @@
 --   in   convoy_jobsRequest  {types}  the Jobs app wants the list; types: the job types this client
 --                        can make up
 --   out  convoy_jobs         {enabled, jobs = [job, with state "open" | "taken" | "mine", takenBy
---                        (name), minLevel, locked, pay and xp (yours)], levels = {type: level}}
+--                        (name), minLevel, locked, pay and xp (yours)], levels = {type: level
+--                        (levels.levelsFor)}}
 --   out  convoy_jobGenerate  {type, tier}  please make up a new job
 --   in   convoy_jobOffer     {type, tier, title, position, destination, length, pay, data}  a new job
+--   in   convoy_jobPick      {pick, and the fields of convoy_jobOffer}  make this job and take it
 --   in   convoy_jobTake      {id}
 --   in   convoy_jobGiveUp    {id}
 --   in   convoy_jobDone      {id, share, tip, fine, xpShare}  done (the pay: payouts.lua)
@@ -43,6 +48,9 @@ local TEXT_MAX = 128
 local DATA_MAX = 2048
 local TYPES_MAX = 16 -- job types one client may tell
 local TIP_MAX = 0.25 -- share of the pay a tip may be at most
+-- job types whose jobs are picked (convoy_jobPick); timeoutMinutes: the least time for one, whatever
+-- server.jobTimeoutMinutes says (a long bus line takes longer than a tow)
+local PICKED = { bus = { timeoutMinutes = 60 } }
 
 local jobsById = {} -- id -> job
 local jobCounter = 0
@@ -131,7 +139,7 @@ local function wantedTiers()
 		table.insert(wanted, { type = kind, tier = tier, open = openCount(kind, tier) })
 	end
 	for kind in pairs(levels.knownTypes) do
-		if #jobMakers(kind) > 0 then
+		if not PICKED[kind] and #jobMakers(kind) > 0 then
 			want(kind, 1)
 			for _, id in ipairs(players.playing()) do
 				want(kind, levels.topTierFor(id, kind))
@@ -167,6 +175,7 @@ local function jobFor(job, player_id)
 		pay = levels.payAt(job, level),
 		xp = math.floor(levels.xpAt(job, level) + 0.5),
 		data = job.data,
+		pick = job.pick,
 		state = job.takenBy == nil and "open" or (job.takenBy == player_id and "mine" or "taken"),
 		takenBy = job.takenBy and players.name(job.takenBy) or nil,
 	}
@@ -191,29 +200,128 @@ function jobs.sendToPlaying()
 	end
 end
 
-local function reopen(job, why)
-	local taker = job.takenBy
-	levels.countGivenUp(taker, job.type)
+-- The job a client sent (convoy_jobOffer, convoy_jobPick), checked, without an id; nil: not a valid one.
+local function checkedJob(message)
+	local destination = message.destination
+	local kind, title, own =
+		util.checkedWord(message.type), util.checkedText(message.title, TEXT_MAX), checkedJobData(message.data)
+	local tier = tonumber(message.tier)
+	local position = checkedPosition(message.position, true)
+	local destinationPosition = type(destination) == "table" and checkedPosition(destination.position, true)
+	local length, pay = tonumber(message.length), tonumber(message.pay)
+	if
+		not (
+			kind
+			and title
+			and own
+			and tier
+			and levels.tierLevel(kind, tier)
+			and position
+			and destinationPosition
+			and length
+			and pay
+		)
+		or length ~= length
+		or pay ~= pay
+	then
+		return nil
+	end
+	return {
+		type = kind,
+		tier = tier,
+		title = title,
+		data = own,
+		position = position,
+		destination = {
+			name = util.checkedText(destination.name, TEXT_MAX) or "Destination",
+			nameKey = util.checkedText(destination.nameKey, TEXT_MAX),
+			near = destination.near == true or nil,
+			position = destinationPosition,
+		},
+		length = math.max(0, math.min(1e5, length)),
+		pay = math.floor(math.max(0, math.min(tonumber(config.server.jobPayMax) or 5000, pay)) + 0.5),
+	}
+end
+
+-- A new job for the list (everyone hears of it with jobs.sendToPlaying).
+local function add(job)
+	levels.knownTypes[job.type] = true
+	jobCounter = jobCounter + 1
+	job.id = jobCounter
+	jobsById[job.id] = job
+	util.log(
+		string.format(
+			"new job %d (%s, tier %d): %s to %s, $%d",
+			job.id,
+			job.type,
+			job.tier,
+			job.title,
+			job.destination.name,
+			job.pay
+		)
+	)
+end
+
+-- Why this player can't take the job (a text for them), or nil: they can.
+local function refusalFor(player_id, job)
+	for _, other in pairs(jobsById) do
+		if other.takenBy == player_id then
+			return "Finish your job first"
+		end
+	end
+	local license = licenses.missing(player_id, job.type)
+	if license then
+		return "Needs the " .. license.name
+	end
+	local minLevel = levels.tierLevel(job.type, job.tier) or 1
+	if levels.levelFor(player_id, job.type) < minLevel then
+		return "Needs level " .. minLevel
+	end
+	return nil
+end
+
+local function take(player_id, job)
+	job.takenBy, job.takenAt = player_id, util.now()
+	util.log(string.format("%s took job %d", players.name(player_id), job.id))
+	jobs.sendToPlaying()
+end
+
+-- The taker doesn't finish the job: open again for everyone, a picked one is gone.
+local function release(job)
+	levels.countGivenUp(job.takenBy, job.type)
 	job.takenBy, job.takenAt = nil, nil
-	util.log(string.format("job %d is open again (%s)", job.id, why))
+	if job.pick then
+		jobsById[job.id] = nil
+	end
+end
+
+local function cancel(job, why)
+	local taker = job.takenBy
+	release(job)
+	util.log(string.format("job %d is %s (%s)", job.id, job.pick and "gone" or "open again", why))
 	if taker and MP.IsPlayerConnected(taker) then
 		util.notify(taker, "Job cancelled: " .. why, "warning")
 	end
 end
 
+-- How long a job of this type may take (s).
+local function timeoutOf(kind)
+	local minutes = math.max(1, tonumber(config.server.jobTimeoutMinutes) or 30)
+	return math.max(minutes, PICKED[kind] and PICKED[kind].timeoutMinutes or 0) * 60
+end
+
 --== Called by main.lua ========================================================
 
--- Every second: taken jobs that ran out of time are open again; if a wanted tier is missing jobs
--- (wantedTiers), one player (in turn) is asked to make one up for it.
+-- Every second: taken jobs that ran out of time are open again (picked ones gone); if a wanted tier
+-- is missing jobs (wantedTiers), one player (in turn) is asked to make one up for it.
 function jobs.tick()
 	if not enabled() then
 		return
 	end
-	local timeout = math.max(1, tonumber(config.server.jobTimeoutMinutes) or 30) * 60
 	local changed = false
 	for _, job in pairs(jobsById) do
-		if job.takenBy and util.now() - job.takenAt > timeout then
-			reopen(job, "out of time")
+		if job.takenBy and util.now() - job.takenAt > timeoutOf(job.type) then
+			cancel(job, "out of time")
 			changed = true
 		end
 	end
@@ -250,7 +358,7 @@ function jobs.leave(player_id)
 	local changed = false
 	for _, job in pairs(jobsById) do
 		if job.takenBy == player_id then
-			reopen(job, players.name(player_id) .. " left")
+			cancel(job, players.name(player_id) .. " left")
 			changed = true
 		end
 	end
@@ -344,68 +452,40 @@ end
 -- A client made up a job (after convoy_jobGenerate).
 function jobs.events.convoy_jobOffer(player_id, data)
 	local _, message = players.readFromPlaying(player_id, data)
-	if not message or not enabled() then
+	local job = message and enabled() and checkedJob(message)
+	if not job or PICKED[job.type] then
 		return
 	end
-	local destination = message.destination
-	local kind, title, own =
-		util.checkedWord(message.type), util.checkedText(message.title, TEXT_MAX), checkedJobData(message.data)
-	local tier = tonumber(message.tier)
-	local position = checkedPosition(message.position, true)
-	local destinationPosition = type(destination) == "table" and checkedPosition(destination.position, true)
-	local length, pay = tonumber(message.length), tonumber(message.pay)
-	if
-		not (
-			kind
-			and title
-			and own
-			and tier
-			and levels.tierLevel(kind, tier)
-			and position
-			and destinationPosition
-			and length
-			and pay
-		)
-		or length ~= length
-		or pay ~= pay
-	then
+	asks[job.type .. "|" .. job.tier] = nil
+	if openCount(job.type, job.tier) >= openJobsWanted() then
 		return
 	end
-	asks[kind .. "|" .. tier] = nil
-	if openCount(kind, tier) >= openJobsWanted() then
-		return
-	end
-	levels.knownTypes[kind] = true
-	jobCounter = jobCounter + 1
-	local job = {
-		id = jobCounter,
-		type = kind,
-		tier = tier,
-		title = title,
-		data = own,
-		position = position,
-		destination = {
-			name = util.checkedText(destination.name, TEXT_MAX) or "Destination",
-			nameKey = util.checkedText(destination.nameKey, TEXT_MAX),
-			near = destination.near == true or nil,
-			position = destinationPosition,
-		},
-		length = math.max(0, math.min(1e5, length)),
-		pay = math.floor(math.max(0, math.min(tonumber(config.server.jobPayMax) or 5000, pay)) + 0.5),
-	}
-	jobsById[job.id] = job
-	util.log(
-		string.format(
-			"new job %d (%s, tier %d): %s to %s, $%d",
-			job.id,
-			job.type,
-			job.tier,
-			job.title,
-			job.destination.name,
-			job.pay
-		)
-	)
+	add(job)
 	jobs.sendToPlaying()
+end
+
+-- A player picked a job of a PICKED type: it is made and theirs at once.
+function jobs.events.convoy_jobPick(player_id, data)
+	local _, message = players.readFromPlaying(player_id, data)
+	local job = message and enabled() and checkedJob(message)
+	local pick = job and util.checkedWord(message.pick)
+	if not pick or not PICKED[job.type] then
+		return
+	end
+	local refusal = refusalFor(player_id, job)
+	for _, other in pairs(jobsById) do
+		if not refusal and other.type == job.type and other.pick == pick then
+			refusal = players.name(other.takenBy) .. " is on it already"
+		end
+	end
+	if refusal then
+		util.notify(player_id, refusal, "warning")
+		jobs.send(player_id)
+		return
+	end
+	job.pick = pick
+	add(job)
+	take(player_id, job)
 end
 
 function jobs.events.convoy_jobTake(player_id, data)
@@ -421,28 +501,13 @@ function jobs.events.convoy_jobTake(player_id, data)
 		jobs.send(player_id)
 		return
 	end
-	for _, other in pairs(jobsById) do
-		if other.takenBy == player_id then
-			util.notify(player_id, "Finish your job first", "warning")
-			jobs.send(player_id)
-			return
-		end
-	end
-	local license = licenses.missing(player_id, job.type)
-	if license then
-		util.notify(player_id, "Needs the " .. license.name, "warning")
+	local refusal = refusalFor(player_id, job)
+	if refusal then
+		util.notify(player_id, refusal, "warning")
 		jobs.send(player_id)
 		return
 	end
-	local minLevel = levels.tierLevel(job.type, job.tier) or 1
-	if levels.levelFor(player_id, job.type) < minLevel then
-		util.notify(player_id, "Needs level " .. minLevel, "warning")
-		jobs.send(player_id)
-		return
-	end
-	job.takenBy, job.takenAt = player_id, util.now()
-	util.log(string.format("%s took job %d", players.name(player_id), job.id))
-	jobs.sendToPlaying()
+	take(player_id, job)
 end
 
 function jobs.events.convoy_jobGiveUp(player_id, data)
@@ -451,8 +516,7 @@ function jobs.events.convoy_jobGiveUp(player_id, data)
 	if not job or job.takenBy ~= player_id then
 		return
 	end
-	levels.countGivenUp(player_id, job.type)
-	job.takenBy, job.takenAt = nil, nil
+	release(job)
 	util.log(string.format("%s gave up job %d", players.name(player_id), job.id))
 	jobs.sendToPlaying()
 end
@@ -501,7 +565,12 @@ function jobs.events.convoy_jobDone(player_id, data)
 		if id ~= player_id then
 			util.notify(
 				id,
-				string.format("%s brought the %s to %s", players.name(player_id), job.title, job.destination.name),
+				string.format(
+					job.pick and "%s drove %s to %s" or "%s brought the %s to %s",
+					players.name(player_id),
+					job.title,
+					job.destination.name
+				),
 				"local_shipping"
 			)
 		end

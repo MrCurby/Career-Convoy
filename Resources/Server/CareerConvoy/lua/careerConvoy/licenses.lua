@@ -33,6 +33,7 @@ local FILE = "licenses.json"
 local FOR_SALE = {
 	{ id = "towing", name = "Towing License", price = 5000, jobType = "tow" },
 	{ id = "taxi", name = "Taxi License", price = 5000, jobType = "taxi" },
+	{ id = "bus", name = "Bus License", price = 10000, jobType = "bus" },
 	{ id = "cashTransport", name = "Cash Transport License", price = 20000, jobType = "cash" },
 	{ id = "dealer", name = "Dealer License", price = 25000 },
 	{ id = "import", name = "Import License", price = 75000, requires = "dealer" },
