@@ -44,6 +44,7 @@ local util, jobs, rideRating, figures, seats, buses, busLines
 local PAY_BASE, PAY_PER_KM, PAY_PER_STOP = 100, 80, 40
 local SPAWN_RANGE = 250 -- m from the line's start: the loaner is put there
 local SHORTCUT_FROM = 50 -- m from the bus: closer you walk
+local PRICE_AGAIN = 50 -- m you move before the shortcut's price is worked out again (the game searches the way)
 local NEAR_BUS = 50 -- m: closer the distance is the straight line, not the way by road
 local RETURN_AFTER = 60 -- s after the job you may stay in the loaner, and the result shows
 local RETURN_CHECK = 1 -- s between two looks whether the loaner can go
@@ -379,19 +380,30 @@ local function getOut()
 	return util.walkingPosition() ~= nil or gameplay_walk.setWalkingMode(true) == true
 end
 
+-- What the career's quick travel to `place` costs from where you are, or nil.
+local function shortcutPrice(activeJob, myPosition, place)
+	local last = activeJob.lastPrice
+	if not last or jobs.distance2D(last.from, myPosition) >= PRICE_AGAIN then
+		local ok, price = pcall(career_modules_quickTravel.getPriceForQuickTravel, vec3(place.x, place.y, place.z))
+		last = { from = myPosition, price = ok and math.ceil(price) or nil }
+		activeJob.lastPrice = last
+	end
+	return last.price
+end
+
 --- To your bus at once, from farther away: what the career's quick travel takes for it.
 function busJobs.shortcut(activeJob)
 	local myPosition = util.myPosition()
-	local quickTravel = rawget(_G, "career_modules_quickTravel")
-	if not (activeJob.line and quickTravel and myPosition) or not busJobs.isOnTheWay(activeJob) then
+	local canTravel = rawget(_G, "career_modules_quickTravel") ~= nil
+	if not (activeJob.line and canTravel and myPosition) or not busJobs.isOnTheWay(activeJob) then
 		return nil
 	end
 	local place = busLines.besideStart(activeJob.line)
 	if jobs.distance2D(myPosition, place) < SHORTCUT_FROM then
 		return nil
 	end
-	local ok, price = pcall(quickTravel.getPriceForQuickTravel, vec3(place.x, place.y, place.z))
-	return ok and { label = "Go to bus", icon = busJobs.icon, price = math.ceil(price) } or nil
+	local price = shortcutPrice(activeJob, myPosition, place)
+	return price and { label = "Go to bus", icon = busJobs.icon, price = price } or nil
 end
 
 function busJobs.takeShortcut(activeJob)
@@ -737,14 +749,14 @@ function busJobs.forBar()
 		return nil
 	end
 	local line, bar = activeJob and activeJob.line, nil
+	local _, id = util.ownVehicle()
 	local isDriving = false
 	if activeJob and activeJob.result then
 		bar = resultForBar(line, activeJob.result)
 	elseif line then
-		local _, id = util.ownVehicle()
 		isDriving = activeJob.phase == "drive" and id == activeJob.busId
 		bar = isDriving and drivingForBar(activeJob) or wayToBusForBar(activeJob)
-	elseif finished then
+	elseif finished and finished.busId == id then
 		line = finished.line
 		bar = resultForBar(line, finished.result, finished.left)
 	else
