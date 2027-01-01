@@ -39,7 +39,8 @@ client/                          client mod (packed into Resources/Client/Career
                                    tools/casino)
 Resources/Server/CareerConvoy/   server plugin: main.lua wires up the modules in lua/careerConvoy/
 tests/                           tests for money, saved data and server settings, the language check
-tools/                           build, test, package, release and server scripts
+tools/                           build, test, package, release and server scripts; what generates
+                                 the models (signs/, casino/); figures/: a prototype, see below
 docs/                            documentation
 .github/workflows/release.yml    releases: the "Run workflow" button, and the Discord post
 .github/workflows/dev-build.yml  dev builds of every branch but main (pre-releases "build-<branch>")
@@ -496,6 +497,15 @@ The mod ships a modified copy of a West Coast USA level file (`career_garage/gar
 ### Casino room
 
 `casinoRoom.lua` places a room inside the casino building on West Coast USA when the map is ready (`MIDDLE`, turned by `FACING`, the direction the building's front faces: the room lies across the building behind its entrance, its front wall towards the street) and then has the game build its static collision again (`be:reloadStaticCollision`), because objects placed after loading have none. On foot in the career and without a job, a column of light stands in front of the door (`jobs.drawDropOff`); stand in it for `WAIT` s and you are teleported in (`spawn.safeTeleport`). A ring on the floor at the door inside takes you back out. A pin (the same as the license office's) marks the entrance on the big map and the minimap (a point of interest with only a `bigmapMarker`, no marker on the ground; `util.refreshPois()` makes the game ask for it again). Lights (PointLight) exist only while you are inside. The model, its pictures and its materials come from `python3 tools/casino/make_casino_room.py` (needs Pillow): the shell (floor, walls, ceiling) there, everything inside it (the door, the tables, the slot machines, the cashier, lamps and decor) from `tools/casino/casino_interior.py`. The inside is split in two models: the room with its door collides as it looks (`Visible Mesh`); the furniture (`furniture` in `casino_room.json`) collides only with its collision mesh (`Collision Mesh`, node `Colmesh-1`): plain blocks with straight sides for the tables, the slot machines and the cashier, because a rounded edge that sticks out catches players on foot. Stools and decor have none. The inside uses one picture, an atlas of plain colors and drawn pictures (felts, cards, signs, paintings, the wood grain of the tables' edges), with three materials: furniture, metal and glow. Like the signs, the file names carry a hash of the content. `casino_room.json` names the current model and holds the layout the Lua reads: the room's size, the exit ring, where you arrive, where the jukebox's music and its light come from and where the lights shine from (one in each lamp, with its radius and brightness; the exit sign's and the slot machines' screens' with their own color), in m in the room. The parts both generators share (shapes, pictures, the atlas, the Collada file, a material) are in `tools/game_models.py`.
+
+### Own figures (prototype)
+
+`tools/figures/` builds low poly people who could stand at the bus stops one day instead of the game's own figure (`figures.lua`). None of it is in the game yet. `figure_cast.py` says who they are and what they wear, `figure_builder.py` how a body, a head and clothes are made; `make_figures.py` puts them into a Blender scene:
+
+```bash
+blender --factory-startup --python tools/figures/make_figures.py                   # look at them in Blender
+blender -b --factory-startup --python tools/figures/make_figures.py -- pictures   # make tools/figures/preview_*.jpg again
+```
 
 ## Known limitations
 
