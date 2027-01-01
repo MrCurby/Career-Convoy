@@ -15,7 +15,8 @@
 --   money          money transfers between players (/pay, the Bank app), each booked exactly once
 --   loans          loans from the bank, paid back by the hour of play (the Bank app)
 --   chips          the casino's cashier: buying chips and cashing them out
---   casinoGames    the page of the casino game you play (an HTML game over the screen)
+--   pages          HTML pages over the screen, for any feature that needs a big window
+--   casinoGames    the page of the casino game you play (one of those pages)
 --   blackjack      the casino's blackjack table: passes the HTML game's moves to the server
 --   slots          the casino's slot machines: passes the HTML game's bets to the server
 --   roulette       the casino's roulette table, shared by everyone: passes the HTML game's bets
@@ -91,6 +92,7 @@ loadPersistent("careerConvoy/couplings")
 loadPersistent("careerConvoy/money")
 loadPersistent("careerConvoy/loans")
 loadPersistent("careerConvoy/chips")
+loadPersistent("careerConvoy/pages")
 loadPersistent("careerConvoy/casinoGames")
 loadPersistent("careerConvoy/blackjack")
 loadPersistent("careerConvoy/slots")

@@ -37,7 +37,7 @@
 	var firstTable = true; // the first table after the page opened lies there at once
 	var bet = 0; // the bet being put together
 	var lastBet = 0;
-	var formatted = casino.formatted;
+	var formatted = page.formatted;
 	var hideBanner = casino.hideBanner;
 	var showBanner = casino.showBanner;
 	var chipElement = casino.chipElement;
@@ -130,9 +130,9 @@
 
 	function normalized(state) {
 		state.dealer = state.dealer || {};
-		state.dealer.cards = casino.list(state.dealer.cards);
-		state.hands = casino.list(state.hands);
-		state.hands.forEach(function (hand) { hand.cards = casino.list(hand.cards); });
+		state.dealer.cards = page.list(state.dealer.cards);
+		state.hands = page.list(state.hands);
+		state.hands.forEach(function (hand) { hand.cards = page.list(hand.cards); });
 		state.actions = state.actions || {};
 		return state;
 	}
@@ -427,7 +427,7 @@
 		if (bet < 1 || busy) return;
 		casino.play('click');
 		lastBet = bet;
-		casino.post({type: 'bet', chips: bet});
+		page.call('bet', bet);
 		bet = 0;
 		hideBanner();
 		updateControls();
@@ -436,7 +436,7 @@
 		button.addEventListener('click', function () {
 			if (busy || button.disabled) return;
 			casino.play('click');
-			casino.post({type: 'action', action: button.dataset.action});
+			page.call('action', button.dataset.action);
 		});
 	});
 

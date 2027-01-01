@@ -1,41 +1,21 @@
-/* Career-Convoy :: the look every casino game page shares: the bar on top (title, chips, sound, ? and ✕),
-   the controls below with their buttons, the chips to bet with, playing cards, the banner over the
-   game and the guide. */
+/* Career-Convoy :: the look every casino game page shares, on top of ../page.css: the bar's colors, your chips in
+   it, the controls below, the chips to bet with, playing cards, the banner over the game and the guide. */
 :root {
 	--gold: #f2c14e;
-	--orange: #ff8018;
 	--wood: #5a3418;
-	--night: #1e2028;
+	--bar: linear-gradient(#2a1a10, #1c110a);
 }
-
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; }
-body {
-	font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #fff; user-select: none;
-	background: var(--night);
-}
-button { font-family: inherit; }
 
 .game { position: relative; display: flex; flex-direction: column; height: 100%; }
 
 /*== The bar on top ==*/
-.bar {
-	display: flex; align-items: center; gap: 14px; padding: 8px 14px; flex-shrink: 0;
-	background: linear-gradient(#2a1a10, #1c110a); border-bottom: 3px solid var(--orange);
-}
-.title { font-family: Georgia, "Times New Roman", serif; font-size: 22px; font-weight: 700; color: var(--gold); letter-spacing: 1px; }
+.title { font-family: Georgia, "Times New Roman", serif; color: var(--gold); letter-spacing: 1px; }
 .balance { margin-left: auto; font-size: 17px; display: flex; align-items: center; gap: 7px; }
 .balance b { color: var(--gold); font-size: 21px; font-variant-numeric: tabular-nums; }
 .balance-chip {
 	width: 20px; height: 20px; border-radius: 50%; background: #c0392b;
 	border: 3px dashed #fff; box-shadow: 0 0 0 1px #7a1d14;
 }
-.round-button {
-	width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3);
-	background: rgba(255, 255, 255, 0.1); color: #fff; font-size: 17px; font-weight: 700; cursor: pointer;
-}
-.round-button:hover { background: rgba(255, 128, 24, 0.6); border-color: var(--orange); }
-.round-button svg { width: 18px; height: 18px; display: block; margin: auto; }
 
 /*== The banner over the game ==*/
 .banner {
@@ -57,17 +37,6 @@ button { font-family: inherit; }
 .control-row { display: none; align-items: center; justify-content: center; gap: 22px; width: 100%; }
 .control-row.shown { display: flex; }
 .buttons { display: flex; gap: 10px; }
-.button {
-	min-width: 92px; padding: 11px 18px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.25);
-	background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
-	letter-spacing: 0.5px;
-}
-.button:hover { background: rgba(255, 128, 24, 0.55); border-color: var(--orange); }
-.button.main { background: rgba(255, 128, 24, 0.8); border-color: var(--orange); }
-.button.main:hover { background: #ff9a40; }
-.button[disabled], .button[disabled]:hover {
-	opacity: 0.35; cursor: default; background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.25);
-}
 .question { font-size: 17px; font-weight: 700; color: var(--gold); }
 
 /*== Chips ==*/

@@ -11,7 +11,7 @@
 -- changed.
 -- The jukebox's page (ui/careerConvoy/casino/jukebox/, opened by casinoGames.lua when you stand in
 -- front of the box, casinoRoom.lua) shows the songs and the queue; its clicks come here.
--- open(): step up to the box; uiAction (queue, moveUp, volume), uiClose: what the page asks for.
+-- open(): step up to the box; uiAction (queue, moveUp, volume): what the page asks for.
 --
 -- Messages: the server's jukebox.lua.
 
@@ -120,11 +120,6 @@ function jukebox.uiAction(action, value)
 		util.writeState(state)
 		sentVolume = nil
 	end
-end
-
---- From the page: step away.
-function jukebox.uiClose()
-	games().close(GAME)
 end
 
 --== Hooks =====================================================================

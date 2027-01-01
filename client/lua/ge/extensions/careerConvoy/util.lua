@@ -439,6 +439,14 @@ function util.clearRoute(owner)
 	end
 end
 
+--- Shows or hides the minimap: the game draws it over the UI, so it covers what opens there.
+function util.showMinimap(visible)
+	local minimapInfo = util.extension("ui_apps_minimap_additionalInfo")
+	if minimapInfo and minimapInfo.setVisible then
+		minimapInfo.setVisible(visible)
+	end
+end
+
 --== The world =====================================================================
 
 --- How far from `from` along `direction` (vec3, length 1) the first static obstacle is (objects and

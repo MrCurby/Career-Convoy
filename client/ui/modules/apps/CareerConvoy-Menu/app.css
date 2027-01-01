@@ -97,8 +97,8 @@
 
 /* dialog in the middle of the screen */
 /* The host sits directly in <body>, without a size; only the card takes clicks, the backdrop
-   doesn't – so a dialog can never block the game or the tab (only choosing the save and the casino
-   games cover the screen). */
+   doesn't – so a dialog can never block the game or the tab (only choosing the save and the pages
+   of pages.lua cover the screen). */
 .convoy-menu.convoy-menu-dialog-host { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 100000; pointer-events: none; }
 .convoy-menu .convoy-menu-overlay {
 	position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 100000; pointer-events: none;
@@ -178,15 +178,16 @@
 .convoy-menu .convoy-menu-save-problem { min-height: 21px; margin: 10px 2px 14px; color: #ff8a80; }
 .convoy-menu .convoy-menu-saves-buttons { display: flex; justify-content: center; gap: 14px; }
 
-/* a casino game: its page in a frame over the screen */
-.convoy-menu .convoy-menu-game-overlay {
+/* a page over the screen (pages.lua), in a frame */
+.convoy-menu .convoy-menu-page-overlay {
 	position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 100000; pointer-events: auto;
 	display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.55);
 }
-.convoy-menu .convoy-menu-game {
+.convoy-menu .convoy-menu-page {
 	width: 94vw; max-width: 1180px; height: 90vh; max-height: 720px; border: none; border-radius: 12px;
-	box-shadow: 0 16px 60px rgba(0, 0, 0, 0.6); background: #0d3b26;
+	box-shadow: 0 16px 60px rgba(0, 0, 0, 0.6); background: #1e2028;
 }
+.convoy-menu .convoy-menu-page-large { max-width: 1800px; max-height: 1100px; }
 
 /* the casino's cashier */
 .convoy-menu .convoy-menu-cashier { margin: 8px 0 4px; }

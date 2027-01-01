@@ -222,9 +222,9 @@
 			</div>
 		</div>
 	</div>
-	<!-- a casino game (casinoGames.lua): its own page from ui/careerConvoy/casino/<game>/ in a frame -->
-	<div class="convoy-menu-game-overlay" ng-if="game">
-		<iframe class="convoy-menu-game" ng-src="{{ gameUrl }}"></iframe>
+	<!-- a page over the screen (pages.lua): ui/careerConvoy/<path>/index.html in a frame -->
+	<div class="convoy-menu-page-overlay" ng-if="page">
+		<iframe class="convoy-menu-page" ng-class="{'convoy-menu-page-large': pageLarge}" ng-src="{{ pageUrl }}"></iframe>
 	</div></div>
 
 	<!-- Tab at the right edge: collapses/expands. When collapsed, only the tab is visible. -->

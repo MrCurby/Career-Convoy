@@ -79,11 +79,11 @@
 	}
 
 	function receive(state) {
-		state.songs = casino.list(state.songs);
-		state.queue = casino.list(state.queue);
+		state.songs = page.list(state.songs);
+		state.queue = page.list(state.queue);
 		jukebox = state;
 		receivedAt = performance.now();
-		document.getElementById('chips').textContent = casino.formatted(state.chips || 0);
+		document.getElementById('chips').textContent = page.formatted(state.chips || 0);
 		if (firstState) {
 			firstState = false;
 			showVolume(Math.round(Number(state.musicVolume) || 0));
@@ -99,7 +99,7 @@
 		var button = event.target.closest('button[data-action]');
 		if (!button || button.disabled) return;
 		casino.play('chip');
-		casino.post({type: 'action', action: button.dataset.action, value: Number(button.dataset.value)});
+		page.call('action', button.dataset.action, Number(button.dataset.value));
 	});
 
 	var slider = document.getElementById('musicVolume');
@@ -107,7 +107,7 @@
 		var now = performance.now();
 		if (!always && now - volumeSent < VOLUME_STEP) return;
 		volumeSent = now;
-		casino.post({type: 'action', action: 'volume', value: Number(slider.value)});
+		page.call('action', 'volume', Number(slider.value));
 	}
 	slider.addEventListener('input', function () {
 		showVolume(slider.value);

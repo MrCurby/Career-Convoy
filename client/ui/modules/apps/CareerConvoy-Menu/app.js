@@ -178,72 +178,61 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 			JSON.stringify(String(dialog.kind || "")) + ', ' + JSON.stringify(String(button.action || "")) + ') end');
 	};
 
-	// A casino game (guihook "CareerConvoyGame" from casinoGames.lua: {game, state, guideSeen, volume},
-	// or nothing to close it): its own page (ui/careerConvoy/casino/<game>/index.html) in a frame over
-	// the screen, in the dialog host. The page and this window talk by postMessage: the game's state
-	// goes in ({type: 'state', state, guideSeen, volume}); the player's clicks come out ({type: 'bet',
-	// chips, spot (roulette)}, {type: 'action', action, value (a number: the jukebox, poker), text (poker:
-	// a name, a password; sent percent-encoded, so it is safe in Lua)}, {type: 'close'}) and go on to
-	// careerConvoy_<game>,
-	// {type: 'guideSeen'} and {type: 'volume', volume} to careerConvoy_casinoGames; {type: 'ready'}:
-	// the page loaded; {type: 'typing', typing}: a text field has the keyboard (setCEFTyping, as the
-	// game's own text fields do; off again when the page closes).
-	$scope.game = null;
-	$scope.gameUrl = null;
-	var gameState = null;
-	var guideSeen = false;
-	var gameVolume = 'loud';
-	function gameFrame() {
-		return (dialogHost || $element[0]).querySelector('.convoy-menu-game');
+	// A page over the screen (guihook "CareerConvoyPage" from pages.lua: {path, message, large}, or
+	// nothing to close it): ui/careerConvoy/<path>/index.html in a frame, in the dialog host. The page
+	// (page.js there) and this window talk by postMessage: its data goes in ({type: 'message',
+	// message}); out come {type: 'ready'} (the page loaded), {type: 'call', name, values} (goes on to
+	// careerConvoy_pages.uiCall) and {type: 'typing', typing}: a text field has the keyboard
+	// (setTyping; off again when the page closes).
+	$scope.page = null; // its path
+	$scope.pageUrl = null;
+	$scope.pageLarge = false;
+	var pageMessage = null;
+	function pageFrame() {
+		return (dialogHost || $element[0]).querySelector('.convoy-menu-page');
 	}
-	function postToGame() {
-		var frame = gameFrame();
-		if (frame && frame.contentWindow && gameState) frame.contentWindow.postMessage({type: 'state', state: gameState, guideSeen: guideSeen, volume: gameVolume}, '*');
+	function postToPage() {
+		var frame = pageFrame();
+		if (frame && frame.contentWindow && pageMessage) frame.contentWindow.postMessage({type: 'message', message: pageMessage}, '*');
 	}
-	onHook('CareerConvoyGame', function (event, data) {
+	onHook('CareerConvoyPage', function (event, data) {
 		$scope.$evalAsync(function () {
-			if (!data || !/^[a-z]+$/.test(String(data.game))) {
-				$scope.game = null;
-				gameState = null;
+			if (!data || !/^[a-zA-Z]+(\/[a-zA-Z]+)*$/.test(String(data.path))) {
+				$scope.page = null;
+				pageMessage = null;
 				setTyping(false);
 				return;
 			}
-			if ($scope.game !== data.game) {
-				$scope.game = data.game;
-				$scope.gameUrl = $sce.trustAsResourceUrl('/ui/careerConvoy/casino/' + data.game + '/index.html');
+			if ($scope.page !== data.path) {
+				$scope.page = data.path;
+				$scope.pageUrl = $sce.trustAsResourceUrl('/ui/careerConvoy/' + data.path + '/index.html');
 			}
-			gameState = data.state || null;
-			guideSeen = data.guideSeen === true;
-			gameVolume = data.volume || 'loud';
-			setTimeout(postToGame, 0);
+			$scope.pageLarge = data.large === true;
+			pageMessage = data.message || null;
+			setTimeout(postToPage, 0);
 		});
 	});
-	function onGameMessage(event) {
-		var frame = gameFrame();
-		var message = event.data || {};
-		if (!frame || event.source !== frame.contentWindow || !$scope.game) return;
-		var call = null;
-		if (message.type === 'ready') postToGame();
-		else if (message.type === 'bet') call = 'uiBet(' + Number(message.chips) + (/^[a-z0-9-]+$/.test(String(message.spot)) ? ', ' + JSON.stringify(message.spot) : '') + ')';
-		else if (message.type === 'action' && /^[a-zA-Z]+$/.test(String(message.action))) {
-			var value = isFinite(message.value) && message.value !== null ? String(Number(message.value)) : 'nil';
-			var text = typeof message.text === 'string' ? ', "' + encodeURIComponent(message.text.slice(0, 400)) + '"' : '';
-			call = 'uiAction(' + JSON.stringify(message.action) + ', ' + value + text + ')';
-		}
-		else if (message.type === 'close') call = 'uiClose()';
-		if (call) bngApi.engineLua('if careerConvoy_' + $scope.game + ' then careerConvoy_' + $scope.game + '.' + call + ' end');
-		if (message.type === 'typing') setTyping(message.typing === true);
-		if (message.type === 'guideSeen') bngApi.engineLua('if careerConvoy_casinoGames then careerConvoy_casinoGames.uiGuideSeen(' + JSON.stringify($scope.game) + ') end');
-		if (message.type === 'volume' && /^(loud|quiet|off)$/.test(String(message.volume))) {
-			gameVolume = message.volume;
-			bngApi.engineLua('if careerConvoy_casinoGames then careerConvoy_casinoGames.uiVolume(' + JSON.stringify(message.volume) + ') end');
+	// A text as Lua: percent-encoded, so nothing in it can break the call (util.decodedText there).
+	function luaText(text) { return '"' + encodeURIComponent(String(text)) + '"'; }
+	// A value of a page's call as Lua.
+	function luaValue(value) {
+		if (typeof value === 'boolean' || (typeof value === 'number' && isFinite(value))) return String(value);
+		return typeof value === 'string' ? luaText(value.slice(0, 400)) : 'nil';
+	}
+	function onPageMessage(event) {
+		var frame = pageFrame();
+		var data = event.data || {};
+		if (!frame || event.source !== frame.contentWindow || !$scope.page) return;
+		if (data.type === 'ready') postToPage();
+		if (data.type === 'typing') setTyping(data.typing === true);
+		if (data.type === 'call' && /^[a-zA-Z]+$/.test(String(data.name))) {
+			var values = Array.isArray(data.values) ? data.values.slice(0, 3) : [];
+			bngApi.engineLua('if careerConvoy_pages then careerConvoy_pages.uiCall(' +
+				[JSON.stringify($scope.page), JSON.stringify(data.name)].concat(values.map(luaValue)).join(', ') + ') end');
 		}
 	}
-	window.addEventListener('message', onGameMessage);
-	$scope.$on('$destroy', function () {
-		window.removeEventListener('message', onGameMessage);
-		setTyping(false);
-	});
+	window.addEventListener('message', onPageMessage);
+	$scope.$on('$destroy', function () { window.removeEventListener('message', onPageMessage); });
 
 	// The casino's jukebox (jukebox.lua): its music plays here, so it goes on with the jukebox
 	// closed. Guihook "CareerConvoyMusic" {src, position (s into the song), title} is the song that
@@ -360,7 +349,6 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 	function saveChoice(command) {
 		bngApi.engineLua('if careerConvoy_saveChoice then careerConvoy_saveChoice.' + command + ' end');
 	}
-	function luaText(text) { return '"' + encodeURIComponent(String(text)) + '"'; }
 	function showSaves() {
 		var saves = $scope.dialog && $scope.dialog.saves;
 		if (!saves) {
@@ -725,7 +713,7 @@ careerConvoyMenuApp.controller('CareerConvoyMenu', ['$scope', '$element', '$sce'
 	bngApi.engineLua('if careerConvoy_menu then careerConvoy_menu.uiRequest() end');
 	// fetch an open dialog (e.g. if it arrived while the main menu had hidden the apps)
 	bngApi.engineLua('if careerConvoy_welcome then careerConvoy_welcome.uiRequestDialog() end');
-	// and an open casino game
-	bngApi.engineLua('if careerConvoy_casinoGames then careerConvoy_casinoGames.uiRequest() end');
+	// and an open page
+	bngApi.engineLua('if careerConvoy_pages then careerConvoy_pages.uiRequest() end');
 	bngApi.engineLua('if careerConvoy_jukebox then careerConvoy_jukebox.uiRequest() end');
 }]);

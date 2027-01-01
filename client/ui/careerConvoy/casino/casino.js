@@ -1,18 +1,13 @@
 // Career-Convoy :: what every casino game page needs (each game's page loads it before its own)
 //
-// A game page runs in a frame of the Career-Convoy menu window and talks to it by postMessage
-// (see app.js there): the game's state comes in ({type: 'state', state, guideSeen, volume}); the
-// page sends {type: 'ready'} once it is loaded, {type: 'close'} (the ✕ in the bar),
-// {type: 'guideSeen'} (the guide was closed: it no longer opens by itself), {type: 'volume',
-// volume} (the speaker button), {type: 'typing', typing} (a text field got or lost the keyboard:
-// the game then lets keys through to it) and its own moves ({type: 'bet', chips}, {type: 'action', action,
-// value, text}: value a number, text a short text).
+// On top of page.js (the frame, calls, closing). A casino page gets {state, guideSeen, volume} from
+// casinoGames.lua and calls 'guideSeen' (the guide was closed: it no longer opens by itself),
+// 'volume' (the speaker button) and its own moves: page.call('bet', chips, spot) and
+// page.call('action', action, value, text: value a number, text a short text).
 // The page has a bar with #volumeButton, #helpButton and #closeButton, a guide #guide with
 // #guideClose and a banner #banner. casino.start(onState) wires them up: onState(state) gets every
 // state; the guide opens by itself with the first one if the player hasn't closed it before, and a
 // note from the server (state.message: "Not enough chips.") shows in the banner for a moment.
-//
-// Lists from the server: casino.list(value) (the server sends an empty one as an object).
 //
 // Chips: casino.CHIP_VALUES, the chips there are; chipElement(value) one of them, chipsOf(count) the
 // chips that make up a count (the look: ../casino.css).
@@ -39,14 +34,6 @@ var casino = (function () {
 	var volume = 'loud';
 	var audio = null; // the AudioContext, made with the first sound
 	var output = null; // its gain: the volume
-
-	function post(message) {
-		if (window.parent && window.parent !== window) window.parent.postMessage(message, '*');
-	}
-
-	function formatted(count) {
-		return Number(count || 0).toLocaleString('en-US');
-	}
 
 	//== Chips ================================================================
 
@@ -104,11 +91,6 @@ var casino = (function () {
 		element.innerHTML = '<div class="card-inner"><div class="card-face"></div><div class="card-back"></div></div>';
 		setCardFace(element, code);
 		return element;
-	}
-
-	// A list from the server: the server sends an empty one as an object ({}), which becomes [].
-	function list(value) {
-		return Array.isArray(value) ? value : [];
 	}
 
 	//== The page =============================================================
@@ -250,15 +232,22 @@ var casino = (function () {
 		}, NOTE_TIME);
 	}
 
-	function isTextField(element) {
-		return element.tagName === 'TEXTAREA' || (element.tagName === 'INPUT' && /^(text|number|password|search)$/.test(element.type));
-	}
-
 	function start(onState) {
 		var firstState = true; // the first state says whether the guide opens and the volume
-		window.addEventListener('message', function (event) {
-			var message = event.data || {};
-			if (message.type !== 'state' || !message.state) return;
+		document.getElementById('volumeButton').addEventListener('click', function () {
+			volume = VOLUME_ORDER[(VOLUME_ORDER.indexOf(volume) + 1) % VOLUME_ORDER.length];
+			showVolume();
+			play('click');
+			page.call('volume', volume);
+		});
+		document.getElementById('helpButton').addEventListener('click', function () { openGuide(true); });
+		document.getElementById('guideClose').addEventListener('click', function () {
+			openGuide(false);
+			page.call('guideSeen');
+		});
+		showVolume();
+		page.start(function (message) {
+			if (!message.state) return;
 			if (firstState) {
 				firstState = false;
 				if (!message.guideSeen) openGuide(true);
@@ -268,30 +257,10 @@ var casino = (function () {
 			onState(message.state);
 			if (typeof message.state.message === 'string') showNote(message.state.message);
 		});
-		document.getElementById('volumeButton').addEventListener('click', function () {
-			volume = VOLUME_ORDER[(VOLUME_ORDER.indexOf(volume) + 1) % VOLUME_ORDER.length];
-			showVolume();
-			play('click');
-			post({type: 'volume', volume: volume});
-		});
-		document.getElementById('helpButton').addEventListener('click', function () { openGuide(true); });
-		document.getElementById('guideClose').addEventListener('click', function () {
-			openGuide(false);
-			post({type: 'guideSeen'});
-		});
-		document.getElementById('closeButton').addEventListener('click', function () { post({type: 'close'}); });
-		document.addEventListener('focusin', function (event) {
-			if (isTextField(event.target)) post({type: 'typing', typing: true});
-		});
-		document.addEventListener('focusout', function (event) {
-			if (isTextField(event.target)) post({type: 'typing', typing: false});
-		});
-		showVolume();
-		post({type: 'ready'});
 	}
 
 	return {
-		post: post, list: list, formatted: formatted, openGuide: openGuide, showBanner: showBanner, hideBanner: hideBanner,
+		openGuide: openGuide, showBanner: showBanner, hideBanner: hideBanner,
 		play: play, start: start, CHIP_VALUES: CHIP_VALUES, shortValue: shortValue, chipElement: chipElement, chipsOf: chipsOf,
 		cardElement: cardElement, setCardFace: setCardFace
 	};

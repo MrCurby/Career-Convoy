@@ -49,14 +49,11 @@
 	}
 
 	function post(action, value, text) {
-		var message = {type: 'action', action: action};
-		if (value !== undefined && value !== null) message.value = value;
-		if (text !== undefined) message.text = text;
-		casino.post(message);
+		page.call('action', action, value, text);
 	}
 
 	function formatted(count) {
-		return casino.formatted(count);
+		return page.formatted(count);
 	}
 
 	//== The list of lobbies ===================================================
@@ -92,7 +89,7 @@
 	function drawList() {
 		var list = element('lobbyList');
 		list.innerHTML = '';
-		var lobbies = casino.list(state.lobbies);
+		var lobbies = page.list(state.lobbies);
 		if (!lobbies.length) list.innerHTML = '<div class="empty-list">No tables yet.<br>Open a new one.</div>';
 		lobbies.forEach(function (lobby) { list.appendChild(lobbyRow(lobby)); });
 		element('newButton').disabled = lobbies.length >= state.lobbiesMax;
@@ -174,7 +171,7 @@
 	function dealOrder(seats) {
 		var dealtTo = [];
 		seats.forEach(function (seat, position) {
-			if (casino.list(seat.cards).length || seat.hidden) dealtTo.push(position + 1);
+			if (page.list(seat.cards).length || seat.hidden) dealtTo.push(position + 1);
 		});
 		return dealtTo.sort(function (first, second) {
 			return (first - state.button - 1 + SEAT_COUNT) % SEAT_COUNT - (second - state.button - 1 + SEAT_COUNT) % SEAT_COUNT;
@@ -219,7 +216,7 @@
 		if (!handName) return;
 		var turn = Math.max(0, deal.order.indexOf(state.mySeat));
 		var liesAt = deal.startedAt + ((deal.order.length + turn) * DEAL_GAP + DEAL_TIME) * 1000;
-		casino.list(state.board).forEach(function (code) {
+		page.list(state.board).forEach(function (code) {
 			if (boardCameAt[code] !== undefined) liesAt = Math.max(liesAt, boardCameAt[code] + DEAL_TIME * 1000);
 		});
 		handName.style.animationDelay = (liesAt - performance.now()) / 1000 + HAND_NAME_PAUSE + 's';
@@ -227,7 +224,7 @@
 
 	// At a showdown the cards that won shine and the others fade.
 	function markWinning(card, code) {
-		var winning = casino.list(state.winningCards);
+		var winning = page.list(state.winningCards);
 		if (winning.length) card.classList.add(winning.indexOf(code) >= 0 ? 'best' : 'dim');
 		return card;
 	}
@@ -281,7 +278,7 @@
 		}
 		var hand = document.createElement('div');
 		hand.className = 'hand';
-		var holeCards = casino.list(seat.cards).map(function (code) { return markWinning(cardOf(code, true), code); });
+		var holeCards = page.list(seat.cards).map(function (code) { return markWinning(cardOf(code, true), code); });
 		if (seat.hidden) holeCards = [cardOf(null, false), cardOf(null, false)];
 		holeCards.forEach(function (card, round) {
 			dealCard(card, seatIndex, round);
@@ -345,7 +342,7 @@
 	}
 
 	function drawTable() {
-		var seats = casino.list(state.seats);
+		var seats = page.list(state.seats);
 		var layer = element('seats');
 		layer.innerHTML = '';
 		startDeal(seats);
@@ -361,7 +358,7 @@
 		if (state.button) layer.appendChild(markerElement('D', state.button, 'dealer-button'));
 		var board = element('board');
 		board.innerHTML = '';
-		var cards = casino.list(state.board);
+		var cards = page.list(state.board);
 		var now = performance.now();
 		var coming = 0; // the board's cards new with this state come one after the other
 		for (var slot = 0; slot < 5; slot++) {
@@ -437,7 +434,7 @@
 	//== Controls =============================================================
 
 	function myBet() {
-		var seat = state.mySeat && casino.list(state.seats)[state.mySeat - 1];
+		var seat = state.mySeat && page.list(state.seats)[state.mySeat - 1];
 		return (seat && seat.bet) || 0;
 	}
 
@@ -493,9 +490,9 @@
 		var lobby = state.lobby;
 		var running = lobby.mode === 'tournament' && lobby.running;
 		var seated = !!state.mySeat;
-		var mine = seated && casino.list(state.seats)[state.mySeat - 1];
+		var mine = seated && page.list(state.seats)[state.mySeat - 1];
 		var canPick = !!(mine && state.street && state.street !== 'over' && !state.away &&
-			casino.list(mine.cards).length && !mine.folded && !mine.allIn);
+			page.list(mine.cards).length && !mine.folded && !mine.allIn);
 		if (!canPick || preMoveHand !== state.handCount) preMove = null;
 		element('checkFoldButton').hidden = !canPick;
 		element('callAnyButton').hidden = !canPick;
@@ -508,7 +505,7 @@
 		element('standButton').hidden = !seated || running;
 		element('leaveButton').textContent = leaveAsked && performance.now() - leaveAsked < 3000 ? 'Really leave?' : 'Leave table';
 		var text = '';
-		var seats = casino.list(state.seats);
+		var seats = page.list(state.seats);
 		if (state.away) text = 'You sit out.';
 		else if (state.toAct && seats[state.toAct - 1]) text = seats[state.toAct - 1].name + ' is thinking\u2026';
 		else if (state.canRebuy) text = 'Out of chips.';

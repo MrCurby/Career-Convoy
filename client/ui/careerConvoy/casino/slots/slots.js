@@ -133,7 +133,7 @@
 		var bet = currentBet();
 		document.getElementById('payRows').innerHTML = machine.pays.map(function (win) {
 			return '<div class="pay-row">' + win.line.map(payCell).join('') +
-				'<div class="pay-amount">' + casino.formatted(win.pays * bet) + '</div></div>';
+				'<div class="pay-amount">' + page.formatted(win.pays * bet) + '</div></div>';
 		}).join('');
 	}
 
@@ -150,7 +150,7 @@
 	}
 
 	function showChips(count) {
-		document.getElementById('chips').textContent = casino.formatted(count);
+		document.getElementById('chips').textContent = page.formatted(count);
 	}
 
 	function updateControls() {
@@ -158,7 +158,7 @@
 		var chips = machine ? machine.chips : 0;
 		var running = spinning || waitingForSpin;
 		var auto = autoLeft > 0;
-		document.getElementById('bet').textContent = casino.formatted(currentBet());
+		document.getElementById('bet').textContent = page.formatted(currentBet());
 		document.getElementById('betDown').disabled = running || auto || betIndex <= 0;
 		document.getElementById('betUp').disabled = running || auto || betIndex >= bets.length - 1;
 		document.getElementById('spinButton').disabled = running || auto || !machine || currentBet() > chips;
@@ -183,7 +183,7 @@
 		document.getElementById('win').textContent = '0';
 		showChips(machine.chips - currentBet());
 		updateControls();
-		casino.post({type: 'bet', chips: currentBet()});
+		page.call('bet', currentBet());
 	}
 
 	function changeBet(step) {
@@ -198,13 +198,13 @@
 		var win = machine.win || 0;
 		var bet = machine.bet || 1;
 		showChips(machine.chips);
-		document.getElementById('win').textContent = casino.formatted(win);
+		document.getElementById('win').textContent = page.formatted(win);
 		if (win > 0) {
 			document.getElementById('payline').className = 'payline won';
 			markWinLine(machine.winLine);
 		}
-		if (win >= bet * 250) casino.showBanner('Jackpot! +' + casino.formatted(win));
-		else if (win >= bet * BANNER_WIN) casino.showBanner('Big win! +' + casino.formatted(win));
+		if (win >= bet * 250) casino.showBanner('Jackpot! +' + page.formatted(win));
+		else if (win >= bet * BANNER_WIN) casino.showBanner('Big win! +' + page.formatted(win));
 		if (win >= bet * BANNER_WIN) casino.play('bigWin');
 		else if (win > 0) casino.play('win');
 		if (autoLeft > 0) {

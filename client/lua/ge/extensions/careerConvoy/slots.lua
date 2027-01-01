@@ -4,7 +4,7 @@
 -- stand in front of a slot machine (casinoRoom.lua). The server spins and pays (its slots.lua);
 -- the machine it sends goes to the page (casinoGames.receive), and this file sends the bet of a
 -- spin to the server.
--- open(): step up to a machine; uiBet (a spin), uiClose: what the page asks for (via the menu window).
+-- open(): step up to a machine; uiBet (a spin): what the page asks for (casinoGames.lua).
 --
 -- Messages: the server's slots.lua.
 
@@ -30,11 +30,6 @@ function slots.uiBet(count)
 	if count and count >= 1 and count == math.floor(count) then
 		util.send("convoy_slotsSpin", { chips = count })
 	end
-end
-
---- From the page: step away.
-function slots.uiClose()
-	games().close(GAME)
 end
 
 --== Hooks =====================================================================

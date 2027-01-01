@@ -5,7 +5,7 @@
 -- (its blackjack.lua); the table it sends goes to the page (casinoGames.receive), and this file
 -- sends what the player clicks to the server. Closing the page gets you up: a round still going
 -- ends (stand).
--- open(): sit down; uiBet, uiAction, uiClose: what the page asks for (via the menu window).
+-- open(): sit down; uiBet, uiAction, uiClose: what the page asks for (casinoGames.lua).
 --
 -- Messages: the server's blackjack.lua.
 
@@ -44,7 +44,6 @@ end
 --- From the page: get up.
 function blackjack.uiClose()
 	util.send("convoy_blackjackClose", {})
-	games().close(GAME)
 end
 
 --== Hooks =====================================================================

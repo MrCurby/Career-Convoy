@@ -4,8 +4,8 @@
 -- sit on a stool at the roulette table (casinoRoom.lua). The server takes the bets of everyone at
 -- the table, spins and pays (its roulette.lua); the table it sends goes to the page
 -- (casinoGames.receive), and this file sends the player's bets to the server.
--- open(): sit down; uiBet, uiAction (clear, rebet), uiClose: what the page asks for (via the menu
--- window).
+-- open(): sit down; uiBet, uiAction (clear, rebet), uiClose: what the page asks for
+-- (casinoGames.lua).
 --
 -- Messages: the server's roulette.lua.
 
@@ -44,7 +44,6 @@ end
 --- From the page: get up (your bets stay on the table).
 function roulette.uiClose()
 	util.send("convoy_rouletteClose", {})
-	games().close(GAME)
 end
 
 --== Hooks =====================================================================

@@ -5,7 +5,7 @@
 -- The server runs every lobby, deals and checks every move (its poker.lua); what it sends goes to
 -- the page (casinoGames.receive), and this file sends what the player clicks to the server.
 -- Stepping away from the table (closing the page) leaves the lobby: your stack comes back as chips.
--- open(): step up to the table; uiAction, uiClose: what the page asks for (via the menu window).
+-- open(): step up to the table; uiAction, uiClose: what the page asks for (casinoGames.lua).
 --
 -- Messages: the server's poker.lua.
 
@@ -39,7 +39,7 @@ end
 --- (`value`: the bet to raise to), allIn.
 function poker.uiAction(action, value, text)
 	if action == "create" then
-		local settings = util.decode(util.decodedText(text))
+		local settings = util.decode(text)
 		if type(settings) == "table" then
 			util.send("convoy_pokerCreate", {
 				name = settings.name,
@@ -51,7 +51,7 @@ function poker.uiAction(action, value, text)
 			})
 		end
 	elseif action == "join" and tonumber(value) then
-		util.send("convoy_pokerJoin", { lobby = tonumber(value), password = util.decodedText(text) })
+		util.send("convoy_pokerJoin", { lobby = tonumber(value), password = text or "" })
 	elseif MESSAGES[action] then
 		util.send(MESSAGES[action], {})
 	elseif MOVES[action] then
@@ -62,7 +62,6 @@ end
 --- From the page: step away from the table.
 function poker.uiClose()
 	util.send("convoy_pokerClose", {})
-	games().close(GAME)
 end
 
 --== Hooks =====================================================================

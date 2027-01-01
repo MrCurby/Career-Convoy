@@ -52,19 +52,11 @@ local function sendDialog(message)
 	})
 end
 
--- The game draws its minimap over the UI, so it would cover the dialog.
-local function showMinimap(visible)
-	local minimapInfo = util.extension("ui_apps_minimap_additionalInfo")
-	if minimapInfo and minimapInfo.setVisible then
-		minimapInfo.setVisible(visible)
-	end
-end
-
 -- The save is chosen: {folder} of one that exists or {name} of a new one.
 local function choose(choice)
 	local onChosen = open.onChosen
 	open = nil
-	showMinimap(true)
+	util.showMinimap(true)
 	welcome().close(DIALOG)
 	onChosen(choice)
 end
@@ -169,7 +161,7 @@ function saveChoice.onUpdate()
 		return
 	end
 	if open.shown then
-		showMinimap(false) -- every frame: the minimap may load later
+		util.showMinimap(false) -- every frame: the minimap may load later
 		return
 	end
 	local now = os.clockhp()
@@ -185,7 +177,7 @@ end
 
 function saveChoice.onBeamMPServerLeave()
 	open = nil
-	showMinimap(true)
+	util.showMinimap(true)
 end
 
 function saveChoice.onExtensionLoaded()

@@ -40,7 +40,7 @@
 	var wheelDisc = document.getElementById('wheelDisc');
 	var ballTrack = document.getElementById('ballTrack');
 	var ball = document.getElementById('ball');
-	var formatted = casino.formatted;
+	var formatted = page.formatted;
 
 	var table = null; // the last state the server sent
 	var cell = 56; // px of one number on the board
@@ -426,9 +426,9 @@
 	}
 
 	function receive(state) {
-		state.history = casino.list(state.history);
-		state.bets = casino.list(state.bets);
-		state.players = casino.list(state.players);
+		state.history = page.list(state.history);
+		state.bets = page.list(state.bets);
+		state.players = page.list(state.players);
 		var before = table; // the state before this one (null: the page just opened)
 		table = state;
 		deadline = performance.now() + (state.secondsLeft || 0) * 1000;
@@ -473,7 +473,7 @@
 		var rackChip = document.querySelector('#chipRack .chip.selected');
 		if (!spot || !mayBet() || !rackChip || rackChip.disabled) return;
 		casino.play('chip');
-		casino.post({type: 'bet', chips: chipValue, spot: spot});
+		page.call('bet', chipValue, spot);
 	});
 
 	casino.CHIP_VALUES.forEach(function (value) {
@@ -489,11 +489,11 @@
 	});
 	document.getElementById('clearButton').addEventListener('click', function () {
 		casino.play('click');
-		casino.post({type: 'action', action: 'clear'});
+		page.call('action', 'clear');
 	});
 	document.getElementById('rebetButton').addEventListener('click', function () {
 		casino.play('chip');
-		casino.post({type: 'action', action: 'rebet'});
+		page.call('action', 'rebet');
 	});
 
 	setInterval(function () { if (table && table.phase === 'betting') showStatus(); }, 250);

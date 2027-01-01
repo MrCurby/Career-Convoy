@@ -1,0 +1,41 @@
+/* Career-Convoy :: the look every page over the screen shares (pages.lua): the bar on top (title, round
+   buttons, ✕) and the buttons. A page with colors of its own sets them again after this file. */
+:root {
+	--orange: #ff8018;
+	--night: #1e2028;
+	--bar: linear-gradient(#2b2e39, #20232c);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+	font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #fff; user-select: none;
+	background: var(--night);
+}
+button { font-family: inherit; }
+
+/*== The bar on top ==*/
+.bar {
+	display: flex; align-items: center; gap: 14px; padding: 8px 14px; flex-shrink: 0;
+	background: var(--bar); border-bottom: 3px solid var(--orange);
+}
+.title { font-size: 22px; font-weight: 700; }
+.round-button {
+	width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3);
+	background: rgba(255, 255, 255, 0.1); color: #fff; font-size: 17px; font-weight: 700; cursor: pointer;
+}
+.round-button:hover { background: rgba(255, 128, 24, 0.6); border-color: var(--orange); }
+.round-button svg { width: 18px; height: 18px; display: block; margin: auto; }
+
+/*== Buttons ==*/
+.button {
+	min-width: 92px; padding: 11px 18px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.25);
+	background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
+	letter-spacing: 0.5px;
+}
+.button:hover { background: rgba(255, 128, 24, 0.55); border-color: var(--orange); }
+.button.main { background: rgba(255, 128, 24, 0.8); border-color: var(--orange); }
+.button.main:hover { background: #ff9a40; }
+.button[disabled], .button[disabled]:hover {
+	opacity: 0.35; cursor: default; background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.25);
+}
