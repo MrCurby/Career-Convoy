@@ -25,8 +25,8 @@
 --                  Every later stop of the line can be served instead: the ones before are missed.
 --                  So is a stop you drove past (closer than PASS_NEAR m, then farther than PASS_FAR m);
 --                  only the last one can't be missed
---   the timetable  (busLines.lua) runs from leaving the first stop. A stop served at most LATE s after it
---                  is due is on time
+--   the timetable  (busLines.lua) runs from leaving the first stop. A stop served at most MAY_BE_LATE s
+--                  (less on lines of a higher tier) after it is due is on time
 --   the end        at the last stop everyone gets off, then it is handed over (jobs.handOver): the share
 --                  of the stops served x what the ride left of the pay (rideRating.lua: jolts, speeding,
 --                  damage, a reset with people on board). On top TIPS for 5 or 4 stars, PUNCTUAL_TIP x the
@@ -60,7 +60,7 @@ local TIPS = { [5] = 0.05, [4] = 0.025 } -- by stars, as a share of the pay
 local PUNCTUAL_TIP = 0.1 -- share of the pay for every stop on time
 local PERFECT_TIP = 0.05 -- share of the pay for every stop being perfect
 local OWN_BUS_TIP = 0.05 -- share of the pay
-local LATE = 30 -- s after a stop is due that still count as on time
+local MAY_BE_LATE = { 30, 25, 20, 15 } -- s after a stop is due that still count as on time, by the line's tier
 local MARKER_COLOR = { 0.3, 0.75, 1 }
 
 busJobs.id = "bus"
@@ -185,7 +185,8 @@ end
 
 -- How long you still are on time for the next stop (s, below 0: late).
 local function timeLeft(activeJob)
-	return activeJob.line.timetable[activeJob.nextStop] - activeJob.sinceStart + LATE
+	local line = activeJob.line
+	return line.timetable[activeJob.nextStop] + MAY_BE_LATE[line.tier] - activeJob.sinceStart
 end
 
 -- Whether you are on time at the next stop: settled once people get off and on.

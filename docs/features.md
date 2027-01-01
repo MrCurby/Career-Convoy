@@ -360,7 +360,7 @@ Good to know:
 - **Seats:** up to 12 people sit in the loaner; the others on board are only counted. In a bus of your own they take the seats with a *Seat Occupant* (vehicle configuration).
 - **Missed stops** cost their share of the pay. Drive past one and the route goes on to the next. The last stop is a must.
 - **Drive gently:** jolts, speeding, damage and a reset (**R**) cost pay and stars like on a [taxi ride](#taxi-jobs), at most half.
-- **Timetable:** it runs from leaving the first stop; the bus bar and the Jobs app show the time you have left. Up to 30 seconds late is still on time.
+- **Timetable:** it runs from leaving the first stop; the bus bar and the Jobs app show the time you have left. A little late is still on time: 30 seconds on the easiest lines (from level 1), 25 from level 3, 20 from level 5 and 15 from level 8.
 - **Perfect stop:** open the doors with the bus right in the middle of the bay (*Perfect spot* in the bus bar).
 - **Bonus:** 5 % for 5 stars, 2.5 % for 4, up to 10 % for stops on time, up to 5 % for perfect stops, and 5 % with your own bus.
 - **Levels:** same rules as [towing](#levels). The longer the line, the higher the level. West Coast USA:
