@@ -2,7 +2,7 @@
 --
 -- They are the game's seat occupants (gameplay_seatOccupants: a figure of PERSON_WEIGHT kg that shows
 -- and hides on a seat made for one). A vehicle without such seats (older or mod vehicles) has none to
--- take: whoever rides in it is not seen.
+-- take: whoever rides in it is not seen. They wear one of CLOTHES_COLORS: see setDown.
 --   usableIn(id)        the seats of vehicle `id` passengers can take: two lists of seat ids, the rear and
 --                       the front ones, each in the game's order (by name). Not the driver's, none that
 --                       someone else sits on. nil: the game can't tell
@@ -21,6 +21,19 @@ local util
 
 local PERSON_WEIGHT = 89 -- kg (the game's own default for a seat occupant)
 local SHARE_EVERY = 1 -- s
+-- red, green and blue (0..255): blue, gray, brown, olive, wine, green, beige, teal, black
+local CLOTHES_COLORS = {
+	{ 38, 52, 84 },
+	{ 92, 94, 98 },
+	{ 92, 68, 48 },
+	{ 84, 88, 54 },
+	{ 96, 38, 46 },
+	{ 44, 74, 58 },
+	{ 150, 136, 112 },
+	{ 42, 84, 92 },
+	{ 40, 40, 44 },
+}
+local GAME_COLOR_LOWEST, GAME_COLOR_HIGHEST = 64, 240 -- what the game picks each part of a color from
 
 local taken = {} -- vehicle id -> {seat id -> true}: the people put there, also in other players' vehicles
 local reported = {} -- player id -> {server vehicle id -> list of seat ids}: what the other players sent
@@ -74,6 +87,25 @@ function seats.usableIn(id)
 	return rear, front
 end
 
+-- A person sits down on a seat; returns whether it worked. The game gives everyone a random, garish
+-- color and has no setting for it: while it seats this one, its random numbers for the color are those
+-- of our clothes. Should the game pick colors another way one day, they are garish again.
+local function setDown(seatOccupants, id, seatId)
+	local color = CLOTHES_COLORS[math.random(#CLOTHES_COLORS)]
+	local gameRandom, part = math.random, 0
+	math.random = function(...)
+		local lowest, highest = ...
+		if part < #color and lowest == GAME_COLOR_LOWEST and highest == GAME_COLOR_HIGHEST then
+			part = part + 1
+			return color[part]
+		end
+		return gameRandom(...)
+	end
+	local ok, seated = pcall(seatOccupants.setDummyOccupant, id, seatId, PERSON_WEIGHT)
+	math.random = gameRandom
+	return ok and seated == true
+end
+
 function seats.take(id, seatIds)
 	local wanted, sitting = {}, {}
 	for _, seatId in ipairs(seatIds) do
@@ -89,8 +121,7 @@ function seats.take(id, seatIds)
 				pcall(seatOccupants.clearDummyOccupant, id, seatId)
 			end
 		elseif wanted[seatId] and not seat.occupied then
-			local ok, seated = pcall(seatOccupants.setDummyOccupant, id, seatId, PERSON_WEIGHT)
-			sitting[seatId] = ok and seated == true or nil
+			sitting[seatId] = setDown(seatOccupants, id, seatId) or nil
 		end
 	end
 	taken[id] = next(sitting) and sitting or nil
