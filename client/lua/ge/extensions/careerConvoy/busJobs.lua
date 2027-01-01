@@ -13,7 +13,7 @@
 --   the stops      the route leads from stop to stop. In the bay (busLines.isAtStop), standing still
 --                  with the doors open (a bus without doors: standing still): people get off and on,
 --                  BOARD_BASE s + BOARD_PER_PERSON s each, at most BOARD_MAX. Those who wait stand at the
---                  next stop (figures.lua); on board they are only a number.
+--                  next stop (figures.lua) and go one by one; on board they are only a number.
 --                  Every later stop of the line can be served instead: the ones before are missed.
 --                  So is a stop you drove past (closer than PASS_NEAR m, then farther than PASS_FAR m);
 --                  only the last one can't be missed
@@ -133,17 +133,21 @@ local function spawnLoaner(activeJob)
 	activeJob.busPosition = util.plainVector(bus:getPosition())
 end
 
--- Stop `index` is the next one (after the last: none is left): the people waiting there appear.
-local function headFor(activeJob, index)
-	local stops = activeJob.line.stops
-	local stop = stops[index]
+-- The people waiting at the next stop stand there.
+local function showWaiting(activeJob)
 	figures.remove(activeJob.figures)
-	activeJob.nextStop, activeJob.wasNear, activeJob.figures = index, false, nil
-	activeJob.waiting = index < #stops and math.random(1, WAITING_MAX) or 0
+	activeJob.figures = nil
 	if activeJob.waiting > 0 then
-		local place = busLines.waitingPlace(stop)
+		local place = busLines.waitingPlace(activeJob.line.stops[activeJob.nextStop])
 		activeJob.figures = figures.place(place.position, place.face, activeJob.waiting)
 	end
+end
+
+-- Stop `index` is the next one (after the last: none is left).
+local function headFor(activeJob, index)
+	activeJob.nextStop, activeJob.wasNear = index, false
+	activeJob.waiting = index < #activeJob.line.stops and math.random(1, WAITING_MAX) or 0
+	showWaiting(activeJob)
 end
 
 -- You sit in the bus: the line begins.
@@ -185,7 +189,29 @@ local function beginBoarding(activeJob, index)
 		getOff = math.random(0, math.floor(activeJob.aboard * GET_OFF_MAX))
 	end
 	local seconds = math.min(BOARD_MAX, BOARD_BASE + BOARD_PER_PERSON * (getOff + getOn))
-	activeJob.boarding = { getOff = getOff, getOn = getOn, left = seconds, onTime = dueIn(activeJob) >= -LATE }
+	activeJob.boarding = {
+		getOff = getOff,
+		getOn = getOn,
+		seconds = seconds,
+		left = seconds,
+		onTime = dueIn(activeJob) >= -LATE,
+	}
+	util.log("I", "jobs", string.format("stop %d: %d off, %d on", index, getOff, getOn))
+end
+
+-- The bus drove off before everyone was on: they wait again.
+local function stopBoarding(activeJob)
+	activeJob.boarding = nil
+	showWaiting(activeJob)
+end
+
+-- Once per line: the bus stands at a stop with its doors closed.
+local function remindOfDoors(activeJob)
+	if not activeJob.reminded then
+		activeJob.reminded = true
+		util.log("I", "jobs", "stop " .. activeJob.atStop .. ": doors closed")
+		util.toast("info", "Open the doors: key O", 5)
+	end
 end
 
 -- The share of the pay earned so far: what the ride left of it, less the stops missed.
@@ -323,19 +349,28 @@ function busJobs.step(activeJob, seconds)
 	local position = middleOf(bus)
 	activeJob.busPosition, activeJob.atStop = position, stopAt(activeJob, position)
 	if not activeJob.atStop then
-		activeJob.boarding = nil
+		if activeJob.boarding then
+			stopBoarding(activeJob)
+		end
 		watchPassing(activeJob, position)
 		return
 	end
-	if util.speedOf(bus) > STOP_SPEED or not doorsOpen(bus) then
+	if util.speedOf(bus) > STOP_SPEED then
+		return
+	end
+	if not doorsOpen(bus) then
+		remindOfDoors(activeJob)
 		return
 	end
 	if not activeJob.boarding then
 		beginBoarding(activeJob, activeJob.atStop)
 	end
-	activeJob.boarding.left = activeJob.boarding.left - seconds
-	if activeJob.boarding.left <= 0 then
+	local boarding = activeJob.boarding
+	boarding.left = boarding.left - seconds
+	if boarding.left <= 0 then
 		finishBoarding(activeJob)
+	elseif activeJob.figures then
+		figures.keep(activeJob.figures, math.ceil(boarding.getOn * boarding.left / boarding.seconds))
 	end
 end
 

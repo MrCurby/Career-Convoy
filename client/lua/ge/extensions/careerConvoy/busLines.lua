@@ -28,11 +28,10 @@ local util, jobs
 local LEGS_PER_FRAME = 1 -- ways from stop to stop worked out per frame (each searches the roads)
 local TIER_LENGTHS = { 2000, 2500, 4000 } -- m: a line shorter than this is tier 1, 2, 3; else tier 4
 local BAY_MARGIN = 1 -- m the middle of the bus may be outside the stop's bay
-local BAY_HEIGHT = 8 -- m above or below the bay's middle
+local BAY_HEIGHT = 8 -- m above or below the ground of the bay
 local TIMETABLE_SPEED = 30 / 3.6 -- m/s the timetable drives from stop to stop
 local TIMETABLE_STOP = 20 -- s it stays at each stop
 local KERB_GAP = 1 -- m from the edge of the bay to the people waiting
-local KERB_ABOVE, KERB_BELOW = 2, 3 -- m above and below the bay's middle the ground is looked for there
 local DEFAULT_BUS = { model = "citybus", config = "base" }
 
 local mapOfLines = nil -- the map `lines` are of
@@ -42,8 +41,9 @@ local legsToDo = {} -- ways not worked out yet: {line, index}
 
 --== Reading the lines ===========================================================
 
--- A stop from the game's entry {trigger, name, position, rotation, size} (lists of numbers). axes: the
--- bay's two directions on the ground (length 1) with half its size that way.
+-- A stop from the game's entry {trigger, name, position, rotation, size} (lists of numbers). position: on
+-- the ground (the game's is the middle of a box some 12 m high). axes: the bay's two directions on the
+-- ground (length 1) with half its size that way.
 local function stopOf(entry)
 	local position, size = entry[3], entry[5]
 	local rotation = quat(entry[4][1], entry[4][2], entry[4][3], entry[4][4])
@@ -51,9 +51,10 @@ local function stopOf(entry)
 		local turned = rotation * direction
 		return { x = turned.x, y = turned.y, half = length / 2 }
 	end
+	local middle = { x = position[1], y = position[2], z = position[3] }
 	return {
 		name = util.translate(entry[2]) or tostring(entry[2] or "Bus stop"),
-		position = { x = position[1], y = position[2], z = position[3] },
+		position = { x = middle.x, y = middle.y, z = util.groundHeight(middle, 0, size[3]) or middle.z },
 		axes = { axis(vec3(1, 0, 0), size[1]), axis(vec3(0, 1, 0), size[2]) },
 	}
 end
@@ -229,7 +230,6 @@ function busLines.waitingPlace(stop)
 	local side = towardsRoad > 0 and -1 or 1
 	local out = side * (across.half + KERB_GAP)
 	local place = { x = position.x + across.x * out, y = position.y + across.y * out, z = position.z }
-	place.z = util.groundHeight(place, KERB_ABOVE, KERB_BELOW) or place.z
 	return { position = place, face = { x = -side * across.x, y = -side * across.y } }
 end
 
