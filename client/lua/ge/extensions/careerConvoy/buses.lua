@@ -1,0 +1,97 @@
+-- Career-Convoy :: buses: what a bus can do, for the bus jobs: its doors, kneeling, where people get in
+--
+-- The doors and kneeling are the game's own (the "bus" controller of its city bus); their state comes
+-- from the vehicle with core_vehicleBridge.
+--   watch(bus)                 reads doors and kneeling from now on (again for the same bus: nothing to do)
+--   doorsOpen(bus)             true or false; nil: it has no doors to open, or is not watched yet
+--   isKneeling(bus)            the same for kneeling
+--   toggleDoors(bus), toggleKneel(bus)
+--                              like the game's keys; the bus refuses while it rolls
+--   middleOf(bus)              the middle of it {x, y, z}
+--   doorPlaces(bus, position)  the ground at its doors on the side of `position`: {front, rear} (each
+--                              {x, y, z}) and two ways {x, y} of length 1: out (away from the bus) and back
+--                              (towards its rear end)
+
+local buses = {}
+
+local util
+
+local WATCHED = { "dooropen", "kneel" } -- the vehicle's electrics values, 0 or 1
+local FRONT_DOOR = 1 -- m from the front end to the middle of the front door
+local REAR_DOOR = 1 -- m from the middle of the bus back to the middle of the rear door
+local GROUND_BELOW = 4 -- m below the middle of the bus the ground is looked for
+
+function buses.watch(bus)
+	for _, value in ipairs(WATCHED) do
+		core_vehicleBridge.registerValueChangeNotification(bus, value)
+	end
+end
+
+-- A watched value of it as true or false; nil: not known.
+local function isOn(bus, value)
+	local state = core_vehicleBridge.getCachedVehicleData(bus:getID(), value)
+	if state == nil then
+		return nil
+	end
+	return state == 1
+end
+
+function buses.doorsOpen(bus)
+	return isOn(bus, "dooropen")
+end
+
+function buses.isKneeling(bus)
+	return isOn(bus, "kneel")
+end
+
+local function control(bus, command)
+	bus:queueLuaCommand("controller.getControllerSafe('bus')." .. command .. "()")
+end
+
+function buses.toggleDoors(bus)
+	control(bus, "toggleDoors")
+end
+
+function buses.toggleKneel(bus)
+	control(bus, "toggleKneel")
+end
+
+function buses.middleOf(bus)
+	return util.plainVector(bus:getSpawnWorldOOBB():getCenter())
+end
+
+function buses.doorPlaces(bus, position)
+	local middle, forward = buses.middleOf(bus), util.plainVector(bus:getDirectionVector())
+	local half = bus:getSpawnWorldOOBB():getHalfExtents()
+	local out = { x = forward.y, y = -forward.x } -- to its right
+	if (position.x - middle.x) * out.x + (position.y - middle.y) * out.y < 0 then
+		out = { x = -out.x, y = -out.y }
+	end
+	local function doorAt(ahead)
+		local place = {
+			x = middle.x + forward.x * ahead + out.x * half.x,
+			y = middle.y + forward.y * ahead + out.y * half.x,
+			z = middle.z,
+		}
+		place.z = util.groundHeight(place, 0, GROUND_BELOW) or position.z
+		return place
+	end
+	return {
+		front = doorAt(half.y - FRONT_DOOR),
+		rear = doorAt(-REAR_DOOR),
+		out = out,
+		back = { x = -forward.x, y = -forward.y },
+	}
+end
+
+--== Hooks =====================================================================
+
+function buses.onExtensionLoaded()
+	util = extensions.careerConvoy_util
+end
+
+buses.onInit = function()
+	setExtensionUnloadMode(buses, "manual")
+end
+
+return buses

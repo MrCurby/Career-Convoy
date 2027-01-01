@@ -340,7 +340,7 @@ Drive the bus lines of the map from the first stop to the last. Every line can b
 
 1. **Pick a line:** phone (**F4**) → **Jobs** → **Bus** → **Line map**. The map from above shows every line in its color, grey if it needs a higher level or someone drives it. The other drivers' buses move along on it. Click a line, on the map or in the list, for its stops with the timetable, length, pay and XP; **Other direction** turns it around. Drag the map, zoom with the mouse wheel. **Start line** makes it yours. The lines are also listed in the phone, each direction on its own.
 2. **Get your bus:** a loaner waits at the line's start; the route leads there. Sitting in a bus of your own when you pick the line? Then you drive that one.
-3. **Drive from stop to stop:** people wait at the next stop. Stop in the blue ring and open the doors (key **O**); they only get on with the doors open. They get off and on one by one, the ring counts down. Close the doors, go on to the next stop.
+3. **Drive from stop to stop:** people wait at the next stop. Stop in the blue ring and open the doors (key **O**). People get off at the rear door, then those who wait walk to the front door and get on. With the doors closed they stand still. Once everyone is through, close the doors and go on to the next stop.
 4. **Last stop:** everyone gets off and you get paid. Leave the loaner; after a minute you're put out of it.
 5. **Return trip:** the phone rings with the other direction of the line. **Accept** and drive back with the same bus.
 

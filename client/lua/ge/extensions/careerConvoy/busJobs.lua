@@ -11,9 +11,11 @@
 --                  limit (MaxCars). After the job it goes as soon as you got out; after RETURN_AFTER s
 --                  you are put out of it. Another line picked while you still sit in it: you keep it
 --   the stops      the route leads from stop to stop. In the bay (busLines.isAtStop), standing still
---                  with the doors open (a bus without doors: standing still): people get off and on,
---                  BOARD_BASE s + BOARD_PER_PERSON s each, at most BOARD_MAX. Those who wait stand at the
---                  next stop (figures.lua) and go one by one; on board they are only a number.
+--                  with the doors open (a bus without doors: standing still): first people get off at the
+--                  rear door, then those who wait at the stop get on at the front door, one every
+--                  PERSON_EVERY s (many: all within BOARD_MAX s). They are figures that walk
+--                  (figures.lua); on board they are only a number. Doors closed or the bus rolling:
+--                  they stand still. The stop is served once the last one is through the door
 --                  Every later stop of the line can be served instead: the ones before are missed.
 --                  So is a stop you drove past (closer than PASS_NEAR m, then farther than PASS_FAR m);
 --                  only the last one can't be missed
@@ -28,7 +30,7 @@
 
 local busJobs = {}
 
-local util, jobs, rideRating, figures, busLines
+local util, jobs, rideRating, figures, buses, busLines
 
 local PAY_BASE, PAY_PER_KM, PAY_PER_STOP = 100, 80, 40
 local SPAWN_RANGE = 250 -- m from the line's start: the loaner is put there
@@ -36,7 +38,8 @@ local RETURN_AFTER = 60 -- s after the job you may stay in the loaner
 local RETURN_CHECK = 1 -- s between two looks whether the loaner can go
 local STOP_SPEED = 0.5 -- m/s: slower counts as standing still
 local STOP_RADIUS = 6 -- m: the ring of light that shows the stop
-local BOARD_BASE, BOARD_PER_PERSON, BOARD_MAX = 2, 0.7, 10 -- s
+local PERSON_EVERY, BOARD_MAX = 0.8, 10 -- s
+local EXIT_OUT, EXIT_BACK = 3, 4 -- m from the rear door people walk away: out from the bus, back at most
 local WAITING_MAX = 6 -- people waiting at a stop at most
 local GET_OFF_MAX = 0.5 -- share of the people on board that get off at a stop at most
 local PASS_NEAR, PASS_FAR = 30, 100 -- m
@@ -94,17 +97,6 @@ end
 
 --== The bus =======================================================================
 
--- The middle of a vehicle {x, y, z}.
-local function middleOf(vehicle)
-	return util.plainVector(vehicle:getSpawnWorldOOBB():getCenter())
-end
-
--- Whether its doors are open; a bus without door sensors: always.
-local function doorsOpen(bus)
-	local open = core_vehicleBridge.getCachedVehicleData(bus:getID(), "dooropen")
-	return open == nil or open == 1
-end
-
 local function removeLoaner(id)
 	local bus = be:getObjectByID(id)
 	if bus then
@@ -143,10 +135,15 @@ local function showWaiting(activeJob)
 	end
 end
 
--- Stop `index` is the next one (after the last: none is left).
+-- Stop `index` is the next one (after the last: none is left). Some get off there, at the last one all.
 local function headFor(activeJob, index)
+	local isOnTheWay = index < #activeJob.line.stops
 	activeJob.nextStop, activeJob.wasNear = index, false
-	activeJob.waiting = index < #activeJob.line.stops and math.random(1, WAITING_MAX) or 0
+	activeJob.waiting = isOnTheWay and math.random(1, WAITING_MAX) or 0
+	activeJob.gettingOff = activeJob.aboard
+	if isOnTheWay then
+		activeJob.gettingOff = math.random(0, math.floor(activeJob.aboard * GET_OFF_MAX))
+	end
 	showWaiting(activeJob)
 end
 
@@ -154,9 +151,9 @@ end
 local function beginLine(activeJob, bus)
 	activeJob.phase = "drive"
 	activeJob.busId = bus:getID()
-	activeJob.busPosition = middleOf(bus)
+	activeJob.busPosition = buses.middleOf(bus)
 	activeJob.rating = rideRating.begin(activeJob.busId)
-	core_vehicleBridge.registerValueChangeNotification(bus, "dooropen")
+	buses.watch(bus)
 	busLines.showOn(bus, activeJob.line)
 	headFor(activeJob, 1)
 	util.toast("info", "First stop: " .. activeJob.line.stops[1].name, 5)
@@ -184,25 +181,69 @@ local function beginBoarding(activeJob, index)
 	if index ~= activeJob.nextStop then
 		headFor(activeJob, index)
 	end
-	local getOff, getOn = activeJob.aboard, activeJob.waiting
-	if index < #activeJob.line.stops then
-		getOff = math.random(0, math.floor(activeJob.aboard * GET_OFF_MAX))
-	end
-	local seconds = math.min(BOARD_MAX, BOARD_BASE + BOARD_PER_PERSON * (getOff + getOn))
+	local people = activeJob.gettingOff + activeJob.waiting
 	activeJob.boarding = {
-		getOff = getOff,
-		getOn = getOn,
-		seconds = seconds,
-		left = seconds,
+		every = math.min(PERSON_EVERY, BOARD_MAX / math.max(1, people)), -- s between two people
+		untilNext = 0, -- s
+		gettingOn = {}, -- the figures on their way to the door
 		onTime = dueIn(activeJob) >= -LATE,
 	}
-	util.log("I", "jobs", string.format("stop %d: %d off, %d on", index, getOff, getOn))
+	util.log("I", "jobs", string.format("stop %d: %d off, %d on", index, activeJob.gettingOff, activeJob.waiting))
 end
 
--- The bus drove off before everyone was on: they wait again.
-local function stopBoarding(activeJob)
-	activeJob.boarding = nil
-	showWaiting(activeJob)
+-- No more boarding at this stop: who was still walking to the door is gone.
+local function endBoarding(activeJob)
+	if activeJob.boarding then
+		figures.remove(activeJob.boarding.gettingOn)
+		activeJob.boarding = nil
+	end
+end
+
+local function getOn(activeJob)
+	activeJob.waiting, activeJob.aboard = activeJob.waiting - 1, activeJob.aboard + 1
+end
+
+-- The next one gets off at the rear door or, once all are off, walks to the front door to get on.
+local function sendNextPerson(activeJob, bus)
+	local place = busLines.waitingPlace(activeJob.line.stops[activeJob.nextStop])
+	local doors = buses.doorPlaces(bus, place.position)
+	if activeJob.gettingOff > 0 then
+		activeJob.gettingOff, activeJob.aboard = activeJob.gettingOff - 1, activeJob.aboard - 1
+		local leaving, distanceBack = figures.place(doors.rear, doors.out, 1)[1], math.random() * EXIT_BACK
+		if leaving then
+			figures.walk(leaving, {
+				x = doors.rear.x + doors.out.x * EXIT_OUT + doors.back.x * distanceBack,
+				y = doors.rear.y + doors.out.y * EXIT_OUT + doors.back.y * distanceBack,
+				z = doors.rear.z,
+			})
+		end
+		return
+	end
+	local boarding = activeJob.boarding
+	local person = figures.takeNearest(activeJob.figures or {}, doors.front)
+	if person then
+		figures.walk(person, doors.front)
+		table.insert(boarding.gettingOn, person)
+	elseif activeJob.waiting > #boarding.gettingOn then
+		getOn(activeJob) -- without a figure (it could not be placed)
+	end
+end
+
+-- People get off and on for `seconds`. Returns whether the last one is through the door.
+local function stepBoarding(activeJob, bus, seconds)
+	local boarding = activeJob.boarding
+	for index = #boarding.gettingOn, 1, -1 do
+		if boarding.gettingOn[index].arrived then
+			table.remove(boarding.gettingOn, index)
+			getOn(activeJob)
+		end
+	end
+	boarding.untilNext = boarding.untilNext - seconds
+	while boarding.untilNext <= 0 do
+		boarding.untilNext = boarding.untilNext + boarding.every
+		sendNextPerson(activeJob, bus)
+	end
+	return activeJob.gettingOff == 0 and activeJob.waiting == 0
 end
 
 -- Once per line: the bus stands at a stop with its doors closed.
@@ -242,11 +283,10 @@ end
 
 -- Everyone is off and on: on to the next stop, or the line is done.
 local function finishBoarding(activeJob)
-	local boarding = activeJob.boarding
-	activeJob.aboard = activeJob.aboard - boarding.getOff + boarding.getOn
 	activeJob.served = activeJob.served + 1
-	activeJob.onTime = activeJob.onTime + (boarding.onTime and 1 or 0)
-	activeJob.boarding = nil
+	activeJob.onTime = activeJob.onTime + (activeJob.boarding.onTime and 1 or 0)
+	endBoarding(activeJob)
+	activeJob.atStop = nil
 	headFor(activeJob, activeJob.nextStop + 1)
 	local nextStop = activeJob.line.stops[activeJob.nextStop]
 	if nextStop then
@@ -346,31 +386,33 @@ function busJobs.step(activeJob, seconds)
 	if activeJob.nextStop > 1 then
 		activeJob.sinceStart = activeJob.sinceStart + seconds
 	end
-	local position = middleOf(bus)
+	local position = buses.middleOf(bus)
 	activeJob.busPosition, activeJob.atStop = position, stopAt(activeJob, position)
+	activeJob.doorsOpen = buses.doorsOpen(bus)
 	if not activeJob.atStop then
 		if activeJob.boarding then
-			stopBoarding(activeJob)
+			endBoarding(activeJob)
+			showWaiting(activeJob) -- who is not on board waits again
 		end
 		watchPassing(activeJob, position)
 		return
 	end
-	if util.speedOf(bus) > STOP_SPEED then
-		return
+	local isStanding = util.speedOf(bus) <= STOP_SPEED
+	local canBoard = isStanding and activeJob.doorsOpen ~= false
+	for _, person in ipairs(activeJob.boarding and activeJob.boarding.gettingOn or {}) do
+		person.waits = not canBoard
 	end
-	if not doorsOpen(bus) then
+	if isStanding and not canBoard then
 		remindOfDoors(activeJob)
+	end
+	if not canBoard then
 		return
 	end
 	if not activeJob.boarding then
 		beginBoarding(activeJob, activeJob.atStop)
 	end
-	local boarding = activeJob.boarding
-	boarding.left = boarding.left - seconds
-	if boarding.left <= 0 then
+	if stepBoarding(activeJob, bus, seconds) then
 		finishBoarding(activeJob)
-	elseif activeJob.figures then
-		figures.keep(activeJob.figures, math.ceil(boarding.getOn * boarding.left / boarding.seconds))
 	end
 end
 
@@ -386,12 +428,15 @@ end
 
 -- What to do now, in the bus: text (Jobs app) and short (the job strip).
 local function drivingTexts(activeJob)
-	local boarding = activeJob.boarding
-	if boarding then
-		local people = string.format("%d off, %d on – wait", boarding.getOff, boarding.getOn)
+	if activeJob.atStop and activeJob.doorsOpen == false then
+		return "Stop and open the doors", "Open the doors"
+	elseif activeJob.boarding then
+		local people = string.format("%d off, %d on – wait", activeJob.gettingOff, activeJob.waiting)
 		return people, people
 	elseif activeJob.atStop then
-		return "Stop and open the doors", "Open the doors"
+		return "Stop the bus", "Stop the bus"
+	elseif activeJob.doorsOpen then
+		return "Close the doors", "Close the doors"
 	end
 	local name = activeJob.line.stops[activeJob.nextStop].name
 	return "to " .. name, "Drive to " .. name
@@ -423,12 +468,13 @@ function busJobs.status(activeJob)
 		status.target, status.from = stop.position, activeJob.busPosition
 		status.inZone = activeJob.boarding ~= nil
 		status.text, status.short = drivingTexts(activeJob)
-		status.hint = activeJob.atStop and "Doors: key O" or rideText(activeJob)
+		status.hint = (activeJob.atStop or activeJob.doorsOpen) and "Doors: key O" or rideText(activeJob)
 	end
 	return status
 end
 
 function busJobs.stop(activeJob)
+	endBoarding(activeJob)
 	figures.remove(activeJob.figures)
 	if activeJob.loaner then
 		returning = { id = activeJob.busId, left = RETURN_AFTER }
@@ -452,8 +498,7 @@ function busJobs.draw(activeJob)
 	end
 	local stop = activeJob.line.stops[activeJob.nextStop]
 	if stop then
-		local waitLeft = activeJob.boarding and activeJob.boarding.left
-		jobs.drawDropOff(stop.position, STOP_RADIUS, stop.name, waitLeft, "Stop")
+		jobs.drawDropOff(stop.position, STOP_RADIUS, stop.name, activeJob.boarding ~= nil, "Stop")
 	end
 end
 
@@ -499,6 +544,7 @@ function busJobs.onExtensionLoaded()
 	jobs = extensions.careerConvoy_jobs
 	rideRating = extensions.careerConvoy_rideRating
 	figures = extensions.careerConvoy_figures
+	buses = extensions.careerConvoy_buses
 	busLines = extensions.careerConvoy_busLines
 	jobs.registerType(busJobs)
 end
