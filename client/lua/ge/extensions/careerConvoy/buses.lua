@@ -13,7 +13,8 @@
 --                              (towards its rear end)
 --   loanerOptions(model, config)
 --                              options for core_vehicles.spawnNewVehicle: this bus with places for people on
---                              its PASSENGER_SEATS (seats.lua; the game's buses come with only a few)
+--                              its PASSENGER_SEATS (seats.lua; the game's buses come with only a few) and
+--                              the screens that show the next stops (STOP_SCREENS)
 
 local buses = {}
 
@@ -27,6 +28,8 @@ local GROUND_BELOW = 4 -- m below the middle of the bus the ground is looked for
 local PASSENGER_SEATS = {
 	citybus = { "1LB", "1RA", "2LW", "2RA", "3RW", "4LA", "4RW", "5LB", "6LW", "7RB", "8RW", "8C" },
 }
+-- by model: the part with the screens, its slot has the same name
+local STOP_SCREENS = { citybus = "citybus_intdisplays" }
 
 function buses.watch(bus)
 	for _, value in ipairs(WATCHED) do
@@ -99,6 +102,10 @@ function buses.loanerOptions(model, config)
 	end
 	for _, seatId in ipairs(seatIds) do
 		setup.parts["seat_occupant_" .. seatId] = "occupant_generic"
+	end
+	local screens = STOP_SCREENS[model]
+	if screens then
+		setup.parts[screens] = screens
 	end
 	-- the game finds the paints of a setup only by its name
 	local modelInfo = util.modelInfo(model)

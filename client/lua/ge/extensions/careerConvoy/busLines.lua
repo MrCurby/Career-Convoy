@@ -13,7 +13,8 @@
 --                    drive until its middle is in the middle of the bay (m along the bay; below 0: back)
 --   waitingPlace(stop)        where people wait: {position, face (x, y: towards the road)}
 --   besideStart(line)         a place beside the bus at the line's start, away from the road: {x, y, z}
---   showOn(bus, line)         the line and its stops on the signs of a bus
+--   showOn(busId, line)       the line and its stops on the signs of a bus
+--   showPassed(busId, line, index)  stop `index` is done: the screens in the bus go on to the one after it
 -- line = {pick ("line5a": the id of its job), number ("5"), destination (its sign, "Star Diner"),
 --         color ("#3b9c00"), stops = {{name, position, axes}, ...}, legs = {{length (m), points}, ...}
 --         (the way by road from each stop to the next one), length (m), timetable = {s after leaving
@@ -264,8 +265,18 @@ function busLines.besideStart(line)
 	}
 end
 
-function busLines.showOn(bus, line)
-	core_busRouteManager.setLine(bus:getID(), line.route.routeID, line.route.variance)
+function busLines.showOn(busId, line)
+	core_busRouteManager.setLine(busId, line.route.routeID, line.route.variance)
+end
+
+-- As if the bus left the stop's trigger: the game itself only notices a bus that is in the bay as a whole.
+function busLines.showPassed(busId, line, index)
+	core_busRouteManager.onBeamNGTrigger({
+		type = "busstop",
+		event = "exit",
+		triggerName = line.route.tasklist[index][1],
+		subjectID = busId,
+	})
 end
 
 --== Hooks =====================================================================

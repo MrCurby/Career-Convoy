@@ -26,6 +26,7 @@
 --                  Every later stop of the line can be served instead: the ones before are missed.
 --                  So is a stop you drove past (closer than PASS_NEAR m, then farther than PASS_FAR m);
 --                  only the last one can't be missed
+--                  The screens in the bus show the same next stops as the bus bar
 --   the timetable  (busLines.lua) runs from leaving the first stop. A stop served at most MAY_BE_LATE s
 --                  (less on lines of a higher tier) after it is due is on time
 --   the end        at the last stop everyone gets off, then it is handed over (jobs.handOver): the share
@@ -162,6 +163,9 @@ local function headFor(activeJob, index)
 		activeJob.gettingOff = math.random(0, math.floor(activeJob.aboard * GET_OFF_MAX))
 	end
 	showWaiting(activeJob)
+	if index > 1 then
+		busLines.showPassed(activeJob.busId, activeJob.line, index - 1)
+	end
 end
 
 -- You sit in the bus: the line begins.
@@ -171,7 +175,7 @@ local function beginLine(activeJob, bus)
 	activeJob.busPosition = buses.middleOf(bus)
 	activeJob.rating = rideRating.begin(activeJob.busId, { brakingIsFree = true })
 	buses.watch(bus)
-	busLines.showOn(bus, activeJob.line)
+	busLines.showOn(activeJob.busId, activeJob.line)
 	headFor(activeJob, 1)
 end
 
