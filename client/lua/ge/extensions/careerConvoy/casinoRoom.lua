@@ -135,7 +135,7 @@ local function place()
 		scenetree.MissionGroup:addObject(object)
 		return object
 	end
-	local objects = { placeModel(layout.shape, "Visible Mesh", OBJECT_NAME) }
+	local objects = { placeModel(layout.shape, "Visible Mesh Final", OBJECT_NAME) }
 	-- the furniture collides only with plain blocks for its tables, slot machines and cashier: an
 	-- edge that sticks out would catch you; stools you walk through
 	if type(layout.furniture) == "string" then
