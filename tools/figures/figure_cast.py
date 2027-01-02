@@ -2,7 +2,8 @@
 
 CAST lists the looks. A look holds the measures figure_builder.py reads (all in m for somebody
 BASE_HEIGHT tall, or factors where 1 is the usual size) and `wear`, the function that adds hair, hats,
-pockets and bags. slow: somebody who walks badly and needs the bus lowered. Not run on its own: make_figures.py imports it.
+pockets and bags; for `carries` and `keeps` see build there. slow: somebody who walks badly and needs the
+bus lowered. waves: the arm somebody waves with. Not run on its own: make_figures.py imports it.
 """
 import math
 import random
@@ -54,8 +55,8 @@ def add_belt(figure, rings, color):
     figure.loft([trunk_ring(*ring) for ring in rings], color)
 
 
-def add_cane(figure, hand, color):
-    palm = hand.palm
+def add_cane(figure, hand):
+    palm, color = hand.palm, "#4b3524"
     foot = Vector((palm.x + math.copysign(0.035, palm.x), palm.y - 0.05, 0))
     stick = [
         (foot, 0.012, 0.012),
@@ -89,10 +90,16 @@ def add_shopping_bag(figure, hand, color, bottom):
 # == What each of them wears ==================================================
 
 
+def add_wrench(figure, hand):
+    palm, slope = hand.palm, Matrix.Rotation(0.4, 4, "X")
+    figure.tube([(palm + Vector((0, 0.10, 0.04)), 0.010, 0.016), (palm + Vector((0, -0.11, -0.05)), 0.009, 0.014)], "#8b8f92", 4)
+    figure.block(palm + Vector((0, -0.13, -0.058)), (0.018, 0.060, 0.046), "#9a9ea1", slope)
+    figure.block(palm + Vector((0, 0.115, 0.046)), (0.018, 0.044, 0.040), "#9a9ea1", slope)
+
+
 def wear_mechanic(figure):
     """A cap the wrong way round, the overall's sleeves tied around the waist, a wrench."""
     hair, overall, cap = figure.look["hair"], figure.look["trousers"], "#7d3a2c"
-    steel = "#9a9ea1"
     add_head_layer(figure, TOP, around_head(1.70, 1.70, 1.69, 1.628, 1.555, 1.535), 0.007, hair)
 
     def cloth(step, column):
@@ -121,10 +128,19 @@ def wear_mechanic(figure):
 
     oil = [[(-0.07, 1.20), (-0.02, 1.215)], [(-0.085, 1.155), (-0.03, 1.15)], [(-0.06, 1.11), (-0.035, 1.12)]]
     figure.patch(oil, "#6d675c", 0.002)
-    palm, slope = figure.hands["right"].palm, Matrix.Rotation(0.4, 4, "X")
-    figure.tube([(palm + Vector((0, 0.10, 0.04)), 0.010, 0.016), (palm + Vector((0, -0.11, -0.05)), 0.009, 0.014)], "#8b8f92", 4)
-    figure.block(palm + Vector((0, -0.13, -0.058)), (0.018, 0.060, 0.046), steel, slope)
-    figure.block(palm + Vector((0, 0.115, 0.046)), (0.018, 0.044, 0.040), steel, slope)
+
+
+def add_shoulder_bag(figure):
+    front = [(-0.10, 0.02, 1.440), (-0.185, -0.075, 1.36), (-0.222, -0.080, 1.14), (-0.236, -0.050, 0.95)]
+    back = [(-0.10, 0.03, 1.440), (-0.185, 0.100, 1.34), (-0.222, 0.085, 1.14), (-0.236, 0.055, 0.95)]
+    figure.tube([(place, 0.016, 0.006) for place in front], "#b9a67e", 4)
+    figure.tube([(place, 0.016, 0.006) for place in back], "#a8956d", 4)
+    bag = [
+        trunk_ring(0.665, 0.030, 0.130, 0.130, 0, -0.262),
+        trunk_ring(0.72, 0.044, 0.150, 0.150, 0, -0.262),
+        trunk_ring(0.955, 0.034, 0.145, 0.145, 0, -0.248),
+    ]
+    figure.loft(bag, striped("#b6a47d", "#c2b08a"), end_color="#5f543d")
 
 
 def wear_nurse(figure):
@@ -158,17 +174,6 @@ def wear_nurse(figure):
     for side in (1, -1):
         pocket = [[(side * 0.084, 0.985), (side * 0.134, 0.985)], [(side * 0.084, 0.900), (side * 0.138, 0.900)]]
         figure.patch(pocket, shade(knit, 0.86), 0.014)
-
-    front = [(-0.10, 0.02, 1.440), (-0.185, -0.075, 1.36), (-0.222, -0.080, 1.14), (-0.236, -0.050, 0.95)]
-    back = [(-0.10, 0.03, 1.440), (-0.185, 0.100, 1.34), (-0.222, 0.085, 1.14), (-0.236, 0.055, 0.95)]
-    figure.tube([(place, 0.016, 0.006) for place in front], "#b9a67e", 4)
-    figure.tube([(place, 0.016, 0.006) for place in back], "#a8956d", 4)
-    bag = [
-        trunk_ring(0.665, 0.030, 0.130, 0.130, 0, -0.262),
-        trunk_ring(0.72, 0.044, 0.150, 0.150, 0, -0.262),
-        trunk_ring(0.955, 0.034, 0.145, 0.145, 0, -0.248),
-    ]
-    figure.loft(bag, striped("#b6a47d", "#c2b08a"), end_color="#5f543d")
 
 
 def wear_grandpa(figure):
@@ -211,7 +216,21 @@ def wear_grandpa(figure):
     for side in (1, -1):
         pocket = [[(side * 0.070, 1.03), (side * 0.135, 1.03)], [(side * 0.070, 0.94), (side * 0.138, 0.94)]]
         figure.patch(pocket, shade(knit, 0.86), 0.008)
-    add_cane(figure, figure.hands["right"], "#4b3524")
+
+
+def add_bread_bag(figure, hand):
+    add_shopping_bag(figure, hand, "#c8c3b2", 0.18)
+    place_x, place_y = hand.palm.x + 0.015, hand.palm.y - 0.01
+    bread = [
+        ((place_x + 0.01, place_y - 0.07, 0.42), 0.020, 0.020),
+        ((place_x + 0.03, place_y - 0.13, 0.56), 0.022, 0.022),
+        ((place_x + 0.035, place_y - 0.15, 0.60), 0.006, 0.006),
+    ]
+    figure.tube(bread, "#b98a4b", 5)
+
+
+def add_green_bag(figure, hand):
+    add_shopping_bag(figure, hand, "#5d7a5a", 0.22)
 
 
 def wear_grandma(figure):
@@ -238,16 +257,6 @@ def wear_grandma(figure):
     for side in (1, -1):
         flap = [[(side * 0.080, 0.985), (side * 0.150, 0.985)], [(side * 0.080, 0.955), (side * 0.152, 0.955)]]
         figure.patch(flap, shade(coat, 0.84), 0.010)
-
-    add_shopping_bag(figure, figure.hands["left"], "#c8c3b2", 0.18)
-    add_shopping_bag(figure, figure.hands["right"], "#5d7a5a", 0.22)
-    place_x, place_y = figure.hands["left"].palm.x + 0.015, figure.hands["left"].palm.y - 0.01
-    bread = [
-        ((place_x + 0.01, place_y - 0.07, 0.42), 0.020, 0.020),
-        ((place_x + 0.03, place_y - 0.13, 0.56), 0.022, 0.022),
-        ((place_x + 0.035, place_y - 0.15, 0.60), 0.006, 0.006),
-    ]
-    figure.tube(bread, "#b98a4b", 5)
 
 
 def add_skateboard(figure, hand):
@@ -309,7 +318,6 @@ def wear_skater(figure):
         [(-0.085, 1.16), (0, 1.145), (0.085, 1.16)],
     ]
     figure.patch(patch, checked("#b65a3a", "#d3a452"), 0.003)
-    add_skateboard(figure, figure.hands["left"])
 
 
 def add_glasses(figure, color):
@@ -328,7 +336,8 @@ def add_glasses(figure, color):
     figure.tube(bridge, color, 4, figure.head_turn)
 
 
-def add_jacket_over_arm(figure, hand, color):
+def add_jacket_over_arm(figure, hand):
+    color = "#4a4a4e"
     middle = hand.elbow.lerp(hand.wrist, 0.55)
     rings = [
         [(-0.055, -0.10, -0.30), (0.040, -0.105, -0.34), (0.052, 0.07, -0.33), (-0.048, 0.075, -0.28)],
@@ -372,8 +381,6 @@ def wear_clerk(figure):
     add_rectangle(figure, 0.078, 0.086, 1.292, 1.25, "#2f4a73", 0.010)
     add_belt(figure, [(1.005, 0.172, 0.136, 0.112), (1.035, 0.172, 0.138, 0.112)], "#2e241d")
     figure.block((0, -0.139, 1.020), (0.034, 0.012, 0.030), "#a58a4c")
-    add_jacket_over_arm(figure, figure.hands["left"], "#4a4a4e")
-    add_briefcase(figure, figure.hands["right"])
 
 
 def add_big_hair(figure, color):
@@ -405,6 +412,14 @@ def add_headphones(figure, band, pad):
         figure.tube(cup, lambda part, _: pad if part == 0 else band, 6, figure.head_turn)
 
 
+def add_phone(figure, hand):
+    """Upright in the hand, its screen towards the face."""
+    slope = Matrix.Rotation(0.75, 4, "X")
+    middle = hand.palm + Vector((0, -0.030, 0.062))
+    figure.block(middle, (0.074, 0.012, 0.150), "#23262b", slope)
+    figure.block(middle + slope @ Vector((0, 0.007, 0)), (0.064, 0.002, 0.132), "#a9c4d6", slope)
+
+
 def wear_student(figure):
     """Big hair, headphones, an open denim jacket, a phone in the hand."""
     hair, denim = figure.look["hair"], figure.look["sleeve_color"]
@@ -423,8 +438,12 @@ def wear_student(figure):
     )
     add_rectangle(figure, 0.106, 0.126, 1.335, 1.315, "#b0452f", 0.010)
     add_belt(figure, [(1.005, 0.152, 0.116, 0.114), (1.030, 0.152, 0.116, 0.114)], "#26201c")
-    slope = Matrix.Rotation(-0.8, 4, "X") @ Matrix.Rotation(0.1, 4, "Z")
-    figure.block(figure.hands["right"].palm + Vector((0.008, -0.050, 0.030)), (0.072, 0.012, 0.140), "#23262b", slope)
+
+
+def add_coffee(figure, hand):
+    middle = hand.palm + Vector((-0.008, -0.048, 0.030))
+    cup = [(middle + Vector((0, 0, up)), wide, wide) for up, wide in ((-0.060, 0.030), (0.050, 0.038), (0.056, 0.041), (0.066, 0.036))]
+    figure.tube(cup, lambda band, _: "#4a3a2e" if band >= 1 else "#d8d0bd", 8)
 
 
 def wear_trucker(figure):
@@ -438,8 +457,6 @@ def wear_trucker(figure):
     add_strand(figure, (0.018, -0.100, 1.500), (0.010, -0.112, 1.430), 0.030, hair)
     add_strand(figure, (-0.020, -0.098, 1.500), (-0.016, -0.108, 1.442), 0.028, shade(hair, 1.12))
     add_strand(figure, (0, -0.096, 1.505), (0, -0.100, 1.418), 0.030, shade(hair, 0.9))
-    mouth = [(-0.020, -0.1165, 1.562), (0.020, -0.1165, 1.562), (0.014, -0.1185, 1.555), (-0.014, -0.1185, 1.555)]
-    figure.add(mouth, [(0, 1, 2, 3)], "#8c5546", figure.head_turn)
 
     def panels(_, column):
         if column in (0, 9):
@@ -457,9 +474,6 @@ def wear_trucker(figure):
     for side in (1, -1):
         pocket = [[(side * 0.066, 1.300), (side * 0.136, 1.295)], [(side * 0.066, 1.215), (side * 0.138, 1.210)]]
         figure.patch(pocket, shade(shirt, 0.82), 0.008)
-    middle = figure.hands["left"].palm + Vector((-0.008, -0.048, 0.030))
-    cup = [(middle + Vector((0, 0, up)), wide, wide) for up, wide in ((-0.060, 0.030), (0.050, 0.038), (0.056, 0.041), (0.066, 0.036))]
-    figure.tube(cup, lambda band, _: "#4a3a2e" if band >= 1 else "#d8d0bd", 8)
 
 
 # == The cast =================================================================
@@ -473,6 +487,7 @@ CAST = [
         "height": 1.80,
         "stand": 14,
         "wear": wear_mechanic,
+        "carries": {"right": add_wrench},
         # head
         "skin": "#c08d6b",
         "stubble": "#9c7660",
@@ -515,6 +530,8 @@ CAST = [
         "height": 1.67,
         "stand": 8,
         "wear": wear_nurse,
+        "carries": {"trunk": add_shoulder_bag},
+        "waves": "left",
         # head
         "skin": "#8f5f45",
         "hair": "#2a201e",
@@ -565,6 +582,8 @@ CAST = [
         "height": 1.68,
         "stand": -12,
         "wear": wear_grandpa,
+        "carries": {"right": add_cane},
+        "waves": "left",
         "slow": True,
         "reach": 0.24,
         # head
@@ -613,6 +632,7 @@ CAST = [
         "height": 1.55,
         "stand": 6,
         "wear": wear_grandma,
+        "carries": {"left": add_bread_bag, "right": add_green_bag},
         "slow": True,
         "reach": 0.17,
         # head
@@ -665,6 +685,8 @@ CAST = [
         "height": 1.74,
         "stand": -8,
         "wear": wear_skater,
+        "carries": {"left": add_skateboard},
+        "waves": "right",
         # head
         "skin": "#c99877",
         "hair": "#8a6a43",
@@ -716,6 +738,7 @@ CAST = [
         "height": 1.72,
         "stand": 12,
         "wear": wear_clerk,
+        "carries": {"left": add_jacket_over_arm, "right": add_briefcase},
         # head
         "skin": "#d3a88c",
         "hair": "#6a5340",
@@ -761,6 +784,9 @@ CAST = [
         "height": 1.69,
         "stand": -14,
         "wear": wear_student,
+        "carries": {"right": add_phone},
+        "keeps": "right",
+        "waves": "left",
         # head
         "skin": "#7a4f3a",
         "hair": "#33221c",
@@ -811,6 +837,10 @@ CAST = [
         "height": 1.86,
         "stand": 10,
         "wear": wear_trucker,
+        "carries": {"left": add_coffee},
+        "keeps": "left",
+        "mouth_ahead": 0.0225,
+        "waves": "right",
         # head
         "skin": "#c68f72",
         "hair": "#6d4a30",

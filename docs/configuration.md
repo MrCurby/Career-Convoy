@@ -118,6 +118,7 @@ The file is `Resources/Server/CareerConvoy/config/config.json`, created on first
 | `server.jobTimeoutMinutes` | `30` | A taken job opens up again after this many minutes (bus lines: at least 60) |
 | `server.jobPayMax` | `5000` | Max pay for one job, in $ |
 | `client.jobPay` | `1` | Pay factor for all jobs (towing: $150 + $120 per km, 25 % more with a flat tire; taxi: $60 + $80 per km, 50 % more for a VIP, 15 % more per extra passenger; cash transport: $1,500–5,000 by level; bus: $100 + $80 per km + $40 per stop). `2` = double |
+| `client.customFigures` | `true` | People at bus stops, for taxis and on the seats: `true` = the mod's own figures, `false` = the game's dummy |
 
 ### Garage app
 

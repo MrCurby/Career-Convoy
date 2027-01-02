@@ -8,17 +8,18 @@
 --             either: hard braking, a crash, a hard landing; at most one per JOLT_GAP s. Each costs
 --             JOLT_COST
 --   speeding  on a road, faster than its speed limit x speedLimit.TOLERANCE (speedLimit.lua): after
---             COMPLAIN_AFTER s the passengers complain ("Slow down, please!", free); still too fast
---             after SPEEDING_FOR s it costs SPEEDING_COST ("Too fast! Less pay."); staying too fast,
+--             COMPLAIN_AFTER s the passengers complain (free); still too fast
+--             after SPEEDING_FOR s it costs SPEEDING_COST; staying too fast,
 --             they complain and it costs again every SPEEDING_AGAIN s. A road without a limit: never
 --   damage    new damage to the vehicle; DAMAGE_FOR_MAX damage points cost all of PENALTY_MAX
 --   a reset   (markRough) costs all of PENALTY_MAX
 -- `strictness` (begin, default 1): jolts and speeding cost this many times as much (a taxi's VIP: 2).
--- The passengers' stars (starsFor) follow from the penalty.
+-- The passengers' stars (starsFor) follow from the penalty. What they think of it one of them says (WORDS,
+-- seats.complain): a speech bubble and an angry face.
 
 local rideRating = {}
 
-local util
+local util, seats
 
 rideRating.PENALTY_MAX = 0.5 -- share of the pay a bumpy ride can cost at most
 local JOLT_ACCEL = 9 -- m/s^2: the speed changing faster than this is a jolt (about a full stop)
@@ -32,6 +33,18 @@ local SPEEDING_COST = 0.05 -- share of the pay speeding costs each time
 local DAMAGE_FOR_MAX = 40000 -- damage points (beamstate.damage) that cost PENALTY_MAX
 -- the stars: the most a ride may have cost (share of the pay) for each rating, the best first
 local STARS = { { 5, 0.01 }, { 4, 0.1 }, { 3, 0.2 }, { 2, 0.35 } } -- else 1 star
+
+local WORDS = {
+	speeding = { "Slow down!", "Not so fast!", "Easy, please!" },
+	speedingCosts = { "Too fast! Less pay!", "I'm paying less now!" },
+	jolt = { "Ouch!", "Hey, careful!", "Drive smoother!" },
+	rough = { "What a ride! Half pay!" },
+}
+
+-- One of the passengers says something (a list of WORDS); byAll: all of them are angry.
+local function complain(rating, words, byAll)
+	seats.complain(rating.vehicleId, words[math.random(#words)], byAll)
+end
 
 -- The damage of a vehicle so far (the game's map of objects: beamstate.damage), or nil.
 local function damageOf(id)
@@ -71,11 +84,11 @@ local function watchSpeed(rating, vehicle, seconds)
 	local before = rating.speedingFor
 	rating.speedingFor = before + seconds
 	if before < COMPLAIN_AFTER and rating.speedingFor >= COMPLAIN_AFTER and rating.speedingFor < SPEEDING_FOR then
-		util.toast("warning", "Slow down, please!", 3)
+		complain(rating, WORDS.speeding)
 	end
 	if rating.speedingFor >= SPEEDING_FOR then
 		rating.speeding, rating.speedingFor = rating.speeding + 1, rating.speedingFor - SPEEDING_AGAIN
-		util.toast("warning", "Too fast! Less pay.", 3)
+		complain(rating, WORDS.speedingCosts)
 	end
 end
 
@@ -104,7 +117,7 @@ local function watchJolts(rating, vehicle, seconds)
 	local change = math.max(ground, math.abs(velocity.z - last.z))
 	if change / span > JOLT_ACCEL and rating.sinceJolt >= JOLT_GAP then
 		rating.jolts, rating.sinceJolt = rating.jolts + 1, 0
-		util.toast("warning", "Drive smoother!", 3)
+		complain(rating, WORDS.jolt)
 	end
 end
 
@@ -118,7 +131,7 @@ end
 function rideRating.markRough(rating)
 	if not rating.rough then
 		rating.rough = true
-		util.toast("warning", "Rough ride – less pay", 4)
+		complain(rating, WORDS.rough, true)
 	end
 end
 
@@ -163,6 +176,7 @@ end
 
 function rideRating.onExtensionLoaded()
 	util = extensions.careerConvoy_util
+	seats = extensions.careerConvoy_seats
 end
 
 rideRating.onInit = function()

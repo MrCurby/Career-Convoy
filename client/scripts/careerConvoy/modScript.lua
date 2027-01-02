@@ -44,9 +44,11 @@
 --   garage         the Garage app: your cars (find them), spaces, the Dealer License (more cars at
 --                  every dealer)
 --   jobs           jobs: the shared job list and the Jobs app, for every job type (server.jobs)
---   rideRating     how smooth a ride with passengers is: jolts, speeding, damage, stars
+--   figurePoses    how a person moves: walking, standing around, looking, faces
 --   figures        people who stand, wait and walk, for taxi and bus jobs
+--   speechBubbles  what people say, as bubbles above their heads
 --   seats          people on the seats of a vehicle, for taxi and bus jobs; everyone sees them
+--   rideRating     how smooth a ride with passengers is: jolts, speeding, damage, stars
 --   towJobs        the towing jobs, a job type: broken-down cars towed to a repair shop
 --   taxiJobs       the taxi jobs, a job type: a passenger driven to a place on the map
 --   cashJobs       the cash transport jobs, a job type: cash from several stops to the vault,
@@ -124,9 +126,11 @@ loadPersistent("careerConvoy/phone")
 loadPersistent("careerConvoy/bank")
 loadPersistent("careerConvoy/garage")
 loadPersistent("careerConvoy/jobs")
-loadPersistent("careerConvoy/rideRating")
+loadPersistent("careerConvoy/figurePoses")
 loadPersistent("careerConvoy/figures")
+loadPersistent("careerConvoy/speechBubbles")
 loadPersistent("careerConvoy/seats")
+loadPersistent("careerConvoy/rideRating")
 loadPersistent("careerConvoy/towJobs")
 loadPersistent("careerConvoy/taxiJobs")
 loadPersistent("careerConvoy/cashJobs")

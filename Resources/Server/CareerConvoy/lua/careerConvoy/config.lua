@@ -168,6 +168,9 @@ local DEFAULTS = {
 		allowTowToRoad = true,
 		-- Pay of jobs: factor on the base pay (1 = normal, 2 = double).
 		jobPay = 1,
+		-- People at bus stops, for taxis and on the seats: true = this mod's own figures, false = the
+		-- game's dummy.
+		customFigures = true,
 		-- "Call" in the Garage app brings one of your cars to you: carCallPrice plus
 		-- carCallPricePerKm for every km it comes, in $.
 		carCallPrice = 100,

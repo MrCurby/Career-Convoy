@@ -11,11 +11,11 @@ To make the preview pictures, tools/figures/preview_<view>.jpg:
 
 The game's files, in client/art/shapes/careerConvoy/people/:
   people_<id>.png                 one picture with every color, a small square each
-  people_<id>_<name>_body.dae     somebody without the legs
-  people_<id>_<name>_stand.dae    the legs, standing
-  people_<id>_<name>_walk<n>.dae  the legs in a step, WALK_POSES of them shown one after the other
+  people_<id>_<name>_<part>.dae   the parts of somebody (see figure_builder.py), each around its joint; a
+                                  face for every one of FACES: face_calm, face_happy, ...
+  people_<id>_<name>_sit_<seat>.dae  all but the head of somebody who sits, for every one of SEATS
   main.materials.json             the material; figures.lua loads it
-  people.json                     the models and how each of them walks, read by figures.lua
+  people.json                     the models and everyone's measures, read by figures.lua
 
 <id> comes from the content, like the casino sign's (see tools/signs/make_casino_sign.py).
 
@@ -30,7 +30,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image
 
@@ -44,7 +44,7 @@ import game_models  # noqa: E402  (tools/game_models.py)
 GAME_FOLDER = "/art/shapes/careerConvoy/people"
 OUTPUT_FOLDER = os.path.join(ROOT, "client", GAME_FOLDER.lstrip("/"))
 MATERIAL = "careerConvoy_people"
-WALK_POSES = 8
+SEAT_BACK, SEAT_GAP = 0.13, 0.02  # m the back is behind and the body below the middle of the game's seat points
 COLOR_STEPS = 48  # shades per channel: colors that look alike share a square
 SQUARE, SQUARES_ACROSS = 4, 64  # pixels; squares in one row of the picture
 
@@ -239,51 +239,88 @@ class Palette:
         return image.resize((image.width * SQUARE, image.height * SQUARE), Image.Resampling.NEAREST)
 
 
-def model_faces(figure, palette, chosen):
-    """The chosen faces (a slice) as large as the person is: [(normal, corners, number of the color)]."""
+def model_faces(figure, palette, part, joint):
+    """The faces of a part as large as the person is, around its joint (a matrix):
+    [(normal, corners, number of the color)]."""
     size = figure.look["height"] / figure_builder.BASE_HEIGHT
     mesh, faces = make_mesh(figure)
-    painted = paint_faces(figure, mesh, faces)
-    made = []
-    for face, color in list(zip(faces, painted))[chosen]:
-        corners = [list(corner.co * size) for corner in face.verts]
-        made.append((list(face.normal), corners, palette.number(color)))
+    to_joint, made = joint.inverted(), []
+    for face, color, its_part in zip(faces, paint_faces(figure, mesh, faces), figure.parts):
+        if its_part == part:
+            corners = [list(to_joint @ corner.co * size) for corner in face.verts]
+            made.append((list(to_joint.to_3x3() @ face.normal), corners, palette.number(color)))
     mesh.free()
     return made
+
+
+def seat_joint(figure):
+    """The middle of the game's seat points, as somebody who sits has it: the back touches the backrest."""
+    size = figure.look["height"] / figure_builder.BASE_HEIGHT
+    back = max(point.y for point in figure.points_of("trunk") if 0.9 < point.z < 1.3)
+    return Matrix.Translation((0, back - SEAT_BACK / size, figure_builder.SEAT_BOTTOM + SEAT_GAP / size))
+
+
+def measures(look, standing, seats):
+    """What figures.lua needs to move somebody, in m: points are {left, ahead, up}."""
+    size = look["height"] / figure_builder.BASE_HEIGHT
+    joints = {part: joint.translation for part, joint in standing.joints.items()}
+
+    def metres(length):
+        return round(length * size, 4)
+
+    def point(place):
+        return {"left": metres(place.x), "ahead": metres(-place.y), "up": metres(place.z)}
+
+    feet = {}
+    for name, side in (("left", 1), ("right", -1)):
+        foot = figure_builder.foot_of(standing, side)
+        feet[name] = {**point(foot.ankle), "turnedOut": round(math.radians(foot.turned_out), 4)}
+    person = {
+        "slow": look.get("slow", False),
+        "waves": look.get("waves"),
+        "carries": {name: name in look["carries"] for name in ("left", "right")},
+        "hips": metres(figure_builder.HIP),
+        "head": point(joints["head"] - joints["trunk"]),
+        "shoulders": {name: point(joints[name + "_arm"] - joints["trunk"]) for name in ("left", "right")},
+        "thighs": {name: point(joints[name + "_thigh"] - joints["trunk"]) for name in ("left", "right")},
+        "feet": feet,
+        "thigh": metres(figure_builder.THIGH),
+        "ankle": metres(figure_builder.ANKLE),
+        "heel": metres(figure_builder.HEEL * look.get("feet", 1)),
+        "toes": metres(figure_builder.TOES * look.get("feet", 1)),
+        "reach": metres(look.get("reach", figure_builder.REACH)),
+        "seatHead": {name: point(joints["head"] - joint.translation) for name, joint in seats.items()},
+    }
+    return {key: value for key, value in person.items() if value is not None}
 
 
 def make_game_files():
     palette, models, people = Palette(), {}, {}
     for look in figure_cast.CAST:
-        name, size = look["name"], look["height"] / figure_builder.BASE_HEIGHT
-        standing = figure_builder.build(look)
-        models[name + "_body"] = model_faces(standing, palette, slice(standing.leg_faces, None))
-        models[name + "_stand"] = model_faces(standing, palette, slice(standing.leg_faces))
-        walk = []
-        for pose in range(WALK_POSES):
-            figure = figure_builder.build(look, pose / WALK_POSES)
-            models["%s_walk%d" % (name, pose + 1)] = model_faces(figure, palette, slice(figure.leg_faces))
-            walk.append({"drop": round(figure.drop * size, 4)})  # m the body is lower in this pose
-        people[name] = {
-            "slow": look.get("slow", False),
-            "stride": round(4 * look.get("reach", figure_builder.REACH) * size, 3),  # m in which both feet move once
-            "walk": walk,
-        }
+        name, standing = look["name"], figure_builder.build(look)
+        parts = {part: (standing, part, joint) for part, joint in standing.joints.items() if part != "face"}
+        for face in figure_builder.FACES:
+            parts["face_" + face] = (figure_builder.build(look, face=face), "face", standing.joints["face"])
+        seats = {}
+        for seat in figure_builder.SEATS:
+            sitting = figure_builder.build(look, seat)
+            seats[seat] = seat_joint(sitting)
+            parts["sit_" + seat] = (sitting, "trunk", seats[seat])
+        for part, (figure, kind, joint) in parts.items():
+            models[name, part] = model_faces(figure, palette, kind, joint)
+        people[name] = measures(look, standing, seats)
     picture = io.BytesIO()
     palette.picture().save(picture, "PNG")
     shapes = {}
-    for name, faces in models.items():
+    for key, faces in models.items():
         textured = [(MATERIAL, normal, corners, [palette.texture_point(number)] * len(corners)) for normal, corners, number in faces]
-        shapes[name] = game_models.model(name, "person2", textured, [(MATERIAL, (0.5, 0.5, 0.5))])
+        shapes[key] = game_models.model("_".join(key), "person2", textured, [(MATERIAL, (0.5, 0.5, 0.5))])
     stem = game_models.new_files(OUTPUT_FOLDER, "people", [picture.getvalue()] + [shape.encode() for shape in shapes.values()])
-    for name, shape in shapes.items():
-        game_models.write(OUTPUT_FOLDER, "%s_%s.dae" % (stem, name), shape)
+    for (name, part), shape in shapes.items():
+        file = "%s_%s_%s.dae" % (stem, name, part)
+        game_models.write(OUTPUT_FOLDER, file, shape)
+        people[name].setdefault("shapes", {})[part] = GAME_FOLDER + "/" + file
     game_models.write(OUTPUT_FOLDER, stem + ".png", picture.getvalue())
-    for name, person in people.items():
-        start = "%s/%s_%s_" % (GAME_FOLDER, stem, name)
-        person["body"], person["stand"] = start + "body.dae", start + "stand.dae"
-        for index, pose in enumerate(person["walk"]):
-            pose["legs"] = "%swalk%d.dae" % (start, index + 1)
     stage = {"baseColorMap": "%s/%s.png" % (GAME_FOLDER, stem), "roughnessFactor": 0.9, "metallicFactor": 0}
     material = game_models.material(MATERIAL, "7e1c5b94-2f3a-4d86-b0c7-91a4e6d3f258", stage)
     game_models.write(OUTPUT_FOLDER, "main.materials.json", json.dumps({MATERIAL: material}, indent=2) + "\n")

@@ -3,323 +3,696 @@
   "people": {
     "mechanic": {
       "slow": false,
-      "stride": 1.368,
-      "walk": [
-        {
-          "drop": 0.025,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_mechanic_walk1.dae"
+      "carries": {
+        "left": false,
+        "right": true
+      },
+      "hips": 0.905,
+      "head": {
+        "left": 0.0,
+        "ahead": -0.0,
+        "up": 0.5933
+      },
+      "shoulders": {
+        "left": {
+          "left": 0.179,
+          "ahead": -0.008,
+          "up": 0.4857
         },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_mechanic_walk2.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_mechanic_walk3.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_mechanic_walk4.dae"
-        },
-        {
-          "drop": 0.025,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_mechanic_walk5.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_mechanic_walk6.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_mechanic_walk7.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_mechanic_walk8.dae"
+        "right": {
+          "left": -0.179,
+          "ahead": -0.008,
+          "up": 0.4857
         }
-      ],
-      "body": "/art/shapes/careerConvoy/people/people_92f26f1f_mechanic_body.dae",
-      "stand": "/art/shapes/careerConvoy/people/people_92f26f1f_mechanic_stand.dae"
+      },
+      "thighs": {
+        "left": {
+          "left": 0.0885,
+          "ahead": -0.004,
+          "up": 0.0
+        },
+        "right": {
+          "left": -0.0885,
+          "ahead": -0.004,
+          "up": 0.0
+        }
+      },
+      "feet": {
+        "left": {
+          "left": 0.1358,
+          "ahead": 0.0282,
+          "up": 0.0855,
+          "turnedOut": 0.2793
+        },
+        "right": {
+          "left": -0.1207,
+          "ahead": -0.0422,
+          "up": 0.0855,
+          "turnedOut": -0.3491
+        }
+      },
+      "thigh": 0.4123,
+      "ankle": 0.0855,
+      "heel": 0.0724,
+      "toes": 0.179,
+      "reach": 0.3017,
+      "seatHead": {
+        "bus": {
+          "left": 0.0,
+          "ahead": 0.0289,
+          "up": 0.6739
+        },
+        "car": {
+          "left": 0.0,
+          "ahead": 0.0289,
+          "up": 0.6739
+        }
+      },
+      "shapes": {
+        "trunk": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_trunk.dae",
+        "left_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_left_thigh.dae",
+        "left_shin": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_left_shin.dae",
+        "left_foot": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_left_foot.dae",
+        "right_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_right_thigh.dae",
+        "right_shin": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_right_shin.dae",
+        "right_foot": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_right_foot.dae",
+        "left_arm": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_left_arm.dae",
+        "right_arm": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_right_arm.dae",
+        "head": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_head.dae",
+        "face_calm": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_face_calm.dae",
+        "face_blink": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_face_blink.dae",
+        "face_happy": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_face_happy.dae",
+        "face_angry": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_face_angry.dae",
+        "sit_bus": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_sit_bus.dae",
+        "sit_car": "/art/shapes/careerConvoy/people/people_06ddd744_mechanic_sit_car.dae"
+      }
     },
     "nurse": {
       "slow": false,
-      "stride": 1.269,
-      "walk": [
-        {
-          "drop": 0.0232,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_nurse_walk1.dae"
+      "waves": "left",
+      "carries": {
+        "left": false,
+        "right": false
+      },
+      "hips": 0.8397,
+      "head": {
+        "left": 0.0,
+        "ahead": -0.0,
+        "up": 0.5504
+      },
+      "shoulders": {
+        "left": {
+          "left": 0.1455,
+          "ahead": -0.0075,
+          "up": 0.4506
         },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_nurse_walk2.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_nurse_walk3.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_nurse_walk4.dae"
-        },
-        {
-          "drop": 0.0232,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_nurse_walk5.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_nurse_walk6.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_nurse_walk7.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_nurse_walk8.dae"
+        "right": {
+          "left": -0.1455,
+          "ahead": -0.0075,
+          "up": 0.4506
         }
-      ],
-      "body": "/art/shapes/careerConvoy/people/people_92f26f1f_nurse_body.dae",
-      "stand": "/art/shapes/careerConvoy/people/people_92f26f1f_nurse_stand.dae"
+      },
+      "thighs": {
+        "left": {
+          "left": 0.0854,
+          "ahead": -0.0037,
+          "up": 0.0
+        },
+        "right": {
+          "left": -0.0854,
+          "ahead": -0.0037,
+          "up": 0.0
+        }
+      },
+      "feet": {
+        "left": {
+          "left": 0.097,
+          "ahead": 0.0355,
+          "up": 0.0793,
+          "turnedOut": 0.1047
+        },
+        "right": {
+          "left": -0.1064,
+          "ahead": -0.0392,
+          "up": 0.0793,
+          "turnedOut": -0.2443
+        }
+      },
+      "thigh": 0.3825,
+      "ankle": 0.0793,
+      "heel": 0.0672,
+      "toes": 0.1661,
+      "reach": 0.2799,
+      "seatHead": {
+        "bus": {
+          "left": 0.0,
+          "ahead": -0.0068,
+          "up": 0.6237
+        },
+        "car": {
+          "left": 0.0,
+          "ahead": -0.0068,
+          "up": 0.6237
+        }
+      },
+      "shapes": {
+        "trunk": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_trunk.dae",
+        "left_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_left_thigh.dae",
+        "left_shin": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_left_shin.dae",
+        "left_foot": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_left_foot.dae",
+        "right_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_right_thigh.dae",
+        "right_shin": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_right_shin.dae",
+        "right_foot": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_right_foot.dae",
+        "left_arm": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_left_arm.dae",
+        "right_arm": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_right_arm.dae",
+        "head": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_head.dae",
+        "face_calm": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_face_calm.dae",
+        "face_blink": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_face_blink.dae",
+        "face_happy": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_face_happy.dae",
+        "face_angry": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_face_angry.dae",
+        "sit_bus": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_sit_bus.dae",
+        "sit_car": "/art/shapes/careerConvoy/people/people_06ddd744_nurse_sit_car.dae"
+      }
     },
     "grandpa": {
       "slow": true,
-      "stride": 0.901,
-      "walk": [
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandpa_walk1.dae"
+      "waves": "left",
+      "carries": {
+        "left": false,
+        "right": true
+      },
+      "hips": 0.8447,
+      "head": {
+        "left": 0.0,
+        "ahead": 0.151,
+        "up": 0.5537
+      },
+      "shoulders": {
+        "left": {
+          "left": 0.1577,
+          "ahead": 0.0948,
+          "up": 0.4533
         },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandpa_walk2.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandpa_walk3.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandpa_walk4.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandpa_walk5.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandpa_walk6.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandpa_walk7.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandpa_walk8.dae"
+        "right": {
+          "left": -0.1577,
+          "ahead": 0.0948,
+          "up": 0.4533
         }
-      ],
-      "body": "/art/shapes/careerConvoy/people/people_92f26f1f_grandpa_body.dae",
-      "stand": "/art/shapes/careerConvoy/people/people_92f26f1f_grandpa_stand.dae"
+      },
+      "thighs": {
+        "left": {
+          "left": 0.0826,
+          "ahead": -0.0038,
+          "up": 0.0
+        },
+        "right": {
+          "left": -0.0826,
+          "ahead": -0.0038,
+          "up": 0.0
+        }
+      },
+      "feet": {
+        "left": {
+          "left": 0.1032,
+          "ahead": -0.0488,
+          "up": 0.0798,
+          "turnedOut": 0.384
+        },
+        "right": {
+          "left": -0.1032,
+          "ahead": 0.0263,
+          "up": 0.0798,
+          "turnedOut": -0.2793
+        }
+      },
+      "thigh": 0.3848,
+      "ankle": 0.0798,
+      "heel": 0.0676,
+      "toes": 0.1671,
+      "reach": 0.2253,
+      "seatHead": {
+        "bus": {
+          "left": 0.0,
+          "ahead": 0.1326,
+          "up": 0.6276
+        },
+        "car": {
+          "left": 0.0,
+          "ahead": 0.1326,
+          "up": 0.6276
+        }
+      },
+      "shapes": {
+        "trunk": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_trunk.dae",
+        "left_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_left_thigh.dae",
+        "left_shin": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_left_shin.dae",
+        "left_foot": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_left_foot.dae",
+        "right_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_right_thigh.dae",
+        "right_shin": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_right_shin.dae",
+        "right_foot": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_right_foot.dae",
+        "left_arm": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_left_arm.dae",
+        "right_arm": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_right_arm.dae",
+        "head": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_head.dae",
+        "face_calm": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_face_calm.dae",
+        "face_blink": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_face_blink.dae",
+        "face_happy": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_face_happy.dae",
+        "face_angry": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_face_angry.dae",
+        "sit_bus": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_sit_bus.dae",
+        "sit_car": "/art/shapes/careerConvoy/people/people_06ddd744_grandpa_sit_car.dae"
+      }
     },
     "grandma": {
       "slow": true,
-      "stride": 0.589,
-      "walk": [
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandma_walk1.dae"
+      "carries": {
+        "left": true,
+        "right": true
+      },
+      "hips": 0.7793,
+      "head": {
+        "left": 0.0,
+        "ahead": 0.0906,
+        "up": 0.5109
+      },
+      "shoulders": {
+        "left": {
+          "left": 0.1437,
+          "ahead": 0.056,
+          "up": 0.4182
         },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandma_walk2.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandma_walk3.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandma_walk4.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandma_walk5.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandma_walk6.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandma_walk7.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_grandma_walk8.dae"
+        "right": {
+          "left": -0.1437,
+          "ahead": 0.056,
+          "up": 0.4182
         }
-      ],
-      "body": "/art/shapes/careerConvoy/people/people_92f26f1f_grandma_body.dae",
-      "stand": "/art/shapes/careerConvoy/people/people_92f26f1f_grandma_stand.dae"
+      },
+      "thighs": {
+        "left": {
+          "left": 0.0884,
+          "ahead": -0.0035,
+          "up": 0.0
+        },
+        "right": {
+          "left": -0.0884,
+          "ahead": -0.0035,
+          "up": 0.0
+        }
+      },
+      "feet": {
+        "left": {
+          "left": 0.1004,
+          "ahead": -0.0191,
+          "up": 0.0736,
+          "turnedOut": 0.2443
+        },
+        "right": {
+          "left": -0.1004,
+          "ahead": -0.0017,
+          "up": 0.0736,
+          "turnedOut": -0.2443
+        }
+      },
+      "thigh": 0.355,
+      "ankle": 0.0736,
+      "heel": 0.0623,
+      "toes": 0.1541,
+      "reach": 0.1472,
+      "seatHead": {
+        "bus": {
+          "left": 0.0,
+          "ahead": 0.0917,
+          "up": 0.5775
+        },
+        "car": {
+          "left": 0.0,
+          "ahead": 0.0917,
+          "up": 0.5775
+        }
+      },
+      "shapes": {
+        "trunk": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_trunk.dae",
+        "left_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_left_thigh.dae",
+        "left_shin": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_left_shin.dae",
+        "left_foot": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_left_foot.dae",
+        "right_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_right_thigh.dae",
+        "right_shin": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_right_shin.dae",
+        "right_foot": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_right_foot.dae",
+        "left_arm": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_left_arm.dae",
+        "right_arm": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_right_arm.dae",
+        "head": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_head.dae",
+        "face_calm": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_face_calm.dae",
+        "face_blink": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_face_blink.dae",
+        "face_happy": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_face_happy.dae",
+        "face_angry": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_face_angry.dae",
+        "sit_bus": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_sit_bus.dae",
+        "sit_car": "/art/shapes/careerConvoy/people/people_06ddd744_grandma_sit_car.dae"
+      }
     },
     "skater": {
       "slow": false,
-      "stride": 1.322,
-      "walk": [
-        {
-          "drop": 0.022,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_skater_walk1.dae"
+      "waves": "right",
+      "carries": {
+        "left": true,
+        "right": false
+      },
+      "hips": 0.8749,
+      "head": {
+        "left": 0.0,
+        "ahead": 0.0136,
+        "up": 0.5735
+      },
+      "shoulders": {
+        "left": {
+          "left": 0.1555,
+          "ahead": -0.0078,
+          "up": 0.4695
         },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_skater_walk2.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_skater_walk3.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_skater_walk4.dae"
-        },
-        {
-          "drop": 0.022,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_skater_walk5.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_skater_walk6.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_skater_walk7.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_skater_walk8.dae"
+        "right": {
+          "left": -0.1555,
+          "ahead": -0.0078,
+          "up": 0.4695
         }
-      ],
-      "body": "/art/shapes/careerConvoy/people/people_92f26f1f_skater_body.dae",
-      "stand": "/art/shapes/careerConvoy/people/people_92f26f1f_skater_stand.dae"
+      },
+      "thighs": {
+        "left": {
+          "left": 0.0855,
+          "ahead": -0.0039,
+          "up": 0.0
+        },
+        "right": {
+          "left": -0.0855,
+          "ahead": -0.0039,
+          "up": 0.0
+        }
+      },
+      "feet": {
+        "left": {
+          "left": 0.1458,
+          "ahead": 0.0467,
+          "up": 0.0826,
+          "turnedOut": 0.4538
+        },
+        "right": {
+          "left": -0.1069,
+          "ahead": -0.0505,
+          "up": 0.0826,
+          "turnedOut": -0.1745
+        }
+      },
+      "thigh": 0.3985,
+      "ankle": 0.0826,
+      "heel": 0.077,
+      "toes": 0.1903,
+      "reach": 0.2916,
+      "seatHead": {
+        "bus": {
+          "left": 0.0,
+          "ahead": 0.008,
+          "up": 0.6507
+        },
+        "car": {
+          "left": 0.0,
+          "ahead": 0.008,
+          "up": 0.6507
+        }
+      },
+      "shapes": {
+        "trunk": "/art/shapes/careerConvoy/people/people_06ddd744_skater_trunk.dae",
+        "left_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_skater_left_thigh.dae",
+        "left_shin": "/art/shapes/careerConvoy/people/people_06ddd744_skater_left_shin.dae",
+        "left_foot": "/art/shapes/careerConvoy/people/people_06ddd744_skater_left_foot.dae",
+        "right_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_skater_right_thigh.dae",
+        "right_shin": "/art/shapes/careerConvoy/people/people_06ddd744_skater_right_shin.dae",
+        "right_foot": "/art/shapes/careerConvoy/people/people_06ddd744_skater_right_foot.dae",
+        "left_arm": "/art/shapes/careerConvoy/people/people_06ddd744_skater_left_arm.dae",
+        "right_arm": "/art/shapes/careerConvoy/people/people_06ddd744_skater_right_arm.dae",
+        "head": "/art/shapes/careerConvoy/people/people_06ddd744_skater_head.dae",
+        "face_calm": "/art/shapes/careerConvoy/people/people_06ddd744_skater_face_calm.dae",
+        "face_blink": "/art/shapes/careerConvoy/people/people_06ddd744_skater_face_blink.dae",
+        "face_happy": "/art/shapes/careerConvoy/people/people_06ddd744_skater_face_happy.dae",
+        "face_angry": "/art/shapes/careerConvoy/people/people_06ddd744_skater_face_angry.dae",
+        "sit_bus": "/art/shapes/careerConvoy/people/people_06ddd744_skater_sit_bus.dae",
+        "sit_car": "/art/shapes/careerConvoy/people/people_06ddd744_skater_sit_car.dae"
+      }
     },
     "clerk": {
       "slow": false,
-      "stride": 1.307,
-      "walk": [
-        {
-          "drop": 0.0239,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_clerk_walk1.dae"
+      "carries": {
+        "left": true,
+        "right": true
+      },
+      "hips": 0.8648,
+      "head": {
+        "left": 0.0,
+        "ahead": -0.0,
+        "up": 0.5669
+      },
+      "shoulders": {
+        "left": {
+          "left": 0.1634,
+          "ahead": -0.0077,
+          "up": 0.4641
         },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_clerk_walk2.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_clerk_walk3.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_clerk_walk4.dae"
-        },
-        {
-          "drop": 0.0239,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_clerk_walk5.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_clerk_walk6.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_clerk_walk7.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_clerk_walk8.dae"
+        "right": {
+          "left": -0.1634,
+          "ahead": -0.0077,
+          "up": 0.4641
         }
-      ],
-      "body": "/art/shapes/careerConvoy/people/people_92f26f1f_clerk_body.dae",
-      "stand": "/art/shapes/careerConvoy/people/people_92f26f1f_clerk_stand.dae"
+      },
+      "thighs": {
+        "left": {
+          "left": 0.093,
+          "ahead": -0.0038,
+          "up": 0.0
+        },
+        "right": {
+          "left": -0.093,
+          "ahead": -0.0038,
+          "up": 0.0
+        }
+      },
+      "feet": {
+        "left": {
+          "left": 0.1249,
+          "ahead": -0.0211,
+          "up": 0.0817,
+          "turnedOut": 0.2793
+        },
+        "right": {
+          "left": -0.1153,
+          "ahead": 0.0269,
+          "up": 0.0817,
+          "turnedOut": -0.3491
+        }
+      },
+      "thigh": 0.394,
+      "ankle": 0.0817,
+      "heel": 0.0692,
+      "toes": 0.171,
+      "reach": 0.2883,
+      "seatHead": {
+        "bus": {
+          "left": 0.0,
+          "ahead": -0.0053,
+          "up": 0.643
+        },
+        "car": {
+          "left": 0.0,
+          "ahead": -0.0053,
+          "up": 0.643
+        }
+      },
+      "shapes": {
+        "trunk": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_trunk.dae",
+        "left_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_left_thigh.dae",
+        "left_shin": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_left_shin.dae",
+        "left_foot": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_left_foot.dae",
+        "right_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_right_thigh.dae",
+        "right_shin": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_right_shin.dae",
+        "right_foot": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_right_foot.dae",
+        "left_arm": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_left_arm.dae",
+        "right_arm": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_right_arm.dae",
+        "head": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_head.dae",
+        "face_calm": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_face_calm.dae",
+        "face_blink": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_face_blink.dae",
+        "face_happy": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_face_happy.dae",
+        "face_angry": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_face_angry.dae",
+        "sit_bus": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_sit_bus.dae",
+        "sit_car": "/art/shapes/careerConvoy/people/people_06ddd744_clerk_sit_car.dae"
+      }
     },
     "student": {
       "slow": false,
-      "stride": 1.284,
-      "walk": [
-        {
-          "drop": 0.0226,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_student_walk1.dae"
+      "waves": "left",
+      "carries": {
+        "left": false,
+        "right": true
+      },
+      "hips": 0.8497,
+      "head": {
+        "left": 0.0,
+        "ahead": -0.0,
+        "up": 0.557
+      },
+      "shoulders": {
+        "left": {
+          "left": 0.1529,
+          "ahead": -0.0076,
+          "up": 0.456
         },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_student_walk2.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_student_walk3.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_student_walk4.dae"
-        },
-        {
-          "drop": 0.0226,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_student_walk5.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_student_walk6.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_student_walk7.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_student_walk8.dae"
+        "right": {
+          "left": -0.1529,
+          "ahead": -0.0076,
+          "up": 0.456
         }
-      ],
-      "body": "/art/shapes/careerConvoy/people/people_92f26f1f_student_body.dae",
-      "stand": "/art/shapes/careerConvoy/people/people_92f26f1f_student_stand.dae"
+      },
+      "thighs": {
+        "left": {
+          "left": 0.0847,
+          "ahead": -0.0038,
+          "up": 0.0
+        },
+        "right": {
+          "left": -0.0847,
+          "ahead": -0.0038,
+          "up": 0.0
+        }
+      },
+      "feet": {
+        "left": {
+          "left": 0.0963,
+          "ahead": -0.0397,
+          "up": 0.0803,
+          "turnedOut": 0.4189
+        },
+        "right": {
+          "left": -0.1105,
+          "ahead": 0.0548,
+          "up": 0.0803,
+          "turnedOut": -0.0698
+        }
+      },
+      "thigh": 0.3871,
+      "ankle": 0.0803,
+      "heel": 0.0707,
+      "toes": 0.1748,
+      "reach": 0.2832,
+      "seatHead": {
+        "bus": {
+          "left": 0.0,
+          "ahead": -0.0129,
+          "up": 0.6315
+        },
+        "car": {
+          "left": 0.0,
+          "ahead": -0.0129,
+          "up": 0.6315
+        }
+      },
+      "shapes": {
+        "trunk": "/art/shapes/careerConvoy/people/people_06ddd744_student_trunk.dae",
+        "left_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_student_left_thigh.dae",
+        "left_shin": "/art/shapes/careerConvoy/people/people_06ddd744_student_left_shin.dae",
+        "left_foot": "/art/shapes/careerConvoy/people/people_06ddd744_student_left_foot.dae",
+        "right_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_student_right_thigh.dae",
+        "right_shin": "/art/shapes/careerConvoy/people/people_06ddd744_student_right_shin.dae",
+        "right_foot": "/art/shapes/careerConvoy/people/people_06ddd744_student_right_foot.dae",
+        "left_arm": "/art/shapes/careerConvoy/people/people_06ddd744_student_left_arm.dae",
+        "right_arm": "/art/shapes/careerConvoy/people/people_06ddd744_student_right_arm.dae",
+        "head": "/art/shapes/careerConvoy/people/people_06ddd744_student_head.dae",
+        "face_calm": "/art/shapes/careerConvoy/people/people_06ddd744_student_face_calm.dae",
+        "face_blink": "/art/shapes/careerConvoy/people/people_06ddd744_student_face_blink.dae",
+        "face_happy": "/art/shapes/careerConvoy/people/people_06ddd744_student_face_happy.dae",
+        "face_angry": "/art/shapes/careerConvoy/people/people_06ddd744_student_face_angry.dae",
+        "sit_bus": "/art/shapes/careerConvoy/people/people_06ddd744_student_sit_bus.dae",
+        "sit_car": "/art/shapes/careerConvoy/people/people_06ddd744_student_sit_car.dae"
+      }
     },
     "trucker": {
       "slow": false,
-      "stride": 1.413,
-      "walk": [
-        {
-          "drop": 0.024,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_trucker_walk1.dae"
+      "waves": "right",
+      "carries": {
+        "left": true,
+        "right": false
+      },
+      "hips": 0.9352,
+      "head": {
+        "left": 0.0,
+        "ahead": -0.0,
+        "up": 0.6131
+      },
+      "shoulders": {
+        "left": {
+          "left": 0.1995,
+          "ahead": -0.0083,
+          "up": 0.5019
         },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_trucker_walk2.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_trucker_walk3.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_trucker_walk4.dae"
-        },
-        {
-          "drop": 0.024,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_trucker_walk5.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_trucker_walk6.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_trucker_walk7.dae"
-        },
-        {
-          "drop": 0.0,
-          "legs": "/art/shapes/careerConvoy/people/people_92f26f1f_trucker_walk8.dae"
+        "right": {
+          "left": -0.1995,
+          "ahead": -0.0083,
+          "up": 0.5019
         }
-      ],
-      "body": "/art/shapes/careerConvoy/people/people_92f26f1f_trucker_body.dae",
-      "stand": "/art/shapes/careerConvoy/people/people_92f26f1f_trucker_stand.dae"
+      },
+      "thighs": {
+        "left": {
+          "left": 0.1042,
+          "ahead": -0.0042,
+          "up": 0.0
+        },
+        "right": {
+          "left": -0.1042,
+          "ahead": -0.0042,
+          "up": 0.0
+        }
+      },
+      "feet": {
+        "left": {
+          "left": 0.1704,
+          "ahead": 0.0187,
+          "up": 0.0883,
+          "turnedOut": 0.3491
+        },
+        "right": {
+          "left": -0.16,
+          "ahead": -0.0333,
+          "up": 0.0883,
+          "turnedOut": -0.3491
+        }
+      },
+      "thigh": 0.426,
+      "ankle": 0.0883,
+      "heel": 0.0808,
+      "toes": 0.1998,
+      "reach": 0.3117,
+      "seatHead": {
+        "bus": {
+          "left": 0.0,
+          "ahead": 0.0176,
+          "up": 0.697
+        },
+        "car": {
+          "left": 0.0,
+          "ahead": 0.0176,
+          "up": 0.697
+        }
+      },
+      "shapes": {
+        "trunk": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_trunk.dae",
+        "left_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_left_thigh.dae",
+        "left_shin": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_left_shin.dae",
+        "left_foot": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_left_foot.dae",
+        "right_thigh": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_right_thigh.dae",
+        "right_shin": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_right_shin.dae",
+        "right_foot": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_right_foot.dae",
+        "left_arm": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_left_arm.dae",
+        "right_arm": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_right_arm.dae",
+        "head": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_head.dae",
+        "face_calm": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_face_calm.dae",
+        "face_blink": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_face_blink.dae",
+        "face_happy": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_face_happy.dae",
+        "face_angry": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_face_angry.dae",
+        "sit_bus": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_sit_bus.dae",
+        "sit_car": "/art/shapes/careerConvoy/people/people_06ddd744_trucker_sit_car.dae"
+      }
     }
   }
 }

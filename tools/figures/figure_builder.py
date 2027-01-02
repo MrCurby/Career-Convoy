@@ -5,6 +5,11 @@ A Figure collects faces, each with one color. Everything is made of rings of poi
 towards -y, and is modelled BASE_HEIGHT m tall; `side` is 1 for the left and -1 for the right half
 of the body. What one looks like is a dictionary, its look (figure_cast.py).
 
+A person moves in the game, so a figure is made of parts that turn in joints: "trunk", "head", "face",
+and for both sides "arm", "thigh", "shin" and "foot" ("left_arm", ...). figure.part is the part faces are
+added to, figure.joints[part] where it turns (a part's own origin). Somebody on a seat is one piece,
+"trunk", apart from the head and the face.
+
 Runs inside Blender (bpy's bmesh and mathutils). Not run on its own: make_figures.py imports it.
 """
 import math
@@ -20,9 +25,21 @@ HEAD_SCALE = 1.07
 CHIN = 1.49  # m: the height the head turns and nods around
 SHOULDER = 1.395  # m
 HIP, ANKLE = 0.90, 0.085  # m
-LEG = 0.835  # m from the hip to the ankle, stretched
-REACH = 0.34  # m a foot goes ahead and back when walking (look["reach"])
-HEEL_FIRST, TOES_LAST = -18, 40  # degrees the toes point down as the foot comes down and lifts off
+THIGH = SHIN = 0.410  # m from the hip to the knee and from there to the ankle
+REACH = 0.30  # m a foot goes ahead and back when walking (look["reach"])
+HEEL, TOES = 0.072, 0.178  # m behind and ahead of the ankle the sole ends
+
+# On a seat: where the ankles are from the hips (ahead, up) with the floor as far down as in a bus or in
+# a car, and where the wrists are from the elbows, the hands on the lap. The back leans with the seat,
+# RECLINE degrees; the legs don't.
+SEATS = {
+    "bus": {"ankle": (0.42, -0.45), "wrist": (-0.050, -0.170, -0.150)},
+    "car": {"ankle": (0.53, -0.27), "wrist": (-0.050, -0.200, -0.100)},
+}
+RECLINE = 15
+SEAT_HEM = 0.87  # m: clothes end here on a seat
+SEAT_BOTTOM = 0.80  # m: what touches the seat
+LAP_ELBOW = (0.050, -0.010, -0.250)
 
 # The head from the chin to the top: a height and the (x, y) of six columns, from the nose over the
 # temple and the ear to the back. The other half is mirrored: ten columns, 0 the nose, 5 the back.
@@ -72,15 +89,26 @@ def as_paint(paint):
 # == Shapes ===================================================================
 
 
+def turn_outwards(mesh):
+    """Turns the faces of an open piece (an eye, a mouth, a pocket) away from the middle of the body: the
+    game doesn't draw the back of a face."""
+    outwards = 0
+    for face in mesh.faces:
+        middle = face.calc_center_median()
+        outwards += face.calc_area() * face.normal.dot(Vector((middle.x, middle.y, 0)))
+    if outwards < 0:
+        bmesh.ops.reverse_faces(mesh, faces=mesh.faces)
+
+
 class Figure:
-    def __init__(self, look):
-        self.look = look
+    def __init__(self, look, pose="stand"):
+        self.look, self.pose = look, pose
         self.points, self.faces, self.colors = [], [], []
+        self.part, self.parts = "trunk", []  # the part faces are added to; the part of each face
+        self.joints = {"trunk": Matrix.Translation((0, 0, HIP))}
         self.clothes = None  # the trunk's surface: patches are laid on it
         self.head_turn = Matrix()  # where the head is and looks
         self.hands = {}  # "left" / "right" -> Hand
-        self.drop = 0  # m the body is lower than standing (in the middle of a step)
-        self.leg_faces = 0  # the first faces are the legs: so many
 
     def bend(self, height):
         """y of the back's middle at this height: an old back leans forward."""
@@ -94,15 +122,23 @@ class Figure:
         for face, color in zip(faces, colors if isinstance(colors, list) else [colors] * len(faces)):
             made.append((mesh.faces.new([corners[index] for index in face]), color))
         bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces)
+        if any(edge.is_boundary for edge in mesh.edges):
+            turn_outwards(mesh)
         mesh.verts.index_update()
         start = len(self.points)
         self.points += [corner.co.copy() for corner in corners]
+        part = "head" if turn is self.head_turn and self.part != "face" else self.part
         for face, color in made:
+            self.parts.append(part)
             self.faces.append([start + corner.index for corner in face.verts])
             self.colors.append(color)
         surface = BVHTree.FromBMesh(mesh)
         mesh.free()
         return surface
+
+    def points_of(self, part):
+        """The corners of the faces of a part."""
+        return [self.points[index] for face, its_part in zip(self.faces, self.parts) if its_part == part for index in face]
 
     def loft(self, rings, paint, turn=None, caps=True, end_color=None):
         """Joins rings with the same number of points; caps: closes both ends (the last one in
@@ -149,8 +185,12 @@ class Figure:
 
     def patch(self, rows, paint, lift=0.006):
         """A flat piece on the front of the clothes (a pocket, a print, a tie): rows of (x, z), all
-        of the same length; lift: m above the clothes."""
+        of the same length; lift: m above the clothes. On a seat the clothes end at SEAT_HEM."""
         paint, grid = as_paint(paint), []
+        if self.pose in SEATS:
+            rows = [row for row in rows if all(height > SEAT_HEM for _, height in row)]
+            if len(rows) < 2:
+                return
         for row in rows:
             for place_x, place_z in row:
                 hit = self.clothes.ray_cast(Vector((place_x, -1, place_z)), Vector((0, 1, 0)))[0]
@@ -210,38 +250,45 @@ class Foot:
     """Where a foot is: the middle of its ankle, and its turn in degrees (out to the side, and how
     far the toes point down)."""
 
+    @property
+    def joint(self):
+        turn = Matrix.Rotation(math.radians(self.toes_down), 4, "X") @ Matrix.Rotation(math.radians(self.turned_out), 4, "Z")
+        return Matrix.Translation(self.ankle) @ turn
+
     def __init__(self, ankle, turned_out, toes_down=0):
         self.ankle, self.turned_out, self.toes_down = ankle, turned_out, toes_down
 
 
-def standing_foot(look, side):
+def foot_of(figure, side):
+    """Where the left (side 1) or the right (-1) foot is."""
+    look, wide = figure.look, figure.look.get("hips", 1)
+    if figure.pose in SEATS:
+        ahead, up = SEATS[figure.pose]["ankle"]
+        ankle = Matrix.Rotation(math.radians(RECLINE), 4, "X") @ Vector((side * 0.110 * wide, -ahead, up))
+        return Foot(ankle + Vector((0, 0, HIP)), side * 8, RECLINE)
     ahead, out, turned_out = look[("left" if side == 1 else "right") + "_foot"]
-    return Foot(Vector((side * (0.100 * look.get("hips", 1) + out), 0.022 - ahead, ANKLE)), turned_out)
+    return Foot(Vector((side * (0.100 * wide + out), 0.022 - ahead, ANKLE)), side * turned_out)
 
 
-def walking_foot(look, side, step):
-    """The foot at this part of a step (0..1, both feet have moved once): on the ground it goes back
-    evenly, as far as the body goes ahead; then it swings forward again."""
-    share, reach = (step + (0 if side == 1 else 0.5)) % 1 * 2, look.get("reach", REACH)
-    if share < 1:
-        ahead, lift = reach * (1 - 2 * share), 0
-        toes_down = HEEL_FIRST * max(0, 1 - share / 0.2) + TOES_LAST * max(0, (share - 0.6) / 0.4)
-    else:
-        swing = share - 1
-        ahead = reach * (2 * swing * swing * (3 - 2 * swing) - 1)
-        lift = 0.2 * reach * math.sin(math.pi * swing)
-        toes_down = TOES_LAST + (HEEL_FIRST - TOES_LAST) * swing
-    # the lowest point of the turned sole, its heel or its toes, is on the ground
-    angle, size = math.radians(toes_down), look.get("feet", 1)
-    lowest = min(behind * size * math.sin(angle) - ANKLE * math.cos(angle) for behind in (0.072, -0.178))
-    return Foot(Vector((side * 0.100 * look.get("hips", 1), 0.022 - ahead, lift - lowest)), 5, toes_down)
+def knee_between(hip, ankle):
+    """Where the knee is: ahead of the line from the hip to the ankle, as far as the leg is bent."""
+    way = ankle - hip
+    bent = math.sqrt(max(0, THIGH**2 - way.length_squared / 4))
+    return hip.lerp(ankle, 0.5) + Vector((0, way.z, -way.y)).normalized() * bent
 
 
-def add_shoe(figure, foot, side):
-    look, ankle = figure.look, foot.ankle
+def joint_along(start, end):
+    """A joint at `start`: the part hangs down from it towards `end`; what is its front when it hangs
+    straight down turns up as it is raised."""
+    up = (start - end).normalized()
+    left = (Vector((1, 0, 0)) - up * up.x).normalized()
+    return Matrix.Translation(start) @ Matrix((left, up.cross(left), up)).transposed().to_4x4()
+
+
+def add_shoe(figure, joint):
+    look = figure.look
     color, size, sole = look["shoes"], look.get("feet", 1), 0.024 * look.get("sole_high", 1)
-    place = Matrix.Translation(ankle) @ Matrix.Rotation(math.radians(side * foot.turned_out), 4, "Z")
-    place = place @ Matrix.Rotation(math.radians(foot.toes_down), 4, "X") @ Matrix.Translation((0, 0, -ANKLE))
+    place = joint @ Matrix.Translation((0, 0, -ANKLE))
     # from the heel to the toes: y, half width, height
     stations = [
         (0.066, 0.027, 0.070),
@@ -269,68 +316,95 @@ def add_shoe(figure, foot, side):
     figure.loft(upper_rings, leather, place)
 
 
-def add_leg(figure, hip, knee, ankle, widths, paint):
-    """A leg or a trouser leg; widths: how wide it is from the hip to the ankle (1: as usual)."""
+def add_thigh(figure, joint, widths, paint):
+    """A thigh down to a round knee; widths: how wide it is from the hip to the knee (1: as usual)."""
     hips = figure.look.get("hips", 1)
-    figure.tube(
-        [
-            (hip + Vector((0, 0, 0.02)), 0.082 * hips * widths[0], 0.100 * hips * widths[0]),
-            (hip.lerp(knee, 0.45), 0.076 * hips * widths[1], 0.088 * hips * widths[1]),
-            (knee + Vector((0, 0, 0.035)), 0.061 * widths[2], 0.068 * widths[2]),
-            (knee + Vector((0, 0.004, -0.045)), 0.057 * widths[3], 0.062 * widths[3]),
-            (knee.lerp(ankle, 0.5) + Vector((0, 0.012, 0)), 0.056 * widths[4], 0.064 * widths[4]),
-            (ankle, 0.045 * widths[5], 0.050 * widths[5]),
-        ],
-        paint,
-    )
+    stations = [
+        ((0, 0, 0.02), 0.082 * hips * widths[0], 0.100 * hips * widths[0]),
+        ((0, 0, -0.45 * THIGH), 0.076 * hips * widths[1], 0.088 * hips * widths[1]),
+        ((0, 0, 0.035 - THIGH), 0.061 * widths[2], 0.068 * widths[2]),
+        ((0, 0, -THIGH), 0.059 * widths[2], 0.066 * widths[2]),
+        ((0, 0, -THIGH - 0.034), 0.046 * widths[2], 0.052 * widths[2]),
+        ((0, 0, -THIGH - 0.055), 0.020 * widths[2], 0.022 * widths[2]),
+    ]
+    figure.tube(stations, paint, turn=joint)
 
 
-def add_legs(figure, step=None):
-    """Both legs with their shoes, standing or at this part of a step (see walking_foot)."""
-    look = figure.look
+def add_shin(figure, joint, widths, paint):
+    """A lower leg from the round knee to the ankle."""
+    stations = [
+        ((0, 0, 0.052), 0.020 * widths[0], 0.022 * widths[0]),
+        ((0, 0, 0.032), 0.046 * widths[0], 0.052 * widths[0]),
+        ((0, 0.002, 0), 0.058 * widths[0], 0.064 * widths[0]),
+        ((0, 0.004, -0.045), 0.057 * widths[0], 0.062 * widths[0]),
+        ((0, 0.012, -0.5 * SHIN), 0.056 * widths[1], 0.064 * widths[1]),
+        ((0, 0, -SHIN), 0.045 * widths[2], 0.050 * widths[2]),
+    ]
+    figure.tube(stations, paint, turn=joint)
+
+
+def add_leg(figure, side):
+    look, name = figure.look, "left" if side == 1 else "right"
     color, loose, hips = look["trousers"], look.get("legs", 1), look.get("hips", 1)
-    feet = {side: standing_foot(look, side) if step is None else walking_foot(look, side, step) for side in (1, -1)}
-    if step is not None:
-        # with the feet far apart the body comes down a little
-        lowered = [HIP - foot.ankle.z - math.sqrt(LEG**2 - foot.ankle.y**2) for foot in feet.values()]
-        figure.drop = max(0, *lowered)
-    for side, foot in feet.items():
-        ankle, hip = foot.ankle, Vector((side * 0.088 * hips, 0.004, HIP - figure.drop))
-        if step is None:
-            forward = look.get("knee_out", 0.006), -0.018 - abs(0.022 - ankle.y) * 0.25
-            knee = hip.lerp(ankle, 0.5) + Vector((side * forward[0], forward[1], 0.01))
-        else:
-            way = ankle - hip
-            bent = math.sqrt(max(0.018**2, (LEG**2 - way.length_squared) / 4))
-            if "skirt" in look:
-                bent = min(bent, 0.03)  # the knee stays under it
-            knee = hip.lerp(ankle, 0.5) + Vector((0, way.z, -way.y)).normalized() * bent
-        up = (knee - ankle).normalized()
-        if "shorts" in look:
-            add_leg(figure, hip, knee, ankle, [0.85, 0.80, 0.80, 0.84, 0.88, 0.72], look["skin"])
-            end = hip.lerp(knee, look["shorts"])
-            leg = [
-                (hip + Vector((0, 0, 0.02)), 0.084 * hips, 0.102 * hips),
-                (hip.lerp(end, 0.5), 0.086 * hips * loose, 0.096 * hips * loose),
-                (end, 0.088 * loose, 0.096 * loose),
-            ]
-            figure.tube(leg, color, end_color=shade(color, 0.6))
-            figure.tube([(ankle + up * 0.085, 0.040, 0.046), (ankle, 0.038, 0.044)], "#c9c3b4")
-        elif "skirt" in look:
-            add_leg(figure, hip, knee, ankle, [0.8, 0.78, 0.78, 0.80, 0.86, 0.68], look["tights"])
-        else:
-            widths = [1, 1 + (loose - 1) * 0.6, loose, loose, loose * 0.98, loose * 1.06]
-            add_leg(figure, hip, knee, ankle, widths, lambda band, _: shade(color, 0.88) if band == 2 else color)
-            cuff = [(ankle + up * 0.016, 0.051 * loose, 0.056 * loose), (ankle - up * 0.010, 0.053 * loose, 0.059 * loose)]
-            figure.tube(cuff, look.get("cuff_color", shade(color, 1.18)))
-        add_shoe(figure, foot, side)
-    figure.leg_faces = len(figure.faces)
+    foot, hip = foot_of(figure, side), Vector((side * 0.088 * hips, 0.004, HIP))
+    knee = knee_between(hip, foot.ankle)
+    thigh, shin = joint_along(hip, knee), joint_along(knee, foot.ankle)
+
+    def part(kind, joint):
+        if figure.pose == "stand":
+            figure.part = name + "_" + kind
+            figure.joints[figure.part] = joint
+
+    part("thigh", thigh)
+    if "shorts" in look:
+        add_thigh(figure, thigh, [0.85, 0.80, 0.80], look["skin"])
+        end = -look["shorts"] * THIGH
+        leg = [
+            ((0, 0, 0.02), 0.084 * hips, 0.102 * hips),
+            ((0, 0, end / 2), 0.086 * hips * loose, 0.096 * hips * loose),
+            ((0, 0, end), 0.088 * loose, 0.096 * loose),
+        ]
+        figure.tube(leg, color, turn=thigh, end_color=shade(color, 0.6))
+    elif "skirt" in look:
+        add_thigh(figure, thigh, [0.8, 0.78, 0.78], look["tights"])
+    else:
+        widths = [1, 1 + (loose - 1) * 0.6, loose]
+        add_thigh(figure, thigh, widths, lambda band, _: shade(color, 0.88) if band == 2 else color)
+
+    part("shin", shin)
+    if "shorts" in look:
+        add_shin(figure, shin, [0.84, 0.88, 0.72], look["skin"])
+        figure.tube([((0, 0, 0.085 - SHIN), 0.040, 0.046), ((0, 0, -SHIN), 0.038, 0.044)], "#c9c3b4", turn=shin)
+    elif "skirt" in look:
+        add_shin(figure, shin, [0.80, 0.86, 0.68], look["tights"])
+    else:
+        add_shin(figure, shin, [loose, loose * 0.98, loose * 1.06], color)
+        cuff = [((0, 0, 0.016 - SHIN), 0.051 * loose, 0.056 * loose), ((0, 0, -0.010 - SHIN), 0.053 * loose, 0.059 * loose)]
+        figure.tube(cuff, look.get("cuff_color", shade(color, 1.18)), turn=shin)
+
+    part("foot", foot.joint)
+    add_shoe(figure, foot.joint)
+    figure.part = "trunk"
+
+
+def add_lap(figure):
+    """A coat or a skirt over the thighs of somebody who sits."""
+    look, hips = figure.look, figure.look.get("hips", 1)
+    knee = knee_between(Vector((0, 0.004, HIP)), Vector((0, *foot_of(figure, 1).ankle.yz)))
+    joint = joint_along(Vector((0, 0.004, HIP)), knee)
+    rings = []
+    for along, wide, deep in ((0.03, 0.190, 0.112), (-0.20, 0.205, 0.108), (-0.40, 0.200, 0.092), (-0.455, 0.185, 0.060)):
+        rings.append(trunk_ring(along, wide * hips, deep, deep * 0.9))
+    coat = look["sleeve_color"]
+    figure.loft(rings, lambda band, _: look["trousers"] if band == 2 else coat, joint)
 
 
 def add_hips(figure):
     """What covers the hips: the top of the trousers or a skirt."""
     look, color, hips = figure.look, figure.look["trousers"], figure.look.get("hips", 1)
-    if "skirt" in look:
+    if "skirt" in look and figure.pose in SEATS:
+        add_lap(figure)
+    elif "skirt" in look:
         rings = [
             trunk_ring(look["skirt"], 0.215 * hips, 0.185, 0.175),
             trunk_ring(look["skirt"] + 0.18, 0.200 * hips, 0.150, 0.155),
@@ -350,9 +424,13 @@ def add_hips(figure):
 
 def add_trunk(figure):
     """What is worn on top; look["trunk"]: (height, half width, front, back) from the hem up."""
+    measures = figure.look["trunk"]
+    if figure.pose in SEATS:
+        lower = [measure for measure in measures if measure[0] <= SEAT_HEM]
+        measures = [(SEAT_HEM, *measure[1:]) for measure in lower[-1:]] + measures[len(lower) :]
     rings = [
         trunk_ring(height, half_width, front, back, figure.bend(height) + 0.004)
-        for height, half_width, front, back in figure.look["trunk"]
+        for height, half_width, front, back in measures
     ]
     figure.clothes = figure.loft(rings, figure.look["top_paint"])
 
@@ -379,15 +457,22 @@ def add_hand(figure, hand, side):
 
 def add_arms(figure):
     """look["left_elbow"] and ["left_wrist"]: the way from the shoulder to the elbow and on to the
-    wrist, its x away from the body (the same for the right)."""
+    wrist, its x away from the body (the same for the right). On a seat the hands lie on the lap, but
+    for the one that holds look["keeps"]."""
     look = figure.look
     reach, thick, color, skin = look["arm_at"], look.get("arms", 1), look["sleeve_color"], look["skin"]
     paint, loose = look.get("sleeve_paint", color), thick * look.get("sleeve", 1)
     for side, name in ((1, "left"), (-1, "right")):
         shoulder = Vector((side * reach, figure.bend(SHOULDER) + 0.008, SHOULDER - 0.012))
         mirror = Matrix.Diagonal((side, 1, 1))
-        elbow = shoulder + mirror @ Vector(look[name + "_elbow"])
-        wrist = elbow + mirror @ Vector(look.get(name + "_wrist", (-0.002, -0.055, -0.225)))
+        to_elbow, to_wrist = look[name + "_elbow"], look.get(name + "_wrist", (-0.002, -0.055, -0.225))
+        if figure.pose in SEATS and look.get("keeps") != name:
+            to_elbow, to_wrist = LAP_ELBOW, SEATS[figure.pose]["wrist"]
+        elbow = shoulder + mirror @ Vector(to_elbow)
+        wrist = elbow + mirror @ Vector(to_wrist)
+        if figure.pose == "stand":
+            figure.part = name + "_arm"
+            figure.joints[figure.part] = Matrix.Translation(shoulder)
         hand = Hand(elbow, wrist)
         way = hand.way
         collarbone = Vector((side * reach * 0.60, shoulder.y, SHOULDER + 0.020))
@@ -432,6 +517,10 @@ def add_arms(figure):
             figure.tube(cuff, look.get("wrist_color", shade(color, 0.8)))
         add_hand(figure, hand, side)
         figure.hands[name] = hand
+        carry = look.get("carries", {}).get(name)
+        if carry and (figure.pose == "stand" or look.get("keeps") == name):
+            carry(figure, hand)
+        figure.part = "trunk"
 
 
 def add_collar(figure, color, height, size, gap=0.016):
@@ -456,6 +545,26 @@ def add_collar(figure, color, height, size, gap=0.016):
 
 
 # == Head =====================================================================
+
+# What a face changes: lid: how far the eyes are more closed, brow_slant and brow_lift (m): the brows,
+# mouth_low: m the corners of the mouth hang lower, mouth_open: m, own_mouth: how much of the look's own
+# mouth_low is left, teeth: the color inside the mouth.
+CALM = {
+    "closed": False, "lid": 0, "brow_slant": 0, "brow_lift": 0,
+    "mouth_low": 0, "mouth_open": 0, "mouth_wide": 1, "own_mouth": 1, "teeth": None,
+}  # fmt: skip
+FACES = {
+    "calm": CALM,
+    "blink": {**CALM, "closed": True},
+    "happy": {
+        **CALM, "lid": -0.1, "brow_slant": -0.5, "brow_lift": 0.005,
+        "mouth_low": -0.011, "mouth_open": 0.011, "mouth_wide": 1.35, "own_mouth": 0, "teeth": "#e6dfd0",
+    },
+    "angry": {
+        **CALM, "lid": 0.3, "brow_slant": 2.2, "brow_lift": -0.003,
+        "mouth_low": 0.010, "mouth_open": 0.006, "mouth_wide": 1.1, "own_mouth": 0,
+    },
+}  # fmt: skip
 
 
 def head_point(look, height, column):
@@ -580,27 +689,32 @@ def add_ear(figure, side):
     figure.add(points, [(0, 1, 2, 3), (0, 1, 4), (1, 2, 5, 4), (2, 3, 5)], colors, figure.head_turn)
 
 
-def add_eye(figure, side):
+def add_eye(figure, side, face):
     """The eye and its brow. look["lid"]: how far it is closed (0..1), ["brow_slant"]: above 0 angry,
-    below 0 worried, ["brow_heavy"]: how thick the brow is."""
+    below 0 worried, ["brow_heavy"]: how thick the brow is. face: see FACES."""
     look, mirror = figure.look, Matrix.Diagonal((side, 1, 1))
-    lid, middle = look.get("lid", 0.5) * 0.006, 1.640
+    lid, middle = max(0, min(1.2, look.get("lid", 0.5) + face["lid"])) * 0.006, 1.640
     inner, outer = [mirror @ head_point(look, middle, column) for column in (1, 2)]
     white = []
     corners = ((0, -0.0005), (0.28, 0.0100 - lid), (0.72, 0.0090 - lid), (0.94, 0.0010), (0.64, -0.0060), (0.20, -0.0064))
     for along, up in corners:
         point = inner.lerp(outer, along * 0.78)
         white.append((point.x, point.y - 0.0045 - abs(up) * 0.25, middle + up))
-    figure.add(white, [tuple(range(6))], "#cfc6b8", figure.head_turn)
-    left, right = [inner.lerp(outer, along * 0.78) + Vector((0, -0.0062, 0)) for along in (0.34, 0.62)]
-    upper, lower = middle + 0.0060 - look.get("lid", 0.5) * 0.004, middle - 0.0050
+    figure.add(white, [tuple(range(6))], shade(look["skin"], 0.80) if face["closed"] else "#cfc6b8", figure.head_turn)
+    # the pupil; of a closed eye the line between the lids
+    ends = (0.04, 0.90) if face["closed"] else (0.34, 0.62)
+    left, right = [inner.lerp(outer, along * 0.78) + Vector((0, -0.0062, 0)) for along in ends]
+    upper, lower = middle + 0.0060 - lid * 0.67, middle - 0.0050
+    if face["closed"]:
+        upper = middle - 0.0026
     pupil = [(left.x, left.y, upper), (right.x, right.y, upper), (right.x, right.y, lower), (left.x, left.y, lower)]
     figure.add(pupil, [(0, 1, 2, 3)], "#2a211d", figure.head_turn)
 
-    slant, heavy = look.get("brow_slant", 0), look.get("brow_heavy", 1)
-    temple, corner = [mirror @ head_point(look, 1.668, column) for column in (1, 2)]
+    slant, heavy = look.get("brow_slant", 0) + face["brow_slant"], look.get("brow_heavy", 1)
+    lift = Vector((0, 0, face["brow_lift"]))
+    temple, corner = [mirror @ head_point(look, 1.668, column) + lift for column in (1, 2)]
     brow = [
-        (Vector((0.011 * side, -0.0965, 1.6705 - slant * 0.005)), 0.0050 * heavy),
+        (Vector((0.011 * side, -0.0965, 1.6705 - slant * 0.005)) + lift, 0.0050 * heavy),
         (temple + Vector((0, 0, 0.003)), 0.0058 * heavy),
         (corner.lerp(temple, 0.18) + Vector((0, 0, slant * 0.004)), 0.0030 * heavy),
     ]
@@ -611,34 +725,41 @@ def add_eye(figure, side):
     figure.loft(rings, look["hair"], figure.head_turn)
 
 
-def add_mouth(figure):
-    """look["mouth_low"]: m its corners hang down, ["mouth_crook"]: m one side is higher."""
+def add_mouth(figure, face):
+    """look["mouth_low"]: m its corners hang down, ["mouth_crook"]: m one side is higher,
+    ["mouth_ahead"]: m it is in front of the skin (on a beard). face: see FACES."""
     look, height = figure.look, 1.566
-    low, crook, half_width = look.get("mouth_low", 0), look.get("mouth_crook", 0), 0.024 * look.get("mouth_wide", 1)
-    line = [
-        (-half_width, -0.0900, height - low + crook),
-        (-0.009, -0.0960, height + 0.001),
-        (0.009, -0.0960, height + 0.001),
-        (half_width, -0.0900, height - low - crook),
+    low, crook = look.get("mouth_low", 0) * face["own_mouth"] + face["mouth_low"], look.get("mouth_crook", 0)
+    half_width, ahead = 0.024 * look.get("mouth_wide", 1) * face["mouth_wide"], look.get("mouth_ahead", 0)
+    upper = [
+        (-half_width, -0.0900 - ahead, height - low + crook),
+        (-0.011, -0.0965 - ahead, height + 0.001),
+        (0.011, -0.0965 - ahead, height + 0.001),
+        (half_width, -0.0900 - ahead, height - low - crook),
     ]
-    points = [(*place, height_there + half) for half in (0.0022, -0.0022) for *place, height_there in line]
-    figure.add(points, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6)], shade(look["skin"], 0.55), figure.head_turn)
+    opened = (0.0022, 0.0022 + face["mouth_open"], 0.0022 + face["mouth_open"], 0.0022)
+    points = [(place_x, place_y, place_z + 0.0022) for place_x, place_y, place_z in upper]
+    points += [(place_x, place_y, place_z - down) for (place_x, place_y, place_z), down in zip(upper, opened)]
+    inside = face["teeth"] or shade(look["skin"], 0.55)
+    figure.add(points, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6)], inside, figure.head_turn)
+    under = height - 0.004 - face["mouth_open"]
     lip = [
-        (-0.013, -0.0955, height - 0.004),
-        (0.013, -0.0955, height - 0.004),
-        (0.009, -0.098, height - 0.010),
-        (-0.009, -0.098, height - 0.010),
-        (0, -0.0925, height - 0.017),
+        (-0.013, -0.0955 - ahead, under),
+        (0.013, -0.0955 - ahead, under),
+        (0.009, -0.098 - ahead, under - 0.006),
+        (-0.009, -0.098 - ahead, under - 0.006),
+        (0, -0.0925 - ahead, under - 0.013),
     ]
     figure.add(lip, [(0, 1, 2, 3), (3, 2, 4)], look.get("lip", shade(look["skin"], 0.84)), figure.head_turn)
 
 
-def add_head(figure):
+def add_head(figure, face_name):
     look = figure.look
     skin, stubble, thick = look["skin"], look.get("stubble"), look.get("neck_width", 1)
     figure.head_turn = turned_head(figure)
+    figure.joints["head"] = figure.joints["face"] = Matrix.Translation((0, figure.bend(CHIN) + look.get("neck", 0), CHIN))
 
-    def face(band, column):
+    def skin_paint(band, column):
         if stubble and band < 3 and column in (0, 1, 2, 7, 8, 9):
             return stubble
         if band == 3 and column in (1, 8):
@@ -647,7 +768,7 @@ def add_head(figure):
         return shade(skin, 0.86) if band == 4 and column in (0, 1, 8, 9) else skin
 
     rings = [[head_point(look, level[0], column) for column in range(HEAD_COLUMNS)] for level in HEAD_LEVELS]
-    figure.loft(rings, face, figure.head_turn)
+    figure.loft(rings, skin_paint, figure.head_turn)
     neck = [
         ((0, 0.020 + figure.bend(1.40), 1.40), 0.060 * thick, 0.060),
         ((0, 0.014 + figure.bend(1.47), 1.47), 0.051 * thick, 0.054),
@@ -657,17 +778,25 @@ def add_head(figure):
     add_nose(figure)
     for side in (1, -1):
         add_ear(figure, side)
-        add_eye(figure, side)
-    add_mouth(figure)
+    figure.part = "face"
+    for side in (1, -1):
+        add_eye(figure, side, FACES[face_name])
+    add_mouth(figure, FACES[face_name])
+    figure.part = "trunk"
 
 
-def build(look, step=None):
-    """The whole person: the legs (see add_legs), the body, the head and what look["wear"] adds."""
-    figure = Figure(look)
-    add_legs(figure, step)
+def build(look, pose="stand", face="calm"):
+    """The whole person: the legs, the body, the head and what look["wear"] adds. pose: "stand" or one
+    of SEATS, face: one of FACES. look["carries"]: what is in a hand (or on the "trunk"), functions; on a
+    seat only the hand look["keeps"] holds on to it."""
+    figure = Figure(look, pose)
+    for side in (1, -1):
+        add_leg(figure, side)
     add_hips(figure)
     add_trunk(figure)
     add_arms(figure)
-    add_head(figure)
+    add_head(figure, face)
     look["wear"](figure)
+    if pose == "stand" and "trunk" in look.get("carries", {}):
+        look["carries"]["trunk"](figure)
     return figure
