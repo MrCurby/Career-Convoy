@@ -18,7 +18,9 @@
 -- facility files, 1 if it has none), and keeps each one 10 minutes: about 10 cars per seller. The
 -- license raises that multiplier in the map's facilities (freeroam_facilities keeps them once per
 -- map, and the market reads them each time it fills up), so the market grows over the next
--- minutes, the game's own way. Without the license, off a server and when leaving one, the
+-- minutes, the game's own way. But the game dates the cars it adds at once a minute apart, however many
+-- they are: the 11th and later ones would be gone the next time the market opens, so they are dated
+-- closer together (dateOffers). Without the license, off a server and when leaving one, the
 -- multipliers are set back.
 -- How the spaces grow: the game's inventory (career/modules/inventory.lua) allows a fixed number of
 -- cars (slotAmount, 20, a local of the module; the game's sandbox doesn't let mods change it). The
@@ -38,7 +40,7 @@ local util
 
 local DEALER_LICENSE = "dealer" -- the id of the Dealer License (the server's licenses.lua)
 local IMPORT_LICENSE = "import" -- the id of the Import License
-local DEALER_OFFERS = 2 -- with the Dealer License: this many times the cars at every seller
+local DEALER_OFFERS = 5 -- with the Dealer License: this many times the cars at every seller
 -- the licenses the app sells, in its order: their icon and what they give (below their name)
 local MARKET_LICENSES = {
 	{ id = DEALER_LICENSE, icon = "car", text = DEALER_OFFERS .. "× cars at every dealer" },
@@ -77,6 +79,35 @@ local function inventory()
 end
 
 --== The market ====================================================================
+
+-- The cars for sale in the market: the game's own list ({} without a market).
+local function marketOffers()
+	local shopping = rawget(_G, "career_modules_vehicleShopping")
+	local offers = shopping and type(shopping.getVehiclesInShop) == "function" and shopping.getVehiclesInShop()
+	return type(offers) == "table" and offers or {}
+end
+
+-- The new cars of a seller the license changes: as much closer together as it has more of them. Each
+-- one once (isDated stays with it in the career save).
+local function dateOffers()
+	local offers, timesMore, newest = marketOffers(), {}, {}
+	for seller in pairs(changedSellers) do
+		timesMore[seller.id] = seller.vehicleGenerationMultiplier
+	end
+	for _, offer in ipairs(offers) do
+		if timesMore[offer.sellerId] and not offer.isDated then
+			newest[offer.sellerId] = math.max(newest[offer.sellerId] or 0, offer.generationTime)
+		end
+	end
+	for _, offer in ipairs(offers) do
+		local latest = newest[offer.sellerId]
+		if latest and not offer.isDated then
+			local age = (latest - offer.generationTime) / timesMore[offer.sellerId]
+			offer.generationTime = latest - math.floor(age)
+			offer.isDated = true
+		end
+	end
+end
 
 --- Every seller of the map makes `factor` times its own cars (1: as the game has it; sellers the
 --- license never changed are left alone).
@@ -183,11 +214,7 @@ end
 
 -- Its offers leave the market with it.
 local function removeImportOffers()
-	local shopping = rawget(_G, "career_modules_vehicleShopping")
-	local offers = shopping and type(shopping.getVehiclesInShop) == "function" and shopping.getVehiclesInShop()
-	if type(offers) ~= "table" then
-		return
-	end
+	local offers = marketOffers()
 	for index = #offers, 1, -1 do
 		if type(offers[index]) == "table" and offers[index].sellerId == IMPORT_DEALER then
 			table.remove(offers, index)
@@ -1079,6 +1106,7 @@ end
 local function applyMarket()
 	setImportDealer(hasLicense(IMPORT_LICENSE))
 	setDealerOffers(hasLicense(DEALER_LICENSE) and DEALER_OFFERS or 1)
+	dateOffers()
 end
 
 -- The route to the car you look for ends when you are there (or the car is gone).
