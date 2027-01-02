@@ -9,9 +9,13 @@
 --                    gets told (jobs.refreshApp)
 --   byPick(pick)     the line of a picked job (jobs.lua), or nil
 --   isAtStop(stop, position)  whether the middle of a bus at `position` is in the stop's bay
---   aheadToMiddle(stop, position, forward)  how far a bus at `position` that looks towards `forward` has to
---                    drive until its middle is in the middle of the bay (m along the bay; below 0: back)
---   waitingPlace(stop)        where people wait: {position, face (x, y: towards the road)}
+--   curbOf(stop)     the curb people wait at, next to the bay: {middle (beside the bay's middle), ahead (the way
+--                    buses drive), toRoad (both {x, y}, length 1), front, rear (m ahead of the middle: where
+--                    the nose of a bus belongs, so its front door is where people wait; where the bay begins)}
+--   spotAt(stop, busSize, position, forward)  how a bus of this size (buses.sizeOf) at `position` that looks
+--                    towards `forward` stands at the curb (m): {ahead (still to drive; below 0: back),
+--                    frontGap, rearGap (from its front and rear end to the curb; below 0: over it)}
+--   waitingPlace(stop)        where people wait for the front door: {position, face (x, y: towards the road)}
 --   besideStart(line)         a place beside the bus at the line's start, away from the road: {x, y, z}
 --   showOn(busId, line)       the line and its stops on the signs of a bus
 --   showPassed(busId, line, index)  stop `index` is done: the screens in the bus go on to the one after it
@@ -36,7 +40,19 @@ local BAY_HEIGHT = 8 -- m above or below the ground of the bay
 local TIMETABLE_SPEED = 30 / 3.6 -- m/s the timetable drives from stop to stop
 local TIMETABLE_STOP = 20 -- s it stays at each stop
 local BESIDE_BUS = 4 -- m from the middle of the bus at the line's start to the place beside it
-local KERB_GAP = 1 -- m from the edge of the bay to the people waiting
+local WAIT_BEHIND = 1 -- m from the curb to the people waiting
+local NOSE_AHEAD = 5.5 -- m from the bay's middle: where the nose of a bus belongs (stop signs are about there)
+local DOOR_BEHIND_NOSE = 1 -- m
+-- Looking for the curb: where the ground rises by CURB_RISE m (lowest, highest) within two steps
+local CURB_RISE = { 0.07, 0.35 }
+local CURB_STEP = 0.1 -- m
+local CURB_FROM, CURB_BEYOND = 1, 1 -- m from the bay's middle it is looked for; until so far outside the bay
+local CURB_LOOKS = { -0.8, -0.5, -0.2, 0.1, 0.4, 0.6 } -- where along the bay, as a share of half its length
+local CURB_LOOKS_MIN = 3 -- so many of them have to find it
+local CURB_SPREAD = 0.3 -- m they may differ from the one in the middle
+local CURB_RAY_UP = 2 -- m above the bay the rays start: below the roof of a shelter
+-- No curb there: the edge of the bay, a little inside (signs stand close to it), in a wide bay not farther out
+local NO_CURB_INSIDE, NO_CURB_MAX = 0.2, 2.5 -- m
 local DEFAULT_BUS = { model = "citybus", config = "base" }
 
 local mapOfLines = nil -- the map `lines` are of
@@ -223,12 +239,6 @@ function busLines.isAtStop(stop, position)
 	return math.abs(position.z - stop.position.z) <= BAY_HEIGHT
 end
 
-function busLines.aheadToMiddle(stop, position, forward)
-	local _, along = acrossAndAlong(stop)
-	local ahead = (stop.position.x - position.x) * along.x + (stop.position.y - position.y) * along.y
-	return forward.x * along.x + forward.y * along.y < 0 and -ahead or ahead
-end
-
 -- The middle of the road nearest to `position` (vec3), or nil.
 local function roadMiddle(position)
 	local firstName, secondName = map.findClosestRoad(position)
@@ -241,16 +251,121 @@ local function roadMiddle(position)
 	return linePointFromXnorm(first.pos, second.pos, along)
 end
 
---- Beside the bay's middle, on the side away from the middle of the road.
-function busLines.waitingPlace(stop)
+-- How far from the bay's middle towards `out` the curb is, `along` m ahead of the middle; nil: none there.
+local function curbDistance(stop, out, ahead, along, farthest)
+	local heights = {} -- of the last two steps
+	for step = 0, math.floor((farthest - CURB_FROM) / CURB_STEP) do
+		local distance = CURB_FROM + step * CURB_STEP
+		local height = util.groundHeight({
+			x = stop.position.x + ahead.x * along + out.x * distance,
+			y = stop.position.y + ahead.y * along + out.y * distance,
+			z = stop.position.z,
+		}, CURB_RAY_UP, CURB_RAY_UP)
+		if not height then
+			return nil
+		end
+		local rise = height - (heights[1] or height)
+		if rise > CURB_RISE[2] then
+			return nil -- a bench, a wall
+		elseif rise >= CURB_RISE[1] then
+			return distance - CURB_STEP
+		end
+		heights = { heights[2] or height, height }
+	end
+	return nil
+end
+
+-- The curb as a straight line: how far from the bay's middle it is, and how much farther per m ahead.
+local function findCurb(stop, out, ahead, half, farthest)
+	local found = {}
+	for _, share in ipairs(CURB_LOOKS) do
+		local distance = curbDistance(stop, out, ahead, share * half, farthest)
+		if distance then
+			table.insert(found, { along = share * half, distance = distance })
+		end
+	end
+	table.sort(found, function(one, other)
+		return one.distance < other.distance
+	end)
+	local usual = #found > 0 and found[math.ceil(#found / 2)].distance
+	local count, alongSum, distanceSum = 0, 0, 0
+	for index = #found, 1, -1 do
+		local look = found[index]
+		if math.abs(look.distance - usual) > CURB_SPREAD then
+			table.remove(found, index)
+		else
+			count, alongSum, distanceSum = count + 1, alongSum + look.along, distanceSum + look.distance
+		end
+	end
+	if count < CURB_LOOKS_MIN then
+		return nil
+	end
+	local alongMean, distanceMean, products, squares = alongSum / count, distanceSum / count, 0, 0
+	for _, look in ipairs(found) do
+		products = products + (look.along - alongMean) * (look.distance - distanceMean)
+		squares = squares + (look.along - alongMean) ^ 2
+	end
+	local slope = products / squares
+	return distanceMean - slope * alongMean, slope
+end
+
+-- The curb is on the side away from the middle of the road, to the right of a bus.
+local function makeCurb(stop)
 	local position = vec3(stop.position.x, stop.position.y, stop.position.z)
-	local across = acrossAndAlong(stop)
+	local across, along = acrossAndAlong(stop)
 	local middle = roadMiddle(position)
 	local towardsRoad = middle and (middle.x - position.x) * across.x + (middle.y - position.y) * across.y or 0
 	local side = towardsRoad > 0 and -1 or 1
-	local out = side * (across.half + KERB_GAP)
-	local place = { x = position.x + across.x * out, y = position.y + across.y * out, z = position.z }
-	return { position = place, face = { x = -side * across.x, y = -side * across.y } }
+	local out = { x = side * across.x, y = side * across.y }
+	local ahead = { x = -out.y, y = out.x }
+	local distance, slope = findCurb(stop, out, ahead, along.half, across.half + CURB_BEYOND)
+	util.log("I", "busLines", string.format("%s: curb %s", stop.name, distance and "found" or "not found"))
+	if not distance then
+		distance, slope = math.min(across.half, NO_CURB_MAX) - NO_CURB_INSIDE, 0
+	end
+	local length = math.sqrt(1 + slope * slope)
+	ahead = { x = (ahead.x + out.x * slope) / length, y = (ahead.y + out.y * slope) / length }
+	return {
+		middle = { x = position.x + out.x * distance, y = position.y + out.y * distance, z = position.z },
+		ahead = ahead,
+		toRoad = { x = -ahead.y, y = ahead.x },
+		front = math.min(along.half, NOSE_AHEAD),
+		rear = -along.half,
+	}
+end
+
+function busLines.curbOf(stop)
+	stop.curb = stop.curb or makeCurb(stop)
+	return stop.curb
+end
+
+function busLines.spotAt(stop, busSize, position, forward)
+	local curb = busLines.curbOf(stop)
+	local offsetX, offsetY = position.x - curb.middle.x, position.y - curb.middle.y
+	local length = math.sqrt(forward.x * forward.x + forward.y * forward.y)
+	-- how much the bus looks along the curb and away from it
+	local straight = (forward.x * curb.ahead.x + forward.y * curb.ahead.y) / length
+	local away = (forward.x * curb.toRoad.x + forward.y * curb.toRoad.y) / length
+	local gap = offsetX * curb.toRoad.x + offsetY * curb.toRoad.y - busSize.width / 2 * math.abs(straight)
+	local nose = offsetX * curb.ahead.x + offsetY * curb.ahead.y + busSize.length / 2 * math.abs(straight)
+	return {
+		ahead = (curb.front - nose) * (straight < 0 and -1 or 1),
+		frontGap = gap + away * busSize.length / 2,
+		rearGap = gap - away * busSize.length / 2,
+	}
+end
+
+function busLines.waitingPlace(stop)
+	local curb = busLines.curbOf(stop)
+	local atDoor = curb.front - DOOR_BEHIND_NOSE
+	return {
+		position = {
+			x = curb.middle.x + curb.ahead.x * atDoor - curb.toRoad.x * WAIT_BEHIND,
+			y = curb.middle.y + curb.ahead.y * atDoor - curb.toRoad.y * WAIT_BEHIND,
+			z = curb.middle.z,
+		},
+		face = curb.toRoad,
+	}
 end
 
 function busLines.besideStart(line)

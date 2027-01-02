@@ -1267,10 +1267,15 @@ end
 
 --== Markers in the world (for the job types' draw) ==============================
 
+-- Whether something at `position` is drawn: within MARKER_RANGE of you.
+local function isDrawn(position)
+	local me = util.myPosition()
+	return debugDrawer and ColorF and vec3 and me ~= nil and distance2D(me, position) <= MARKER_RANGE
+end
+
 --- A marker floating above `position` (a ball on a short pole) in a color {r, g, b}, within MARKER_RANGE of you.
 function jobs.drawMarker(position, color)
-	local me = util.myPosition()
-	if not (debugDrawer and ColorF and vec3) or not me or distance2D(me, position) > MARKER_RANGE then
+	if not isDrawn(position) then
 		return
 	end
 	local markerColor = ColorF(color[1], color[2], color[3], 0.85)
@@ -1293,6 +1298,23 @@ local ZONE_SHELL_ALPHA = 0.035 -- how strong each shell is
 local ZONE_SEGMENTS = 36 -- pieces of each ring around the zone
 local ZONE_RAY = 6 -- m above and below the zone's middle the ground is looked for
 local ZONE_INSIDE = 0.3 -- with the camera inside: the column this strong (it would tint the view)
+local ZONE_BLUE, ZONE_GREEN = { 0.25, 0.55, 1 }, { 0.3, 0.9, 0.45 } -- to get to; you are in it
+
+-- the look of a curb (drawCurb): a line on the ground and a glow beside it, fading out towards the road. It is
+-- made of see-through strips of growing width, like the column.
+local GLOW_WIDTH = 2.5 -- m
+local GLOW_STRIPS = 8
+local GLOW_STRIP_ALPHA = 0.07
+local GLOW_HEIGHT = 0.06 -- m above the ground
+local CURB_PIECE = 3 -- m: line and glow follow the ground in pieces at most this long
+local CURB_ASIDE = 0.1 -- m from the curb to the line: on the road
+local CURB_RAY_UP = 2 -- m above the curb the ground is looked for: below the roof of a shelter
+
+-- The ground at a point of a zone, looked for from `rayUp` m above the zone's middle: {x, y, z}.
+local function groundPoint(center, pointX, pointY, rayUp)
+	local height = util.groundHeight({ x = pointX, y = pointY, z = center.z }, rayUp, ZONE_RAY)
+	return { x = pointX, y = pointY, z = height or center.z }
+end
 
 -- The ground below each point of the zone's edge: {x, y, z} for ZONE_SEGMENTS points, kept while the
 -- zone stays where it is (rays only once per zone).
@@ -1315,16 +1337,15 @@ local function edgePoints(center, radius, rayUp)
 	for index = 1, ZONE_SEGMENTS do
 		local angle = (index - 1) / ZONE_SEGMENTS * 2 * math.pi
 		local edgeX, edgeY = center.x + math.cos(angle) * radius, center.y + math.sin(angle) * radius
-		local hit = util.castRay(vec3(edgeX, edgeY, center.z + rayUp), vec3(0, 0, -1), rayUp + ZONE_RAY)
-		points[index] = { x = edgeX, y = edgeY, z = hit and center.z + rayUp - hit or center.z }
+		points[index] = groundPoint(center, edgeX, edgeY, rayUp)
 	end
 	zoneEdge = { x = center.x, y = center.y, z = center.z, radius = radius, rayUp = rayUp, points = points }
 	return points
 end
 
--- A ring along the zone's edge, `height` m above the ground at each point.
-local function edgeRing(points, height, thickness, color)
-	for index = 1, #points do
+-- A line from point to point, `height` m above the ground at each; all the way around, unless `isOpen`.
+local function groundLine(points, height, thickness, color, isOpen)
+	for index = 1, isOpen and #points - 1 or #points do
 		local from, to = points[index], points[index % #points + 1]
 		debugDrawer:drawCylinder(
 			vec3(from.x, from.y, from.z + height),
@@ -1333,6 +1354,25 @@ local function edgeRing(points, height, thickness, color)
 			color
 		)
 	end
+end
+
+-- A bright line on the ground with a soft glow around it (see groundLine).
+local function brightLine(points, zoneColor, isOpen)
+	local red, green, blue = zoneColor[1], zoneColor[2], zoneColor[3]
+	groundLine(points, 0.05, 0.08, ColorF(red, green, blue, 0.95), isOpen)
+	groundLine(points, 0.05, 0.3, ColorF(red, green, blue, 0.15), isOpen)
+end
+
+-- The sign of a zone, `height` m above its middle.
+local function drawSign(center, height, text)
+	debugDrawer:drawTextAdvanced(
+		vec3(center.x, center.y, center.z + height),
+		String and String(text) or text,
+		ColorF(1, 1, 1, 1),
+		true,
+		false,
+		ColorI(20, 30, 50, 200)
+	)
 end
 
 -- How strong the column is drawn: ZONE_INSIDE with the camera well inside, full from 2 m outside.
@@ -1353,14 +1393,10 @@ end
 --- wait (waitLeft; true: green without a count). Indoors, `ceiling` is how many m above `center` the
 --- ceiling is: column and sign then stay below it.
 function jobs.drawDropOff(center, radius, name, waitLeft, title, ceiling)
-	local me = util.myPosition()
-	if not (debugDrawer and ColorF and vec3) or not me or distance2D(me, center) > MARKER_RANGE then
+	if not isDrawn(center) then
 		return
 	end
-	local red, green, blue = 0.25, 0.55, 1
-	if waitLeft then
-		red, green, blue = 0.3, 0.9, 0.45
-	end
+	local zoneColor = waitLeft and ZONE_GREEN or ZONE_BLUE
 	local rayUp = ceiling and ceiling - 0.2 or ZONE_RAY
 	local columnHeight = ceiling and math.min(ZONE_HEIGHT, ceiling - 0.6) or ZONE_HEIGHT
 	local points = edgePoints(center, radius, rayUp)
@@ -1370,33 +1406,84 @@ function jobs.drawDropOff(center, radius, name, waitLeft, title, ceiling)
 	end
 	local strength = columnStrength(center, radius)
 	-- the shells, tallest first: from below the lowest ground at the edge, so it never floats on a slope
-	local shell = ColorF(red, green, blue, ZONE_SHELL_ALPHA * strength)
+	local shell = ColorF(zoneColor[1], zoneColor[2], zoneColor[3], ZONE_SHELL_ALPHA * strength)
 	for index = ZONE_SHELLS, 1, -1 do
 		local top = center.z + columnHeight * index / ZONE_SHELLS
 		debugDrawer:drawCylinder(vec3(center.x, center.y, low - 0.5), vec3(center.x, center.y, top), radius, shell)
 	end
-	-- the foot: a bright line with a soft glow around it
-	edgeRing(points, 0.05, 0.08, ColorF(red, green, blue, 0.95))
-	edgeRing(points, 0.05, 0.3, ColorF(red, green, blue, 0.15))
+	brightLine(points, zoneColor)
 	debugDrawer:drawCylinder(
 		vec3(center.x, center.y, center.z),
 		vec3(center.x, center.y, center.z + columnHeight),
 		0.08,
-		ColorF(red, green, blue, 0.7)
+		ColorF(zoneColor[1], zoneColor[2], zoneColor[3], 0.7)
 	)
 	title = title or "Drop-off"
 	local label = title .. " \194\183 " .. name
 	if tonumber(waitLeft) then
 		label = string.format("%s \194\183 %d s", title, math.max(1, math.ceil(waitLeft)))
 	end
-	debugDrawer:drawTextAdvanced(
-		vec3(center.x, center.y, center.z + columnHeight + 0.4),
-		String and String(label) or label,
-		ColorF(1, 1, 1, 1),
-		true,
-		false,
-		ColorI(20, 30, 50, 200)
+	drawSign(center, columnHeight + 0.4, label)
+end
+
+local curbGround = nil -- the ground at the curb drawn last: {curb, line, outside (points from rear to front)}
+
+local function groundAtCurb(curb)
+	if curbGround and curbGround.curb == curb then
+		return curbGround
+	end
+	curbGround = { curb = curb, line = {}, outside = {} }
+	local pieces = math.ceil((curb.front - curb.rear) / CURB_PIECE)
+	for piece = 0, pieces do
+		local along = curb.rear + (curb.front - curb.rear) * piece / pieces
+		local function pointAt(distance)
+			local pointX = curb.middle.x + curb.ahead.x * along + curb.toRoad.x * distance
+			local pointY = curb.middle.y + curb.ahead.y * along + curb.toRoad.y * distance
+			return groundPoint(curb.middle, pointX, pointY, CURB_RAY_UP)
+		end
+		table.insert(curbGround.line, pointAt(CURB_ASIDE))
+		table.insert(curbGround.outside, pointAt(CURB_ASIDE + GLOW_WIDTH))
+	end
+	return curbGround
+end
+
+-- The point `share` of the way from one point to another, on the glow's height.
+local function glowPoint(from, to, share)
+	return vec3(
+		from.x + (to.x - from.x) * share,
+		from.y + (to.y - from.y) * share,
+		from.z + (to.z - from.z) * share + GLOW_HEIGHT
 	)
+end
+
+--- The curb of a bus stop (busLines.curbOf) within MARKER_RANGE of you: a bright line along it that glows towards
+--- the road, a short line across where the nose of the bus belongs, and the sign `text` above; blue, green
+--- while the bus stands well (isGood).
+function jobs.drawCurb(curb, text, isGood)
+	if not isDrawn(curb.middle) then
+		return
+	end
+	local ground, zoneColor = groundAtCurb(curb), isGood and ZONE_GREEN or ZONE_BLUE
+	local line, outside = ground.line, ground.outside
+	local red, green, blue = zoneColor[1] * 255, zoneColor[2] * 255, zoneColor[3] * 255
+	local glow = color(red, green, blue, GLOW_STRIP_ALPHA * 255) -- a number: triangles take no ColorF
+	for index = 1, #line - 1 do
+		local near = glowPoint(line[index], outside[index], 0)
+		local nextNear = glowPoint(line[index + 1], outside[index + 1], 0)
+		for strip = 1, GLOW_STRIPS do
+			local share = strip / GLOW_STRIPS
+			local far = glowPoint(line[index], outside[index], share)
+			local nextFar = glowPoint(line[index + 1], outside[index + 1], share)
+			-- both ways around: a face is only seen from its front
+			debugDrawer:drawTriSolid(near, nextNear, nextFar, glow)
+			debugDrawer:drawTriSolid(nextFar, far, near, glow)
+			debugDrawer:drawTriSolid(nextFar, nextNear, near, glow)
+			debugDrawer:drawTriSolid(near, far, nextFar, glow)
+		end
+	end
+	brightLine(line, zoneColor, true)
+	brightLine({ line[#line], outside[#outside] }, zoneColor, true)
+	drawSign(line[#line], ZONE_HEIGHT + 0.4, text)
 end
 
 --== Hooks =====================================================================

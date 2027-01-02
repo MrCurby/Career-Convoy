@@ -11,6 +11,7 @@
 --                              lot empties it, and without air a kneeling bus stays down with its brakes on
 --                              until the running engine has filled it again
 --   middleOf(bus)              the middle of it {x, y, z}
+--   sizeOf(bus)                {width (without its mirrors), length} (m)
 --   doorPlaces(bus, position)  the ground at its doors on the side of `position`: {front, rear} (each
 --                              {x, y, z}) and two ways {x, y} of length 1: out (away from the bus) and back
 --                              (towards its rear end)
@@ -35,6 +36,8 @@ local PASSENGER_SEATS = {
 }
 -- by model: the part with the screens, its slot has the same name
 local STOP_SCREENS = { citybus = "citybus_intdisplays" }
+-- by model: how wide it is without its mirrors (m; not listed: with them)
+local BODY_WIDTHS = { citybus = 2.6 }
 
 local airByBus = {} -- by vehicle id: how full the tank is (0 to 1)
 
@@ -90,6 +93,11 @@ end
 
 function buses.middleOf(bus)
 	return util.plainVector(bus:getSpawnWorldOOBB():getCenter())
+end
+
+function buses.sizeOf(bus)
+	local half = bus:getSpawnWorldOOBB():getHalfExtents()
+	return { width = BODY_WIDTHS[util.modelOf(bus)] or half.x * 2, length = half.y * 2 }
 end
 
 function buses.doorPlaces(bus, position)

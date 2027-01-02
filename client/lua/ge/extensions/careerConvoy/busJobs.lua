@@ -19,8 +19,9 @@
 --                  (figures.lua); on board they sit (seats.lua), as many as the bus has places for, the
 --                  others are only a number. Doors closed or the bus rolling: who walks stands still.
 --                  The bus is late: one of those who wait says so, once (speechBubbles.lua)
---                  The stop is served once the last one is through the door. Doors opened with the middle
---                  of the bus at most PERFECT_WITHIN m from the middle of the bay: a perfect stop
+--                  The stop is served once the last one is through the door. Doors opened with the bus
+--                  parallel to the curb, close to it and its front door where people wait: a perfect stop
+--                  (spotProblem). A line of light along the curb (busLines.curbOf) shows where
 --                  At some stops (KNEEL_CHANCE) the last one to get on needs the bus lowered and waits for
 --                  it (a bus that can't kneel: nobody does)
 --                  Every later stop of the line can be served instead: the ones before are missed.
@@ -51,14 +52,16 @@ local NEAR_BUS = 50 -- m: closer the distance is the straight line, not the way 
 local RETURN_AFTER = 60 -- s after the job you may stay in the loaner, and the result shows
 local RETURN_CHECK = 1 -- s between two looks whether the loaner can go
 local STOP_SPEED = 0.5 -- m/s: slower counts as standing still
-local STOP_RADIUS = 6 -- m: the ring of light that shows the stop
 local PERSON_EVERY, BOARD_MAX = 0.8, 10 -- s
 local EXIT_OUT, EXIT_BACK = 3, 4 -- m from the rear door people walk away: out from the bus, back at most
 local WAITING_MAX = 6 -- people waiting at a stop at most
 local GET_OFF_MAX = 0.5 -- share of the people on board that get off at a stop at most
 local KNEEL_CHANCE = 0.3 -- how often someone at a stop needs the bus lowered
 local PASS_NEAR, PASS_FAR = 30, 100 -- m
-local PERFECT_WITHIN = 1.5 -- m
+-- a perfect stop (m):
+local GAP_MIN, GAP_MAX = 0.1, 0.6 -- from the bus to the curb, at its front and rear end
+local GAP_DIFFERENCE = 0.3 -- between the two at most: parallel
+local NOSE_WITHIN = 1 -- from where the nose belongs
 local TIPS = { [5] = 0.05, [4] = 0.025 } -- by stars, as a share of the pay
 local PUNCTUAL_TIP = 0.1 -- share of the pay for every stop on time
 local PERFECT_TIP = 0.05 -- share of the pay for every stop being perfect
@@ -172,7 +175,7 @@ end
 local function beginLine(activeJob, bus)
 	activeJob.phase = "drive"
 	activeJob.busId = bus:getID()
-	activeJob.busPosition = buses.middleOf(bus)
+	activeJob.busPosition, activeJob.busSize = buses.middleOf(bus), buses.sizeOf(bus)
 	activeJob.rating = rideRating.begin(activeJob.busId, { brakingIsFree = true })
 	buses.watch(bus)
 	busLines.showOn(activeJob.busId, activeJob.line)
@@ -205,16 +208,27 @@ local function isOnTime(activeJob)
 	return timeLeft(activeJob) >= 0
 end
 
--- Whether the bus stands in the middle of the bay.
-local function isPerfectSpot(activeJob)
-	return math.abs(activeJob.aheadToMiddle) <= PERFECT_WITHIN
-end
-
 -- One of the people on the ground says something.
 local function sayFrom(figure, text)
 	speechBubbles.say(text, function()
 		return figures.headOf(figure)
 	end)
+end
+
+-- What keeps the stop from being perfect, as a hint how to stand better; nil: it is perfect.
+local function spotProblem(spot)
+	local closest, farthest = math.min(spot.frontGap, spot.rearGap), math.max(spot.frontGap, spot.rearGap)
+	if math.abs(spot.ahead) > NOSE_WITHIN then
+		local way = spot.ahead > 0 and "forward" or "back"
+		return string.format("%d m %s · %.1f m to curb", math.ceil(math.abs(spot.ahead)), way, math.max(0, closest))
+	elseif closest < GAP_MIN then
+		return "Too close to the curb"
+	elseif closest > GAP_MAX then
+		return string.format("Closer: %.1f m to curb", closest)
+	elseif farthest > GAP_MAX or farthest - closest > GAP_DIFFERENCE then
+		return spot.frontGap > spot.rearGap and "Front too far out" or "Rear too far out"
+	end
+	return nil
 end
 
 -- People begin to get off and on at stop `index` (a later one than the next: those before are missed).
@@ -228,7 +242,7 @@ local function beginBoarding(activeJob, index)
 		untilNext = 0, -- s
 		gettingOn = {}, -- the figures on their way to the door
 		onTime = isOnTime(activeJob),
-		isPerfect = isPerfectSpot(activeJob),
+		isPerfect = activeJob.spotProblem == nil,
 	}
 	util.log("I", "jobs", string.format("stop %d: %d off, %d on", index, activeJob.gettingOff, activeJob.waiting))
 	local speaker = activeJob.figures and activeJob.figures[1]
@@ -480,8 +494,9 @@ function busJobs.step(activeJob, seconds)
 		watchPassing(activeJob, position)
 		return
 	end
-	activeJob.aheadToMiddle =
-		busLines.aheadToMiddle(activeJob.line.stops[activeJob.atStop], position, bus:getDirectionVector())
+	local stop = activeJob.line.stops[activeJob.atStop]
+	activeJob.spotProblem =
+		spotProblem(busLines.spotAt(stop, activeJob.busSize, position, bus:getDirectionVector()))
 	local isStanding = util.speedOf(bus) <= STOP_SPEED
 	local canBoard = isStanding and activeJob.doorsOpen ~= false
 	for _, person in ipairs(activeJob.boarding and activeJob.boarding.gettingOn or {}) do
@@ -631,7 +646,8 @@ function busJobs.draw(activeJob)
 	end
 	local stop = activeJob.line.stops[activeJob.nextStop]
 	if stop then
-		jobs.drawDropOff(stop.position, STOP_RADIUS, stop.name, activeJob.boarding ~= nil, "Stop")
+		local isPerfect = activeJob.atStop == activeJob.nextStop and not activeJob.spotProblem
+		jobs.drawCurb(busLines.curbOf(stop), "Stop \194\183 " .. stop.name, isPerfect)
 	end
 end
 
@@ -709,15 +725,6 @@ local function wayToBusForBar(activeJob)
 	}
 end
 
--- How far to the middle of the bay: "3 m forward".
-local function spotText(activeJob)
-	if isPerfectSpot(activeJob) then
-		return "Perfect spot"
-	end
-	local ahead = activeJob.aheadToMiddle
-	return string.format("%d m %s", math.ceil(math.abs(ahead) - PERFECT_WITHIN), ahead > 0 and "forward" or "back")
-end
-
 -- The bar while you drive the line.
 local function drivingForBar(activeJob)
 	local stop = activeJob.line.stops[activeJob.nextStop]
@@ -731,7 +738,7 @@ local function drivingForBar(activeJob)
 	elseif activeJob.boarding then
 		detail = peopleText(activeJob) .. " · " .. (activeJob.boarding.isPerfect and "Perfect stop!" or detail)
 	elseif activeJob.atStop then
-		detail = spotText(activeJob)
+		detail = activeJob.spotProblem or "Perfect spot"
 	elseif activeJob.doorsOpen then
 		detail = stop.name .. " · " .. detail
 	else
@@ -740,7 +747,7 @@ local function drivingForBar(activeJob)
 	return {
 		text = text,
 		detail = detail,
-		isGood = activeJob.atStop ~= nil and isPerfectSpot(activeJob),
+		isGood = activeJob.atStop ~= nil and not activeJob.spotProblem,
 		isBad = activeJob.nextStop > 1 and not isOnTime(activeJob),
 		callsDoors = activeJob.doorsOpen == (activeJob.atStop == nil),
 		callsKneel = callsKneel(activeJob),
@@ -769,7 +776,7 @@ end
 --- What the bus bar shows (busBar.lua) about your line, or the one just done; nil: nothing.
 ---   line      {number, color, stops (how many), nextStop (its index), aboard (nil: not in the bus)}
 ---   text, detail   what to do now; how far, and whether you are on time (isBad: you are not);
----                  in the bay: how far to its middle (isGood: you stand there)
+---                  in the bay: how to stand better (isGood: you stand perfectly)
 ---   key       the key to press now, if there is no button for it
 ---   callsDoors, callsKneel   now is the time to open or close the doors, to lower or raise the bus
 ---   buttons   {{action (for barAction), label, isMain}, ...}, instead of the ones for the bus
