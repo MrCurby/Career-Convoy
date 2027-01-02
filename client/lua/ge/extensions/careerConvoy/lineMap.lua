@@ -65,7 +65,7 @@ local function busOf(owner)
 	local multiplayerVehicles = util.multiplayerVehicles()
 	for _, entry in pairs(multiplayerVehicles and multiplayerVehicles.getVehicles() or {}) do
 		local vehicle = entry.ownerName == owner and entry.gameVehicleID and be:getObjectByID(entry.gameVehicleID)
-		if vehicle and util.vehicleKind(util.modelOf(vehicle)) == "bus" then
+		if vehicle and util.isBus(vehicle) then
 			return rounded(vehicle:getPosition())
 		end
 	end

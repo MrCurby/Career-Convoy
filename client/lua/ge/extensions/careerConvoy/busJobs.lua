@@ -366,7 +366,7 @@ function busJobs.start(activeJob)
 	activeJob.phase, activeJob.nextStop, activeJob.served, activeJob.aboard = "toBus", 1, 0, 0
 	activeJob.sinceStart, activeJob.onTime, activeJob.perfect = 0, 0, 0
 	local vehicle, id = util.ownVehicle()
-	if activeJob.line and vehicle and util.vehicleKind(util.modelOf(vehicle)) == "bus" then
+	if activeJob.line and vehicle and util.isBus(vehicle) then
 		if finished and finished.busId == id then
 			activeJob.loaner, finished = finished.isLoaner, nil
 		end
@@ -574,7 +574,8 @@ function busJobs.status(activeJob)
 		if callsKneel(activeJob) then
 			status.hint = "Kneel: key G"
 		else
-			status.hint = (activeJob.atStop or activeJob.doorsOpen) and "Doors: key O" or rideText(activeJob)
+			local isDoorTime = activeJob.doorsOpen or activeJob.atStop and activeJob.doorsOpen == false
+			status.hint = isDoorTime and "Doors: key O" or rideText(activeJob)
 		end
 	end
 	return status

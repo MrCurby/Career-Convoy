@@ -119,6 +119,8 @@ end
 --   taxis           for taxi jobs
 --   tow trucks      rollbacks: carry a car on the bed (tow jobs, Straps app)
 --   work cars       the armored cash truck (cash transport jobs), box trucks, a work van
+--   buses           for bus jobs: every normal bus the game knows, by its body style. The game's own
+--                   are American (city bus, school buses); a mod's, e.g. European ones, come by themselves
 --   imports         cars and trucks from Europe and Japan that no dealer here sells
 -- It is a dealer like the map's own in the facilities that freeroam_facilities keeps once per map;
 -- the market reads them each time it fills up. Without the license, off a server and when leaving
@@ -126,7 +128,7 @@ end
 
 local IMPORT_DEALER = "careerConvoyImports" -- its id (the market keeps its offers by it)
 local IMPORT_NAME = "Import Dealer"
-local IMPORT_DESCRIPTION = "Taxis, tow trucks, work vans and cars from abroad. Delivered to your garage."
+local IMPORT_DESCRIPTION = "Taxis, buses, tow trucks, work vans and cars from abroad. Delivered to your garage."
 local IMPORT_FEE = 2500 -- $ on every car (the game's fees of a dealer)
 -- what it sells (the game's filters: util/configListGenerator.lua; "key" is the config's name)
 local IMPORT_FILTER = { whiteList = { Type = { "Car", "Truck" } } }
@@ -151,6 +153,14 @@ local IMPORT_KINDS = {
 			["Config Type"] = { "Service" },
 			key = { "md_70_armored_bank", "d45_cargobox_A", "md_70_cargobox_facelift", "deliverytruck", "h25_worker" },
 		},
+	},
+	{
+		probability = 3,
+		whiteList = {
+			["Config Type"] = { "Service", "Factory" },
+			["Body Style"] = { "Bus" },
+		},
+		blackList = { key = { "md_60_prisonbus", "md_70_prisonbus", "md_70_schoolbus_ramplow" } },
 	},
 	{
 		probability = 3,
@@ -358,11 +368,7 @@ end
 -- A car's kind (util.vehicleKind: "car", "pickup", "trailer", ...): from its config's info, else
 -- its model's.
 local function carKind(vehicle)
-	local modelData = util.modelInfo(vehicle.model)
-	local configFile = type(vehicle.config) == "table" and vehicle.config.partConfigFilename
-	local configKey = type(configFile) == "string" and configFile:match("([^/]+)%.pc$")
-	local configInfo = modelData and type(modelData.configs) == "table" and configKey and modelData.configs[configKey]
-	return util.vehicleKind(vehicle.model, configInfo)
+	return util.vehicleKind(vehicle.model, util.configInfo(vehicle.model, vehicle.config))
 end
 
 local function carValue(inventoryId)

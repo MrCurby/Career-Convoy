@@ -263,7 +263,7 @@ One line per problem. The details are in the comment at the top of each file.
 | Calling a car to you | Price and wait by distance, then `spawn.safeTeleport` to a free roadside spot, damage kept; a stored car is spawned like Retrieve does it. Paid on arrival, once (`money.book`) | `garage.lua`, `jobs.lua` |
 | "Store" without losing damage | Damage is read into the save first, then the car is put away like the career does | `garage.lua` |
 | Repair from the phone at garage prices | The repair screen's choices rebuilt (`getRepairData`), the game repairs (`insurance.startRepair`). Not the car you drive (doesn't come back in BeamNG.drive 0.40) | `garage.lua` |
-| Taxis, rollbacks, the cash truck and imports can't be bought | The Import License adds a `remotePurchaseOnly` dealer with a $2,500 fee to the map's facilities; it leaves without the license or off a server | `garage.lua` |
+| Taxis, buses, rollbacks, the cash truck and imports can't be bought | The Import License adds a `remotePurchaseOnly` dealer with a $2,500 fee to the map's facilities; it leaves without the license or off a server | `garage.lua` |
 | Few cars at the dealers (one a minute, kept 10 minutes) | The Dealer License multiplies `vehicleGenerationMultiplier` | `garage.lua` |
 | Job levels per player, one shared list | The server keeps XP per job type (`config/progress.json`) and decides tiers, pay and XP, see [Job levels](#job-levels) | server, `jobs.lua` |
 | Towing jobs | A clear roadside spot, an old car, a shop; crashes fall from the air so the physics wrecks them; faults use the game's own damage (engine, gearbox, clutch, leaks, glass, lights) | `towJobs.lua`, `careerConvoyTowJobs.lua` |

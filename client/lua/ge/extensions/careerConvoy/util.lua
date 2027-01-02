@@ -355,6 +355,24 @@ function util.vehicleKind(model, vehicleInfo)
 	return "car"
 end
 
+--- The game's info of a model's config, from a vehicle's config ({partConfigFilename = ...}); or nil.
+function util.configInfo(model, config)
+	local modelData = util.modelInfo(model)
+	local configFile = type(config) == "table" and config.partConfigFilename
+	local configKey = type(configFile) == "string" and configFile:match("([^/]+)%.pc$")
+	return modelData and type(modelData.configs) == "table" and configKey and modelData.configs[configKey] or nil
+end
+
+--- Whether a vehicle on the map is a bus: its model (city bus) or only its config (a truck's school bus).
+function util.isBus(vehicle)
+	local model = util.modelOf(vehicle)
+	if util.vehicleKind(model) == "bus" then
+		return true
+	end
+	local data = core_vehicle_manager.getVehicleData(vehicle:getID())
+	return util.vehicleKind(model, util.configInfo(model, data and data.config)) == "bus"
+end
+
 --- A vehicle's model ("pickup"; "unicycle" for a player on foot), or nil.
 function util.modelOf(vehicle)
 	local model = vehicle.JBeam

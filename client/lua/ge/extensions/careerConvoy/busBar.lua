@@ -27,7 +27,7 @@ local shown = nil -- what the bar shows, as JSON
 -- The bus you sit in, or nil.
 local function ownBus()
 	local vehicle = util.ownVehicle()
-	if vehicle and util.careerActive() and util.vehicleKind(util.modelOf(vehicle)) == "bus" then
+	if vehicle and util.careerActive() and util.isBus(vehicle) then
 		return vehicle
 	end
 	return nil
