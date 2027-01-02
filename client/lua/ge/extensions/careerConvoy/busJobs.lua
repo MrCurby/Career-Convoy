@@ -29,7 +29,7 @@
 --   the timetable  (busLines.lua) runs from leaving the first stop. A stop served at most MAY_BE_LATE s
 --                  (less on lines of a higher tier) after it is due is on time
 --   the end        at the last stop everyone gets off, then it is handed over (jobs.handOver): the share
---                  of the stops served x what the ride left of the pay (rideRating.lua: jolts, speeding,
+--                  of the stops served x what the ride left of the pay (rideRating.lua: hard landings, speeding,
 --                  damage, a reset with people on board). On top TIPS for 5 or 4 stars, PUNCTUAL_TIP x the
 --                  share of stops on time, PERFECT_TIP x the share of perfect stops and OWN_BUS_TIP
 --                  (together at most the server's TIP_MAX). The bus bar shows the result with "Finish" and
@@ -169,7 +169,7 @@ local function beginLine(activeJob, bus)
 	activeJob.phase = "drive"
 	activeJob.busId = bus:getID()
 	activeJob.busPosition = buses.middleOf(bus)
-	activeJob.rating = rideRating.begin(activeJob.busId)
+	activeJob.rating = rideRating.begin(activeJob.busId, { brakingIsFree = true })
 	buses.watch(bus)
 	busLines.showOn(bus, activeJob.line)
 	headFor(activeJob, 1)

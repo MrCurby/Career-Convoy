@@ -337,7 +337,7 @@ end
 local function board(activeJob, id)
 	activeJob.phase, activeJob.stillFor = "toDestination", 0
 	activeJob.taxiId = id
-	activeJob.rating = rideRating.begin(id, isVip(activeJob) and VIP_STRICTNESS or 1)
+	activeJob.rating = rideRating.begin(id, { strictness = isVip(activeJob) and VIP_STRICTNESS or 1 })
 	hideFigures(activeJob)
 	activeJob.seatCheck = 0
 	seatPassengers(activeJob)

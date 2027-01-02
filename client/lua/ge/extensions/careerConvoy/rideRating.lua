@@ -13,7 +13,9 @@
 --             they complain and it costs again every SPEEDING_AGAIN s. A road without a limit: never
 --   damage    new damage to the vehicle; DAMAGE_FOR_MAX damage points cost all of PENALTY_MAX
 --   a reset   (markRough) costs all of PENALTY_MAX
--- `strictness` (begin, default 1): jolts and speeding cost this many times as much (a taxi's VIP: 2).
+-- Options of begin:
+--   strictness     jolts and speeding cost this many times as much (default 1; a taxi's VIP: 2)
+--   brakingIsFree  only a hard landing is a jolt (a bus); a crash still costs through the damage
 -- The passengers' stars (starsFor) follow from the penalty. What they think of it one of them says (WORDS,
 -- seats.complain) in a speech bubble.
 
@@ -55,10 +57,11 @@ local function damageOf(id)
 end
 
 --- A new rating: the passengers got into vehicle `vehicleId` just now.
-function rideRating.begin(vehicleId, strictness)
+function rideRating.begin(vehicleId, options)
 	return {
 		vehicleId = vehicleId,
-		strictness = strictness or 1,
+		strictness = options.strictness or 1,
+		brakingIsFree = options.brakingIsFree == true,
 		damageStart = damageOf(vehicleId),
 		jolts = 0,
 		sinceJolt = math.huge,
@@ -114,7 +117,7 @@ local function watchJolts(rating, vehicle, seconds)
 	local ground = math.abs(
 		math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y) - math.sqrt(last.x * last.x + last.y * last.y)
 	)
-	local change = math.max(ground, math.abs(velocity.z - last.z))
+	local change = math.max(rating.brakingIsFree and 0 or ground, math.abs(velocity.z - last.z))
 	if change / span > JOLT_ACCEL and rating.sinceJolt >= JOLT_GAP then
 		rating.jolts, rating.sinceJolt = rating.jolts + 1, 0
 		complain(rating, WORDS.jolt)
