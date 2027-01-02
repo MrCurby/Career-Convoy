@@ -21,7 +21,7 @@
 .convoy-bus-bar-text, .convoy-bus-bar-detail { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .convoy-bus-bar-text { font-size: 16px; font-weight: 700; line-height: 1.3; }
 .convoy-bus-bar-detail { font-size: 12px; line-height: 1.4; color: rgba(255, 255, 255, 0.7); }
-.convoy-bus-bar-late { color: #ffc85a; }
+.convoy-bus-bar-bad { color: #ffc85a; }
 .convoy-bus-bar-good { color: #7ddc8a; font-weight: 700; }
 .convoy-bus-bar-stops { display: flex; gap: 3px; margin-top: 5px; }
 .convoy-bus-bar-stops span { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.2); }

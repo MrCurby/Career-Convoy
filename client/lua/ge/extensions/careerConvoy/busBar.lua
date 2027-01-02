@@ -8,8 +8,8 @@
 -- {} without a bus or a line (no bar), else:
 --   shown      true
 --   text       what to do now ("" while there is nothing to do)
---   line, detail, isLate, isGood, key, callsDoors, callsKneel, buttons
---              your line (busJobs.forBar; nil: none)
+--   line, detail, isBad, isGood, key, callsDoors, callsKneel, buttons
+--              your line (busJobs.forBar; nil: none); a bus that is down and low on air: detail says so
 --   doors      whether they are open (nil: no doors to open, no button)
 --   kneeling   the same for kneeling
 --   hasLines   the button for the line map
@@ -33,6 +33,15 @@ local function ownBus()
 	return nil
 end
 
+-- The bus is down: whether it has the air to get up, once it is time to (always without a line).
+local function warnOfLowAir(state, bus)
+	buses.readAir(bus)
+	if buses.isLowOnAir(bus) and (state.callsKneel or not state.line) then
+		state.text = state.line and state.text or "Raise the bus"
+		state.detail, state.isBad = "Low air! Keep the engine on", true
+	end
+end
+
 local function stateNow()
 	local bus = ownBus()
 	local state = busJobs.forBar()
@@ -45,6 +54,9 @@ local function stateNow()
 	if bus and not state.buttons then
 		buses.watch(bus)
 		state.doors, state.kneeling, state.hasLines = buses.doorsOpen(bus), buses.isKneeling(bus), hasLines
+		if state.kneeling then
+			warnOfLowAir(state, bus)
+		end
 	end
 	return state
 end

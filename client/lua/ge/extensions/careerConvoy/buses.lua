@@ -7,6 +7,9 @@
 --   isKneeling(bus)            the same for kneeling
 --   toggleDoors(bus), toggleKneel(bus)
 --                              like the game's keys; the bus refuses while it rolls
+--   readAir(bus)               asks for the air in its tank; isLowOnAir(bus) says so a moment later: braking a
+--                              lot empties it, and without air a kneeling bus stays down with its brakes on
+--                              until the running engine has filled it again
 --   middleOf(bus)              the middle of it {x, y, z}
 --   doorPlaces(bus, position)  the ground at its doors on the side of `position`: {front, rear} (each
 --                              {x, y, z}) and two ways {x, y} of length 1: out (away from the bus) and back
@@ -21,6 +24,8 @@ local buses = {}
 local util
 
 local WATCHED = { "dooropen", "kneel" } -- the vehicle's electrics values, 0 or 1
+local AIR_TANK = "auxAirTank" -- the city bus's tank for kneeling and the doors
+local LOW_AIR = 0.6 -- of a full tank: with less it may not get up
 local FRONT_DOOR = 1 -- m from the front end to the middle of the front door
 local REAR_DOOR = 1 -- m from the middle of the bus back to the middle of the rear door
 local GROUND_BELOW = 4 -- m below the middle of the bus the ground is looked for
@@ -30,6 +35,8 @@ local PASSENGER_SEATS = {
 }
 -- by model: the part with the screens, its slot has the same name
 local STOP_SCREENS = { citybus = "citybus_intdisplays" }
+
+local airByBus = {} -- by vehicle id: how full the tank is (0 to 1)
 
 function buses.watch(bus)
 	for _, value in ipairs(WATCHED) do
@@ -64,6 +71,21 @@ end
 
 function buses.toggleKneel(bus)
 	control(bus, "toggleKneel")
+end
+
+function buses.readAir(bus)
+	local id = bus:getID()
+	core_vehicleBridge.requestValue(bus, function(answer)
+		for _, tank in ipairs(answer[1] or {}) do
+			if tank.name == AIR_TANK then
+				airByBus[id] = tank.currentEnergy / tank.maxEnergy
+			end
+		end
+	end, "energyStorage")
+end
+
+function buses.isLowOnAir(bus)
+	return (airByBus[bus:getID()] or 1) < LOW_AIR
 end
 
 function buses.middleOf(bus)

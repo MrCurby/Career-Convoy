@@ -741,7 +741,7 @@ local function drivingForBar(activeJob)
 		text = text,
 		detail = detail,
 		isGood = activeJob.atStop ~= nil and isPerfectSpot(activeJob),
-		isLate = activeJob.nextStop > 1 and not isOnTime(activeJob),
+		isBad = activeJob.nextStop > 1 and not isOnTime(activeJob),
 		callsDoors = activeJob.doorsOpen == (activeJob.atStop == nil),
 		callsKneel = callsKneel(activeJob),
 	}
@@ -768,7 +768,7 @@ end
 
 --- What the bus bar shows (busBar.lua) about your line, or the one just done; nil: nothing.
 ---   line      {number, color, stops (how many), nextStop (its index), aboard (nil: not in the bus)}
----   text, detail   what to do now; how far, and whether you are on time (isLate: you are not);
+---   text, detail   what to do now; how far, and whether you are on time (isBad: you are not);
 ---                  in the bay: how far to its middle (isGood: you stand there)
 ---   key       the key to press now, if there is no button for it
 ---   callsDoors, callsKneel   now is the time to open or close the doors, to lower or raise the bus

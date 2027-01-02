@@ -349,7 +349,7 @@ Drive the bus lines of the map from the first stop to the last. Every line can b
 The bar at the bottom leads you from picking a line until you're paid, also while you walk, and shows whenever you sit in a bus: your line, what to do now, how far it is, the stops and the people on board. *On time* comes with the time you have left for the next stop. What to press next is orange or pulses. Its buttons in the bus:
 
 - **Doors** opens and closes the doors (like key **O**).
-- **Kneel** lowers the bus (like key **G**).
+- **Kneel** lowers the bus (like key **G**). The bus needs air to come up again, and braking a lot uses it up. *Low air!*: keep the engine on, it fills the tank and the bus comes up.
 - **Lines** opens the line map, no phone needed.
 
 It's its own UI app (*Career-Convoy Bus Bar*), added once. Move or remove it in the UI editor; removed, it stays gone.
