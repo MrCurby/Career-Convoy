@@ -72,9 +72,9 @@ end
 local function drawPoint(position, head)
 	local aside = core_camera.getRight() * (position:distance(core_camera.getPosition()) * POINT_WIDTH)
 	local tip = head + vec3(0, 0, ABOVE_HEAD - POINT_LENGTH)
-	local color = ColorI(unpack(BACKGROUND))
-	debugDrawer:drawTriSolid(position - aside, position + aside, tip, color)
-	debugDrawer:drawTriSolid(position + aside, position - aside, tip, color)
+	local background = color(unpack(BACKGROUND)) -- a number: triangles take no ColorI
+	debugDrawer:drawTriSolid(position - aside, position + aside, tip, background)
+	debugDrawer:drawTriSolid(position + aside, position - aside, tip, background)
 end
 
 local function draw(position, head, text)
