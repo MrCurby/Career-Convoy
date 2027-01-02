@@ -28,10 +28,10 @@
 --        sees them) for each, side by side at the roadside, facing the road, with a yellow
 --        marker above; stopping in a vehicle of your own (not on foot) within PICKUP_RADIUS m of them for
 --        BOARD_STILL s: they get in, if it has a seat for each (seatsIn; else "Too few seats").
---        That vehicle is the taxi. The same people sit in the taxi now (seats.lua: every
+--        That vehicle is the taxi. The figures go; dummies sit in the taxi instead (seats.lua: every
 --        player sees them), spread evenly over the rear seats (spreadSeats), the front passenger
 --        seat only when the rear is full. A vehicle without such seats (older or mod vehicles)
---        can't be counted: they get in unseen; the ride is the same. Every SEAT_CHECK s they
+--        can't be counted: they get in unseen; the ride is the same. Every SEAT_CHECK s the dummies
 --        are seated again if the game took one out (the taxi rebuilt in the garage)
 --     2. the route leads to the place. A smooth ride pays all; jolts, speeding, new damage and a reset
 --        (R) cost a share of the pay (rideRating.lua; for a VIP jolts and speeding cost twice as
@@ -39,9 +39,9 @@
 --        The passenger rates the ride: 1..5 stars by what it has cost so far, shown live in
 --        the Jobs app with the pay as it is now
 --     3. you in the taxi, standing still in the drop-off zone (DROP_RADIUS m around the place's
---        doors) for DROP_STILL s: they get out, handed over (jobs.handOver), with a tip for
+--        doors) for DROP_STILL s: the dummies get out, handed over (jobs.handOver), with a tip for
 --        4 or 5 stars (TIPS)
---   No vehicle is spawned. When the job ends (stop), the passengers go.
+--   No vehicle is spawned. When the job ends (stop), the figures and the dummies go.
 --   Calls: with "On duty" on (the switch on the taxi page of the Jobs app; off on every join and
 --   when the Jobs app is removed), the nearest open ride within CALL_RANGE m rings the phone
 --   (phone.ring) while you sit in a vehicle of your own (not on foot, not in another player's you
@@ -71,8 +71,7 @@ local PAY_PER_PASSENGER = 0.15 -- share of the pay on top for every passenger af
 local TIPS = { [5] = 0.15, [4] = 0.05 }
 local TIPS_VIP = { [5] = 0.25, [4] = 0.1 }
 local MARKER_COLOR = { 1, 0.82, 0.1 } -- taxi yellow
-local SEAT_CHECK = 2 -- s between two looks whether the passengers still sit in the taxi
-local WAVE_RANGE = 60 -- m: closer the first one waves at you
+local SEAT_CHECK = 2 -- s between two looks whether the dummies still sit in the taxi
 local MAX_PASSENGERS = 5
 local TOWN_START = 0.6 -- share of rides that start in town
 local TOWN_END = 0.75 -- share of rides that end in town (on its own: 90 % touch the town)
@@ -283,16 +282,7 @@ local function showFigures(activeJob)
 	if not activeJob.figures then
 		local job = activeJob.job
 		local face = type(job.data) == "table" and job.data.face or nil
-		activeJob.people = activeJob.people or figures.pick(taxiJobs.passengersOf(job))
-		activeJob.figures = figures.place(job.position, face, activeJob.people)
-	end
-end
-
--- They look at you as you come, and the first one waves.
-local function watchTaxi(activeJob, position)
-	for index, figure in ipairs(activeJob.figures or {}) do
-		figure.looksAt = position and vec3(position.x, position.y, position.z + 1)
-		figure.waves = index == 1 and position ~= nil and jobs.distance2D(position, figure.position) <= WAVE_RANGE
+		activeJob.figures = figures.place(job.position, face, taxiJobs.passengersOf(job))
 	end
 end
 
@@ -326,23 +316,20 @@ function taxiJobs.spreadSeats(rear, front, passengers)
 	return out
 end
 
--- The passengers get out of the taxi.
+-- The dummies get out of the taxi.
 local function unseatPassengers(activeJob)
 	if activeJob.taxiId then
 		seats.take(activeJob.taxiId, {})
 	end
 end
 
--- The passengers sit in the taxi (spreadSeats); who the game took out sits down again. Seats there's no room
+-- The dummies sit in the taxi (spreadSeats); who the game took out sits down again. Seats there's no room
 -- for: those passengers ride unseen.
 local function seatPassengers(activeJob)
 	local rear, front = seats.usableIn(activeJob.taxiId)
 	if rear then
-		local people = {}
-		for index, seatId in ipairs(taxiJobs.spreadSeats(rear, front, #activeJob.people)) do
-			people[seatId] = activeJob.people[index]
-		end
-		seats.take(activeJob.taxiId, people)
+		local passengers = taxiJobs.passengersOf(activeJob.job)
+		seats.take(activeJob.taxiId, taxiJobs.spreadSeats(rear, front, passengers))
 	end
 end
 
@@ -374,7 +361,6 @@ function taxiJobs.step(activeJob, seconds)
 	if activeJob.phase == "toPassenger" then
 		showFigures(activeJob)
 		local position = vehicle and util.plainVector(vehicle:getPosition())
-		watchTaxi(activeJob, position)
 		local near = position
 			and jobs.distance2D(position, job.position) <= PICKUP_RADIUS
 			and util.speedOf(vehicle) <= STOP_SPEED

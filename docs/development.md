@@ -37,12 +37,9 @@ client/                          client mod (packed into Resources/Client/Career
                                    the models of the signs, the billboard posters and the casino room
                                    (art/shapes/careerConvoy/, generated, see tools/signs and
                                    tools/casino)
-  art/shapes/careerConvoy/people/  the models of the people by the road (generated, see
-                                   tools/figures)
 Resources/Server/CareerConvoy/   server plugin: main.lua wires up the modules in lua/careerConvoy/
 tests/                           tests for money, saved data and server settings, the language check
-tools/                           build, test, package, release and server scripts; what generates
-                                 the models (signs/, casino/, figures/) and the zones (zones/)
+tools/                           build, test, package, release and server scripts
 docs/                            documentation
 .github/workflows/release.yml    releases: the "Run workflow" button, and the Discord post
 .github/workflows/dev-build.yml  dev builds of every branch but main (pre-releases "build-<branch>")
@@ -156,7 +153,7 @@ the client file points there.
 | Fuel prices | `fuel.lua` | `fuel.lua` | Phone: Fuel | `convoy_fuelDelivered`, `convoy_fuelPrices` |
 | Money transfers | `money.lua` | `money.lua` | Phone: Bank, call | `convoy_paySend`, `convoy_payFunds`, `convoy_payFundsResult`, `convoy_payOffer`, `convoy_payAnswer`, `convoy_payOfferEnd`, `convoy_payDebit`, `convoy_payDebitResult`, `convoy_payCredit`, `convoy_payCreditAck` |
 | Loans | `loans.lua` | `loans.lua` | Phone: Bank | `convoy_loanRequest`, `convoy_loanTake`, `convoy_loanPayOff`, `convoy_loan`, `convoy_loanBook`, `convoy_loanBooked` |
-| Jobs | `jobs.lua`, `towJobs.lua`, `taxiJobs.lua`, `cashJobs.lua`, `rideRating.lua`, `figures.lua`, `figurePoses.lua`, `speechBubbles.lua`, `busJobs.lua`, `buses.lua`, `busBar.lua`, `busLines.lua`, `lineMap.lua` | `jobs.lua`, `levels.lua`, `payouts.lua` | Phone: Jobs | `convoy_jobsRequest`, `convoy_jobs`, `convoy_jobGenerate`, `convoy_jobOffer`, `convoy_jobPick`, `convoy_jobTake`, `convoy_jobGiveUp`, `convoy_jobDone`, `convoy_jobPaid`, `convoy_jobPaidAck` |
+| Jobs | `jobs.lua`, `towJobs.lua`, `taxiJobs.lua`, `cashJobs.lua`, `rideRating.lua`, `figures.lua`, `speechBubbles.lua`, `busJobs.lua`, `buses.lua`, `busBar.lua`, `busLines.lua`, `lineMap.lua` | `jobs.lua`, `levels.lua`, `payouts.lua` | Phone: Jobs | `convoy_jobsRequest`, `convoy_jobs`, `convoy_jobGenerate`, `convoy_jobOffer`, `convoy_jobPick`, `convoy_jobTake`, `convoy_jobGiveUp`, `convoy_jobDone`, `convoy_jobPaid`, `convoy_jobPaidAck` |
 | Purchases (licenses, garage spaces) | `money.lua` | `purchases.lua` | – | `convoy_purchaseCharge`, `convoy_purchaseChargeResult` |
 | Licenses | `licenses.lua`, `garage.lua` (Dealer and Import License) | `licenses.lua` | Menu: license shop, Phone: Garage | `convoy_licensesRequest`, `convoy_licenses`, `convoy_licenseBuy` |
 | Garage spaces | `garage.lua` | `garage.lua` | Phone: Garage | `convoy_garageRequest`, `convoy_garageSpacesBuy`, `convoy_garage` |
@@ -273,9 +270,10 @@ One line per problem. The details are in the comment at the top of each file.
 | The road's speed limit | `speedLimit.limitAt(pos)` from `map.findClosestRoad`; shown as a sign in km/h or mph, used by taxi jobs | `speedLimit.lua`, `ui/…/CareerConvoy-SpeedLimit` |
 | Calls on the phone | `phone.ring(def)` for 15 s with Accept / Decline; taxi rides call while on duty | `phone.lua`, `taxiJobs.lua`, `ui/…/CareerConvoy-Phone` |
 | Taxi jobs | 1–5 passengers, mostly to a street, often in town; figures only on your PC, people on the seats (`seats.lua`); jolts, speeding, damage and resets cost pay and stars, 4–5 stars earn a tip | `taxiJobs.lua`, `rideRating.lua`, `figures.lua`, `seats.lua` |
-| How smooth a ride with passengers is | `rideRating.begin` / `watch` / `penalty` / `starsFor`, for every job type that carries people; what it costs one of them says in a speech bubble (`seats.complain`) | `rideRating.lua`, `speedLimit.lua`, `seats.lua`, `speechBubbles.lua` |
-| People by the road | `figures.pick` / `place` / `walk` / `remove`: our own low poly people, a static mesh for every part of the body, only on your PC; or the game's figure (`client.customFigures`). See [People by the road](#people-by-the-road) | `figures.lua`, `figurePoses.lua` |
-| People on the seats | The game's seat occupants (`setDummyOccupant`) show and hide a figure on a seat made for one, only on the own PC; so each client reports who sits in its vehicles when it changed, and the others seat the same people. Our own people are put over the game's figure, which keeps the weight but is hidden. With `client.customFigures` off it stays visible and wears muted colors (`CLOTHES_COLORS`), picked on each PC | `seats.lua`, `figures.lua`, server |
+| How smooth a ride with passengers is | `rideRating.begin` / `watch` / `penalty` / `starsFor`, for every job type that carries people; what it costs one of them says in a speech bubble (`seats.complain`) | `rideRating.lua`, `speedLimit.lua`, `seats.lua` |
+| People by the road | `figures.place` / `walk` / `remove`: the game's own figure as a static mesh on the ground, only on your PC; it glides when it walks. Rays find benches, poles and shelters: nobody stands in them, and they walk around them | `figures.lua` |
+| What people say | `speechBubbles.say` draws a bubble above a head, every frame, only on your PC; when you can't see the head (from the driver's seat), it is in front of you | `speechBubbles.lua` |
+| People on the seats | The game's seat occupants (`setDummyOccupant`) show and hide a figure on a seat made for one, only on the own PC; so each client reports the seats taken in its vehicles when they changed, and the others take the same ones. They wear muted colors (`CLOTHES_COLORS`), picked on each PC, so they differ between players | `seats.lua`, server |
 | A bus's doors | State from `core_vehicleBridge` (`dooropen`, `kneel`), buttons through the game's own `bus` controller; where the doors are comes from the bus's size | `buses.lua` |
 | Cash transport jobs | 2–6 stops, then the vault (West Coast USA); drag bundles into the bag (a menu dialog, key F); robbers chase with the game's AI and take $10,000 while you stand still; fines for robbed cash | `cashJobs.lua`, `welcome.lua`, `ui/…/CareerConvoy-Menu` |
 | Bus jobs | The lines the game's maps bring along (`buslines/*.buslines.json`), their stops from `core_busRouteManager`, the ways between them from the road map (one a frame); a loaner bus with places for 12 people (`buses.loanerOptions`: the game's setup plus the part `occupant_generic` on those seats; a bus of your own: the seats it has); people get off and on only while the doors are open; a timetable from the lengths of the ways (30 km/h and 20 s a stop); **Go to bus** is the career's own quick travel (`career_modules_quickTravel`) to a place beside the bus | `busLines.lua`, `busJobs.lua`, `buses.lua`, `rideRating.lua`, `figures.lua`, `seats.lua` |
@@ -499,24 +497,6 @@ The mod ships a modified copy of a West Coast USA level file (`career_garage/gar
 ### Casino room
 
 `casinoRoom.lua` places a room inside the casino building on West Coast USA when the map is ready (`MIDDLE`, turned by `FACING`, the direction the building's front faces: the room lies across the building behind its entrance, its front wall towards the street) and then has the game build its static collision again (`be:reloadStaticCollision`), because objects placed after loading have none. On foot in the career and without a job, a column of light stands in front of the door (`jobs.drawDropOff`); stand in it for `WAIT` s and you are teleported in (`spawn.safeTeleport`). A ring on the floor at the door inside takes you back out. A pin (the same as the license office's) marks the entrance on the big map and the minimap (a point of interest with only a `bigmapMarker`, no marker on the ground; `util.refreshPois()` makes the game ask for it again). Lights (PointLight) exist only while you are inside. The model, its pictures and its materials come from `python3 tools/casino/make_casino_room.py` (needs Pillow): the shell (floor, walls, ceiling) there, everything inside it (the door, the tables, the slot machines, the cashier, lamps and decor) from `tools/casino/casino_interior.py`. The inside is split in two models: the room with its door collides as it looks (`Visible Mesh`); the furniture (`furniture` in `casino_room.json`) collides only with its collision mesh (`Collision Mesh`, node `Colmesh-1`): plain blocks with straight sides for the tables, the slot machines and the cashier, because a rounded edge that sticks out catches players on foot. Stools and decor have none. The inside uses one picture, an atlas of plain colors and drawn pictures (felts, cards, signs, paintings, the wood grain of the tables' edges), with three materials: furniture, metal and glow. Like the signs, the file names carry a hash of the content. `casino_room.json` names the current model and holds the layout the Lua reads: the room's size, the exit ring, where you arrive, where the jukebox's music and its light come from and where the lights shine from (one in each lamp, with its radius and brightness; the exit sign's and the slot machines' screens' with their own color), in m in the room. The parts both generators share (shapes, pictures, the atlas, the Collada file, a material) are in `tools/game_models.py`.
-
-### People by the road
-
-`figures.lua` places the people who wait at the bus stops and for a taxi, and those on the seats (for `seats.lua`). They are low poly models in `client/art/shapes/careerConvoy/people/`, in parts that turn in the joints: trunk, head, arms, thighs, shins, feet, and a face for each mood. `people.json` there names the models and has everyone's measures; who is `slow` (the grandparents) needs the bus lowered. The game doesn't load materials from there by itself, so `figures.lua` does.
-
-- **Moving:** `figurePoses.lua` works out every part anew for each frame: a foot on the ground stays where it is, and the hips and knees follow from the feet. Every change runs through a spring, so nothing jumps.
-- **In `onPreRender`, not `onUpdate`:** that is after the physics and right before the picture is drawn. People on the seats would lag behind the vehicle otherwise.
-- **On a seat:** everything but the head is one model per kind of seat (`sit_bus`, `sit_car`). Its place comes from the seat's own points, the nodes `ocp<seat>…` of the game's part `occupant_generic`.
-- **Where they stand:** `figures.place` feels with rays for benches, poles and shelters and leaves those places out; `figures.walk` goes around them.
-- **Speech bubbles:** `speechBubbles.say` draws above a head. Can't you see it (the driver's seat), the bubble is in front of you.
-
-The models come from `tools/figures/`: `figure_cast.py` says who they are and what they wear, `figure_builder.py` how a body, a head and clothes are made, `make_figures.py` writes the files. Like the signs, the file names carry a hash of the content. It needs Blender 5 (Fedora: `sudo dnf install blender`):
-
-```bash
-blender --factory-startup --python tools/figures/make_figures.py                  # look at them in Blender
-blender -b --factory-startup --python tools/figures/make_figures.py -- game       # write the game's files
-blender -b --factory-startup --python tools/figures/make_figures.py -- pictures   # tools/figures/preview_*.jpg
-```
 
 ## Known limitations
 

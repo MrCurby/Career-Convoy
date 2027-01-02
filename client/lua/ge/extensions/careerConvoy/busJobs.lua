@@ -16,9 +16,9 @@
 --                  with the doors open (a bus without doors: standing still): first people get off at the
 --                  rear door, then those who wait at the stop get on at the front door, one every
 --                  PERSON_EVERY s (many: all within BOARD_MAX s). They are figures that walk
---                  (figures.lua); on board the same people sit (seats.lua), as many as the bus has places
---                  for, the others are not seen. Doors closed or the bus rolling: who walks stands still.
---                  Those who wait look at the bus; it is late: they are angry, and one says so
+--                  (figures.lua); on board they sit (seats.lua), as many as the bus has places for, the
+--                  others are only a number. Doors closed or the bus rolling: who walks stands still.
+--                  The bus is late: one of those who wait says so (speechBubbles.lua)
 --                  The stop is served once the last one is through the door. Doors opened with the middle
 --                  of the bus at most PERFECT_WITHIN m from the middle of the bay: a perfect stop
 --                  At some stops (KNEEL_CHANCE) the last one to get on needs the bus lowered and waits for
@@ -64,7 +64,6 @@ local PERFECT_TIP = 0.05 -- share of the pay for every stop being perfect
 local OWN_BUS_TIP = 0.05 -- share of the pay
 local MAY_BE_LATE = { 30, 25, 20, 15 } -- s after a stop is due that still count as on time, by the line's tier
 local MARKER_COLOR = { 0.3, 0.75, 1 }
-local WAVE_RANGE = 60 -- m: closer the first one who waits waves at the bus
 local LATE_WORDS = { "Finally!", "You're late!", "About time!" } -- who waits, when a late bus opens its doors
 local THANKS, THANKS_CHANCE, THANKS_STARS = "Thanks!", 0.35, 4 -- who gets off, with at least so many stars
 
@@ -146,7 +145,7 @@ end
 local function showWaiting(activeJob)
 	figures.remove(activeJob.figures)
 	activeJob.figures = nil
-	if #activeJob.waiting > 0 then
+	if activeJob.waiting > 0 then
 		local place = busLines.waitingPlace(activeJob.line.stops[activeJob.nextStop])
 		activeJob.figures = figures.place(place.position, place.face, activeJob.waiting)
 	end
@@ -156,12 +155,11 @@ end
 local function headFor(activeJob, index)
 	local isOnTheWay = index < #activeJob.line.stops
 	activeJob.nextStop, activeJob.wasNear = index, false
+	activeJob.waiting = isOnTheWay and math.random(1, WAITING_MAX) or 0
 	activeJob.someoneNeedsKneel = isOnTheWay and math.random() < KNEEL_CHANCE
-	local waiting, slow = isOnTheWay and math.random(1, WAITING_MAX) or 0, activeJob.someoneNeedsKneel and 1 or 0
-	activeJob.waiting = figures.pick(waiting, slow, activeJob.aboard)
-	activeJob.gettingOff = #activeJob.aboard
+	activeJob.gettingOff = activeJob.aboard
 	if isOnTheWay then
-		activeJob.gettingOff = math.random(0, math.floor(#activeJob.aboard * GET_OFF_MAX))
+		activeJob.gettingOff = math.random(0, math.floor(activeJob.aboard * GET_OFF_MAX))
 	end
 	showWaiting(activeJob)
 end
@@ -208,6 +206,7 @@ local function isPerfectSpot(activeJob)
 	return math.abs(activeJob.aheadToMiddle) <= PERFECT_WITHIN
 end
 
+-- One of the people on the ground says something.
 local function sayFrom(figure, text)
 	speechBubbles.say(text, function()
 		return figures.headOf(figure)
@@ -219,7 +218,7 @@ local function beginBoarding(activeJob, index)
 	if index ~= activeJob.nextStop then
 		headFor(activeJob, index)
 	end
-	local people = activeJob.gettingOff + #activeJob.waiting
+	local people = activeJob.gettingOff + activeJob.waiting
 	activeJob.boarding = {
 		every = math.min(PERSON_EVERY, BOARD_MAX / math.max(1, people)), -- s between two people
 		untilNext = 0, -- s
@@ -227,7 +226,7 @@ local function beginBoarding(activeJob, index)
 		onTime = isOnTime(activeJob),
 		isPerfect = isPerfectSpot(activeJob),
 	}
-	util.log("I", "jobs", string.format("stop %d: %d off, %d on", index, activeJob.gettingOff, #activeJob.waiting))
+	util.log("I", "jobs", string.format("stop %d: %d off, %d on", index, activeJob.gettingOff, activeJob.waiting))
 	local speaker = activeJob.figures and activeJob.figures[1]
 	if speaker and not activeJob.boarding.onTime then
 		sayFrom(speaker, LATE_WORDS[math.random(#LATE_WORDS)])
@@ -242,32 +241,15 @@ local function endBoarding(activeJob)
 	end
 end
 
--- One of the people waiting gets on and sits down; figure: who it is (nil: not seen).
-local function getOn(activeJob, figure)
-	local index = figure and arrayFindValueIndex(activeJob.waiting, figure.person) or #activeJob.waiting
-	table.insert(activeJob.aboard, table.remove(activeJob.waiting, index))
-	seats.fill(activeJob.busId, activeJob.aboard)
+-- `people` are on board now, and sit in the bus.
+local function setAboard(activeJob, people)
+	activeJob.aboard = people
+	seats.fill(activeJob.busId, people)
 end
 
--- One of the people on board gets off: a figure at the rear door that walks away.
-local function getOff(activeJob, doors)
-	activeJob.gettingOff = activeJob.gettingOff - 1
-	local person = table.remove(activeJob.aboard, math.random(#activeJob.aboard))
-	seats.fill(activeJob.busId, activeJob.aboard)
-	local leaving, distanceBack = figures.place(doors.rear, doors.out, { person })[1], math.random() * EXIT_BACK
-	if not leaving then
-		return
-	end
-	figures.walk(leaving, {
-		x = doors.rear.x + doors.out.x * EXIT_OUT + doors.back.x * distanceBack,
-		y = doors.rear.y + doors.out.y * EXIT_OUT + doors.back.y * distanceBack,
-		z = doors.rear.z,
-	})
-	local isHappy = rideRating.starsFor(rideRating.penalty(activeJob.rating)) >= THANKS_STARS
-	if isHappy and math.random() < THANKS_CHANCE then
-		leaving.mood = "happy"
-		sayFrom(leaving, THANKS)
-	end
+local function getOn(activeJob)
+	activeJob.waiting = activeJob.waiting - 1
+	setAboard(activeJob, activeJob.aboard + 1)
 end
 
 -- Whether someone at this stop can't get on until you lower the bus.
@@ -280,18 +262,31 @@ local function sendNextPerson(activeJob, bus)
 	local place = busLines.waitingPlace(activeJob.line.stops[activeJob.nextStop])
 	local doors = buses.doorPlaces(bus, place.position)
 	if activeJob.gettingOff > 0 then
-		getOff(activeJob, doors)
+		activeJob.gettingOff = activeJob.gettingOff - 1
+		setAboard(activeJob, activeJob.aboard - 1)
+		local leaving, distanceBack = figures.place(doors.rear, doors.out, 1)[1], math.random() * EXIT_BACK
+		if leaving then
+			figures.walk(leaving, {
+				x = doors.rear.x + doors.out.x * EXIT_OUT + doors.back.x * distanceBack,
+				y = doors.rear.y + doors.out.y * EXIT_OUT + doors.back.y * distanceBack,
+				z = doors.rear.z,
+			})
+			local isHappy = rideRating.starsFor(rideRating.penalty(activeJob.rating)) >= THANKS_STARS
+			if isHappy and math.random() < THANKS_CHANCE then
+				sayFrom(leaving, THANKS)
+			end
+		end
 		return
 	end
 	local boarding = activeJob.boarding
-	if #activeJob.waiting - #boarding.gettingOn == 1 and waitsForKneel(activeJob) then
+	if activeJob.waiting - #boarding.gettingOn == 1 and waitsForKneel(activeJob) then
 		return
 	end
 	local person = figures.takeNearest(activeJob.figures or {}, doors.front)
 	if person then
 		figures.walk(person, doors.front)
 		table.insert(boarding.gettingOn, person)
-	elseif #activeJob.waiting > #boarding.gettingOn then
+	elseif activeJob.waiting > #boarding.gettingOn then
 		getOn(activeJob) -- without a figure (it could not be placed)
 	end
 end
@@ -301,7 +296,8 @@ local function stepBoarding(activeJob, bus, seconds)
 	local boarding = activeJob.boarding
 	for index = #boarding.gettingOn, 1, -1 do
 		if boarding.gettingOn[index].arrived then
-			getOn(activeJob, table.remove(boarding.gettingOn, index))
+			table.remove(boarding.gettingOn, index)
+			getOn(activeJob)
 		end
 	end
 	boarding.untilNext = boarding.untilNext - seconds
@@ -309,7 +305,7 @@ local function stepBoarding(activeJob, bus, seconds)
 		boarding.untilNext = boarding.untilNext + boarding.every
 		sendNextPerson(activeJob, bus)
 	end
-	return activeJob.gettingOff == 0 and #activeJob.waiting == 0
+	return activeJob.gettingOff == 0 and activeJob.waiting == 0
 end
 
 -- The share of the pay earned so far: what the ride left of it, less the stops missed.
@@ -353,17 +349,6 @@ local function finishBoarding(activeJob)
 	end
 end
 
--- Those who wait look at the bus: the first one waves, and they are angry when it is late.
-local function watchBus(activeJob, position)
-	local isLate = activeJob.nextStop > 1 and not isOnTime(activeJob)
-	for index, figure in ipairs(activeJob.figures or {}) do
-		local distance = jobs.distance2D(position, figure.position)
-		figure.looksAt = vec3(position.x, position.y, position.z)
-		figure.waves = index == 1 and distance <= WAVE_RANGE and not activeJob.atStop
-		figure.mood = isLate and "angry" or activeJob.atStop and "happy" or nil
-	end
-end
-
 -- Whether the next stop was driven past: it is missed then, and the one after it is next.
 local function watchPassing(activeJob, position)
 	local distance = jobs.distance2D(position, activeJob.line.stops[activeJob.nextStop].position)
@@ -378,7 +363,7 @@ end
 
 function busJobs.start(activeJob)
 	activeJob.line = busLines.byPick(activeJob.job.pick)
-	activeJob.phase, activeJob.nextStop, activeJob.served, activeJob.aboard = "toBus", 1, 0, {}
+	activeJob.phase, activeJob.nextStop, activeJob.served, activeJob.aboard = "toBus", 1, 0, 0
 	activeJob.sinceStart, activeJob.onTime, activeJob.perfect = 0, 0, 0
 	local vehicle, id = util.ownVehicle()
 	if activeJob.line and vehicle and util.vehicleKind(util.modelOf(vehicle)) == "bus" then
@@ -478,7 +463,6 @@ function busJobs.step(activeJob, seconds)
 	local position = buses.middleOf(bus)
 	activeJob.busPosition, activeJob.atStop = position, stopAt(activeJob, position)
 	activeJob.doorsOpen, activeJob.kneeling = buses.doorsOpen(bus), buses.isKneeling(bus)
-	watchBus(activeJob, position)
 	if not activeJob.atStop then
 		if activeJob.boarding then
 			endBoarding(activeJob)
@@ -524,8 +508,8 @@ local function peopleText(activeJob)
 	if activeJob.gettingOff > 0 then
 		table.insert(parts, activeJob.gettingOff .. " off")
 	end
-	if #activeJob.waiting > 0 then
-		table.insert(parts, #activeJob.waiting .. " on")
+	if activeJob.waiting > 0 then
+		table.insert(parts, activeJob.waiting .. " on")
 	end
 	return table.concat(parts, ", ")
 end
@@ -534,7 +518,7 @@ local function rideText(activeJob)
 	if activeJob.nextStop == 1 then
 		return "Drive gently, be on time."
 	end
-	return #activeJob.aboard .. " on board · " .. dueText(activeJob)
+	return activeJob.aboard .. " on board · " .. dueText(activeJob)
 end
 
 -- Whether now is the time to lower the bus, or to raise it again.
@@ -609,8 +593,8 @@ end
 function busJobs.stop(activeJob)
 	endBoarding(activeJob)
 	figures.remove(activeJob.figures)
-	if #activeJob.aboard > 0 then
-		seats.fill(activeJob.busId, {})
+	if activeJob.aboard > 0 then
+		setAboard(activeJob, 0)
 	end
 	if activeJob.loaner or activeJob.result then
 		finished = {
@@ -625,7 +609,7 @@ end
 
 -- a reset (R) with people on board: a rough ride
 function busJobs.vehicleReset(activeJob, id)
-	if activeJob.phase == "drive" and id == activeJob.busId and #activeJob.aboard > 0 then
+	if activeJob.phase == "drive" and id == activeJob.busId and activeJob.aboard > 0 then
 		rideRating.markRough(activeJob.rating)
 	end
 end
@@ -803,7 +787,7 @@ function busJobs.forBar()
 		color = line.color,
 		stops = #line.stops,
 		nextStop = activeJob and activeJob.nextStop or #line.stops + 1,
-		aboard = isDriving and #activeJob.aboard or nil,
+		aboard = isDriving and activeJob.aboard or nil,
 	}
 	return bar
 end

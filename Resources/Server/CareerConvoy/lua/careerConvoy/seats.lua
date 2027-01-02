@@ -1,13 +1,12 @@
 -- Career-Convoy :: people on the seats of a vehicle, for everyone to see (server)
 --
 -- The game shows taxi passengers and the people in a bus only on the driver's PC. So every client reports
--- who sits in its own vehicles when it changes (see seats.lua on the client); the server passes
--- each player's report on and keeps it for players who join later.
+-- the seats taken in its own vehicles when they change (see seats.lua on the client); the server passes
+-- each player's list on and keeps it for players who join later.
 --
 -- MESSAGES  (in: from a client, out: to a client)
---   in   convoy_seats  {vehicles = {["<playerId>-<vehicleId>"] = {[seat id] = person}}}  the sender's own
---                      vehicles; person: the name of a figure (people.json on the client)
---   out  convoy_seats  {playerId, vehicles}  who sits in a player's vehicles, to everyone else (on join: all)
+--   in   convoy_seats  {vehicles = {["<playerId>-<vehicleId>"] = [seat id, ...]}}  the sender's own vehicles
+--   out  convoy_seats  {playerId, vehicles}  a player's taken seats, to everyone else (on join: all)
 
 local util = require("careerConvoy.util")
 local players = require("careerConvoy.players")
@@ -16,9 +15,9 @@ local vehicles = require("careerConvoy.vehicles")
 local seats = {}
 
 local SEATS_MAX = 100 -- seats of one vehicle at most
-local NAME_LENGTH = 32 -- characters of a seat id or a person's name at most
+local SEAT_ID_LENGTH = 32 -- characters of a seat id at most
 
-local states = {} -- player_id -> {people by seat id, by vehicle}: the last valid report of that player, if anyone sits
+local states = {} -- player_id -> {seat ids by vehicle}: the last valid report of that player, if anyone sits
 
 -- Every player's taken seats to one player (on join).
 function seats.sendAllTo(player_id)
@@ -39,31 +38,28 @@ end
 
 seats.events = {}
 
-local function isName(value)
-	return type(value) == "string" and #value <= NAME_LENGTH
-end
-
--- The valid seats of a report: {seat id -> person}, or nil without any.
-local function peopleOf(report)
-	local people, count = {}, 0
-	for seatId, person in pairs(type(report) == "table" and report or {}) do
-		if isName(seatId) and isName(person) and count < SEATS_MAX then
-			people[seatId], count = person, count + 1
+-- The valid seat ids of a reported list.
+local function seatIdsOf(list)
+	local out = {}
+	for _, seatId in ipairs(type(list) == "table" and list or {}) do
+		if type(seatId) == "string" and #seatId <= SEAT_ID_LENGTH and #out < SEATS_MAX then
+			table.insert(out, seatId)
 		end
 	end
-	return count > 0 and people or nil
+	return out
 end
 
--- Who sits in the sender's own vehicles; a vehicle that isn't theirs is left out.
+-- The seats taken in the sender's own vehicles; a vehicle that isn't theirs is left out.
 function seats.events.convoy_seats(player_id, data)
 	local message = util.decodeTable(data)
 	if not message or type(message.vehicles) ~= "table" then
 		return
 	end
 	local taken = {}
-	for id, report in pairs(message.vehicles) do
+	for id, list in pairs(message.vehicles) do
 		if vehicles.owns(player_id, id) then
-			taken[id] = peopleOf(report)
+			local seatIds = seatIdsOf(list)
+			taken[id] = #seatIds > 0 and seatIds or nil
 		end
 	end
 	states[player_id] = next(taken) and taken or nil

@@ -15,7 +15,7 @@
 --   a reset   (markRough) costs all of PENALTY_MAX
 -- `strictness` (begin, default 1): jolts and speeding cost this many times as much (a taxi's VIP: 2).
 -- The passengers' stars (starsFor) follow from the penalty. What they think of it one of them says (WORDS,
--- seats.complain): a speech bubble and an angry face.
+-- seats.complain) in a speech bubble.
 
 local rideRating = {}
 
@@ -41,9 +41,9 @@ local WORDS = {
 	rough = { "What a ride! Half pay!" },
 }
 
--- One of the passengers says something (a list of WORDS); byAll: all of them are angry.
-local function complain(rating, words, byAll)
-	seats.complain(rating.vehicleId, words[math.random(#words)], byAll)
+-- One of the passengers says something of `words` (a list of WORDS).
+local function complain(rating, words)
+	seats.complain(rating.vehicleId, words[math.random(#words)])
 end
 
 -- The damage of a vehicle so far (the game's map of objects: beamstate.damage), or nil.
@@ -131,7 +131,7 @@ end
 function rideRating.markRough(rating)
 	if not rating.rough then
 		rating.rough = true
-		complain(rating, WORDS.rough, true)
+		complain(rating, WORDS.rough)
 	end
 end
 

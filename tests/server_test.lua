@@ -1569,21 +1569,11 @@ do
 	local function report(vehicles)
 		convoy_seats(70, json.encode({ vehicles = vehicles }))
 	end
-	report({
-		["70-1"] = { ["2LW"] = "nurse", ["5LB"] = 5, [string.rep("x", 99)] = "nurse", ["8C"] = "clerk" },
-		["71-1"] = { ["2LW"] = "nurse" },
-	})
-	local function countIn(people)
-		local count = 0
-		for _ in pairs(people) do
-			count = count + 1
-		end
-		return count
-	end
+	report({ ["70-1"] = { "2LW", 5, string.rep("x", 99), "8C" }, ["71-1"] = { "2LW" } })
 	local seen = lastTo(71, "convoy_seats")
 	check(
-		seen and seen.playerId == 70 and countIn(seen.vehicles["70-1"]) == 2 and seen.vehicles["70-1"]["8C"] == "clerk",
-		"seats: the others get who sits in the sender's vehicle, only valid ones"
+		seen and seen.playerId == 70 and #seen.vehicles["70-1"] == 2 and seen.vehicles["70-1"][2] == "8C",
+		"seats: the others get the valid seats taken in the sender's vehicle"
 	)
 	check(seen and seen.vehicles["71-1"] == nil, "seats: nobody sits down in another player's vehicle")
 	check(countTo(70, "convoy_seats") == 0, "seats: not sent back to the sender")
@@ -1592,7 +1582,7 @@ do
 	convoy_seats(70, json.encode({ vehicles = 3 }))
 	check(countTo(71, "convoy_seats") == before, "seats: an invalid report is dropped")
 	join(72, "Tom")
-	check(lastTo(72, "convoy_seats").vehicles["70-1"]["2LW"] == "nurse", "seats: who joins later gets them too")
+	check(lastTo(72, "convoy_seats").vehicles["70-1"][1] == "2LW", "seats: who joins later gets them too")
 	onPlayerDisconnect(70)
 	connected[70] = nil
 	check(next(lastTo(71, "convoy_seats").vehicles) == nil, "seats: the player left: nobody sits there any more")
