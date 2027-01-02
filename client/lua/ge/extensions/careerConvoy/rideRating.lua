@@ -1,8 +1,8 @@
 -- Career-Convoy :: rideRating: how smooth a ride with passengers is (for the job types that carry people)
 --
 -- taxiJobs.lua and every other job type with passengers start a rating when they get in (begin) and
--- pass every check of the ride on (watch). What the ride has cost so far is a share of the pay
--- (penalty, 0..PENALTY_MAX):
+-- pass every check of the ride on (watch), or that nobody is on board just now (pause: nobody complains
+-- and nothing costs). What the ride has cost so far is a share of the pay (penalty, 0..PENALTY_MAX):
 --   jolts     the vehicle's speed on the ground or up/down changes faster than JOLT_ACCEL m/s^2,
 --             measured over JOLT_WINDOW s so bumps and curbs don't count; turning doesn't count
 --             either: hard braking, a crash, a hard landing; at most one per JOLT_GAP s. Each costs
@@ -38,7 +38,7 @@ local STARS = { { 5, 0.01 }, { 4, 0.1 }, { 3, 0.2 }, { 2, 0.35 } } -- else 1 sta
 
 local WORDS = {
 	speeding = { "Slow down!", "Not so fast!", "Easy, please!" },
-	speedingCosts = { "Too fast! Less pay!", "I'm paying less now!" },
+	speedingCosts = { "Too fast! Less pay!", "Still too fast! Less pay!" },
 	jolt = { "Ouch!", "Hey, careful!", "Drive smoother!" },
 	rough = { "What a ride! Half pay!" },
 }
@@ -62,7 +62,8 @@ function rideRating.begin(vehicleId, options)
 		vehicleId = vehicleId,
 		strictness = options.strictness or 1,
 		brakingIsFree = options.brakingIsFree == true,
-		damageStart = damageOf(vehicleId),
+		damage = 0, -- new damage while passengers were on board
+		lastDamage = damageOf(vehicleId),
 		jolts = 0,
 		sinceJolt = math.huge,
 		lastVelocity = nil,
@@ -84,14 +85,15 @@ local function watchSpeed(rating, vehicle, seconds)
 		rating.speedingFor = 0
 		return
 	end
-	local before = rating.speedingFor
-	rating.speedingFor = before + seconds
-	if before < COMPLAIN_AFTER and rating.speedingFor >= COMPLAIN_AFTER and rating.speedingFor < SPEEDING_FOR then
+	local lastTime = rating.speedingFor
+	rating.speedingFor = lastTime + seconds
+	if lastTime < COMPLAIN_AFTER and rating.speedingFor >= COMPLAIN_AFTER and rating.speedingFor < SPEEDING_FOR then
 		complain(rating, WORDS.speeding)
 	end
 	if rating.speedingFor >= SPEEDING_FOR then
+		local costBefore = rideRating.penalty(rating)
 		rating.speeding, rating.speedingFor = rating.speeding + 1, rating.speedingFor - SPEEDING_AGAIN
-		complain(rating, WORDS.speedingCosts)
+		complain(rating, rideRating.penalty(rating) > costBefore and WORDS.speedingCosts or WORDS.speeding)
 	end
 end
 
@@ -124,10 +126,24 @@ local function watchJolts(rating, vehicle, seconds)
 	end
 end
 
+-- The vehicle's new damage since the last check (a repair makes it less: none).
+local function newDamage(rating)
+	local damage, last = damageOf(rating.vehicleId), rating.lastDamage
+	rating.lastDamage = damage or last
+	return damage and last and math.max(0, damage - last) or 0
+end
+
 --- One check of the ride, `seconds` s after the last one; vehicle: the game object.
 function rideRating.watch(rating, vehicle, seconds)
+	rating.damage = rating.damage + newDamage(rating)
 	watchJolts(rating, vehicle, seconds)
 	watchSpeed(rating, vehicle, seconds)
+end
+
+--- Instead of watch while nobody is on board: what happens now is not part of the ride.
+function rideRating.pause(rating)
+	newDamage(rating)
+	rating.lastVelocity, rating.speedingFor = nil, 0
 end
 
 --- The vehicle was reset (R): a rough ride.
@@ -144,11 +160,7 @@ function rideRating.penalty(rating)
 		return rideRating.PENALTY_MAX
 	end
 	local share = (rating.jolts * JOLT_COST + rating.speeding * SPEEDING_COST) * rating.strictness
-	local damage = damageOf(rating.vehicleId)
-	if damage and rating.damageStart then
-		share = share + math.max(0, damage - rating.damageStart) / DAMAGE_FOR_MAX * rideRating.PENALTY_MAX
-	end
-	return math.min(rideRating.PENALTY_MAX, share)
+	return math.min(rideRating.PENALTY_MAX, share + rating.damage / DAMAGE_FOR_MAX * rideRating.PENALTY_MAX)
 end
 
 --- The passengers' rating (1..5 stars) of a ride that has cost this share of the pay.
@@ -165,11 +177,10 @@ end
 function rideRating.describe(rating)
 	local penalty = rideRating.penalty(rating)
 	return string.format(
-		"%d jolts, %d times speeding, damage %s -> %s, %d %% of the pay, %d stars",
+		"%d jolts, %d times speeding, %d damage, %d %% of the pay, %d stars",
 		rating.jolts,
 		rating.speeding,
-		tostring(rating.damageStart),
-		tostring(damageOf(rating.vehicleId)),
+		rating.damage,
 		math.floor((1 - penalty) * 100 + 0.5),
 		rideRating.starsFor(penalty)
 	)

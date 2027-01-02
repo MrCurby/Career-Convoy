@@ -18,7 +18,7 @@
 --                  PERSON_EVERY s (many: all within BOARD_MAX s). They are figures that walk
 --                  (figures.lua); on board they sit (seats.lua), as many as the bus has places for, the
 --                  others are only a number. Doors closed or the bus rolling: who walks stands still.
---                  The bus is late: one of those who wait says so (speechBubbles.lua)
+--                  The bus is late: one of those who wait says so, once (speechBubbles.lua)
 --                  The stop is served once the last one is through the door. Doors opened with the middle
 --                  of the bus at most PERFECT_WITHIN m from the middle of the bay: a perfect stop
 --                  At some stops (KNEEL_CHANCE) the last one to get on needs the bus lowered and waits for
@@ -30,7 +30,7 @@
 --                  (less on lines of a higher tier) after it is due is on time
 --   the end        at the last stop everyone gets off, then it is handed over (jobs.handOver): the share
 --                  of the stops served x what the ride left of the pay (rideRating.lua: hard landings, speeding,
---                  damage, a reset with people on board). On top TIPS for 5 or 4 stars, PUNCTUAL_TIP x the
+--                  damage, a reset; only with people on board). On top TIPS for 5 or 4 stars, PUNCTUAL_TIP x the
 --                  share of stops on time, PERFECT_TIP x the share of perfect stops and OWN_BUS_TIP
 --                  (together at most the server's TIP_MAX). The bus bar shows the result with "Finish" and
 --                  "Drive back" (the line's other direction, if nobody drives it: it begins at once)
@@ -154,7 +154,7 @@ end
 -- Stop `index` is the next one (after the last: none is left). Some get off there, at the last one all.
 local function headFor(activeJob, index)
 	local isOnTheWay = index < #activeJob.line.stops
-	activeJob.nextStop, activeJob.wasNear = index, false
+	activeJob.nextStop, activeJob.wasNear, activeJob.saidLate = index, false, false
 	activeJob.waiting = isOnTheWay and math.random(1, WAITING_MAX) or 0
 	activeJob.someoneNeedsKneel = isOnTheWay and math.random() < KNEEL_CHANCE
 	activeJob.gettingOff = activeJob.aboard
@@ -228,7 +228,8 @@ local function beginBoarding(activeJob, index)
 	}
 	util.log("I", "jobs", string.format("stop %d: %d off, %d on", index, activeJob.gettingOff, activeJob.waiting))
 	local speaker = activeJob.figures and activeJob.figures[1]
-	if speaker and not activeJob.boarding.onTime then
+	if speaker and not activeJob.boarding.onTime and not activeJob.saidLate then
+		activeJob.saidLate = true
 		sayFrom(speaker, LATE_WORDS[math.random(#LATE_WORDS)])
 	end
 end
@@ -456,7 +457,11 @@ function busJobs.step(activeJob, seconds)
 		stepToBus(activeJob)
 		return
 	end
-	rideRating.watch(activeJob.rating, bus, seconds)
+	if activeJob.aboard > 0 then
+		rideRating.watch(activeJob.rating, bus, seconds)
+	else
+		rideRating.pause(activeJob.rating)
+	end
 	if activeJob.nextStop > 1 then
 		activeJob.sinceStart = activeJob.sinceStart + seconds
 	end
